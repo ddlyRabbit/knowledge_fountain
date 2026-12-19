@@ -3,6 +3,7 @@
   var PLAN = window.PLAN;
   var KEY_BASE = "cpp-refresh-progress-v1", BKEY_BASE = "cpp-refresh-books-v1";
   var AKEY = "cpp-refresh-account-v1";
+  var previewMode = document.body.hasAttribute("data-learn-preview");
   var webSession = window.learnWebSession, canonicalWeb = location.origin === "https://learn.societyofmind.co" && !window.tabletOffline;
   var webSessionReady = !canonicalWeb;
   var tabletMode = !!window.tabletOffline, tabletScope = ownerFor(parseLocal(AKEY, {}));
@@ -796,7 +797,7 @@
       }
       try{
         if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)||slug.length>96||
-           concept.read!=="https://learn.societyofmind.co"+course.path+"read/lessons/"+slug+".html")throw Error("Invalid lesson");
+           concept.read!==(previewMode ? location.origin : "https://learn.societyofmind.co")+course.path+"read/lessons/"+slug+".html")throw Error("Invalid lesson");
         var html, controller;
         if(tabletMode){
           var bridge=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.Tablet;
@@ -1939,6 +1940,10 @@
   }
   function accountCard() {
     var c = el("section", { "class": "card account" });
+    if (previewMode) {
+      c.textContent = "Preview only. Sign-in and cloud sync are off.";
+      return c;
+    }
     if (!signedIn()) {
       c.innerHTML = '<div class="sec-h"><h3>Your account</h3><small>Sign in with GitHub to sync checkmarks, notes, dates and private book PDFs across devices.</small></div>';
       var row = el("div", { "class": "row" });
@@ -2043,6 +2048,7 @@
         if (!document.querySelector(".ink-reader")) render();
       });
     }
+    if (previewMode) return;
     if (canonicalWeb && webSession) startBrowser(); else if (!canonicalWeb) legacyStart();
     window.addEventListener("online",function(){ if(canonicalWeb&&webSession&&!webSessionReady) startBrowser(); else if(signedIn()) pull(); if(tabletMode) window.tabletOffline.retry().catch(function(){}); });
     document.addEventListener("visibilitychange", function () {
