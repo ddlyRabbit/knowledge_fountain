@@ -165,6 +165,30 @@ jobs:
           timeout -k 10s 12m gradle --console=plain :app:connectedDebugAndroidTest "${args[@]}"
           kill -0 "$emulator_pid"
           online
+          if [ "$SUITE" = full ]; then
+            # Real in-place upgrade, exercised only on this fresh synthetic emulator device.
+            current="$GITHUB_WORKSPACE/android"
+            previous="$RUNNER_TEMP/release-27"
+            sha=5b30ebaf976fbb2335287fa558844aedae890867
+            git fetch --no-tags origin "$sha"
+            git worktree add --detach "$previous" "$sha"
+            qa=app/src/androidTest/java/co/societyofmind/learn/ReleaseUpgradeTest.kt
+            cp "$current/$qa" "$previous/android/$qa"
+            (cd "$previous/android" && npm ci --ignore-scripts && GITHUB_RUN_NUMBER=27 gradle --console=plain :app:assembleDebug :app:assembleDebugAndroidTest)
+            GITHUB_RUN_NUMBER=28 gradle --console=plain :app:assembleDebug :app:assembleDebugAndroidTest
+            package=co.societyofmind.learn.preview
+            runner="$package.test/androidx.test.runner.AndroidJUnitRunner"
+            adb uninstall "$package" || true
+            adb uninstall "$package.test" || true
+            adb install -r "$previous/android/app/build/outputs/apk/debug/app-debug.apk"
+            adb install -r "$previous/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk"
+            adb shell am instrument -w -e class co.societyofmind.learn.ReleaseUpgradeTest -e upgradePhase seed "$runner" | tee "$RUNNER_TEMP/layout/upgrade-seed.txt"
+            grep -Eq 'OK \(1 test\)' "$RUNNER_TEMP/layout/upgrade-seed.txt"
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell am instrument -w -e class co.societyofmind.learn.ReleaseUpgradeTest -e upgradePhase verify "$runner" | tee "$RUNNER_TEMP/layout/upgrade-verify.txt"
+            grep -Eq 'OK \(1 test\)' "$RUNNER_TEMP/layout/upgrade-verify.txt"
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
