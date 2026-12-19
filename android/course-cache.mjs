@@ -61,17 +61,12 @@ function commitCandidate(snapshot,order){
     };
   });
 }
-export async function bundledCatalog(){
-  const r=await fetch("/course-catalog-bundled.json");
-  if(!r.ok)throw new Error("Bundled course catalog unavailable");
-  return validateHostedCourseCatalog(await r.json());
-}
 export async function cachedCatalog(){
   try{
     const raw=await current();
     if(raw!==undefined)return validateHostedCourseCatalog(raw);
-  }catch(_){/* An invalid or unavailable cache must not replace the app baseline. */}
-  return bundledCatalog();
+  }catch(_){/* No usable snapshot; caller offers an online download. */}
+  return null;
 }
 export async function readNativeCatalog(){
   const bridge=window.Capacitor.Plugins.Tablet;

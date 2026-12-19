@@ -91,16 +91,26 @@ window.PLAN = {
        "url": "https://clang.llvm.org/docs/AddressSanitizer.html"
       }
      ],
-     "watch": "https://www.youtube.com/watch?v=MTkDTjdDP3c",
-     "watchTitle": "Shah: GDB masterclass",
+     "watch": "https://www.youtube.com/watch?v=MTkDTjdDP3c&t=3201s",
+     "watchTitle": "Shah: GDB basics and breakpoints → Shah: pointer errors and AddressSanitizer",
      "watchStatus": "partial",
-     "watchEvidence": "This selection is for GDB. Use Read for AddressSanitizer.",
+     "watchEvidence": "Shah's catalog identifies the GDB chapters and ASan compilation/detection. ASan passage transcript extends through 11:35 (actual player 11:45); use Read for report anatomy and additional checks.",
      "slug": "01-debugging-and-sanitizers",
      "legacy": [],
      "watchSteps": [
       {
-       "title": "Shah: GDB masterclass",
-       "url": "https://www.youtube.com/watch?v=MTkDTjdDP3c"
+       "title": "Shah: GDB basics and breakpoints",
+       "url": "https://www.youtube.com/watch?v=MTkDTjdDP3c&t=3201s",
+       "range": "53:21–1:28:08",
+       "start": 3201,
+       "end": 5288
+      },
+      {
+       "title": "Shah: pointer errors and AddressSanitizer",
+       "url": "https://www.youtube.com/watch?v=DblCoI8oAfQ",
+       "range": "00:00–11:35",
+       "start": 0,
+       "end": 695
       }
      ]
     }
@@ -165,9 +175,9 @@ window.PLAN = {
       }
      ],
      "watch": "https://www.youtube.com/watch?v=DIZkD_-9_J8",
-     "watchTitle": "Class design and invariants",
-     "watchStatus": "partial",
-     "watchEvidence": "Use Read for member-initialization order.",
+     "watchTitle": "Class design and invariants → Cherno: constructor initializer lists",
+     "watchStatus": "curated",
+     "watchEvidence": "Transcript identifies invariant material at 28:33 and constructor preconditions at 29:40/32:22; the short second passage addresses initializer-list syntax and declaration order at 1:30. Use Read for worked invariant tests.",
      "slug": "02-class-invariants",
      "legacy": [],
      "watchSteps": [
@@ -177,6 +187,13 @@ window.PLAN = {
        "range": "00:00–34:21",
        "start": 0,
        "end": 2061
+      },
+      {
+       "title": "Cherno: constructor initializer lists",
+       "url": "https://www.youtube.com/watch?v=1nfuYMXjZsA",
+       "range": "00:00–06:21",
+       "start": 0,
+       "end": 381
       }
      ]
     },
@@ -452,8 +469,8 @@ window.PLAN = {
      ],
      "watch": "https://www.youtube.com/watch?v=YokY6HzLkXs",
      "watchTitle": "Olsen: smart pointers",
-     "watchStatus": "partial",
-     "watchEvidence": "Use Read to check weak ownership details; coverage in this selection has not been verified.",
+     "watchStatus": "curated",
+     "watchEvidence": "Transcript identifies unique_ptr at 7:22, shared_ptr at 22:04, weak_ptr at 37:01 and non-owning/liveness checks at 37:26–37:35. Use Read/Build for a worked circular-ownership example.",
      "slug": null,
      "legacy": [],
      "watchSteps": [
@@ -627,8 +644,8 @@ window.PLAN = {
      ],
      "watch": "https://www.youtube.com/watch?v=3jCOwajNch0",
      "watchTitle": "Lambdas and captures",
-     "watchStatus": "partial",
-     "watchEvidence": "Use Read to check capture lifetime and dangling-reference cases.",
+     "watchStatus": "curated",
+     "watchEvidence": "Selected transcript covers a returned closure with a dangling local-reference capture at 16:08–16:23, move capture at 16:58 and captured state at 25:54.",
      "slug": null,
      "legacy": [],
      "watchSteps": [
@@ -962,8 +979,8 @@ window.PLAN = {
      ],
      "watch": "https://www.youtube.com/watch?v=eBgKVqFUUlA&t=216s",
      "watchTitle": "Hash tables",
-     "watchStatus": "partial",
-     "watchEvidence": "Use Read to check removal and rehashing details.",
+     "watchStatus": "curated",
+     "watchEvidence": "Selected transcript covers rehashing at 14:32/25:11, tombstone/removal at 28:23/29:09 and resizing at 36:42. Use Read/Build for the implementation checks.",
      "slug": null,
      "legacy": [],
      "watchSteps": [
@@ -1044,7 +1061,7 @@ window.PLAN = {
      "watch": "https://www.youtube.com/watch?v=PEvkBmuMIr8",
      "watchTitle": "Lopez/Okade",
      "watchStatus": "curated",
-     "watchEvidence": "Curated concept candidate; final playback and alignment review pending",
+     "watchEvidence": "Publisher and selected transcript cover string_view pitfalls (25:13), span (34:38) and a case study (46:18). Selected passage 00:00–54:32; player full 1:03:35.",
      "slug": null,
      "legacy": [],
      "watchSteps": [
@@ -1077,7 +1094,7 @@ window.PLAN = {
      "watch": "https://www.youtube.com/watch?v=OJzmWqCCZaM",
      "watchTitle": "O'Dwyer, 1:10:15 full",
      "watchStatus": "curated",
-     "watchEvidence": "Curated concept candidate; final playback and alignment review pending",
+     "watchEvidence": "Publisher and checked selection cover pair/tuple, optional and variant/visit. Player duration 1:10:15.",
      "slug": null,
      "legacy": [],
      "watchSteps": [
@@ -1103,7 +1120,7 @@ window.PLAN = {
      "watch": "https://www.youtube.com/watch?v=eJCA2fynzME",
      "watchTitle": "Iglberger",
      "watchStatus": "curated",
-     "watchEvidence": "Curated concept candidate; final playback and alignment review pending",
+     "watchEvidence": "Selected transcript covers C++20 range algorithms (13:30), partition (17:21), stable partition/rotate (24:25) and accumulate (29:08); the selected passage stops before Q&A.",
      "slug": null,
      "legacy": [],
      "watchSteps": [
@@ -1326,7 +1343,7 @@ window.PLAN = {
      "watch": "https://www.youtube.com/watch?v=NbSee-XM7WA",
      "watchTitle": "2D DDA walkthrough",
      "watchStatus": "partial",
-     "watchEvidence": "This selection covers 2D DDA. Use Read for the other traversal algorithms.",
+     "watchEvidence": "2D DDA walkthrough only; it is not Bresenham or the 3D voxel traversal paper. Use Read for those distinct algorithms.",
      "slug": null,
      "legacy": [],
      "watchSteps": [
@@ -1437,16 +1454,20 @@ window.PLAN = {
        "url": "https://www.mathworks.com/help/simulink/slref/anti-windup-control-using-a-pid-controller.html"
       }
      ],
-     "watch": "https://www.mathworks.com/videos/series/understanding-pid-control.html",
-     "watchTitle": "official staged series",
+     "watch": "https://www.mathworks.com/videos/understanding-pid-control-part-1-what-is-pid-control--1527089264373.html",
+     "watchTitle": "What Is PID Control? (MathWorks · 11:41) → Anti-windup for PID control (MathWorks · 10:43)",
      "watchStatus": "curated",
-     "watchEvidence": "Published chapter/publisher or transcript evidence; timing only as stated",
+     "watchEvidence": "Publisher identifies the fundamentals and anti-windup episodes. The remaining series is optional; use Read for the reference implementation.",
      "slug": null,
      "legacy": [],
      "watchSteps": [
       {
-       "title": "official staged series",
-       "url": "https://www.mathworks.com/videos/series/understanding-pid-control.html"
+       "title": "What Is PID Control? (MathWorks · 11:41)",
+       "url": "https://www.mathworks.com/videos/understanding-pid-control-part-1-what-is-pid-control--1527089264373.html"
+      },
+      {
+       "title": "Anti-windup for PID control (MathWorks · 10:43)",
+       "url": "https://www.mathworks.com/videos/understanding-pid-control-part-2-expanding-beyond-a-simple-integral-1528310418260.html"
       }
      ]
     }
@@ -1661,7 +1682,7 @@ window.PLAN = {
      "watch": "https://www.youtube.com/watch?v=ZQFzMfHIxng",
      "watchTitle": "Pikus atomics",
      "watchStatus": "curated",
-     "watchEvidence": "Curated concept candidate; final playback and alignment review pending",
+     "watchEvidence": "Selected transcript covers memory orders (43:24) and acquire/release (46:10); selected passage stops before Q&A. Player full 1:14:22.",
      "slug": null,
      "legacy": [
       "d5-topics-2",
@@ -1693,7 +1714,7 @@ window.PLAN = {
      "watch": "https://www.youtube.com/watch?v=K3P_Lmq6pw0",
      "watchTitle": "Frasch",
      "watchStatus": "curated",
-     "watchEvidence": "Curated concept candidate; final playback and alignment review pending",
+     "watchEvidence": "Publisher and selected transcript cover staged FIFO: circular queue (6:02), thread-safety discussion (16:18–20:11) and benchmarks (46:17). Selected passage stops before Q&A.",
      "slug": null,
      "legacy": [],
      "watchSteps": [
@@ -1722,7 +1743,7 @@ window.PLAN = {
      "watch": "https://www.youtube.com/watch?v=BP6NxVxDQIs&t=2628s",
      "watchTitle": "Doumler",
      "watchStatus": "curated",
-     "watchEvidence": "Curated concept candidate; final playback and alignment review pending",
+     "watchEvidence": "Selected transcript passage 43:48–48:08 addresses false sharing; publisher describes hardware effects and benchmark examples.",
      "slug": null,
      "legacy": [],
      "watchSteps": [
@@ -1829,7 +1850,7 @@ window.PLAN = {
      "watch": "https://www.youtube.com/watch?v=Zt0q3OEeuB0",
      "watchTitle": "Turner",
      "watchStatus": "curated",
-     "watchEvidence": "Published chapter/publisher or transcript evidence; timing only as stated",
+     "watchEvidence": "Selected transcript covers monotonic resources (1:42), pools (4:03), default/null resources (8:47) and allocation tracing (11:27). Stops before advanced chapter at 18:00. Distinct from RTOS scheduling.",
      "slug": null,
      "legacy": [],
      "watchSteps": [
@@ -1877,17 +1898,17 @@ window.PLAN = {
      "read": "https://learn.societyofmind.co/c++/read/lessons/14-memory-resources-and-rtos.html",
      "readTitle": "First-party article",
      "fallback": "https://www.modernescpp.com/index.php/polymorphic-allocators-in-c17/",
-     "fallbackTitle": "PMR reference",
+     "fallbackTitle": "Background: PMR only (overlaps previous concept)",
      "readOptions": [
       {
-       "title": "PMR reference",
+       "title": "Background: PMR only (overlaps previous concept)",
        "url": "https://www.modernescpp.com/index.php/polymorphic-allocators-in-c17/"
       }
      ],
      "watch": "https://www.youtube.com/watch?v=C2xKhxROmhA",
      "watchTitle": "Shawn Hymel — Introduction to RTOS Part 11: Priority Inversion (DigiKey)",
-     "watchStatus": "curated",
-     "watchEvidence": "Published chapter/publisher or transcript evidence; timing only as stated",
+     "watchStatus": "partial",
+     "watchEvidence": "Watch focuses on RTOS priority inversion; use the scheduling section of the first-party Read article for context. The PMR section is background for the separate PMR pairing.",
      "slug": "14-memory-resources-and-rtos",
      "legacy": [],
      "watchSteps": [
@@ -2163,13 +2184,17 @@ window.PLAN = {
        "url": "https://www.redblobgames.com/pathfinding/a-star/introduction.html"
       }
      ],
-     "watch": "https://www.youtube.com/watch?v=GazC3A4OQTE",
-     "watchTitle": "Dijkstra → A*",
-     "watchStatus": "partial",
-     "watchEvidence": "This sequence covers Dijkstra and A*. Use Read for BFS.",
+     "watch": "https://www.youtube.com/watch?v=s-CYnVz-uh4",
+     "watchTitle": "MIT 6.006: Breadth-first search → Dijkstra → A*",
+     "watchStatus": "curated",
+     "watchEvidence": "MIT OpenCourseWare identifies the BFS lecture; the existing Dijkstra and A* selections cover the other algorithms. Use Read for the interactive comparison; no exact MIT passage range is claimed.",
      "slug": null,
      "legacy": [],
      "watchSteps": [
+      {
+       "title": "MIT 6.006: Breadth-first search",
+       "url": "https://www.youtube.com/watch?v=s-CYnVz-uh4"
+      },
       {
        "title": "Dijkstra",
        "url": "https://www.youtube.com/watch?v=GazC3A4OQTE"
@@ -2245,20 +2270,24 @@ window.PLAN = {
     {
      "title": "RRT/RRT*",
      "id": "concept-18-1",
-     "read": "https://modernrobotics.northwestern.edu/nu-gm-book-resource/10-5-sampling-methods-for-motion-planning-part-1-of-2/",
-     "readTitle": "Modern Robotics author transcript lessons",
+     "read": "https://modernrobotics.northwestern.edu/nu-gm-book-resource/10-5-sampling-methods-for-motion-planning-part-2-of-2/",
+     "readTitle": "Modern Robotics: RRT (Part 2 transcript)",
      "fallback": null,
      "fallbackTitle": null,
      "readOptions": [
       {
-       "title": "Modern Robotics author transcript lessons",
+       "title": "Modern Robotics: RRT (Part 2 transcript)",
+       "url": "https://modernrobotics.northwestern.edu/nu-gm-book-resource/10-5-sampling-methods-for-motion-planning-part-2-of-2/"
+      },
+      {
+       "title": "Optional contrast: PRM (Part 1 transcript)",
        "url": "https://modernrobotics.northwestern.edu/nu-gm-book-resource/10-5-sampling-methods-for-motion-planning-part-1-of-2/"
       }
      ],
      "watch": "https://www.mathworks.com/videos/autonomous-navigation-part-4-path-planning-with-a-and-rrt-1594987710455.html",
      "watchTitle": "MathWorks context and examples, 17:54",
      "watchStatus": "curated",
-     "watchEvidence": "Published chapter/publisher or transcript evidence; timing only as stated",
+     "watchEvidence": "MathWorks publisher description names RRT and RRT* in an A*/sampling-based overview. Modern Robotics Part 2 is RRT; Part 1 is optional PRM contrast.",
      "slug": null,
      "legacy": [],
      "watchSteps": [
@@ -2411,15 +2440,19 @@ window.PLAN = {
       }
      ],
      "watch": "https://www.youtube.com/watch?v=csRiu24Tmiw",
-     "watchTitle": "The Construct: executors and callback groups",
+     "watchTitle": "The Construct: executors and callback groups → ROSCon 2019: QoS policies and DDS relationship",
      "watchStatus": "partial",
-     "watchEvidence": "Executors and callback groups only. Use Read for Jazzy-specific details, QoS and DDS.",
+     "watchEvidence": "The Construct selection covers executors/callback groups; ROSCon publisher and slides cover QoS policies and their DDS relationship. The latter reflects ROS 2 Dashing; use Read for current Jazzy behavior and details of DDS middleware. The conference recording's playback/duration was not verified.",
      "slug": "19-middleware-concepts",
      "legacy": [],
      "watchSteps": [
       {
        "title": "The Construct: executors and callback groups",
        "url": "https://www.youtube.com/watch?v=csRiu24Tmiw"
+      },
+      {
+       "title": "ROSCon 2019: QoS policies and DDS relationship",
+       "url": "https://vimeo.com/379127762"
       }
      ]
     },
@@ -2695,15 +2728,18 @@ window.PLAN = {
       }
      ],
      "watch": "https://www.youtube.com/watch?v=nXaxk27zwlk&t=582s",
-     "watchTitle": "Carruth",
+     "watchTitle": "Carruth: benchmark example and measurement noise",
      "watchStatus": "curated",
-     "watchEvidence": "Published chapter/publisher or transcript evidence; timing only as stated",
+     "watchEvidence": "Transcript-grounded passage includes a worked example beginning 11:53 and noise/repeats at 16:49–17:58; full player runtime not verified. Use Read for current reporting and repetition guidance.",
      "slug": "21-benchmarking",
      "legacy": [],
      "watchSteps": [
       {
-       "title": "Carruth",
-       "url": "https://www.youtube.com/watch?v=nXaxk27zwlk&t=582s"
+       "title": "Carruth: benchmark example and measurement noise",
+       "url": "https://www.youtube.com/watch?v=nXaxk27zwlk&t=582s",
+       "range": "09:42–19:13",
+       "start": 582,
+       "end": 1153
       }
      ]
     }

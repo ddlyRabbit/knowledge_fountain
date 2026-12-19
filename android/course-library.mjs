@@ -13,7 +13,9 @@ function owner(){
   }catch(_){}
   return "guest";
 }
+let hasSaved=false;
 function render(snapshot){
+  if(!snapshot)return;
   const courses=document.querySelector(".courses");
   if(!courses)return;
   const profile=owner();
@@ -48,9 +50,11 @@ function render(snapshot){
     return a;
   });
   courses.replaceChildren(...cards);
+  hasSaved=true;
+  button.textContent="Check for course updates";
 }
 const tools=item("div","catalog-refresh");
-const button=item("button","catalog-refresh-button","Check for course updates");
+const button=item("button","catalog-refresh-button","Retry");
 button.type="button";
 const status=item("span","catalog-update-status");
 status.setAttribute("role","status");
@@ -60,12 +64,12 @@ document.querySelector(".courses")?.before(tools);
 async function update(manual=false){
   if(button.disabled)return;
   button.disabled=true;
-  if(manual)status.textContent="Checking for course updates…";
+  status.textContent=hasSaved?"Checking for course updates…":"Downloading courses…";
   try{
     render(await refreshCatalog());
     status.textContent=manual?"Courses are up to date.":"";
   }catch(_){
-    status.textContent=navigator.onLine===false?"Offline · Showing saved courses.":"Couldn't check for changes · Showing saved courses.";
+    status.textContent=!hasSaved?"Connection needed · Connect to the internet and tap Retry to download courses.":navigator.onLine===false?"Offline · Showing saved courses.":"Couldn't check for changes · Showing saved courses.";
   }finally{button.disabled=false;}
 }
 button.addEventListener("click",()=>update(true));

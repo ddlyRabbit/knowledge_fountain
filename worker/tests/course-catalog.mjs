@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { buildHostedCourseCatalog, validateHostedCourseCatalog, COURSE_CATALOG_PATH, MAX_CATALOG_BYTES } from "../../course-catalog.mjs";
+import { validateHostedCourseCatalog, COURSE_CATALOG_PATH, MAX_CATALOG_BYTES } from "../../course-catalog.mjs";
+import { buildHostedCourseCatalog } from "../../course-catalog-build.mjs";
 import { hostedCourseCatalogResponse } from "../src/course-catalog.js";
 import { homePage } from "../src/home.js";
 

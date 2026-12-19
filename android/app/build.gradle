@@ -19,6 +19,7 @@ android {
         targetCompatibility JavaVersion.VERSION_21
     }
     sourceSets.main.assets.srcDir layout.buildDirectory.dir('site')
+    sourceSets.androidTest.assets.srcDir layout.buildDirectory.dir('catalog-test')
     packaging.resources.excludes += ['META-INF/DEPENDENCIES','META-INF/LICENSE*','META-INF/NOTICE*']
 }
 
@@ -27,6 +28,13 @@ tasks.register('packageSite', Exec) {
     commandLine 'node', 'package-site.mjs'
 }
 preBuild.dependsOn packageSite
+def catalogTestFixture = tasks.register('packageCatalogTestFixture', Exec) {
+    workingDir rootDir
+    commandLine 'node', 'package-test-fixture.mjs'
+}
+tasks.matching { it.name == 'mergeDebugAndroidTestAssets' }.configureEach {
+    dependsOn catalogTestFixture
+}
 
 dependencies {
     implementation project(':capacitor-android')

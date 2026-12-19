@@ -1,4 +1,5 @@
-import { buildHostedCourseCatalog, MAX_CATALOG_BYTES } from "../../course-catalog.mjs";
+import { MAX_CATALOG_BYTES } from "../../course-catalog.mjs";
+import { buildHostedCourseCatalog } from "../../course-catalog-build.mjs";
 
 const PAGES = "https://ddlyrabbit.github.io/knowledge_fountain/";
 const JSON_HEADERS = {

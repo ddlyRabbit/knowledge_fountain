@@ -1,5 +1,3 @@
-import { COURSES } from "./courses.mjs";
-
 export const COURSE_CATALOG_PATH = "/course-catalog/v1.json";
 export const COURSE_CATALOG_VERSION = 1;
 export const MAX_CATALOG_BYTES = 2 * 1024 * 1024;
@@ -215,22 +213,5 @@ export function validateHostedCourseCatalog(catalog) {
     }
   });
   check(catalog.courses.some(c=>c.id==="cpp"&&c.status==="available"), "C++ missing");
-  return catalog;
-}
-
-export function parseLegacyCourseSource(source) {
-  check(typeof source === "string" && source.length <= MAX_CATALOG_BYTES, "source size");
-  const match = /^\s*window\.PLAN\s*=\s*(\{[\s\S]*\})\s*;?\s*$/.exec(source);
-  check(match, "legacy plan envelope");
-  const { curriculumEvidence, ...plan } = JSON.parse(match[1]);
-  return plan;
-}
-
-export async function buildHostedCourseCatalog(readSource) {
-  const courses = await Promise.all(COURSES.map(async ({ source, ...card }) =>
-    card.status === "available" ? { ...card, plan: parseLegacyCourseSource(await readSource(source)) } : card));
-  const catalog = { schemaVersion: COURSE_CATALOG_VERSION, courses };
-  validateHostedCourseCatalog(catalog);
-  check(new TextEncoder().encode(JSON.stringify(catalog)).byteLength <= MAX_CATALOG_BYTES, "catalog size");
   return catalog;
 }

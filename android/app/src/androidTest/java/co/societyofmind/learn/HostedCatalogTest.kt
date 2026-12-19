@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit
 class HostedCatalogTest {
     @Test fun sameInstallationDiscoversLessonAndCourseThenKeepsBothOffline() {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
-        val base=context.assets.open("public/course-catalog-bundled.json").bufferedReader().use { it.readText() }
+        val base=CatalogTestData.json()
         val expected=JSONObject(base).getJSONArray("courses").length()+1
         fun fixture(title:String,second:Boolean):String {
             val snapshot=JSONObject(base)
@@ -72,8 +72,15 @@ class HostedCatalogTest {
                     }
                 }
                 load("c++/index.html#/day/1",false)
-                waitFor("window.PLAN && document.querySelector('.day .checklist')")
+                waitFor("document.querySelector('main')")
+                js("(()=>{const request=indexedDB.deleteDatabase('som-hosted-courses-v1');request.onsuccess=()=>window.catalogCleared=true;})()")
+                waitFor("window.catalogCleared")
                 val oldProgress=js("localStorage.getItem('cpp-refresh-progress-v1:guest')")
+                load("c++/index.html?cold=1#/day/1",false)
+                waitFor("document.querySelector('main h1')?.textContent==='Connection needed' && !window.PLAN")
+                waitFor("document.querySelector('main button')?.textContent==='Retry'")
+                assertEquals(oldProgress,js("localStorage.getItem('cpp-refresh-progress-v1:guest')"))
+
                 CourseCatalogFixture.setForTest(context,fixture("Fixture edition A",false))
                 load("index.html")
                 waitFor("document.querySelector('.course[data-key=\"cpp-refresh-progress-v1\"]')")

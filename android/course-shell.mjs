@@ -2,38 +2,54 @@ import {cachedCatalog,refreshCatalog} from "/course-cache.mjs";
 
 const request=new URL(location.href).searchParams.get("course")||"cpp";
 const full=/^[a-z][a-z0-9-]{0,39}$/;
-async function boot(){
-  let local=null;
-  try{local=await cachedCatalog();}catch(_){}
-  const find=s=>s?.courses.find(c=>c.id===request&&c.status==="available");
-  const selected=find(local);
-  let timer;
-  let remote=null;
-  try {
-    const wait=selected||request==="cpp"?1100:4500;
-    remote=await Promise.race([refreshCatalog().catch(()=>null),new Promise(resolve=>{timer=setTimeout(resolve,wait,null);})]);
-  }finally{clearTimeout(timer);}
-  const course=find(remote||local);
-  if(!full.test(request)||(!course&&request!=="cpp")){
-    const h=document.createElement("h1");h.textContent="Course unavailable";
-    const p=document.createElement("p");p.textContent="Visit Courses online to download available course content.";
-    const back=document.createElement("a");back.href="/";back.textContent="Back to Courses";
-    document.querySelector("main").replaceChildren(h,p,back);
-    return;
+const view=document.querySelector("main");
+let running=false,opened=false;
+function notice(title,message,retry){
+  const heading=document.createElement("h1");heading.textContent=title;
+  const body=document.createElement("p");body.textContent=message;body.setAttribute("role","status");
+  const link=document.createElement("a");link.href="/";link.textContent="Back to Courses";
+  const children=[heading,body];
+  if(retry){
+    const button=document.createElement("button");button.type="button";button.className="catalog-refresh-button";
+    button.textContent="Retry";button.onclick=boot;children.push(button);
   }
-  if(course){
+  children.push(link);view.replaceChildren(...children);
+}
+async function boot(){
+  if(running||opened)return;
+  if(!full.test(request)){notice("Course unavailable","Visit Courses to select an available course.",false);return;}
+  running=true;
+  notice("Opening course","Checking for saved course content…",false);
+  try{
+    const local=await cachedCatalog();
+    const find=s=>s?.courses.find(c=>c.id===request&&c.status==="available");
+    const selected=find(local);
+    let timer,remote;
+    const refresh=refreshCatalog().catch(()=>null);
+    if(selected) {
+      try{
+        remote=await Promise.race([refresh,new Promise(resolve=>{timer=setTimeout(resolve,1100,null);})]);
+      }finally{clearTimeout(timer);}
+    } else {
+      notice("Opening course","Downloading course content…",false);
+      remote=await refresh;
+    }
+    const course=find(remote||local);
+    if(!course){
+      if(remote)notice("Course unavailable","This course is not in the current catalog.",true);
+      else notice("Connection needed","Connect to the internet and tap Retry to download this course. Existing progress and PDFs are kept.",true);
+      return;
+    }
     window.PLAN=course.plan;
     window.hostedCourse=Object.freeze({id:course.id,title:course.title,path:course.path});
     document.title=course.title+" · Learn";
-  }
-  // C++ retains its original bundled PLAN if storage and catalog fail at once.
-  await import("/c++/app.js");
+    const brand=document.querySelector(".top-left .brand");if(brand)brand.textContent=course.title;
+    await import("/c++/app.js");
+    opened=true;
+  }catch(error){
+    notice("Course could not open","Your progress and PDFs are kept. Tap Retry to try again.",true);
+    console.warn("Local course bootstrap failed",error?.message);
+  }finally{running=false;}
 }
-boot().catch(error=>{
-  const fallback=document.createElement("p");
-  fallback.textContent="Course could not open. Return to Courses and try again.";
-  const a=document.createElement("a");a.href="/";a.textContent="Courses";
-  document.querySelector("main").replaceChildren(fallback,a);
-  console.warn("Local course bootstrap failed",error?.message);
-});
-
+void boot();
+window.addEventListener("online",boot);

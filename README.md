@@ -36,17 +36,17 @@ The [55-row Watch ledger](CURRICULUM-DRAFT.md#curated-row-ledger) links the curr
 
 | Day | Topic | Use Read for |
 | --- | --- | --- |
-| 1 | GDB and ASan | AddressSanitizer; the selected video covers GDB. |
-| 2 | Class design and initialization | Member-initialization order. |
-| 4 | Smart pointers | Weak ownership details not verified in the selected video. |
-| 5 | Lambdas and captured state | Capture lifetime and dangling-reference checks. |
-| 7 | Hash tables | Removal and rehashing details. |
-| 10 | Line/voxel traversal | Algorithms beyond the selected 2D DDA walkthrough. |
+| 1 | GDB and ASan | Report anatomy and other memory-error checks; selected Watch passages cover GDB basics and an ASan pointer-error demonstration. |
+| 2 | Class design and initialization | Worked invariant tests; selected Watch passages also cover initializer-list declaration order. |
+| 4 | Smart pointers | A worked circular-ownership example; the video includes weak ownership and liveness checks. |
+| 5 | Lambdas and captured state | Additional reference examples; the selected video includes a dangling capture example. |
+| 7 | Hash tables | Implementation exercises; the selected lecture includes tombstones, removal, rehashing and resizing. |
+| 10 | Line/voxel traversal | Bresenham and the 3D voxel traversal paper; selected Watch is 2D DDA only. |
 | 11 | Fixed step intuition | The full worked fixed-step example; this selection is unchanged. |
 | 12 | Threading and cancellation | The full concurrent shutdown scenario in Read/Build; the CV video is unchanged. |
-| 14 | Timing and byte order | The worked runtime-timing and portable binary-format examples. |
-| 17 | Graph search | BFS; the sequence covers Dijkstra and A*. |
-| 19 | Executors, QoS and DDS | Jazzy-specific details, QoS and DDS; Watch covers executors and callback groups. |
+| 14 | Timing, PMR, byte order and RTOS | The worked runtime-timing and portable binary-format examples; distinguish PMR allocation from RTOS scheduling. |
+| 17 | Graph search | Interactive comparison; the sequence now includes academic BFS, Dijkstra and A*. |
+| 19 | Executors, QoS and DDS | Current Jazzy details and DDS middleware; Watch includes executors/callback groups and a ROSCon 2019 QoS overview. |
 
 ### What the robotics material covers
 

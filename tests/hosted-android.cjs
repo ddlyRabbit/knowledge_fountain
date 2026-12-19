@@ -4,7 +4,7 @@ const {readFileSync}=require("node:fs");
 const {createServer}=require("node:http");
 const {resolve,extname}=require("node:path");
 const root=resolve(__dirname,"../android/app/build/site/public");
-const base=JSON.parse(readFileSync(root+"/course-catalog-bundled.json","utf8"));
+const base=JSON.parse(readFileSync(resolve(root,"../../catalog-test/course-catalog-fixture.json"),"utf8"));
 function make(title,extra=false){
   const b=structuredClone(base),c=b.courses.find(x=>x.id==="cpp");
   c.plan.days[0].concepts[0].title=title;
@@ -56,7 +56,19 @@ const server=createServer(async(req,res)=>{
     offlineSession:async()=>{},versionInfo:async()=>({versionCode:1,versionName:"debug"}),offlineInfo:async()=>({entry:null})
   }}};});
   const page=await context.newPage();page.setDefaultTimeout(8000);
-  await page.goto(url+"/c++/index.html#/day/1");await page.waitForSelector(".day .checklist");
+  await page.goto(url+"/");
+  await page.waitForFunction(()=>document.querySelector(".catalog-update-status").textContent.includes("Connection needed"));
+  assert.equal(await page.locator(".course[data-key]").count(),0);
+  await page.goto(url+"/c++/index.html#/day/1");
+  await page.getByRole("heading",{name:"Connection needed"}).waitFor();
+  assert.equal(await page.evaluate(()=>typeof window.PLAN),"undefined");
+  await page.evaluate(()=>localStorage.setItem("cpp-refresh-progress-v1:guest",JSON.stringify({checks:{preserved:1}})));
+  await page.reload();
+  await page.getByRole("heading",{name:"Connection needed"}).waitFor();
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("cpp-refresh-progress-v1:guest")).checks.preserved),1);
+  fixture=base;
+  await page.getByRole("button",{name:"Retry"}).click();
+  await page.waitForSelector(".day .checklist");
   await page.goto(url+"/c++/index.html?hold=1#/day/1");
   await firstRequested;
   await page.waitForSelector(".day .checklist");

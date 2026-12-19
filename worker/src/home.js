@@ -26,7 +26,7 @@ function card(c) {
   </${tag}>`;
 }
 
-export function homePage() {
+export function homePage(catalog=COURSES) {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -47,7 +47,7 @@ export function homePage() {
     <p>Build robotics skills with daily readings, videos, coding projects, and practice problems.</p>
   </section>
   <section class="courses" aria-label="Courses">
-    ${COURSES.map(card).join("")}
+    ${catalog.map(card).join("")}
   </section>
   <p class="blog-nudge">More from Society of Mind: <a href="https://societyofmind.co/" target="_blank" rel="noopener noreferrer">visit the blog</a>.</p>
 </main>

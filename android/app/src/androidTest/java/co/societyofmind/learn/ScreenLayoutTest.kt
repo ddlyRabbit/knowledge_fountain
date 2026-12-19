@@ -18,10 +18,15 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.Before
+import org.junit.After
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ScreenLayoutTest {
+    @Before fun installCatalog()=CatalogTestData.install()
+    @After fun resetCatalog()=CatalogTestData.install(null)
+
     @Test fun launcherUsesSelectedSocietyOfMindBranding() {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         val pm=context.packageManager
