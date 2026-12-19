@@ -640,7 +640,8 @@
         if (cb.checked) li.classList.add("checked");
         cb.addEventListener("change", function () { setCheck(step, cb.checked); });
         li.appendChild(cb);
-        var txt = el("div", { "class": "txt" }, step.html);
+        var problemTitle = step.sec === "problems" && step.html.match(/^<strong>([^<]+)<\/strong>:/);
+        var txt = el("div", { "class": "txt" }, problemTitle ? problemTitle[0].slice(0, -1) : step.html);
         if(step.concept){
           var routes=el("div",{"class":"concept-routes"});
           var rd=el("button",{type:"button","class":"btn","aria-label":"Read "+step.concept.title},"Read");
@@ -697,7 +698,8 @@
       var clip=parts.find(function(part){return part.url===href;});
       var r = href ? resource(href,clip) : null;
       pBody.innerHTML = "";
-      var title = concept ? concept.title : href ? plain(step.html).replace(/^Start here:\s*/, "").split(":")[0] : step.label;
+      var problemTitle = step.sec === "problems" && step.html.match(/^<strong>([^<]+)<\/strong>:/);
+      var title = concept ? concept.title : problemTitle ? problemTitle[1] : href ? plain(step.html).replace(/^Start here:\s*/, "").split(":")[0] : step.label;
       pHead.innerHTML = '<div class="p-crumb">' + esc(step.label) + " · item " + (step.i + 1) + " of " + list(d, step.sec).length +
         '</div><div class="p-title">' + esc(title) + "</div>";
       var tools = el("div", { "class": "p-tools" });
@@ -733,8 +735,7 @@
         pBody.className = "p-body text";
         var c = el("div", { "class": "p-card txt" }, step.html);
         if(concept&&href)c.appendChild(el("p",null,"<a href=\""+esc(href)+"\" target=\"_blank\" rel=\"noopener noreferrer\">Open selected resource ↗</a>"));
-        if (r && r.kind === "external") c.appendChild(el("p", { "class": "muted" }, "This site can't be shown inside another page, so it opens in a new tab."));
-        if (step.sec === "problems") c.appendChild(el("p", { "class": "muted" }, "Solve it on LeetCode in another tab, then come back and tick it."));
+        if (r && r.kind === "external" && step.sec !== "problems") c.appendChild(el("p", { "class": "muted" }, "This site can't be shown inside another page, so it opens in a new tab."));
         if (step.sec === "build") {
           c.appendChild(el("p", { "class": "muted" }, "Links above open in this pane. Use Notes and gaps for anything to revisit."));
         }

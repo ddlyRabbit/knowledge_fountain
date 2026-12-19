@@ -19,11 +19,11 @@
 
 ## The first course: C++ refresh
 
-The 21 days use 12-hour study windows including two hours of breaks. There are 55 concepts, 48 distinct book anchors and 58 distinct external coding problems. Start with whichever concept format helps you; you do not have to do both to earn a check.
+The 21 days use 12-hour study windows including two hours of breaks. There are 55 concepts, 48 distinct book anchors and 63 coding problems (three per day). Start with whichever concept format helps you; you do not have to do both to earn a check.
 
 - **Read / Watch:** two routes for one concept, with one shared completion check.
 - **Depth:** independent chapter checks and direct navigation into your own book.
-- **Build / Problems:** separate projects and coding practice.
+- **Build / Problems:** separate projects and coding practice. Problems aim for roughly 45–75 minutes a day. Original C++ problems give a concrete result to test; selected external exercises open directly to the problem.
 - **Concept Quiz:** recall prompts with revealable answers and their own completion count.
 
 ### Watch coverage and known discrepancies

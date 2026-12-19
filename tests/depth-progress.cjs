@@ -68,9 +68,25 @@ assert.equal(ctx.PLAN.days.length,21);
 const anchors=ctx.PLAN.days.flatMap(d=>d.refs.map(r=>r.b+':'+r.k+':'+r.x));
 assert.equal(anchors.length,48);
 assert.equal(new Set(anchors).size,48);
-const all=ctx.PLAN.days.flatMap(d=>d.slots.problems.filter(x=>x.startsWith('leetcode-')));
-assert.equal(all.length,58);
-assert.equal(new Set(all).size,58);
+const all=ctx.PLAN.days.flatMap(d=>d.slots.problems);
+assert.equal(all.length,63);
+assert.equal(new Set(all).size,63);
+for (const day of ctx.PLAN.days) {
+  assert.equal(day.problems.length,3,`Day ${day.num} coding workload`);
+  assert.equal(day.slots.problems.length,3,`Day ${day.num} progress slots`);
+  day.problems.forEach((problem,i)=>{
+    const id=day.slots.problems[i];
+    if(id.startsWith('leetcode-')){
+      assert.match(problem,/^<a href="https:\/\/leetcode\.com\/problems\//);
+      assert.ok(problem.includes('>'+id.slice(9)+' '));
+    } else {
+      assert.ok(id.startsWith('cpp-v2-'+day.num+'-'));
+      assert.match(problem,/^<strong>[^<]+<\/strong>: .+/);
+    }
+    assert.doesNotMatch(problem,/trace clean shutdown|compare estimating assumptions|come back and tick/i);
+  });
+}
+assert.doesNotMatch(app,/solve it on leetcode in another tab/i);
 const concepts=ctx.PLAN.days.flatMap(d=>d.concepts);
 assert.equal(concepts.length,55);
 assert.equal(concepts.filter(c=>c.slug).length,15);
