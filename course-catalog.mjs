@@ -6,8 +6,25 @@ const ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
 const SCOPE = /^[a-z][a-z0-9-]{0,39}$/;
 const PATH = /^\/[a-z0-9][a-z0-9+_-]{0,79}\/$/;
 
+class CatalogValidationError extends TypeError {
+  constructor(reason, path = "") {
+    super("Invalid course catalog: " + (path ? path + ": " : "") + reason);
+    this.reason = reason;
+    this.path = path;
+  }
+}
 function check(value, label) {
-  if (!value) throw new TypeError("Invalid course catalog: " + label);
+  if (!value) throw new CatalogValidationError(label);
+}
+function at(segment, work) {
+  try { return work(); }
+  catch (error) {
+    if (!(error instanceof CatalogValidationError)) throw error;
+    throw new CatalogValidationError(error.reason, segment + error.path);
+  }
+}
+function fieldPath(key) {
+  return /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(key) ? "." + key : "[" + JSON.stringify(key) + "]";
 }
 function record(value, label) {
   check(value && typeof value === "object" && !Array.isArray(value) &&
@@ -16,8 +33,8 @@ function record(value, label) {
 }
 function keys(value, required, optional = []) {
   record(value, "object");
-  check(required.every(k => Object.hasOwn(value, k)) &&
-    Object.keys(value).every(k => required.includes(k) || optional.includes(k)), "object fields");
+  for (const key of required) at(fieldPath(key), () => check(Object.hasOwn(value, key), "missing object field"));
+  for (const key of Object.keys(value)) at(fieldPath(key), () => check(required.includes(key) || optional.includes(key), "unexpected object field"));
 }
 function list(value, limit, f) {
   check(Array.isArray(value) && value.length <= limit, "array");
@@ -79,12 +96,14 @@ function validateValues(value, label, depth = 0, budget = { left: 65000 }) {
   } else if (typeof value === "number") {
     integer(value, -1_000_000, 1_000_000);
   } else if (Array.isArray(value)) {
-    list(value, 3000, item => validateValues(item, label, depth + 1, budget));
+    list(value, 3000, (item, index) => at("[" + index + "]", () => validateValues(item, label, depth + 1, budget)));
   } else if (value && typeof value === "object") {
     record(value, label);
     for (const [k, v] of Object.entries(value)) {
-      check(/^[a-zA-Z0-9_:.+-]{1,100}$/.test(k) && !BAD_KEY.test(k), "map key");
-      validateValues(v, k, depth + 1, budget);
+      at(fieldPath(k), () => {
+        check(/^[a-zA-Z0-9_:.+-]{1,100}$/.test(k) && !BAD_KEY.test(k), "map key");
+        validateValues(v, k, depth + 1, budget);
+      });
     }
   } else {
     check(value === null || typeof value === "boolean", "value");
@@ -104,7 +123,7 @@ function validatePlan(plan, coursePath) {
     keys(table, ["head","rows"], name === "showcase" ? ["intro","visual"] : []);
     if (name === "showcase") string(table.intro);
     if (Object.hasOwn(table, "visual")) string(table.visual);
-    check(table.head.length === cols && Array.isArray(table.head), "table heading");
+    check(Array.isArray(table.head) && table.head.length === cols, "table heading");
     table.head.forEach(item => string(item));
     list(table.rows, 1000, row => {
       check(Array.isArray(row) && row.length === cols, "table row");
@@ -135,14 +154,14 @@ function validatePlan(plan, coursePath) {
   });
   const dayKeys = new Set(), effectiveIds = new Set();
   function distinct(id){check(!effectiveIds.has(id),"duplicate progress identity");effectiveIds.add(id);}
-  list(plan.days, 200, (day, index) => {
+  list(plan.days, 200, (day, index) => at(".days[" + index + "]", () => {
     keys(day, DAY_KEYS);
     check(ID.test(string(day.n)) && !dayKeys.has(day.n), "day id");
     dayKeys.add(day.n);
     check(day.num === index + 1, "day order");
     integer(day.week, 0, 40);
-    for (const k of ["theme","label","short","kind","build","depth","done"]) string(day[k]);
-    for (const k of ["topics","videos","vk","problems","oldNoteKeys"]) list(day[k], 300, item => string(item));
+    for (const k of ["theme","label","short","kind","build","depth","done"]) at(fieldPath(k), () => string(day[k]));
+    for (const k of ["topics","videos","vk","problems","oldNoteKeys"]) at(fieldPath(k), () => list(day[k], 300, item => string(item)));
     record(day.slots, "slots");
     for (const slot of Object.values(day.slots)) list(slot, 300, item => string(item));
     list(day.refs, 100, r => {
@@ -157,14 +176,14 @@ function validatePlan(plan, coursePath) {
       check(!slots||slots.length===values.length,"section slots");
       values.forEach((_,i)=>distinct("d"+day.n+"-"+section+"-"+(slots?.[i]??i)));
     }
-    list(day.concepts, 200, c => {
+    list(day.concepts, 200, (c, ci) => at(".concepts[" + ci + "]", () => {
       keys(c, CONCEPT_KEYS, ["watchStatus","watchEvidence","slug","legacy","watchSteps"]);
       check(ID.test(string(c.id)), "concept id");
       distinct(c.id);
       for (const k of ["title","readTitle","watchTitle"]) string(c[k]);
-      safeUrl(c.read);
-      if (c.watch) safeUrl(c.watch); else string(c.watch);
-      if (c.fallback !== null) safeUrl(c.fallback);
+      at(".read", () => safeUrl(c.read));
+      at(".watch", () => c.watch ? safeUrl(c.watch) : string(c.watch));
+      if (c.fallback !== null) at(".fallback", () => safeUrl(c.fallback));
       if (c.fallbackTitle !== null) string(c.fallbackTitle);
       for (const k of ["watchStatus","watchEvidence"]) if (Object.hasOwn(c,k)) string(c[k]);
       if (c.slug != null) {
@@ -174,44 +193,56 @@ function validatePlan(plan, coursePath) {
           url.pathname === coursePath + "read/lessons/" + c.slug + ".html" && !url.hash && !url.search, "hosted lesson path");
       }
       if (c.legacy) list(c.legacy, 100, item => string(item));
-      list(c.readOptions, 100, option => {
-        keys(option, ["title","url"]); string(option.title); safeUrl(option.url);
-      });
+      list(c.readOptions, 100, (option, oi) => at(".readOptions[" + oi + "]", () => {
+        keys(option, ["title","url"]); string(option.title); at(".url", () => safeUrl(option.url));
+      }));
       if (c.watchSteps) list(c.watchSteps, 100, part => {
         keys(part, ["title","url"], ["range","start","end"]); string(part.title); safeUrl(part.url);
         if (["range","start","end"].some(key => Object.hasOwn(part,key))) {
           string(part.range); integer(part.start, 0, 100_000); integer(part.end, part.start + 1, 100_000);
         }
       });
-    });
-  });
+    }));
+  }));
   check(plan.days.length > 0, "empty course");
+}
+
+export function validateHostedCourse(c) {
+  keys(c, ["id","status","mark","eyebrow","title","tagline","stats","topics","code"], ["theme","path","progressKey","plan"]);
+  at(".id", () => check(SCOPE.test(string(c.id)), "course id"));
+  for (const k of ["mark","eyebrow","title","tagline"]) at(fieldPath(k), () => {
+    plain(c[k]); check(c[k].length > 0, "empty metadata");
+  });
+  if ("theme" in c) at(".theme", () => check(ID.test(string(c.theme)), "theme"));
+  at(".code", () => string(c.code));
+  at(".stats", () => list(c.stats, 30, stat => {
+    check(Array.isArray(stat) && stat.length === 2, "stat");
+    stat.forEach(item => plain(item, 80));
+  }));
+  at(".topics", () => list(c.topics, 100, item => plain(item, 250)));
+  if (c.status === "available") {
+    at(".path", () => check(PATH.test(string(c.path)), "course path"));
+    at(".progressKey", () => check(ID.test(string(c.progressKey)), "progress key"));
+    if (c.id === "cpp") check(c.path === "/c++/" && c.progressKey === "cpp-refresh-progress-v1", "C++ identity");
+    at(".plan", () => validatePlan(c.plan, c.path));
+  } else {
+    at(".status", () => check(c.status === "coming-soon" && !("path" in c) && !("progressKey" in c) && !("plan" in c), "placeholder"));
+  }
+  return c;
 }
 
 export function validateHostedCourseCatalog(catalog) {
   keys(catalog, ["schemaVersion","courses"]);
   check(catalog.schemaVersion === COURSE_CATALOG_VERSION, "version");
   const ids = new Set(), paths = new Set(), progress = new Set();
-  list(catalog.courses, 30, c => {
-    keys(c, ["id","status","mark","eyebrow","title","tagline","stats","topics","code"], ["theme","path","progressKey","plan"]);
-    check(SCOPE.test(string(c.id)) && !ids.has(c.id), "course id"); ids.add(c.id);
-    for (const k of ["mark","eyebrow","title","tagline"]) { plain(c[k]); check(c[k].length > 0, "empty metadata"); }
-    if ("theme" in c) check(ID.test(string(c.theme)), "theme");
-    string(c.code);
-    list(c.stats, 30, stat => {
-      check(Array.isArray(stat) && stat.length === 2, "stat");
-      stat.forEach(item => plain(item, 80));
-    });
-    list(c.topics, 100, item => plain(item, 250));
+  list(catalog.courses, 30, (course, index) => at(".courses[" + index + "]", () => {
+    const c = validateHostedCourse(course);
+    check(!ids.has(c.id), "duplicate course id"); ids.add(c.id);
     if (c.status === "available") {
-      check(PATH.test(string(c.path)) && !paths.has(c.path), "course path"); paths.add(c.path);
-      check(ID.test(string(c.progressKey)) && !progress.has(c.progressKey), "progress key"); progress.add(c.progressKey);
-      if (c.id === "cpp") check(c.path === "/c++/" && c.progressKey === "cpp-refresh-progress-v1", "C++ identity");
-      validatePlan(c.plan, c.path);
-    } else {
-      check(c.status === "coming-soon" && !("path" in c) && !("progressKey" in c) && !("plan" in c), "placeholder");
+      check(!paths.has(c.path), "duplicate course path"); paths.add(c.path);
+      check(!progress.has(c.progressKey), "duplicate progress key"); progress.add(c.progressKey);
     }
-  });
+  }));
   check(catalog.courses.some(c=>c.id==="cpp"&&c.status==="available"), "C++ missing");
   return catalog;
 }

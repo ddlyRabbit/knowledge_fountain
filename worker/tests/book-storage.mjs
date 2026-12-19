@@ -1,12 +1,11 @@
 // No calls to any live service: exercise actual Worker routes and SQLite statements with synthetic accounts.
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import worker from "../src/index.js";
+import { createWorker } from "../src/index.js";
 import { ACCOUNT_BOOK_BYTES, MAX_BOOK_BYTES, TOTAL_BOOK_BYTES } from "../src/book-storage.js";
 import { sha256Hex } from "../src/s3.js";
-import { COURSES } from "../../courses.mjs";
-const originalCourseCount=COURSES.length;
-COURSES.push({id:"alpha-sync-test",status:"available",syncBooks:["tour"]},{id:"beta-sync-test",status:"available",syncBooks:["tour"]});
+import { publishedRuntimeCourses } from "../src/course-catalog.js";
+const worker = createWorker([...publishedRuntimeCourses, {id:"alpha-sync-test",status:"available",syncBooks:["tour"]},{id:"beta-sync-test",status:"available",syncBooks:["tour"]}]);
 
 const sqlite = new DatabaseSync(":memory:");
 let failBatch = null;
@@ -281,7 +280,6 @@ try {
   assert.ok(calls.some(([method,key])=>method==="GET"&&key==="users/1/emc.pdf"));
   console.log("PASS: authenticated book routes, 150 MB account cap, shared reservations, atomic replacements, unchanged failed uploads, legacy access and deferred cleanup");
 } finally {
-  COURSES.length=originalCourseCount;
   globalThis.fetch=oldFetch;
   globalThis.FixedLengthStream=oldFixedLength;
   Date.now=oldNow;

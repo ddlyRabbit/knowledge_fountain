@@ -4,7 +4,6 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
-import { buildHostedCourseCatalog } from "../course-catalog-build.mjs";
 import { COURSE_CATALOG_PATH, MAX_CATALOG_BYTES, validateHostedCourseCatalog } from "../course-catalog.mjs";
 
 export const PUBLIC_CATALOG = "https://learn.societyofmind.co" + COURSE_CATALOG_PATH;
@@ -39,7 +38,7 @@ export async function verifyReleaseCatalog(expected, fetchResource = fetch) {
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  const expected = await buildHostedCourseCatalog(file => readFile(new URL("../" + file, import.meta.url), "utf8"));
+  const expected = validateHostedCourseCatalog(JSON.parse(await readFile(new URL("../worker/published/course-catalog-v1.json", import.meta.url), "utf8")));
   assert.ok(expected.courses.some(course => course.id === "cpp" && course.status === "available"),
     "The shipped app needs an initial C++ course.");
   const attempts = 10;
@@ -48,7 +47,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
       console.log("Public Android catalog SHA-256:", await verifyReleaseCatalog(expected));
       break;
     } catch (error) {
-      // Never publish before Pages and the Learn Worker serve the exact snapshot.
+      // Never publish before the Learn Worker serves the exact reviewed snapshot.
       if (i === attempts) throw new Error("No APK published: public course catalog is not ready. Retry Android preview after deployment.", { cause: error });
       console.warn("Public catalog check " + i + "/" + attempts + " not ready:", error.message);
       await delay(20000);
