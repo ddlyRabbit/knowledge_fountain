@@ -3,6 +3,7 @@
 // Secrets: B2_KEY_ID, B2_APP_KEY, GITHUB_CLIENT_SECRET.
 import { signS3, sha256Hex } from "./s3.js";
 import { homePage } from "./home.js";
+import { secureLearnSite } from "./site-security.js";
 
 const BOOK_IDS = ["emc", "tour", "ccia", "pr", "labbe", "lav", "mr"];
 const DEFAULT_SITES = ["https://learn.societyofmind.co/c++/", "https://ddlyrabbit.github.io/knowledge_fountain/", "https://learn.societyofmind.co/"];
@@ -271,7 +272,9 @@ async function serveSite(req, env, url) {
 
 async function handle(req, env) {
   const url = new URL(req.url);
-  if (url.hostname === (env.SITE_HOST || SITE_HOST)) return serveSite(req, env, url);
+  if (url.hostname === (env.SITE_HOST || SITE_HOST)) {
+    return secureLearnSite(await serveSite(req, env, url), url.protocol === "https:");
+  }
   const p = url.pathname;
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(env, req) });
   if (p === "/" && req.method === "GET") return json(env, req, { ok: true, service: "cpp-refresh-api" });
