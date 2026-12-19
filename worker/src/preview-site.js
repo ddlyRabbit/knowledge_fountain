@@ -1,4 +1,4 @@
-import { previewRevision } from "./preview-revision.js";
+import { previewRevision, previewFiles } from "./preview-revision.js";
 
 const publicFiles = /^(?:(?:app|books|data|learn-web-session)\.js|(?:annotate|course-catalog|course-web|progress-sync)\.mjs|(?:style|learn)\.css|layers\.svg|(?:alpine|observatory)\.webp|index\.html|vendor\/pdfjs\/[a-zA-Z0-9_.\/-]+|(?:[a-z0-9-]+\/)?(?:read\/|projects\/|examples\/)[a-zA-Z0-9_.\/-]+|[a-z0-9-]+\/data\.js)$/;
 const type = {
@@ -10,22 +10,29 @@ const type = {
   py: "text/plain; charset=utf-8", md: "text/plain; charset=utf-8",
 };
 
-export function previewAsset(file, options, fetchResource = (url, opts) => globalThis.fetch(url, opts), revision = previewRevision) {
-  if (!/^[a-f0-9]{40}$/.test(revision)) return Promise.resolve(new Response("Preview revision unavailable", { status: 503 }));
-  if (!publicFiles.test(file) || file.split("/").some(p => !p || p.startsWith("."))) {
-    return Promise.resolve(new Response("Not found", { status: 404 }));
+export function isPublicPreviewFile(file) {
+  return publicFiles.test(file) && file.split("/").every(p => p && !p.startsWith("."));
+}
+
+export function previewAsset(file, options = {}, files = previewFiles, revision = previewRevision) {
+  if (!/^[a-f0-9]{40}$/.test(revision)) return new Response("Preview revision unavailable", { status: 503 });
+  if (!isPublicPreviewFile(file) || !Object.hasOwn(files, file)) return new Response("Not found", { status: 404 });
+  let body = null;
+  if (options.method !== "HEAD") {
+    if (typeof Uint8Array.fromBase64 === "function") body = Uint8Array.fromBase64(files[file]);
+    else {
+      const decoded = atob(files[file]);
+      body = new Uint8Array(decoded.length);
+      for (let i = 0; i < decoded.length; i++) body[i] = decoded.charCodeAt(i);
+    }
   }
-  const url = new URL(file, "https://raw.githubusercontent.com/ddlyRabbit/knowledge_fountain/" + revision + "/");
-  return fetchResource(url, { ...options, redirect: "error", cf: { cacheTtl: 300 } }).then(response => {
-    if (!response.ok) return new Response(null, { status: response.status });
-    const headers = new Headers(response.headers);
-    headers.set("Content-Type", type[file.split(".").at(-1)] || "application/octet-stream");
-    headers.set("X-Robots-Tag", "noindex, nofollow");
-    headers.set("Cache-Control", "no-store");
-    return new Response(response.body, { status: response.status, headers });
-  }).catch(error => {
-    console.warn("Preview branch asset fetch failed:", file, error.message);
-    return new Response("Could not load the preview asset from this branch", { status: 502 });
+  return new Response(body, {
+    headers: {
+      "Content-Type": type[file.split(".").at(-1)] || "application/octet-stream",
+      "X-Learn-Preview-Revision": revision,
+      "X-Robots-Tag": "noindex, nofollow",
+      "Cache-Control": "no-store",
+    },
   });
 }
 

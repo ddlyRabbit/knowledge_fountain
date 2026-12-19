@@ -29,8 +29,8 @@ public-site headers.
 
 Workers Builds runs `npx wrangler preview` for non-production branches.
 Its `DB` binding uses the empty `cpp-refresh-preview` database, separate
-from production. Previews render the public Learn surface from the exact
-branch commit. Keep preview secrets empty: sign-in, account sync, uploads,
+from production. Previews render the public Learn surface from an allowlisted asset bundle built from the exact
+branch commit. The assets are not bundled on production `main` builds. Keep preview secrets empty: sign-in, account sync, uploads,
 and scheduled maintenance are disabled there. Test those features with
 the project's isolated fixtures or a deliberately separate staging setup.
 Use the preview URL in the PR to review layout, lessons and catalog before
