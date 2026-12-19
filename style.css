@@ -158,15 +158,24 @@ ul.items>li.current+li{border-top-color:transparent}
 .p-tools .btn{padding:6px 10px;font-size:13px;box-shadow:none}
 .p-body{flex:1 1 auto;display:flex;flex-direction:column;min-height:0;overflow:auto}
 .p-body iframe{flex:1 1 auto;width:100%;border:0;background:#fff;min-height:300px}
-.p-body.hosted-read{overflow:hidden}
-.hosted-read iframe{flex:1 1 0;min-height:0}
+.p-body:is(.hosted-read,.read-frame){overflow:hidden}
+:is(.hosted-read,.read-frame)>iframe{flex:1 1 0;min-height:0;height:0}
+body.viewing.reading-fullscreen{overflow:hidden}
+body.reading-fullscreen .day.open .pane{position:fixed;inset:0;width:100%;height:100vh;height:100dvh;border:0;border-radius:0;z-index:20}
+body.day-page.reading-fullscreen .p-head .drawer-toggle{display:none}
+@media(max-width:900px){.p-tools .reader-layout{display:none}}
 .read-references{flex:none;max-height:40%;overflow:auto;background:var(--card);border-top:1px solid var(--line);font-size:14px}
 .read-references summary{padding:8px 14px;cursor:pointer;font-weight:650}
 .read-references summary:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
 .read-references ul{margin:0;padding:0 24px 8px 32px;overflow-wrap:anywhere}
 .read-references li+li{margin-top:6px}
 .p-body.video{background:#000}
-.p-body.video iframe{flex:0 0 auto;aspect-ratio:16/9;height:auto;min-height:0;background:#000}
+.p-body.video iframe{flex:1 1 0;height:0;min-height:0;background:#000}
+.concept-routes .source-group{display:flex;flex-wrap:wrap;gap:6px;max-width:100%}
+.concept-routes .source-group .btn{white-space:normal;text-align:left;max-width:100%;overflow-wrap:anywhere}
+.concept-routes .source-group .btn[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.concept-citations{width:100%;font-size:13px}
+.concept-citations summary{cursor:pointer}
 .p-note{background:var(--card);padding:12px 14px;font-size:14px;flex:1 1 auto}
 .p-card{padding:24px 26px;font-size:15px;line-height:1.7;max-width:780px}
 .p-foot{display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--bg2) 50%,var(--card))}

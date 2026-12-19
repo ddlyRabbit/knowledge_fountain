@@ -53,6 +53,9 @@ class ReaderTest {
                     if (this.tagName==='IFRAME' && name==='src' && (value.startsWith('https://www.youtube.com/embed/') || value.startsWith('https://player.vimeo.com/video/'))) {
                       set.call(this,'data-watch-test-src',value);
                       value='about:blank';
+                    } else if (this.tagName==='IFRAME' && name==='src' && typeof value==='string' && value.startsWith('https://www.learncpp.com/')) {
+                      set.call(this,'data-read-test-src',value);
+                      value='about:blank';
                     }
                     return set.call(this,name,value);
                   };
@@ -60,49 +63,68 @@ class ReaderTest {
                 })()
             """)
             fun openWatch(day: Int, name: String, parts: Int): String {
-                js("location.hash='#/day/$day'")
-                val button = """document.querySelector('[aria-label="Watch $name"]')"""
+                js("""document.querySelector('[aria-label="Close viewer"]')?.click(); location.hash='#/day/$day'""")
+                val button = """([...document.querySelectorAll('[data-source-kind=watch][data-source-index="0"]')].find(b=>b.getAttribute('aria-label')==='Watch $name'||b.getAttribute('aria-label').startsWith('Watch $name ·')))"""
                 waitFor(button)
-                js("${button}.click()")
-                waitFor("document.querySelectorAll('.watch-sequence li').length===$parts")
-                waitFor("${button}.closest('li').querySelectorAll('input[type=checkbox]').length===1")
+                js("$button.click()")
+                waitFor("""$button.closest('li').querySelectorAll('[data-source-kind=watch]').length===${maxOf(1,parts)} &&
+                    $button.closest('li').querySelectorAll('input[type=checkbox]').length===1 && !document.querySelector('.p-body button,.p-body .p-note')""")
                 return button
             }
             fun waitEmbed(url: String) {
                 waitFor("document.querySelector('iframe[data-watch-test-src]')?.dataset.watchTestSrc==='$url'")
             }
-            fun chooseNext() {
-                waitFor("document.querySelectorAll('.watch-sequence button').length===2")
-                js("document.querySelectorAll('.watch-sequence button')[1].click()")
-                waitFor("document.querySelectorAll('.watch-sequence button[aria-current=step]').length===1 && document.querySelectorAll('.watch-sequence button')[1].getAttribute('aria-current')==='step'")
+            fun chooseSource(index: Int) {
+                js("""
+                    (() => {
+                      const row=document.querySelector('.checklist li.current');
+                      const button=row.querySelector('[data-source-kind=watch][data-source-index="$index"]');
+                      document.querySelector('[aria-label="Close viewer"]').click();
+                      button.click();
+                    })()
+                """)
+                waitFor("""document.querySelector('.checklist li.current [data-source-kind=watch][data-source-index="$index"]')?.getAttribute('aria-pressed')==='true'""")
             }
 
+            val readCompilation = """document.querySelector('[aria-label="Read Compilation and linking"]')"""
+            waitFor(readCompilation)
+            js("$readCompilation.click()")
+            waitFor("document.querySelector('iframe[data-read-test-src]')")
+            waitFor("""(() => {
+                const body=document.querySelector('.p-body.read-frame');
+                const frame=body.querySelector('iframe'), rect=document.querySelector('.pane').getBoundingClientRect();
+                return Math.abs(body.clientHeight-frame.offsetHeight)<=2 &&
+                    (innerWidth>900 || (Math.abs(rect.width-innerWidth)<=2 && Math.abs(rect.height-innerHeight)<=2)) &&
+                    !body.querySelector('.p-note, summary');
+            })()""")
+            js("""document.querySelector('[aria-label="Close viewer"]').click()""")
+            waitFor("!document.body.classList.contains('reading-fullscreen')")
             val diagnostics = openWatch(1, "GDB and ASan", 2)
             waitEmbed("https://www.youtube.com/embed/MTkDTjdDP3c?rel=0&autoplay=1&start=3201&end=5288")
-            chooseNext()
+            chooseSource(1)
             waitEmbed("https://www.youtube.com/embed/DblCoI8oAfQ?rel=0&autoplay=1&start=0&end=695")
             waitFor("!${diagnostics}.closest('li').querySelector('input[type=checkbox]').checked")
             js("document.querySelectorAll('.p-foot button')[1].click()")
             waitFor("${diagnostics}.closest('li').querySelector('input[type=checkbox]').checked")
             waitFor("${diagnostics}.closest('li').querySelectorAll('input[type=checkbox]').length===1")
-            js("document.querySelectorAll('.watch-sequence button')[0].click()")
+            chooseSource(0)
             waitEmbed("https://www.youtube.com/embed/MTkDTjdDP3c?rel=0&autoplay=1&start=3201&end=5288")
             waitFor("${diagnostics}.closest('li').querySelector('input[type=checkbox]').checked")
 
             openWatch(2, "Class design and initialization", 2)
             waitEmbed("https://www.youtube.com/embed/DIZkD_-9_J8?rel=0&autoplay=1&start=0&end=2061")
-            chooseNext()
+            chooseSource(1)
             waitEmbed("https://www.youtube.com/embed/1nfuYMXjZsA?rel=0&autoplay=1&start=0&end=381")
 
             openWatch(5, "Lambdas and captured state", 0)
             waitEmbed("https://www.youtube.com/embed/3jCOwajNch0?rel=0&autoplay=1&start=0&end=2430")
             openWatch(5, "Containers and complexity", 2)
-            chooseNext()
+            chooseSource(1)
             waitEmbed("https://www.youtube.com/embed/ZMUKa2kWtTk?rel=0&autoplay=1&start=2731&end=3521")
 
             openWatch(19, "Executors, QoS and DDS", 2)
             waitEmbed("https://www.youtube.com/embed/csRiu24Tmiw?rel=0&autoplay=1")
-            chooseNext()
+            chooseSource(1)
             waitEmbed("https://player.vimeo.com/video/379127762?autoplay=1")
         }
     }
