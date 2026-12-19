@@ -4,12 +4,12 @@ export const COURSES = [
     path: "/c++/",
     progressKey: "cpp-refresh-progress-v1",
     mark: "C++",
-    eyebrow: "21-day course · draft",
+    eyebrow: "21-day course · live",
     title: "C++ refresh",
-    tagline: "Return to modern C++17/20 with core language foundations, robotics concepts and practical general-purpose engineering exercises.",
+    tagline: "Return to modern C++17/20 with core language foundations, hands-on exercises, and an indoor robotics capstone.",
     stats: [["21", "days"], ["12 h", "daily window"], ["48", "book anchors"], ["58", "problems"]],
     topics: ["RAII and move semantics", "Templates and concepts", "Concurrency", "Real-time C++", "Quaternions", "State estimation", "Planning", "Control", "ROS 2", "Engineering review"],
-    code: "auto values = std::vector{1, 2, 3};\nfor (const auto& value : values)\n    record(value);"
+    code: "std::vector values{1, 2, 3};\nfor (int value : values)\n    record(value);"
   },
   {
     // Placeholder card: no course page yet, so it is not a link.
@@ -61,7 +61,7 @@ export function homePage() {
 <meta name="theme-color" content="#f6f5f1" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1218" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/c++/layers.svg">
-<link rel="stylesheet" href="/c++/learn.css?v=35">
+<link rel="stylesheet" href="/c++/learn.css?v=36">
 </head>
 <body class="library">
 <header><div class="wrap"><a class="brand" href="/">Society of Mind <span>Learn</span></a><a class="acct" id="acct" href="https://api.societyofmind.co/login?return=https%3A%2F%2Flearn.societyofmind.co%2F"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>Sign in</span></a></div></header>

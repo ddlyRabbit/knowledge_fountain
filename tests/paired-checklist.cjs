@@ -14,10 +14,10 @@ const server=http.createServer((req,res)=>{
  home=(await import('../worker/src/home.js')).homePage();
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),headless:true,args:['--no-sandbox']});
- const hostile='<html><body><h1>Hosted article</h1><pre><code>int x = 1;</code></pre><script>window.parent.compromised=true</script><img src="https://invalid.example/test" onerror="window.parent.compromised=true"><a href="javascript:alert(1)" onclick="window.parent.compromised=true">bad</a><a href="https://example.com/reference">ref</a></body></html>';
+ const hostile=`<html><body><h1>Hosted article</h1><pre><code>int x = 1;</code></pre><script>window.parent.compromised=true</script><img src="https://invalid.example/test" onerror="window.parent.compromised=true"><a href="javascript:alert(1)" onclick="window.parent.compromised=true">bad</a><a href="https://example.com/reference">ref</a><a href="https://sourceware.org/gdb/current/onlinedocs/gdb.html/Sample-Session.html">GDB duplicate</a><a href="https://clang.llvm.org/docs/AddressSanitizer.html">ASan duplicate</a><p>${'Reading material. '.repeat(800)}</p></body></html>`;
  try{
-  for(const [mode,width] of [['desktop',1440],['phone',390],['tablet',1100]]){
-   const page=await browser.newPage({viewport:{width,height:900}});
+  for(const [mode,width] of [['desktop',1440],['small phone',320],['phone',390],['tablet',1100]]){
+   const page=await browser.newPage({viewport:{width,height:width===320?568:width===390?844:900}});
    if(mode==='tablet')await page.addInitScript(html=>{
       window.tabletOffline={session:async()=>'guest',retry:async()=>{}};
       window.tabletReader=async()=>{};
@@ -27,16 +27,39 @@ const server=http.createServer((req,res)=>{
    await page.goto('http://127.0.0.1:'+server.address().port+'/home');
    assert.equal(await page.getByRole('link',{name:'visit the blog'}).getAttribute('href'),'https://societyofmind.co/');
    assert.equal(await page.locator('header a.brand').getAttribute('href'),'/');
+   assert.equal(await page.locator('a.course .eyebrow').textContent(),'21-day course · live');
+   for(const code of await page.locator('.course .code').all()){
+    assert.ok(await code.evaluate(el=>el.scrollWidth<=el.clientWidth),`Code fits at ${width}px`);
+   }
    await page.goto('http://127.0.0.1:'+server.address().port+'/#/day/1');
    assert.equal(await page.locator('.sec-videos').count(),0);
    const rows=page.locator('.sec-topics li[data-k]');assert.equal(await rows.count(),3);
    const last=rows.nth(2);assert.equal(await last.locator('input').count(),1);
+   assert.match(await last.innerText(),/Watch covers part of this topic/);
+   assert.doesNotMatch(await last.innerText(),/transcript extends|actual player/);
+   assert.equal(await last.getByRole('button',{name:'Watch GDB and ASan'}).getAttribute('title'),null);
    await last.getByRole('button',{name:'Read GDB and ASan'}).click();
    const frame=page.locator('.p-body iframe');
    await frame.waitFor();assert.equal(await frame.getAttribute('sandbox'),'');
    const content=await frame.getAttribute('srcdoc');assert.match(content,/Hosted article/);assert.match(content,/int x = 1/);
    assert.doesNotMatch(content,/<script|<img|onclick|javascript:|onerror/);
    assert.equal(await page.evaluate(()=>window.compromised),undefined);
+   const references=page.locator('.read-references');
+   const summary=references.locator('summary');
+   const readGeometry=await page.locator('.p-body.hosted-read').evaluate(el=>({
+    body:el.clientHeight,frame:el.querySelector('iframe').offsetHeight,summary:el.querySelector('summary').offsetHeight
+   }));
+   assert.ok(readGeometry.frame>(width===320?300:350),`Reader height ${readGeometry.frame}px at ${width}px`);
+   assert.ok(Math.abs(readGeometry.body-readGeometry.frame-readGeometry.summary)<=2,`Reader fills its available height at ${width}px`);
+   assert.equal(await references.getAttribute('open'),null);
+   assert.equal(await summary.innerText(),'References (3)');
+   await summary.press('Enter');
+   assert.deepEqual(await references.locator('a').evaluateAll(links=>links.map(a=>a.href)),[
+    'https://sourceware.org/gdb/current/onlinedocs/gdb.html/Sample-Session.html',
+    'https://clang.llvm.org/docs/AddressSanitizer.html','https://example.com/reference'
+   ]);
+   await summary.press('Enter');
+   assert.equal(await references.getAttribute('open'),null);
    if(mode==='tablet')assert.equal(await page.evaluate(()=>window.readSlug),'01-debugging-and-sanitizers');
    assert.equal(await last.locator('input').isChecked(),false);
    await page.locator('.p-foot button').nth(1).click();
@@ -70,7 +93,8 @@ const server=http.createServer((req,res)=>{
    };
    const classRow=await clip(2,'Class design and initialization','DIZkD_-9_J8',0,2061,2);
    assert.equal(await page.locator('.watch-current').count(),1);
-   assert.match(await page.locator('.p-body').innerText(),/initializer-list syntax and declaration order/);
+   assert.doesNotMatch(await page.locator('.p-body').innerText(),/Watch covers part of this topic/);
+   assert.doesNotMatch(await page.locator('.p-body').innerText(),/initializer-list syntax and declaration order/);
    assert.equal(await classRow.getByRole('checkbox').isChecked(),false);
    await page.locator('.p-foot button').nth(1).click();
    assert.equal(await classRow.getByRole('checkbox').isChecked(),true);
@@ -89,7 +113,8 @@ const server=http.createServer((req,res)=>{
    await clip(14,'Timing principles','P32hvk8b13M',2490,3197);
    await clip(14,'Byte-order concept','8OxtBxXfJHw',571,827);
    await clip(19,'Executors, QoS and DDS','csRiu24Tmiw',null,null,2);
-   assert.match(await page.locator('.p-body').innerText(),/current Jazzy behavior and details of DDS middleware/);
+   assert.match(await page.locator('.p-body').innerText(),/Watch covers part of this topic/);
+   assert.doesNotMatch(await page.locator('.p-body').innerText(),/current Jazzy behavior and details of DDS middleware/);
    await clip(11,'Fixed step intuition','lW6ZtvQVzyg',null,null);
    const nodes=await clip(19,'Nodes and topics','Gg25GfA456o',699,1289,2);
    await page.getByRole('button',{name:'Topics · 1:03:35–1:14:05',exact:true}).click();

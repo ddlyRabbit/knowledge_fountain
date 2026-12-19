@@ -252,6 +252,8 @@
     return { kind: blocked ? "external" : "page", url: href, src: href };
   }
 
+  var WATCH_PARTIAL_NOTE = "Watch covers part of this topic. Use Read for the rest.";
+
   // HTML is document data, never injected into the privileged app DOM.
   function sanitizeReadLesson(html){
     var template=document.createElement("template");
@@ -626,11 +628,10 @@
           var parts=step.concept.watchSteps||[], first=parts[0];
           var wt=el("button",{type:"button","class":"btn","aria-label":"Watch "+step.concept.title},first?"Watch"+(parts.length>1?" · "+parts.length+" parts":first.range?" · "+first.range:""):"Watch unavailable");
           wt.disabled=!step.concept.watch;
-          wt.title=step.concept.watchEvidence||"Final player and segment review pending";
           if(step.concept.watch) wt.onclick=function(){open(k,step.concept.watch);};
           routes.appendChild(rd);routes.appendChild(wt);txt.appendChild(routes);
           var source=el("small",{"class":"muted"});source.textContent="Read: "+step.concept.readTitle+" · Watch: "+(step.concept.watchTitle||"unavailable");txt.appendChild(source);
-          if(step.concept.watchStatus==="partial")txt.appendChild(el("div",{"class":"muted"},esc(step.concept.watchEvidence)));
+          if(step.concept.watchStatus==="partial")txt.appendChild(el("div",{"class":"muted"},WATCH_PARTIAL_NOTE));
         }
         li.appendChild(txt);
         var go = el("button", { "class": "open", title: "Open here", "aria-label": "Open " + sl + " item " + (step.i + 1) + " here" }, "▸");
@@ -724,9 +725,7 @@
         var current=el("strong",{"class":"watch-current"});
         current.textContent=clip.title+(clip.range?" · "+clip.range:"");
         watchNote.appendChild(current);
-        var evidence=el("p");
-        evidence.textContent=concept.watchEvidence||"Curated video; final playback review pending.";
-        watchNote.appendChild(evidence);
+        if(concept.watchStatus==="partial")watchNote.appendChild(el("p",null,WATCH_PARTIAL_NOTE));
         if (parts.length>1) {
           var sequence=el("ol",{"class":"watch-sequence","aria-label":"Watch in order"});
           parts.forEach(function(part){
@@ -796,19 +795,25 @@
         if(token!==openEpoch||!layout.isConnected)return;
         var sanitized=sanitizeReadLesson(html);
         if(!sanitized.markup.trim())throw Error("No readable article");
-        pBody.innerHTML="";pBody.className="p-body page";
+        pBody.innerHTML="";pBody.className="p-body page hosted-read";
         var frame=el("iframe",{sandbox:"",title:concept.title,referrerpolicy:"no-referrer"});
         frame.srcdoc=sanitized.document;
         pBody.appendChild(frame);
-        var references=el("div",{"class":"p-note"});
-        (concept.readOptions||[]).forEach(function(ref){appendRef(ref);});
-        sanitized.links.slice(0,30).forEach(appendRef);
-        function appendRef(ref){
-          var u=new URL(ref.url);if(u.protocol!=="https:"||u.username||u.password)return;
+        var references=el("details",{"class":"read-references"}), list=el("ul"), seen=new Set();
+        (concept.readOptions||[]).concat(sanitized.links).some(function(ref){
+          var u;
+          try{u=new URL(ref.url);}catch(e){return false;}
+          if(u.protocol!=="https:"||u.username||u.password||seen.has(u.href))return false;
+          seen.add(u.href);
           var link=el("a",{href:u.href,target:"_blank",rel:"noopener noreferrer"});link.textContent=ref.title+" ↗";
-          var paragraph=el("p");paragraph.appendChild(link);references.appendChild(paragraph);
+          var item=el("li");item.appendChild(link);list.appendChild(item);
+          return seen.size===30;
+        });
+        if(seen.size){
+          references.appendChild(el("summary",null,"References ("+seen.size+")"));
+          references.appendChild(list);
+          pBody.appendChild(references);
         }
-        if(references.childNodes.length)pBody.appendChild(references);
       }catch(e){
         if(token!==openEpoch||!layout.isConnected)return;
         panel.textContent="Hosted article unavailable. Internet access is required; retry or use an external reference.";
