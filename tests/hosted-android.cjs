@@ -72,13 +72,13 @@ const server=createServer(async(req,res)=>{
   await page.goto(url+"/c++/index.html?hold=1#/day/1");
   await firstRequested;
   await page.waitForSelector(".day .checklist");
-  assert.equal(await page.evaluate(()=>window.PLAN.days[0].concepts[0].title),base.courses[0].plan.days[0].concepts[0].title);
+  assert.equal(await page.evaluate(()=>window.PLAN?.days[0].concepts[0].title),base.courses[0].plan.days[0].concepts[0].title);
   releaseFirst();
   await page.waitForFunction(async()=>{const m=await import("/course-cache.mjs");return (await m.cachedCatalog()).courses[0].plan.days[0].concepts[0].title==="Deferred lesson";});
-  assert.notEqual(await page.evaluate(()=>window.PLAN.days[0].concepts[0].title),"Deferred lesson");
+  assert.notEqual(await page.evaluate(()=>window.PLAN?.days[0].concepts[0].title),"Deferred lesson");
   fixture=make("Updated A");
   await page.goto(url+"/c++/index.html?fixture=1#/day/1");
-  await page.waitForFunction(()=>window.PLAN.days[0].concepts[0].title==="Updated A");
+  await page.waitForFunction(()=>window.PLAN?.days[0].concepts[0].title==="Updated A");
   await page.locator(".checklist input").first().check();
   fixture=make("Updated B",true);await page.goto(url+"/");
   await page.waitForSelector(".course[href*=fixture-course]");
@@ -107,9 +107,9 @@ const server=createServer(async(req,res)=>{
   assert.equal(await newer.evaluate(async()=>{const m=await import("/course-cache.mjs");try{await m.refreshCatalog();return false;}catch(e){return e.message.includes("transfer order");}}),true);
   fixture=null;
   await page.goto(url+"/c++/index.html?course=fixture-course#/day/1");
-  await page.waitForFunction(()=>window.PLAN.days[0].concepts[0].title==="Different course lesson");
+  await page.waitForFunction(()=>window.PLAN?.days[0].concepts[0].title==="Different course lesson");
   await page.goto(url+"/c++/index.html#/day/1");
-  await page.waitForFunction(()=>window.PLAN.days[0].concepts[0].title==="Updated B");
+  await page.waitForFunction(()=>window.PLAN?.days[0].concepts[0].title==="Updated B");
   assert.equal(await page.locator(".checklist input").first().isChecked(),true);
   await page.setViewportSize({width:1973,height:1210});await page.goto(url+"/");
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth),true);
