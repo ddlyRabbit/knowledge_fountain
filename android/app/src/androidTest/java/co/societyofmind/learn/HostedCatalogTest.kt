@@ -71,9 +71,29 @@ class HostedCatalogTest {
                         a.bridge.webView.loadUrl(root+path)
                     }
                 }
-                load("c++/index.html#/day/1",false)
-                waitFor("document.querySelector('main')")
-                js("(()=>{const request=indexedDB.deleteDatabase('som-hosted-courses-v1');request.onsuccess=()=>window.catalogCleared=true;})()")
+                // Reset only test catalog data on an inert same-origin document.
+                // Deleting the database while the real shell opens it can block.
+                scenario.onActivity { a->
+                    a.bridge.webView.setNetworkAvailable(false)
+                    a.bridge.webView.loadDataWithBaseURL(root,
+                        "<!doctype html><body id='catalog-test-reset'>Catalog test setup</body>",
+                        "text/html","UTF-8",null)
+                }
+                waitFor("document.body?.id==='catalog-test-reset'")
+                js("""
+                    (() => {
+                      const request=indexedDB.open('som-hosted-courses-v1',1);
+                      request.onupgradeneeded=()=>request.result.createObjectStore('catalog');
+                      request.onerror=()=>window.catalogProblem=String(request.error);
+                      request.onsuccess=()=>{
+                        const db=request.result,tx=db.transaction('catalog','readwrite');
+                        tx.objectStore('catalog').delete('last-good');
+                        tx.oncomplete=()=>{db.close();window.catalogCleared=true;};
+                        tx.onerror=()=>{db.close();window.catalogProblem=String(tx.error);};
+                        tx.onabort=()=>{db.close();window.catalogProblem=String(tx.error);};
+                      };
+                    })()
+                """)
                 waitFor("window.catalogCleared")
                 val oldProgress=js("localStorage.getItem('cpp-refresh-progress-v1:guest')")
                 load("c++/index.html?cold=1#/day/1",false)
