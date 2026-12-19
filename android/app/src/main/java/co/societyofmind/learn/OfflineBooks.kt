@@ -151,8 +151,13 @@ internal class OfflineBooks(context: Context) {
         val j=JSONObject(String(m.readFully(),Charsets.UTF_8))
         val e=Entry(owner,book,j.getString("generation"),j.getString("lineage"),j.getString("name"),
             j.getLong("size"),j.getLong("base"),j.getString("state"),course)
-        if (course != LEGACY_COURSE) require(j.getString("course")==course && j.getString("book")==book &&
-            j.getString("owner")==owner && e.state=="local" && e.base==0L) { "Book metadata belongs to a different shelf" }
+        if (course != LEGACY_COURSE) {
+            require(j.getString("course")==course && j.getString("book")==book &&
+                j.getString("owner")==owner) { "Book metadata belongs to a different shelf" }
+            require(e.base>=0L && e.state in setOf("local","pending","clean","conflict","auth")) {
+                "Invalid PDF synchronization metadata"
+            }
+        }
         require(e.generation.matches(Regex("[0-9a-f-]{36}")) && e.lineage.matches(Regex("[0-9a-f-]{36}")))
         check(pdf(e).isFile && pdf(e).length()==e.size) { "Book file is missing or incomplete" }
         return e
@@ -286,7 +291,7 @@ internal class OfflineBooks(context: Context) {
         require(course!=LEGACY_COURSE)
         val old=infoInternal(owner,book,course) ?: return@synchronized
         require(old.generation==expected) { "Book changed. Reopen it." }
-        check(old.state=="local" && old.base==0L)
+        check(old.state=="local")
         check(journalInternal(owner,book,course)==null) { "Open and finish pending ink first." }
         val meta=metadata(owner,book,course)
         meta.delete()

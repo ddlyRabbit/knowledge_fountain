@@ -165,8 +165,6 @@ class HostedCatalogTest {
                     assertTrue("Python screenshot saved",screenshot!!.compress(Bitmap.CompressFormat.PNG,100,it))
                 }
                 screenshot?.recycle()
-                load("c++/index.html?course=python-robotics#/day/2",false)
-                waitFor("document.querySelector('.sec-problems input')?.checked")
                 load("index.html")
                 waitFor("document.querySelector('.course[data-key]') && document.querySelector('.catalog-update-status')?.dataset.refreshing === 'false' && document.querySelector('.catalog-update-status')?.textContent === ''")
                 waitFor("!document.querySelector('.course[href*=fixture-course]')")
@@ -206,6 +204,8 @@ class HostedCatalogTest {
                     })().catch(e=>window.pdfProblem=e.message);true
                 """)
                 waitFor("window.pdfRetained")
+                load("c++/index.html?course=python-robotics#/day/2",false)
+                waitFor("document.querySelector('.sec-problems input')?.checked")
                 js("($oldProgress===null)?localStorage.removeItem('cpp-refresh-progress-v1:guest'):localStorage.setItem('cpp-refresh-progress-v1:guest',$oldProgress)")
                 assertEquals(version,context.packageManager.getPackageInfo(context.packageName,0).longVersionCode)
             }

@@ -13,12 +13,23 @@ function owner(){
   }catch(_){}
   return "guest";
 }
+function localProgress(key,profile){
+  try{return localStorage.getItem(key+":"+profile);}
+  catch(_){return null;}
+}
 let hasSaved=false;
+let renderedCards;
 function render(snapshot){
   if(!snapshot)return;
   const courses=document.querySelector(".courses");
   if(!courses)return;
   const profile=owner();
+  // Validation and caching can refresh the lesson plan without changing the cards.
+  // Don't replace identical links under an in-flight press when a refresh settles.
+  const key=JSON.stringify([profile,snapshot.courses.map(({plan,...card})=>[
+    card,card.progressKey&&localProgress(card.progressKey,profile)
+  ])]);
+  if(renderedCards===key)return;
   const cards=snapshot.courses.map(c=>{
     const enabled=c.status==="available";
     const a=item(enabled?"a":"div","course"+(enabled?"":" is-soon")+(c.theme==="py"?" t-py":""));
@@ -50,6 +61,7 @@ function render(snapshot){
     return a;
   });
   courses.replaceChildren(...cards);
+  renderedCards=key;
   hasSaved=true;
 }
 
