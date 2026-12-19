@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Aggregate samples with a dictionary | Python for robotics</title>
+<style>body{font:1rem/1.55 system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem;color:#1a2030;background:#f7f8fc}pre{overflow:auto;padding:1rem;background:#e9edf5;border-radius:.5rem}a{color:#453294}@media(prefers-color-scheme:dark){body{color:#e8edfa;background:#161b29}pre{background:#242c3e}a{color:#c6b8ff}}</style></head>
+<body><main><article><h1>Aggregate samples with a dictionary</h1><p>A list preserves sample order. Each pair is <code>(sensor, range_cm)</code>. A dictionary can keep one count and total per sensor, even if samples from different sensors are interleaved.</p>
+<h2>Update one key at a time</h2><pre><code>def summarize(samples):
+    counters = {}
+    for sensor, distance in samples:
+        count, total = counters.get(sensor, (0, 0))
+        counters[sensor] = (count + 1, total + distance)
+    return counters
+
+samples = [("front", 120), ("left", 70), ("front", 80), ("left", 90)]
+assert summarize(samples) == {"front": (2, 200), "left": (2, 160)}
+assert summarize([]) == {}</code></pre><p><code>get</code> provides a default without inserting it. The assignment then stores the new pair. Keep totals and counts, not a running average of averages: an average from one sample and an average from ten samples do not have the same weight.</p>
+<h2>Apply it</h2><p>For each sorted sensor name, pass its total and count to the mean helper. Expect <code>front: 100.0 cm</code> then <code>left: 80.0 cm</code>. Add a sensor with a zero reading to show that valid zero data is not mistaken for empty data.</p>
+<p><a href="https://docs.python.org/3/tutorial/datastructures.html#dictionaries">Python tutorial: dictionaries</a></p></article></main></body></html>
