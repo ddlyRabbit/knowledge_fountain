@@ -10,6 +10,7 @@ import { COURSES } from "../../courses.mjs";
 import { COURSE_CATALOG_PATH } from "../../course-catalog.mjs";
 import { hostedCourseCatalogResponse } from "./course-catalog.js";
 import { secureLearnSite } from "./site-security.js";
+import { previewAsset, previewResponse } from "./preview-site.js";
 import { attemptCookie, attemptKey, browserNonce, clearAttemptCookie, OAUTH_ATTEMPT_MS } from "./oauth-attempt.js";
 import { WEB_SCHEMA, webOrigin, browserAccount, browserSession } from "./web-session.js";
 
@@ -242,9 +243,15 @@ function redirect(to, status) {
 }
 // The canonical site serves one renderer and the same public catalog for every course.
 // The plain Pages index still works independently for legacy direct links.
-function courseEntryHTML(html) {
+function courseEntryHTML(html, preview) {
   const entry = /<script src="app\.js\?v=([a-z0-9._-]+)"><\/script>/i;
   if (!entry.test(html)) throw new TypeError("Invalid course shell");
+  if (preview) {
+    html = html.replace("<body>", '<body data-learn-preview><p class="wrap" role="status">PR preview · Progress stays in this browser. Sign-in and sync are off.</p>')
+      .replace('href="https://learn.societyofmind.co/"', 'href="/"')
+      .replace(/<a[^>]*id="acct-btn"[^>]*>[^<]*<\/a>/, "")
+      .replace('</head>', '<style>a[href^="https://api.societyofmind.co/"]{display:none!important}</style></head>');
+  }
   return html
     .replace(/<script src="data\.js[^"]*"><\/script>\s*/i, "")
     .replace(/((?:src|href)=")((?:style\.css|learn\.css|layers\.svg|books\.js|learn-web-session\.js)(?:\?[^"]*)?)"/gi, '$1/c++/$2"')
@@ -252,9 +259,13 @@ function courseEntryHTML(html) {
 }
 
 async function serveSite(req, env, url) {
+  const preview = env.LEARN_PREVIEW === "1";
   const pages = env.PAGES_BASE || PAGES_BASE;
   let p = url.pathname.replace(/^\/c%2B%2B(?=\/|$)/i, "/c++");
-  if (p === COURSE_CATALOG_PATH) return hostedCourseCatalogResponse(req);
+  if (p === COURSE_CATALOG_PATH) {
+    return preview ? hostedCourseCatalogResponse(req, (upstream, opts) =>
+      previewAsset(upstream.pathname.slice(new URL(PAGES_BASE).pathname.length), opts)) : hostedCourseCatalogResponse(req);
+  }
   if (req.method !== "GET" && req.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
   if (p === "/privacy") return redirect("/privacy/" + url.search);
   if (p === "/privacy/") {
@@ -263,7 +274,7 @@ async function serveSite(req, env, url) {
     });
   }
   if (p === "/" || p === "/index.html") {
-    return new Response(req.method === "HEAD" ? null : homePage(), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" } });
+    return new Response(req.method === "HEAD" ? null : homePage(undefined, { preview }), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" } });
   }
   if (p === "/cpp" || p === "/c++") return redirect(SITE_PREFIX + url.search);
   if (p.startsWith("/cpp/")) return redirect(SITE_PREFIX + p.slice(5) + url.search);
@@ -277,7 +288,9 @@ async function serveSite(req, env, url) {
     ? (p.endsWith("index.html") ? "index.html" : "")
     : (isLegacyRoot ? p.slice(SITE_PREFIX.length) : p.slice(1));
   const upstream = new URL(suffix + url.search, pages);
-  const response = await fetch(upstream, { method: req.method, redirect: "manual", cf: { cacheTtl: 300 } });
+  const response = preview
+    ? await previewAsset(suffix.endsWith("/") || !suffix ? suffix + "index.html" : suffix, { method: req.method })
+    : await fetch(upstream, { method: req.method, redirect: "manual", cf: { cacheTtl: 300 } });
   const headers = new Headers(response.headers);
   const target = headers.get("Location");
   if (target) {
@@ -296,7 +309,7 @@ async function serveSite(req, env, url) {
     headers.set("Cache-Control", "public, max-age=60");
     let body = null;
     if (req.method === "GET") {
-      try { body = courseEntryHTML(await response.text()); }
+      try { body = courseEntryHTML(await response.text(), preview); }
       catch (_) { return new Response("Course unavailable", { status: 502, headers: { "Cache-Control": "no-store" } }); }
     }
     return new Response(body, { status: response.status, headers });
@@ -306,6 +319,9 @@ async function serveSite(req, env, url) {
 
 async function handle(req, env) {
   const url = new URL(req.url);
+  if (env.LEARN_PREVIEW === "1") {
+    return previewResponse(secureLearnSite(await serveSite(req, env, url), url.protocol === "https:"));
+  }
   if (url.hostname === (env.SITE_HOST || SITE_HOST)) {
     return secureLearnSite(await serveSite(req, env, url), url.protocol === "https:");
   }
@@ -329,6 +345,7 @@ async function handle(req, env) {
 
 export default {
   scheduled(_event, env, ctx) {
+    if (env.LEARN_PREVIEW === "1") return;
     ctx.waitUntil(ensureSchema(env).then(() => sweepBookStorage(env)));
   },
   async fetch(req, env) {

@@ -26,8 +26,8 @@ function card(c) {
   </${tag}>`;
 }
 
-export function homePage(catalog=COURSES) {
-  return `<!doctype html>
+export function homePage(catalog=COURSES, { preview = false } = {}) {
+  const html = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -122,4 +122,10 @@ document.querySelectorAll(".course[data-key]").forEach(function (a) {
 </script>
 </body>
 </html>`;
+  if (!preview) return html;
+  return html.replace(/<a class="acct" id="acct"[\s\S]*?<\/a>/, '<span role="status">PR preview · Guest only</span>')
+    .replace(/<script src="\/c\+\+\/learn-web-session[\s\S]*?<\/script>[\s\S]*?<\/script>/, "")
+    .replace("Progress saves in this browser. Sign in with GitHub to sync across devices.",
+      "Progress stays in this browser. Sign-in and sync are off in this preview.");
+
 }

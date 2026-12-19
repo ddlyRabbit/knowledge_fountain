@@ -4,6 +4,7 @@ main = "src/index.js"
 compatibility_date = "2025-09-01"
 # Keep GITHUB_CLIENT_ID (set in the dashboard) when deploying.
 keep_vars = true
+preview_urls = true
 routes = [
   { pattern = "api.societyofmind.co", custom_domain = true },
   { pattern = "learn.societyofmind.co", custom_domain = true }
@@ -25,3 +26,15 @@ database_id = "aa07fa5e-9f46-4d91-bdd9-d54a6c69e80b"
 # Expire abandoned uploads and reconcile retired private objects.
 [triggers]
 crons = ["*/15 * * * *"]
+
+[build]
+command = "node scripts/pin-preview.mjs"
+
+[previews.vars]
+LEARN_PREVIEW = "1"
+
+# An empty database dedicated to previews. Never point this at cpp-refresh.
+[[previews.d1_databases]]
+binding = "DB"
+database_name = "cpp-refresh-preview"
+database_id = "d34f22f6-5b84-4b4c-a88d-4e1030db9762"

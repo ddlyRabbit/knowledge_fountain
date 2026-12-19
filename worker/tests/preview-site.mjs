@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { previewAsset } from "../src/preview-site.js";
+import worker from "../src/index.js";
+
+const revision = "a".repeat(40);
+test("preview assets are isolated to the bundle and identify the branch revision", async () => {
+  const file="python-robotics/read/lessons/test-the-report.html";
+  const files={ [file]:btoa("<h1>Branch HTML</h1>"), "worker/wrangler.toml":btoa("not public") };
+  const r=previewAsset(file, {method:"GET"}, files, revision);
+  assert.equal(r.headers.get("Content-Type"), "text/html; charset=utf-8");
+  assert.equal(r.headers.get("X-Learn-Preview-Revision"), revision);
+  assert.equal(r.headers.get("X-Robots-Tag"), "noindex, nofollow");
+  assert.match(await r.text(), /Branch HTML/);
+  assert.equal(await previewAsset(file, {method:"HEAD"}, files, revision).text(), "");
+  for (const path of ["worker/wrangler.toml", "read/../worker-config", "read/.htaccess", "read/%2e%2e/example", "index.html"]) {
+    assert.equal(previewAsset(path, {}, files, revision).status, 404);
+  }
+  assert.equal(previewAsset("index.html", {}, files, "").status, 503);
+});
+
+test("guest preview renders a website and cannot reach sign-in, DB or upload handlers", async () => {
+  const origin = "https://learn-fixture.example.workers.dev";
+  const env = { LEARN_PREVIEW: "1", get DB() { assert.fail("Preview routes must not access the database"); } };
+  const q = (path, method = "GET") => worker.fetch(new Request(origin + path, { method }), env);
+  const home = await q("/");
+  assert.equal(home.status, 200);
+  assert.match(home.headers.get("Content-Security-Policy"), /connect-src 'self'/);
+  assert.equal(home.headers.get("X-Robots-Tag"), "noindex, nofollow");
+  assert.match(await home.text(), /PR preview · Guest only/);
+  assert.equal((await q("/login")).status, 404);
+  assert.equal((await q("/state", "PUT")).status, 405);
+  assert.equal((await q("/books/think-python", "POST")).status, 405);
+  worker.scheduled(null, env, { waitUntil() { assert.fail("Production maintenance must not run"); } });
+  const liveAPI=await worker.fetch(new Request("https://api.societyofmind.co/"), {});
+  assert.equal((await liveAPI.json()).ok, true);
+});

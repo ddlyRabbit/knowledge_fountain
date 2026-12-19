@@ -51,7 +51,9 @@ async function openCourse() {
       notice("Course unavailable", "Choose an available course from the library.", false);
       return;
     }
-    window.PLAN = course.plan;
+    window.PLAN = document.body.hasAttribute("data-learn-preview")
+      ? JSON.parse(JSON.stringify(course.plan).replace(/https:\/\/learn\.societyofmind\.co(?=\/[a-z0-9+_-]+\/read\/lessons\/)/gi, location.origin))
+      : course.plan;
     window.hostedCourse = Object.freeze({
       id: course.id, title: course.title, mark: course.mark, path: course.path, assetBase: root.href,
       progressKey: course.progressKey,

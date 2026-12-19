@@ -8,6 +8,9 @@ on:
       - 'worker/src/web-session.js'
       - 'worker/src/home.js'
       - 'worker/tests/web-session.mjs'
+      - 'worker/tests/preview-site.mjs'
+      - 'worker/wrangler.toml'
+      - 'worker/src/preview-site.js'
       - 'app.js'
       - 'index.html'
       - 'learn-web-session.js'
@@ -18,6 +21,9 @@ on:
       - '.github/workflows/learn-web-session-checks.yml'
       - 'worker/src/**'
       - 'worker/tests/web-session.mjs'
+      - 'worker/tests/preview-site.mjs'
+      - 'worker/wrangler.toml'
+      - 'worker/src/preview-site.js'
       - 'app.js'
       - 'index.html'
       - 'learn-web-session.js'
@@ -36,6 +42,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: node --check app.js && node worker/tests/web-session.mjs && node worker/tests/progress-cas.mjs
+      - run: node --check app.js && node worker/tests/web-session.mjs && node worker/tests/progress-cas.mjs && node --test worker/tests/preview-site.mjs
       - run: npm install --no-save --package-lock=false playwright && npx playwright install --with-deps chromium
       - run: node tests/web-session.cjs
