@@ -119,12 +119,17 @@ async function finalize(db, { uid, book, key, length, name, time }) {
 }
 
 export function bookHandlers({ json, err, cors }) {
-  async function listBooks(env, req, user) {
-    const r = await env.DB.prepare("SELECT book,size,name,updated FROM books WHERE uid=?").bind(user.id).all();
+  async function listBooks(env, req, user, course = null) {
+    // Legacy clients must never see course-qualified IDs; quotas still sum all rows.
+    const prefix = course ? course + "/" : null;
+    const r = prefix
+      ? await env.DB.prepare("SELECT SUBSTR(book, ?) AS book,size,name,updated FROM books WHERE uid=? AND SUBSTR(book,1,?)=?")
+        .bind(prefix.length + 1, user.id, prefix.length, prefix).all()
+      : await env.DB.prepare("SELECT book,size,name,updated FROM books WHERE uid=? AND INSTR(book,'/')=0").bind(user.id).all();
     return json(env, req, { books: r.results || [] });
   }
 
-  async function putBook(env, req, user, book) {
+  async function putBook(env, req, user, book, publicBook = book) {
     if (env.BOOK_SYNC_WRITES !== "enabled")
       return err(env,req,503,"Cloud book uploads are temporarily paused. Your local copy is safe; try again later.");
     const raw = req.headers.get("Content-Length") || "";
@@ -166,7 +171,7 @@ export function bookHandlers({ json, err, cors }) {
       await abandon(db,key,Date.now());
       return err(env,req,409,"Book changed or the upload timed out. Your local copy is safe.");
     }
-    return json(env,req,{book,size:length,name,updated:saved.updated});
+    return json(env,req,{book:publicBook,size:length,name,updated:saved.updated});
   }
 
   async function getBook(env, req, user, book) {

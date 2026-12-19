@@ -3,6 +3,7 @@
 // Secrets: B2_KEY_ID, B2_APP_KEY, GITHUB_CLIENT_SECRET.
 import { sha256Hex } from "./s3.js";
 import { BOOK_STORAGE_SCHEMA, bookHandlers, sweepBookStorage } from "./book-storage.js";
+import { COURSE_PROGRESS_SCHEMA, courseSync } from "./course-sync.js";
 import { homePage } from "./home.js";
 import { COURSES } from "../../courses.mjs";
 import { COURSE_CATALOG_PATH } from "../../course-catalog.mjs";
@@ -11,7 +12,6 @@ import { secureLearnSite } from "./site-security.js";
 import { attemptCookie, attemptKey, browserNonce, clearAttemptCookie, OAUTH_ATTEMPT_MS } from "./oauth-attempt.js";
 import { WEB_SCHEMA, webOrigin, browserAccount, browserSession } from "./web-session.js";
 
-const BOOK_IDS = ["emc", "tour", "ccia", "pr", "labbe", "lav", "mr"];
 const DEFAULT_SITES = ["https://learn.societyofmind.co/c++/", "https://ddlyrabbit.github.io/knowledge_fountain/", "https://learn.societyofmind.co/"];
 // learn.societyofmind.co is the course home page; /c++/ serves the C++ site from GitHub Pages, which stays the source.
 const SITE_HOST = "learn.societyofmind.co";
@@ -28,7 +28,8 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS login_codes (code_hash TEXT PRIMARY KEY, uid INTEGER NOT NULL, created INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS user_state (uid INTEGER PRIMARY KEY, data TEXT NOT NULL, updated INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS books (uid INTEGER NOT NULL, book TEXT NOT NULL, size INTEGER NOT NULL, name TEXT, updated INTEGER NOT NULL, PRIMARY KEY (uid, book))",
-  ...BOOK_STORAGE_SCHEMA
+  ...BOOK_STORAGE_SCHEMA,
+  COURSE_PROGRESS_SCHEMA
 ];
 let schemaReady = null;
 function ensureSchema(env) {
@@ -233,7 +234,7 @@ async function putState(env, req, user) {
   return json(env, req, { updated: saved.updated });
 }
 
-const { listBooks, putBook, getBook, deleteBook } = bookHandlers({ json, err, cors });
+const handleCourseSync = courseSync({ json, err, books: bookHandlers({ json, err, cors }), getState, putState });
 
 function redirect(to, status) {
   return new Response(null, { status: status || 302, headers: { Location: to, "Cache-Control": "no-store" } });
@@ -292,16 +293,8 @@ async function handle(req, env) {
   const user = await browserAccount(env, req) || await currentUser(env, req);
   if (!user) return err(env, req, 401, "Not signed in.");
   if (p === "/me" && req.method === "GET") return json(env, req, { user });
-  if (p === "/state" && req.method === "GET") return getState(env, req, user);
-  if (p === "/state" && req.method === "PUT") return putState(env, req, user);
-  if (p === "/books" && req.method === "GET") return listBooks(env, req, user);
-  const m = p.match(/^\/books\/([a-z]+)$/);
-  if (m) {
-    if (BOOK_IDS.indexOf(m[1]) < 0) return err(env, req, 404, "Unknown book.");
-    if (req.method === "PUT") return putBook(env, req, user, m[1]);
-    if (req.method === "GET") return getBook(env, req, user, m[1]);
-    if (req.method === "DELETE") return deleteBook(env, req, user, m[1]);
-  }
+  const syncResponse = await handleCourseSync(env, req, user, p, COURSES);
+  if (syncResponse) return syncResponse;
   return err(env, req, 404, "Not found.");
 }
 
