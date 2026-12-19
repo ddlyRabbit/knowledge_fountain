@@ -34,6 +34,12 @@ class MainActivity : BridgeActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // The catalog page listens only while it is the active WebView document.
+        bridge?.webView?.evaluateJavascript("window.dispatchEvent(new Event('som-catalog-resume'))", null)
+    }
+
     override fun load() {
         registerPlugin(Tablet::class.java)
         super.load()
