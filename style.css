@@ -32,7 +32,8 @@ strong{font-weight:650}
 .top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:saturate(160%) blur(14px);backdrop-filter:saturate(160%) blur(14px);border-bottom:1px solid var(--line)}
 .top-row{display:flex;align-items:center;justify-content:space-between;gap:18px;padding-top:12px;padding-bottom:8px}
 .brand{display:inline-flex;align-items:center;gap:10px;font-weight:750;letter-spacing:-.02em;color:var(--ink);font-size:18px;text-decoration:none!important}
-.brand::before{content:"C++";content:"C++"/"";display:inline-grid;place-items:center;width:32px;height:32px;border-radius:9px;font:800 11px/1 var(--sans);letter-spacing:0;color:#fff;background:linear-gradient(135deg,#6366f1,#4338ca 55%,#312e81);box-shadow:0 2px 8px rgba(67,56,202,.35),inset 0 1px 0 rgba(255,255,255,.25)}
+.brand::before{content:attr(data-course-mark);content:attr(data-course-mark)/"";display:inline-grid;place-items:center;width:32px;height:32px;border-radius:9px;font:800 11px/1 var(--sans);letter-spacing:0;color:#fff;background:linear-gradient(135deg,#6366f1,#4338ca 55%,#312e81);box-shadow:0 2px 8px rgba(67,56,202,.35),inset 0 1px 0 rgba(255,255,255,.25)}
+.brand:not([data-course-mark])::before{display:none}
 .brand span{color:var(--mute);font-weight:550;font-size:12px;letter-spacing:.02em;margin-left:2px;padding:2px 8px;border:1px solid var(--line2);border-radius:999px;background:var(--card)}
 .overall{display:flex;align-items:center;gap:10px;min-width:200px}
 .bar{flex:1;height:8px;background:var(--line);border-radius:99px;overflow:hidden}

@@ -1,9 +1,13 @@
 package co.societyofmind.learn
 
 import android.os.SystemClock
+import android.content.ContentValues
+import android.graphics.Bitmap
+import android.provider.MediaStore
 import android.graphics.pdf.PdfDocument
 import android.util.Base64
 import java.io.ByteArrayOutputStream
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -104,7 +108,8 @@ class HostedCatalogTest {
                 CourseCatalogFixture.setForTest(context,fixture("Fixture edition A",false))
                 load("index.html")
                 waitFor("document.querySelector('.course[data-key=\"cpp-refresh-progress-v1\"]')")
-                waitFor("navigator.onLine && document.querySelector('.catalog-refresh-button:not(:disabled)')")
+                waitFor("navigator.onLine && document.querySelector('.catalog-update-status')?.dataset.refreshing === 'false' && document.querySelector('.catalog-update-status')?.textContent === ''")
+                assertEquals("false",js("Boolean(document.querySelector('.catalog-refresh-button'))"))
                 js("""
                     (async()=>{
                       const cache=await import(new URL('/course-cache.mjs',location.href).href);
@@ -136,21 +141,47 @@ class HostedCatalogTest {
                     })().catch(e=>window.pdfProblem=e.message);true
                 """)
                 waitFor("window.pdfStored")
-                CourseCatalogFixture.setForTest(context,fixture("Fixture edition B",true))
                 load("index.html")
-                waitFor("navigator.onLine && document.querySelector('.catalog-refresh-button:not(:disabled)')")
-                js("""
-                    (async()=>{
-                      const cache=await import(new URL('/course-cache.mjs',location.href).href);
-                      const native=await cache.readNativeCatalog();
-                      window.fixtureBCount=native.courses.length;
-                      const candidate=await cache.refreshCatalog();
-                      window.fixtureBCacheCount=candidate.courses.length;
-                      document.querySelector('.catalog-refresh-button').click();
-                    })().catch(e=>window.catalogProblem=e.message);true
-                """)
-                waitFor("window.fixtureBCount===$expected && window.fixtureBCacheCount===$expected")
+                waitFor("document.querySelector('.course[href*=python-robotics]')")
+                js("document.querySelector('.course[href*=python-robotics]').click()")
+                waitFor("window.hostedCourse?.id==='python-robotics' && document.querySelectorAll('.lesson').length===2")
+                js("location.hash='#/day/2'")
+                waitFor("document.querySelector('.sec-problems input') && window.PLAN.days.length===2")
+                assertEquals("true",js("document.documentElement.scrollWidth<=innerWidth+1"))
+                assertEquals("false",js("document.querySelector('.day-meta').textContent.includes('12-hour window')"))
+                js("(()=>{const c=document.querySelector('.sec-problems input');if(!c.checked)c.click();})()")
+                val pythonId=js("'d'+window.PLAN.days[1].n+'-problems-'+window.PLAN.days[1].slots.problems[0]")
+                waitFor("JSON.parse(localStorage.getItem('python-robotics-progress-v1:guest')).checks[$pythonId]===1")
+                waitFor("document.querySelector('.top-left .brand')?.dataset.courseMark==='Py'")
+                val painted=ArrayBlockingQueue<Boolean>(1)
+                scenario.onActivity { activity->
+                    activity.bridge.webView.postVisualStateCallback(1,object:android.webkit.WebView.VisualStateCallback(){
+                        override fun onComplete(requestId:Long){painted.offer(true)}
+                    })
+                }
+                assertEquals("Python day WebView finished painting",true,painted.poll(5,TimeUnit.SECONDS))
+                SystemClock.sleep(250)
+                val screenshot=InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
+                assertNotNull("Python screen available for visual review",screenshot)
+                val values=ContentValues().apply {
+                    put(MediaStore.Images.Media.DISPLAY_NAME,"python-day-2.png")
+                    put(MediaStore.Images.Media.MIME_TYPE,"image/png")
+                    put(MediaStore.Images.Media.RELATIVE_PATH,"Pictures/SoMLayout")
+                }
+                val resolver=context.contentResolver
+                val uri=checkNotNull(resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values))
+                checkNotNull(resolver.openOutputStream(uri)).use {
+                    assertTrue("Python screenshot saved",screenshot!!.compress(Bitmap.CompressFormat.PNG,100,it))
+                }
+                screenshot?.recycle()
+                load("index.html")
+                waitFor("document.querySelector('.course[data-key]') && document.querySelector('.catalog-update-status')?.dataset.refreshing === 'false' && document.querySelector('.catalog-update-status')?.textContent === ''")
+                waitFor("!document.querySelector('.course[href*=fixture-course]')")
+                scenario.moveToState(Lifecycle.State.CREATED)
+                CourseCatalogFixture.setForTest(context,fixture("Fixture edition B",true))
+                scenario.moveToState(Lifecycle.State.RESUMED)
                 waitFor("document.querySelector('.course[href*=fixture-course]')")
+                assertEquals("false",js("Boolean(document.querySelector('.catalog-refresh-button'))"))
                 js("document.querySelector('.course[href*=fixture-course]').click()")
                 waitFor("window.hostedCourse?.id==='fixture-course' && document.querySelector('.plan-action')")
                 js("location.hash='#/day/1'")
@@ -182,6 +213,8 @@ class HostedCatalogTest {
                     })().catch(e=>window.pdfProblem=e.message);true
                 """)
                 waitFor("window.pdfRetained")
+                load("c++/index.html?course=python-robotics#/day/2",false)
+                waitFor("document.querySelector('.sec-problems input')?.checked")
                 js("($oldProgress===null)?localStorage.removeItem('cpp-refresh-progress-v1:guest'):localStorage.setItem('cpp-refresh-progress-v1:guest',$oldProgress)")
                 assertEquals(version,context.packageManager.getPackageInfo(context.packageName,0).longVersionCode)
             }

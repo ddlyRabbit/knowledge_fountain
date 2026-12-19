@@ -6,15 +6,20 @@
   var webSession = window.learnWebSession, canonicalWeb = location.origin === "https://learn.societyofmind.co" && !window.tabletOffline;
   var webSessionReady = !canonicalWeb;
   var tabletMode = !!window.tabletOffline, tabletScope = ownerFor(parseLocal(AKEY, {}));
-  var courseId = tabletMode && window.hostedCourse ? window.hostedCourse.id : "cpp";
+  var course = window.hostedCourse || { id: "cpp", title: PLAN.title, path: "/c++/" };
+  var courseId = course.id;
+  var assetBase = course.assetBase || new URL(".", location.href).href;
   var localCourse = courseId !== "cpp";
   if (localCourse) {
-    KEY_BASE = "som-course-v1:"+courseId+":progress";
+    KEY_BASE = course.progressKey || "som-course-v1:"+courseId+":progress";
     BKEY_BASE = "som-course-v1:"+courseId+":books";
-    var courseBrand=document.querySelector(".top-left .brand");
-    if(courseBrand)courseBrand.textContent=window.hostedCourse.title;
-    var courseFoot=document.querySelector(".foot p");
-    if(courseFoot)courseFoot.textContent="Progress and annotated PDFs for this course stay on this device.";
+  }
+  var courseBrand = document.querySelector(".top-left .brand");
+  if (courseBrand) {
+    if(course.mark)courseBrand.dataset.courseMark=course.mark;
+    var totalDays = document.createElement("span");
+    totalDays.textContent = PLAN.days.length + (PLAN.days.length === 1 ? " day" : " days");
+    courseBrand.replaceChildren(document.createTextNode(course.title + " "), totalDays);
   }
   function parseLocal(key, fallback) {
     try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch(e) { return fallback; }
@@ -46,6 +51,15 @@
       }
     } catch(e){}
   }
+  function adoptHostedProgress(owner) {
+    if(!localCourse||!course.progressKey)return;
+    var from="som-course-v1:"+courseId+":progress:"+owner,to=KEY_BASE+":"+owner;
+    try{
+      var previous=localStorage.getItem(from);
+      if(previous!==null&&localStorage.getItem(to)===null)localStorage.setItem(to,previous);
+    }catch(e){}
+  }
+  adoptHostedProgress(tabletScope);
   var KEY = KEY_BASE+":"+tabletScope;
   // No start date until a visitor sets one; then each day gets a date in their browser.
   var SECTIONS = [
@@ -183,7 +197,7 @@
   }
   function badgeText(d, long) {
     if (d.kind === "warmup") return "Warm-up";
-    return d.kind === "project" ? (long ? "Waypoint module" : "Waypoint") : "Practice";
+    return d.kind === "project" ? (long ? "Project module" : "Project") : "Practice";
   }
   function idx(d) { return PLAN.days.indexOf(d); }
   function byKey(k) { var key=PLAN.migration&&PLAN.migration.notes[k]||k; return PLAN.days.filter(function (x) { return String(x.n) === String(key); })[0]; }
@@ -225,7 +239,7 @@
     var sc = schedule();
     if (!sc) return "";
     var d = sc[PLAN.days.indexOf(dd)];
-    return d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+    return d ? d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) : "";
   }
   function overall() {
     var all = [], done = 0;
@@ -384,13 +398,12 @@
     next = next || PLAN.days[0];
     var videos = PLAN.days.reduce(function(total,d){return total+(d.concepts||[]).filter(function(c){return !!c.watch;}).length;},0);
     var hero = el("section", { "class": "plan-hero" },
-      '<h1>' + (localCourse?esc(window.hostedCourse.title):"C++ refresh") + '</h1><p>' +
-      (localCourse?esc(plain(PLAN.lead)):"From modern C++17/20 to robotics and ROS 2.") + '</p>' +
+      '<h1>' + esc(course.title) + '</h1><p>' + esc(plain(PLAN.lead)) + '</p>' +
       '<div class="stats"><span>' + PLAN.days.length + (PLAN.days.length===1?' day':' days') + '</span>' +
-      (!localCourse?'<span>12 h windows</span>':'') + '<span>' + videos + ' Watch routes</span><span>' +
-      (localCourse?PLAN.days.reduce(function(n,d){return n+(d.refs||[]).length;},0):48) + ' book anchors</span></div>' +
+      '<span>' + videos + ' Watch routes</span><span>' +
+      new Set(PLAN.days.flatMap(function(d){return (d.refs || []).map(function(r){return r.b+":"+r.k+":"+r.x;});})).size + ' book anchors</span></div>' +
       '<div class="row"><a class="plan-action" href="' + dayHref(next) + '">' + action + ' ' + next.label + ' →</a>' +
-      (localCourse&&!PLAN.showcase.rows.length?'':'<button type="button">Showcase project ↓</button>') + '</div>');
+      (!PLAN.showcase.rows.length?'':'<button type="button">Showcase project ↓</button>') + '</div>');
     var showcaseButton=hero.querySelector("button");
     if(showcaseButton)showcaseButton.onclick = function () { document.getElementById("showcase").scrollIntoView(); };
     v.appendChild(hero);
@@ -404,10 +417,9 @@
     v.appendChild(guide);
     var heading = el("div", { "class": "plan-heading" }, '<h2>Full plan</h2><button id="expand">Expand all</button>');
     v.appendChild(heading);
-    var weekTitles=["Week 1 · C++ foundations", "Week 2 · Applied concepts", "Week 3 · Integration and review"];
     var weeks=Array.from(new Set(PLAN.days.map(function(d){return d.week;}))).sort(function(a,b){return a-b;});
     weeks.forEach(function (w) {
-      var title=(!localCourse&&weekTitles[w])||"Week "+(w+1);
+      var title = "Week " + (w + 1);
       var days = PLAN.days.filter(function (d) { return d.week === w; });
       var keys = days.flatMap(ids);
       var pct = keys.length ? Math.round(100 * keys.filter(function (id) { return state.checks[id]; }).length / keys.length) : 0;
@@ -432,27 +444,22 @@
     };
 
     // Showcase: a panel in the same family as the week panels, with one card per module.
-    if(localCourse&&!PLAN.showcase.rows.length)return;
+    if (!PLAN.showcase.rows.length) return;
     var scDays = PLAN.showcase.rows.map(function (r) { return byNum(r[0]); }).filter(Boolean);
     var scPct = scDays.length ? Math.round(scDays.reduce(function (a, d) { return a + dayPct(d); }, 0) / scDays.length) : 0;
     var sc = el("section", { id: "showcase", "class": "week wp-sec" });
     sc.appendChild(el("div", { "class": "week-band" },
-      '<div class="wb-text"><div class="wb-eyebrow">' + (localCourse ? 'Course practice' : 'Showcase project · Day 8 to Day 21') + '</div>' +
-      '<h2><span class="wb-k">' + (localCourse ? 'Engineering portfolio' : 'Waypoint robotics portfolio') + '</span></h2>' +
-      '<p class="wb-sub">' + (localCourse ? 'Apply your learning in independent exercises.' : 'Build, test, and document one indoor rover in simulation.') + '</p></div>' +
+      '<div class="wb-text"><div class="wb-eyebrow">Showcase project · ' +
+      esc(scDays.length ? scDays[0].label + (scDays.length > 1 ? ' to ' + scDays[scDays.length - 1].label : '') : course.title) + '</div>' +
+      '<h2><span class="wb-k">' + esc(plain(PLAN.showcase.head[1]) === 'Module' ? 'Engineering portfolio' : plain(PLAN.showcase.head[1])) + '</span></h2></div>' +
       '<div class="wb-prog"><div class="wb-pct">' + scPct + '%</div><div class="wb-bar"><i style="width:' + scPct + '%"></i></div><div class="wb-lbl">study progress</div></div>'));
     var body = el("div", { "class": "week-body wp-body" });
     var top = el("div", { "class": "wp-top" });
     top.appendChild(el("div", { "class": "wp-intro" },
-      "<p>" + PLAN.showcase.intro + "</p>" +
-      (PLAN.showcase.visual ? '<p class="wp-cap">The picture shows roughly what the finished demo looks like: the vehicle follows the A* plan, GPS drops out in the shaded stretch, and landmarks keep the filter\'s error small while the IMU alone drifts. It is an illustration, not real output.</p>' : "")));
+      "<p>" + PLAN.showcase.intro + "</p>"));
     if (PLAN.showcase.visual) top.appendChild(el("figure", { "class": "wp-figcard" }, PLAN.showcase.visual));
     body.appendChild(top);
     var grid = el("ol", { "class": "wp-mods" });
-    // A plain heading for each step; the module's code name stays beside it as a small tag.
-    var WPT = { "7": "Occupancy map", "8": "PID controller", "9": "Message bus", "10": "Real-time loop and telemetry",
-      "12": "Frames and attitude", "13": "State estimator", "14": "Path planner", "15": "Vehicle sim and guidance",
-      "16": "Full-stack integration", "17": "Package and demo" };
     PLAN.showcase.rows.forEach(function (r, i) {
       var d = byNum(r[0]);
       var tag = /<code>/.test(r[1]) ? '<div class="wm-tag">' + r[1] + "</div>" : "";
@@ -546,7 +553,7 @@
     var d = /^w/.test(k) ? byKey(k) : byNum(k);
     if (!d) { v.appendChild(el("p", null, "No such day.")); return; }
     document.body.classList.add("plan-page", "day-page");
-    document.title = d.label + " · " + d.theme + " | " + (localCourse?window.hostedCourse.title:"C++ refresh");
+    document.title = d.label + " · " + d.theme + " | " + course.title;
     var di = idx(d), prevD = PLAN.days[di - 1], nextD = PLAN.days[di + 1];
 
     var steps = [];
@@ -558,7 +565,7 @@
 
     var date = dateFor(d);
     var hero = el("section", { "class": "plan-hero day-hero" },
-      '<div class="day-meta">' + d.label + ' · ' + badgeText(d, true) + ' · 12-hour window' +
+      '<div class="day-meta">' + d.label + ' · ' + badgeText(d, true) +
       (date ? ' · ' + date : '') + (todayN() === d.n ? ' · Today' : '') + '</div><h1>' + d.theme + '</h1>');
     var startBtn = el("button", { type: "button", "class": "plan-action" });
     hero.appendChild(startBtn);
@@ -672,7 +679,7 @@
 
     var notes = el("section", { "class": "card notes" }, '<div class="sec-h"><h2>Notes and gaps</h2><small>Saved as you type</small></div>');
     addShortcut(notes, "Notes and gaps");
-    var ta = el("textarea", { "aria-label": "Notes and gaps", placeholder: "One-line notes per topic, gaps to revisit on Day 20..." });
+    var ta = el("textarea", { "aria-label": "Notes and gaps", placeholder: "One-line notes per topic, or gaps to revisit..." });
     ta.value = state.notes[d.n] || "";
     ta.addEventListener("input", function () { state.notes[d.n] = ta.value; save(); });
     notes.appendChild(ta);
@@ -789,12 +796,12 @@
       }
       try{
         if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)||slug.length>96||
-           concept.read!=="https://learn.societyofmind.co"+(tabletMode&&window.hostedCourse ? window.hostedCourse.path : "/c++/")+"read/lessons/"+slug+".html")throw Error("Invalid lesson");
+           concept.read!=="https://learn.societyofmind.co"+course.path+"read/lessons/"+slug+".html")throw Error("Invalid lesson");
         var html, controller;
         if(tabletMode){
           var bridge=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.Tablet;
           if(!bridge||!bridge.fetchReadLesson)throw Error("Hosted article requires the updated app bridge.");
-          var result=await bridge.fetchReadLesson({slug:slug,coursePath:window.hostedCourse?.path});html=result&&result.html;
+          var result=await bridge.fetchReadLesson({slug:slug,coursePath:course.path});html=result&&result.html;
         }else{
           controller=new AbortController();
           var timer=setTimeout(function(){controller.abort();},15000);
@@ -1020,7 +1027,7 @@
 
   function toolHeader(v, page, title, description, meta) {
     document.body.classList.add("plan-page", "tools-page", page + "-page");
-    document.title = title + " | " + (localCourse?window.hostedCourse.title:"C++ refresh");
+    document.title = title + " | " + course.title;
     var hero = el("section", { "class": "plan-hero tool-hero" },
       '<div class="day-meta">' + meta + '</div><h1>' + title + '</h1><p>' + description + '</p>');
     v.appendChild(hero);
@@ -1077,7 +1084,6 @@
 
   // ---------- books: each visitor's own PDFs, kept in this browser ----------
   var BKEY = BKEY_BASE+":"+tabletScope;
-  var SHORT = { emc: "EMC", tour: "Tour", ccia: "CCiA", pr: "Prob. Robotics", labbe: "Labbe", lav: "LaValle", mr: "Modern Robotics" };
   var bookMeta = (function () { try { return JSON.parse(localStorage.getItem(BKEY)) || {}; } catch (e) { return {}; } })();
   function saveBooks() { try { localStorage.setItem(BKEY, JSON.stringify(bookMeta)); } catch (e) {} cloudDirty(); }
   function bookInfo(id) { return PLAN.booklist.filter(function (b) { return b.id === id; })[0]; }
@@ -1102,7 +1108,8 @@
     if (next === tabletScope) return;
     writeLocal();
     Object.keys(urls).forEach(dropURL);
-    tabletScope=next; baseScope=null; KEY=KEY_BASE+":"+next; BKEY=BKEY_BASE+":"+next;
+    tabletScope=next; baseScope=null; adoptHostedProgress(next);
+    KEY=KEY_BASE+":"+next; BKEY=BKEY_BASE+":"+next;
     state=load(); bookMeta=parseLocal(BKEY,{}); dbP=null;
   }
   function tabletSession() { return window.tabletOffline.session(acct); }
@@ -1129,7 +1136,9 @@
     if (dbP) return dbP;
     dbP = new Promise(function (res, rej) {
       var legacyOwner=localStorage.getItem("cpp-web-v2-legacy-owner");
-      var rq = indexedDB.open(tabletMode || legacyOwner!==tabletScope ? "cpp-refresh-books:"+tabletScope : "cpp-refresh-books", 1);
+      var dbName=localCourse ? "som-course-v1:"+courseId+":pdfs:"+tabletScope :
+        (tabletMode || legacyOwner!==tabletScope ? "cpp-refresh-books:"+tabletScope : "cpp-refresh-books");
+      var rq = indexedDB.open(dbName, 1);
       rq.onupgradeneeded = function () { rq.result.createObjectStore("pdfs"); };
       rq.onsuccess = function () { res(rq.result); };
       rq.onerror = function () { rej(rq.error); };
@@ -1299,7 +1308,7 @@
   var pdfjsP = null;
   function pdfjs() {
     if (!pdfjsP) pdfjsP = import("./vendor/pdfjs/pdf.min.mjs").then(function (m) {
-      m.GlobalWorkerOptions.workerSrc = new URL("vendor/pdfjs/pdf.worker.min.mjs", location.href).href;
+      m.GlobalWorkerOptions.workerSrc = new URL("vendor/pdfjs/pdf.worker.min.mjs", assetBase).href;
       return m;
     });
     return pdfjsP;
@@ -1337,7 +1346,8 @@
     openRef(c.getAttribute("data-b"), c.getAttribute("data-key"));
   });
 
-  var shutBooks = (function () { try { return JSON.parse(localStorage.getItem("cpp-refresh-bookfold-v1")) || {}; } catch (x) { return {}; } })();
+  var foldKey=localCourse?"som-course-v1:"+courseId+":bookfold":"cpp-refresh-bookfold-v1";
+  var shutBooks=parseLocal(foldKey,{});
   function saveBookChanges() {
     saveBooks();
     // Indexing can finish after the reader has already opened a lesson.
@@ -1484,7 +1494,7 @@
           var shut = card.classList.toggle("shut");
           head.setAttribute("aria-expanded", String(!shut));
           if (shut) shutBooks[b.id] = 1; else delete shutBooks[b.id];
-          try { localStorage.setItem("cpp-refresh-bookfold-v1", JSON.stringify(shutBooks)); } catch (x) {}
+          try { localStorage.setItem(foldKey, JSON.stringify(shutBooks)); } catch (x) {}
         };
         head.addEventListener("click", flip);
         row.addEventListener("click", flip);
@@ -1538,7 +1548,10 @@
       c1.appendChild(ul);
     }
     var sc = schedule();
-    if (sc) c1.appendChild(el("p", { "class": "muted" }, "Day 1 is " + dateFor(PLAN.days[0]) + ", Day 5 is " + dateFor(PLAN.days[4]) + " and Day " + PLAN.days.length + " is " + dateFor(PLAN.days[PLAN.days.length - 1]) + "."));
+    if (sc) {
+      var scheduleDays = Array.from(new Set([PLAN.days[0], PLAN.days[PLAN.days.length - 1]]));
+      c1.appendChild(el("p", { "class": "muted" }, esc(scheduleDays.map(function(d){return d.label + " is " + dateFor(d);}).join(" · "))));
+    }
     panels.appendChild(c1);
 
     var c2 = el("section", { "class": "card backup" }, '<div class="sec-h"><h3>Back up or move progress</h3><small>Export your checkmarks, notes and dates as a JSON file. Importing a file replaces your current progress.</small></div>');
@@ -1551,7 +1564,7 @@
           .catch(function (error) { toast(error.message, 5000); });
         return;
       }
-      var a = el("a", { href: URL.createObjectURL(blob), download: "cpp-refresh-progress.json" });
+      var a = el("a", { href: URL.createObjectURL(blob), download: localCourse ? courseId+"-progress.json" : "cpp-refresh-progress.json" });
       document.body.appendChild(a); a.click(); a.remove();
     });
     var file = el("input", { type: "file", accept: "application/json", style: "display:none" });
@@ -1582,10 +1595,47 @@
   // ---------- account: GitHub sign-in, synced progress, books kept in your account ----------
   var API = "https://api.societyofmind.co";
   var MAX_UPLOAD = 100 * 1024 * 1024;
-  var acct = (function () { try { return JSON.parse(localStorage.getItem(AKEY)) || {}; } catch (e) { return {}; } })();
+  // One shared identity; new courses keep revision and pending-edit metadata
+  // in their own owner namespace. Do not change legacy C++ storage contracts.
+  var progressSyncFields=["dirty","first","guestImport","synced","at"];
+  function syncKey(owner){return "som-course-v1:"+courseId+":sync:"+owner;}
+  function hydrateCourseAccount(identity) {
+    if(!localCourse)return identity;
+    var owner=ownerFor(identity);
+    if(owner==="guest")return {};
+    var result={user:identity.user};
+    if(identity.cookie===true)result.cookie=true;
+    if(identity.token)result.token=identity.token;
+    var metadata=parseLocal(syncKey(owner),{});
+    progressSyncFields.forEach(function(k){if(metadata&&Object.hasOwn(metadata,k))result[k]=metadata[k];});
+    return result;
+  }
+  var acct=hydrateCourseAccount(parseLocal(AKEY,{})||{});
   var cloudBooks = {}, syncing = false, syncAccount = null, pushTimer = null, pushInFlight = null, pushAccount = null, dirtyVersion = 0, lastPull = 0, acctMsg = "", uploading = {};
-  function signedIn() { return !localCourse && !!(webSessionReady&&acct&&ownerFor(acct)!=="guest"); }
-  function saveAcct() { try { localStorage.setItem(AKEY, JSON.stringify(acct)); } catch (e) {} }
+  function signedIn() { return !!(webSessionReady&&acct&&ownerFor(acct)!=="guest"); }
+  function saveAcct(replaceIdentity) {
+    try {
+      if(!localCourse){localStorage.setItem(AKEY,JSON.stringify(acct));return;}
+      var owner=ownerFor(acct);
+      if(owner!=="guest"){
+        var metadata={};
+        progressSyncFields.forEach(function(k){if(Object.hasOwn(acct,k))metadata[k]=acct[k];});
+        localStorage.setItem(syncKey(owner),JSON.stringify(metadata));
+      }
+      if(!replaceIdentity)return;
+      if(owner==="guest"){localStorage.setItem(AKEY,"{}");return;}
+      var shared=parseLocal(AKEY,{})||{};
+      var result=ownerFor(shared)===owner?Object.assign({},shared):{};
+      result.user=acct.user;
+      if(acct.token)result.token=acct.token;else delete result.token;
+      if(acct.cookie===true)result.cookie=true;else delete result.cookie;
+      localStorage.setItem(AKEY,JSON.stringify(result));
+    } catch (e) {}
+  }
+  function courseAPI(path) {
+    return localCourse&&/^\/(?:state|books)(?:[?\/]|$)/.test(path) ?
+      "/courses/"+encodeURIComponent(courseId)+path : path;
+  }
   function api(path, opts) {
     opts = opts || {};
     var h = opts.headers || {}, requestAccount=acct;
@@ -1595,7 +1645,7 @@
       h["X-Learn-Account"] = String(acct.user.id);
     } else if (acct.token) h.Authorization = "Bearer " + acct.token;
     opts.headers = h;
-    return fetch(API + path, opts).then(function (r) {
+    return fetch(API + courseAPI(path), opts).then(function (r) {
       if(acct!==requestAccount) throw new Error("Account changed");
       if (r.status === 401 && signedIn() && acct===requestAccount) { dropAccount("You were signed out. Sign in again to keep syncing."); throw new Error("signed out"); }
       if (!r.ok) return r.json().catch(function () { return {}; }).then(function (b) { var e=new Error(b.error||("error "+r.status));e.status=r.status;throw e; });
@@ -1605,7 +1655,7 @@
   function dropAccount(msg) {
     switchTabletScope({}); if (tabletMode) { window.tabletOffline.session({}).catch(function(){}); }
     clearTimeout(pushTimer); syncing=false; syncAccount=null; pushInFlight=null; pushAccount=null; dirtyVersion++;
-    acct = {}; cloudBooks = {}; saveAcct(); acctMsg = msg || ""; paintAcct();
+    acct = {}; cloudBooks = {}; saveAcct(true); acctMsg = msg || ""; paintAcct();
     if(!document.querySelector(".ink-reader"))render();
   }
   function bundle() { return { progress: state, books: bookMeta }; }
@@ -1623,7 +1673,7 @@
     pushTimer = setTimeout(push, 2000);
   }
   var tabletProgressTail=Promise.resolve(),baseCache=null,baseScope=null;
-  function baseKey(){return "cpp-progress-base-v2:"+tabletScope;}
+  function baseKey(){return localCourse?"som-course-v1:"+courseId+":baseline:"+tabletScope:"cpp-progress-base-v2:"+tabletScope;}
   function snapshot(){return JSON.parse(JSON.stringify(bundle()));}
   function normalized(data){return {progress:fix((data&&data.progress)||{}),books:(data&&data.books)||{}};}
   function modernCheck(k){return /^concept-\d+-\d+$|^dv2-\d+-/.test(k);}
@@ -1643,7 +1693,7 @@
     var item=parseLocal(baseKey(),null);
     if(item&&Number.isSafeInteger(item.revision)&&item.revision>=0&&item.data)return baseCache=item;
     // Upgrade the Android baseline only if its old revision is still known.
-    if(tabletMode&&ownerFor(acct)===tabletScope&&Number.isSafeInteger(acct.synced)&&acct.synced>0&&!item){
+    if(!localCourse&&tabletMode&&ownerFor(acct)===tabletScope&&Number.isSafeInteger(acct.synced)&&acct.synced>0&&!item){
       var legacy=parseLocal("cpp-tablet-base-v1:"+tabletScope,null);
       if(legacy&&legacy.progress)return baseCache={revision:acct.synced,data:normalized(legacy)};
     }
@@ -1681,9 +1731,10 @@
       for(var attempt=0;attempt<4;attempt++){
         var remote=await(await api("/state",{cache:"no-store"})).json();
         if(acct!==session)return;
+        if(localCourse&&remote.conditional!==true)throw new Error("Course sync is not ready.");
         if(!Number.isSafeInteger(remote.updated)||remote.updated<0)throw new Error("Invalid server revision");
         var head=normalized(remote.data),known=baseline(),submitted=snapshot();
-        var protectedLegacy=protectLegacyHead(remote.data,head,submitted,known);
+        var protectedLegacy=!localCourse&&protectLegacyHead(remote.data,head,submitted,known);
         // Unknown pre-upgrade baseline: adopt clean remote, otherwise retain local
         // entries and merge additional remote entries without inventing deletions.
         var payload=!remote.data?submitted:session.guestImport?lib.mergeOfflineProgress(normalized(null),head,submitted):known?lib.mergeOfflineProgress(known.data,submitted,head):
@@ -1864,18 +1915,14 @@
     show(null);
     if(tabletMode&&signedIn()&&window.tabletOffline.progressInfo)window.tabletOffline.progressInfo(tabletScope).then(show).catch(function(){});
   }
-  function loginHref() { return API + "/login?return=" + encodeURIComponent(location.origin + location.pathname); }
+  function loginHref() {
+    return API+"/login?return="+encodeURIComponent(location.origin+location.pathname+(tabletMode?location.search:""));
+  }
   // The header button: Sign in when signed out, your GitHub name and picture when signed in.
   function paintAcct() {
     var b = document.getElementById("acct-btn");
     if (!b) return;
     b.innerHTML = "";
-    if(localCourse){
-      b.textContent=ownerFor(acct)==="guest"?"Account":(acct.user?.login||"Account");
-      b.setAttribute("href","/c++/index.html#/settings");
-      b.setAttribute("title","Manage the account used on this device");
-      return;
-    }
     if (signedIn()) {
       var u = acct.user || {};
       if (u.avatar && /^https:\/\//.test(u.avatar)) b.appendChild(el("img", { src: u.avatar, alt: "", width: "22", height: "22" }));
@@ -1892,11 +1939,6 @@
   }
   function accountCard() {
     var c = el("section", { "class": "card account" });
-    if(localCourse){
-      c.appendChild(el("div",{"class":"sec-h"},"<h3>Saved on this device</h3><small>Progress and private PDF annotations for this course do not sync across devices yet.</small>"));
-      c.appendChild(el("a",{"class":"btn",href:"/c++/index.html#/settings"},"Manage account"));
-      return c;
-    }
     if (!signedIn()) {
       c.innerHTML = '<div class="sec-h"><h3>Your account</h3><small>Sign in with GitHub to sync checkmarks, notes, dates and private book PDFs across devices.</small></div>';
       var row = el("div", { "class": "row" });
@@ -1932,10 +1974,6 @@
     return c;
   }
   function cloudStart() {
-    if(localCourse){
-      tabletSession().catch(function(e){toast(e.message,4500);});
-      return;
-    }
     if(tabletMode) setInterval(function(){ if(document.visibilityState==="visible"){if(location.hash==="#/books")bookPlaceAll();if(location.hash==="#/settings")syncNote();} },4000);
     var h = location.hash, m = h.match(/^#login=([A-Za-z0-9_-]+)$/), e = h.match(/^#login-error=(\w+)$/);
     if (m || e) history.replaceState(null, "", location.pathname + location.search + "#/settings");
@@ -1949,7 +1987,7 @@
           switchTabletScope(b);
           var known=baseline(),imported=false;
           if(guest&&(Object.keys(guest.checks).filter(function(k){return k!=="course-schema-v2";}).length||Object.keys(guest.notes).length||guest.start||guest.off.length)&&!Object.keys(state.checks).filter(function(k){return k!=="course-schema-v2";}).length&&!Object.keys(state.notes).length&&!state.start&&!state.off.length&&confirm("Copy guest study progress into this account? Existing account values keep precedence. The guest copy stays here.")){state=fix(guest);writeLocal();imported=true;}
-          acct = { token: b.token, user: b.user, dirty: imported||!!known||Object.keys(state.checks).filter(function(k){return k!=="course-schema-v2";}).length>0||Object.keys(state.notes).length>0||!!state.start||state.off.length>0, first: true, guestImport: imported, synced: known?known.revision:0 }; saveAcct(); acctMsg = ""; paintAcct();
+          acct = { token: b.token, user: b.user, dirty: imported||!!known||Object.keys(state.checks).filter(function(k){return k!=="course-schema-v2";}).length>0||Object.keys(state.notes).length>0||!!state.start||state.off.length>0, first: true, guestImport: imported, synced: known?known.revision:0 }; saveAcct(true); acctMsg = ""; paintAcct();
           if (tabletMode) tabletSession().catch(function(e){ toast("Offline sync setup: "+e.message,4500); });
           render(); return pull();
         })
@@ -1965,7 +2003,7 @@
         if (ownerFor(before) !== "guest") dropAccount("Sign in again to keep syncing. Your local progress is unchanged.");
         return;
       }
-      const fresh = webSession.account(result, before);
+      const fresh = hydrateCourseAccount(webSession.account(result, before));
       const guest = tabletScope === "guest" ? snapshot().progress : null;
       switchTabletScope(fresh);
       const known = baseline();
@@ -1976,7 +2014,7 @@
       }
       if (!Object.hasOwn(fresh,"synced")) fresh.synced = known ? known.revision : 0;
       if (m || !Object.hasOwn(fresh,"first")) fresh.first = true;
-      acct = fresh; saveAcct(); acctMsg = ""; paintAcct(); render();
+      acct = fresh; saveAcct(true); acctMsg = ""; paintAcct(); render();
       return pull();
     }
     function startBrowser() {

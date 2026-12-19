@@ -27,7 +27,8 @@ const server=http.createServer((req,res)=>{
    await page.goto('http://127.0.0.1:'+server.address().port+'/home');
    assert.equal(await page.getByRole('link',{name:'visit the blog'}).getAttribute('href'),'https://societyofmind.co/');
    assert.equal(await page.locator('header a.brand').getAttribute('href'),'/');
-   assert.equal(await page.locator('a.course .eyebrow').textContent(),'21-day course · live');
+   assert.equal(await page.locator('a.course[href="/c++/"] .eyebrow').textContent(),'21-day course · live');
+   assert.equal(await page.locator('a.course[href="/python-robotics/"] .eyebrow').textContent(),'2-day course · live');
    for(const code of await page.locator('.course .code').all()){
     assert.ok(await code.evaluate(el=>el.scrollWidth<=el.clientWidth),`Code fits at ${width}px`);
    }

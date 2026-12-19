@@ -1,0 +1,73 @@
+import { COURSE_CATALOG_PATH, validateHostedCourseCatalog } from "./course-catalog.mjs";
+
+const view = document.getElementById("view");
+const root = new URL(".", import.meta.url);
+const scriptUrl = new URL(import.meta.url);
+const appVersion = scriptUrl.searchParams.get("app");
+let opening = false;
+let opened = false;
+
+function coursePath(pathname) {
+  try { return decodeURIComponent(pathname).replace(/\/index\.html$/, "/"); }
+  catch (_) { return null; }
+}
+
+function notice(title, message, retry) {
+  const h = document.createElement("h1");
+  const p = document.createElement("p");
+  h.textContent = title;
+  p.textContent = message;
+  p.setAttribute("role", "status");
+  view.replaceChildren(h, p);
+  const link = document.createElement("a");
+  link.href = "/";
+  link.textContent = "Back to Courses";
+  view.append(link);
+  if (retry) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn";
+    button.textContent = "Retry";
+    button.addEventListener("click", openCourse);
+    view.append(" ", button);
+  }
+}
+
+async function openCourse() {
+  if (opening || opened) return;
+  opening = true;
+  notice("Opening course", "Loading the latest course content…", false);
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch(COURSE_CATALOG_PATH, {
+      signal: controller.signal, credentials: "omit", redirect: "error",
+    });
+    if (!response.ok || !/^application\/json\b/i.test(response.headers.get("content-type") || "")) throw Error("Missing course catalog");
+    const catalog = validateHostedCourseCatalog(await response.json());
+    const path = coursePath(location.pathname);
+    const course = catalog.courses.find(item => item.status === "available" && item.path === path);
+    if (!course) {
+      notice("Course unavailable", "Choose an available course from the library.", false);
+      return;
+    }
+    window.PLAN = course.plan;
+    window.hostedCourse = Object.freeze({
+      id: course.id, title: course.title, mark: course.mark, path: course.path, assetBase: root.href,
+      progressKey: course.progressKey,
+    });
+    document.title = course.title + " · Learn";
+    const renderer = new URL("app.js", root);
+    if (appVersion !== null) renderer.searchParams.set("v", appVersion);
+    await import(renderer.href);
+    opened = true;
+  } catch (_) {
+    notice("Course could not open", "Your progress and PDFs are unchanged. Try loading the course again.", true);
+  } finally {
+    clearTimeout(timeout);
+    opening = false;
+  }
+}
+
+void openCourse();
+window.addEventListener("online", openCourse);

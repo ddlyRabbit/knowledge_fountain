@@ -12,9 +12,20 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
     ):
         assert "assets/public/" + required in assets, f"Missing shell asset: {required}"
     for p in apk.namelist():
-        assert not re.search(r"(?:^|/)(?:data\.js|courses\.mjs|course-catalog-build\.mjs|course-catalog[^/]*\.json)$|/read/lessons/", p), f"Course payload packaged: {p}"
+        assert not re.search(r"(?:^|/)(?:data\.js|courses\.mjs|course-catalog-build\.mjs|course-catalog[^/]*\.json)$|/(?:read/lessons|python-robotics|projects/waypoint)/", p), f"Course payload packaged: {p}"
     landing = apk.read("assets/public/index.html")
     course = apk.read("assets/public/c++/index.html")
     assert b'<a class="course' not in landing, "Course cards pre-rendered into the app"
     assert b'data.js' not in course, "Course script is loaded by the shell"
+    shell = apk.read("assets/public/c++/app.js")
+    css = apk.read("assets/public/c++/style.css")
+    assert b'content:"C++"' not in css, "Hardcoded C++ course badge packaged"
+
+    for text in (
+        b"Modern C++ with Robotics Problems", b"From modern C++17/20",
+        b"Waypoint robotics portfolio", b"12-hour window", b"Python for robotics",
+        b"Probabilistic Robotics", b"Effective Modern C++",
+    ):
+        assert all(text not in blob for blob in (landing, course, shell)), f"Course copy packaged: {text!r}"
+
 print("Release APK contains shell and PDF reader, no course plan, catalog, lesson pages, or test fixture.")

@@ -41,10 +41,9 @@ class ReaderTest {
                 it.bridge.webView.setNetworkAvailable(true)
                 it.bridge.webView.loadUrl("https://learn.societyofmind.co/index.html")
             }
-            waitFor("document.querySelector('.catalog-refresh-button:not(:disabled)')")
-            js("if(!document.querySelector('.course[data-key]'))document.querySelector('.catalog-refresh-button').click()")
-            waitFor("document.querySelector('.course[data-key]')")
-            js("document.querySelector('.course[data-key]').click()")
+            val cppCard="document.querySelector('.course[data-key=\"cpp-refresh-progress-v1\"]')"
+            waitFor("$cppCard && document.querySelector('.catalog-update-status')?.dataset.refreshing === 'false'")
+            js("$cppCard.click()")
             waitFor("document.querySelector('.plan-action')")
             // Inspect generated embed URLs without depending on video servers or emulator networking.
             js("""
@@ -126,10 +125,9 @@ class ReaderTest {
                 it.bridge.webView.setNetworkAvailable(true)
                 it.bridge.webView.loadUrl("https://learn.societyofmind.co/index.html")
             }
-            waitFor("document.querySelector('.catalog-refresh-button:not(:disabled)')")
-            js("if(!document.querySelector('.course[data-key]'))document.querySelector('.catalog-refresh-button').click()")
-            waitFor("document.querySelector('.course[data-key]')")
-            js("document.querySelector('.course[data-key]').click()")
+            val cppCard="document.querySelector('.course[data-key=\"cpp-refresh-progress-v1\"]')"
+            waitFor("$cppCard && document.querySelector('.catalog-update-status')?.dataset.refreshing === 'false'")
+            js("$cppCard.click()")
             waitFor("document.querySelector('.plan-action')")
             // Exercise both directions of the installed binary path, with a multi-chunk PDF
             // fixture and account/generation checks inherited from native shelf operations.

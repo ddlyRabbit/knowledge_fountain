@@ -142,7 +142,7 @@ class OfflineBooksTest {
             assertFalse(reopened.journalPending(owner,"emc"))
         }finally{source.delete();shelf.setSession("guest",null)}
     }
-    @Test fun hostedCoursesIsolateSameBookGenerationAndJournalWithoutCloudSync() {
+    @Test fun hostedCoursesIsolateSameBookGenerationJournalAndCloudQueue() {
         val context=ApplicationProvider.getApplicationContext<Context>()
         val shelf=OfflineBooks(context)
         val owner=System.currentTimeMillis().toString()
@@ -185,23 +185,34 @@ class OfflineBooksTest {
             shelf.journalStage(owner,"emc",delta,course=courseA)
             source.writeText("%PDF A with ink")
             val annotated=shelf.store(owner,"emc",source,"a.pdf",0,"annotate",a.generation,course=courseA)
-            assertEquals("local",annotated.state)
+            assertEquals("pending",annotated.state)
             assertEquals(0L,annotated.base)
             assertEquals(a.lineage,annotated.lineage)
             val reopened=OfflineBooks(context)
             assertEquals(delta.toString(),reopened.journalOpen(owner,"emc",annotated.generation,course=courseA).getJSONObject("delta").toString())
             assertArrayEquals("%PDF A".toByteArray(),reopened.journalPart(owner,"emc",0,course=courseA))
             assertFalse(reopened.syncing(owner,"emc",course=courseA))
-            assertTrue(reopened.pending(owner).isEmpty())
-            assertNull(reopened.begin(annotated))
-            reopened.finish(annotated,89)
-            assertEquals(0L,reopened.info(owner,"emc",course=courseA)!!.base)
+            assertEquals(listOf(annotated),reopened.pending(owner))
             assertTrue(runCatching{reopened.queue(owner,"emc",annotated.generation,1,course=courseA)}.isFailure)
             assertTrue(runCatching{reopened.useCloud(owner,"emc",annotated.generation,course=courseA)}.isFailure)
             assertTrue(runCatching{reopened.removeLocal(owner,"emc",annotated.generation,courseA)}.isFailure)
+            val queuedB=reopened.queue(owner,"emc",b.generation,3,course=courseB)
+            val leaseA=reopened.begin(annotated)!!
+            assertTrue(reopened.syncing(owner,"emc",course=courseA))
+            assertFalse(reopened.syncing(owner,"emc",course=courseB))
+            val leaseB=reopened.begin(queuedB)!!
+            assertArrayEquals("%PDF A with ink".toByteArray(),leaseA.input.use{it.readBytes()})
+            assertArrayEquals("%PDF B".toByteArray(),leaseB.input.use{it.readBytes()})
+            reopened.finish(annotated,89)
+            reopened.finish(queuedB,5)
+            assertEquals(89L,reopened.info(owner,"emc",course=courseA)!!.base)
+            assertEquals(5L,reopened.info(owner,"emc",course=courseB)!!.base)
+            assertEquals(7L,reopened.info(owner,"emc")!!.base)
+            assertEquals("clean",reopened.info(owner,"emc",course=courseA)!!.state)
+            assertTrue(reopened.pending(owner).isEmpty())
             reopened.journalClear(owner,"emc",courseA)
-            assertTrue(runCatching{reopened.removeLocal(owner,"emc",a.generation,courseA)}.isFailure)
-            reopened.removeLocal(owner,"emc",annotated.generation,courseA)
+            assertTrue(runCatching{reopened.useCloud(owner,"emc",a.generation,course=courseA)}.isFailure)
+            reopened.useCloud(owner,"emc",annotated.generation,courseA)
             assertNull(reopened.info(owner,"emc",course=courseA))
             assertNotNull(reopened.info(owner,"emc",course=courseB))
             assertNotNull(reopened.info(owner,"emc"))
@@ -232,4 +243,64 @@ class OfflineBooksTest {
             File(root,"_courses/$courseB").deleteRecursively()
         }
     }
+    @Test fun hostedCourseProgressUsesIndependentRevisionsAndLegacyFile() {
+        val context=ApplicationProvider.getApplicationContext<Context>()
+        val shelf=OfflineBooks(context)
+        val owner=System.currentTimeMillis().toString()
+        val root=File(context.noBackupFilesDir,"book-shelf-v1")
+        val suffix=java.util.UUID.randomUUID().toString().take(8)
+        val courseA="state-a-$suffix"
+        val courseB="state-b-$suffix"
+        val empty=snapshot("{}")
+        try {
+            shelf.setSession(owner,"A".repeat(43))
+            val legacy=shelf.stageProgress(owner,7,snapshot("""{"same":1}"""),empty)
+            val first=shelf.stageProgress(owner,0,snapshot("""{"same":1}"""),empty,courseA)
+            val second=shelf.stageProgress(owner,0,snapshot("""{"same":0}"""),empty,courseB)
+            assertEquals(setOf(OfflineBooks.LEGACY_COURSE,courseA,courseB),shelf.pendingProgress(owner).map { it.course }.toSet())
+            val originalFile=File(root,"$owner/progress.json")
+            assertTrue(originalFile.isFile)
+            assertFalse(JSONObject(originalFile.readText()).has("course"))
+            assertTrue(File(root,"_courses/$courseA/$owner/progress.json").isFile)
+
+            val a=shelf.beginProgress(owner,courseA)!!
+            val b=shelf.beginProgress(owner,courseB)!!
+            assertEquals(first.generation,a.generation)
+            assertEquals(second.generation,b.generation)
+            assertEquals("syncing",shelf.progressInfo(owner,courseA).getString("state"))
+            assertEquals("syncing",shelf.progressInfo(owner,courseB).getString("state"))
+            assertEquals("pending",shelf.progressInfo(owner).getString("state"))
+            shelf.finishProgress(a,11,null)
+            shelf.finishProgress(b,null,"auth")
+            shelf.endProgress(owner,courseA)
+            shelf.endProgress(owner,courseB)
+            assertEquals(11L,shelf.progress(owner,courseA)!!.base)
+            assertEquals("auth",shelf.progress(owner,courseB)!!.state)
+            assertEquals(legacy.generation,shelf.progress(owner)!!.generation)
+            assertEquals(7L,shelf.progress(owner)!!.base)
+            assertTrue(ProgressMerge.equal(snapshot("""{"same":0}"""),shelf.progress(owner,courseB)!!.payload))
+
+            shelf.setSession("guest",null)
+            assertTrue(runCatching{shelf.progress(owner,courseB)}.isFailure)
+            assertTrue(shelf.pendingProgress(owner).isEmpty())
+            shelf.setSession(owner,"B".repeat(43))
+            assertEquals("pending",shelf.progress(owner,courseB)!!.state)
+            val reopened=OfflineBooks(context)
+            assertEquals("clean",reopened.progress(owner,courseA)!!.state)
+            reopened.acknowledgeProgress(owner,second.payload,3,course=courseB)
+            assertEquals(3L,reopened.progress(owner,courseB)!!.base)
+            assertEquals(11L,reopened.progress(owner,courseA)!!.base)
+            assertEquals(7L,reopened.progress(owner)!!.base)
+            assertEquals("/state",OfflineBooks.courseEndpoint("cpp","/state"))
+            assertEquals("/courses/$courseA/state",OfflineBooks.courseEndpoint(courseA,"/state"))
+            assertEquals("/courses/$courseB/books/emc?base=3",OfflineBooks.courseEndpoint(courseB,"/books/emc?base=3"))
+            assertTrue(runCatching{shelf.stageProgress(owner,0,empty,course="../bad")}.isFailure)
+        } finally {
+            shelf.setSession("guest",null)
+            File(root,owner).deleteRecursively()
+            File(root,"_courses/$courseA").deleteRecursively()
+            File(root,"_courses/$courseB").deleteRecursively()
+        }
+    }
+
 }

@@ -56,6 +56,14 @@ internal class OfflineBooks(context: Context) {
         private const val WORK = "society-of-mind-book-sync"
         private fun ownerOK(owner: String) = owner == "guest" || owner.matches(Regex("[0-9]{1,20}"))
         private fun randomId() = UUID.randomUUID().toString()
+        private fun bookLeaseKey(owner: String, book: String, course: String) = "$owner/$course/$book"
+        private fun progressLeaseKey(owner: String, course: String) = "$owner/$course"
+
+        /** Keep the released C++ protocol available during mixed-version rollout. */
+        internal fun courseEndpoint(course: String, path: String): String {
+            require(localId.matches(course) && path.startsWith("/"))
+            return if (course == LEGACY_COURSE) path else "/courses/$course$path"
+        }
     }
 
     private fun aesKey(): SecretKey {
@@ -82,11 +90,15 @@ internal class OfflineBooks(context: Context) {
             check(prefs.edit().putString("owner",owner)
                 .putString("iv",Base64.encodeToString(cipher.iv,Base64.NO_WRAP))
                 .putString("token",Base64.encodeToString(data,Base64.NO_WRAP)).commit())
-            // Reauthentication re-enables only this account's queued books.
-            ids.forEach { id ->
-                infoInternal(owner,id)?.takeIf { it.state == "auth" }?.let { writeMeta(it.copy(state="pending")) }
+            // Reauthentication re-enables only this account's queued changes.
+            for (course in localCourses(owner)) {
+                for (id in localBooks(owner,course)) {
+                    runCatching { infoInternal(owner,id,course) }.getOrNull()
+                        ?.takeIf { it.state == "auth" }?.let { writeMeta(it.copy(state="pending")) }
+                }
+                runCatching { progressInternal(owner,course) }.getOrNull()
+                    ?.takeIf { it.state == "auth" }?.let { writeProgress(it.copy(state="pending")) }
             }
-            progressInternal(owner)?.takeIf{it.state=="auth"}?.let{writeProgress(it.copy(state="pending"))}
         }
     }
 
@@ -110,11 +122,26 @@ internal class OfflineBooks(context: Context) {
         require(ownerOK(owner) && (if (course == LEGACY_COURSE) book in ids else
             localId.matches(course) && localId.matches(book))) { "Invalid course or book ID" }
     }
+    private val scopedCourses get() = File(root,"_courses")
+    private fun ownerFolder(owner: String, course: String): File {
+        require(ownerOK(owner) && localId.matches(course))
+        val courseRoot = if (course == LEGACY_COURSE) root else File(scopedCourses,course)
+        return File(courseRoot,owner)
+    }
+    private fun localCourses(owner: String): List<String> {
+        require(ownerOK(owner))
+        val scoped = scopedCourses.listFiles()?.filter {
+            it.isDirectory && it.name != LEGACY_COURSE && localId.matches(it.name) && File(it,owner).isDirectory
+        }?.map { it.name }?.sorted().orEmpty()
+        return listOf(LEGACY_COURSE) + scoped
+    }
+    private fun localBooks(owner: String, course: String): List<String> =
+        if (course == LEGACY_COURSE) ids.toList() else ownerFolder(owner,course).listFiles()
+            ?.filter { it.isDirectory && localId.matches(it.name) }?.map { it.name }?.sorted().orEmpty()
+
     private fun folder(owner: String, book: String, course: String): File {
         validateScope(owner,book,course)
-        // The legacy C++ shelf, stored metadata, and worker queue are unchanged.
-        val scopedRoot = if (course == LEGACY_COURSE) root else File(File(root,"_courses"),course)
-        return File(File(scopedRoot,owner),book).apply { mkdirs() }
+        return File(ownerFolder(owner,course),book).apply { mkdirs() }
     }
     private fun metadata(owner: String,book: String,course: String) = AtomicFile(File(folder(owner,book,course),"entry.json"))
     private fun pdf(entry: Entry) = File(folder(entry.owner,entry.book,entry.course),entry.generation+".pdf")
@@ -124,8 +151,13 @@ internal class OfflineBooks(context: Context) {
         val j=JSONObject(String(m.readFully(),Charsets.UTF_8))
         val e=Entry(owner,book,j.getString("generation"),j.getString("lineage"),j.getString("name"),
             j.getLong("size"),j.getLong("base"),j.getString("state"),course)
-        if (course != LEGACY_COURSE) require(j.getString("course")==course && j.getString("book")==book &&
-            j.getString("owner")==owner && e.state=="local" && e.base==0L) { "Book metadata belongs to a different shelf" }
+        if (course != LEGACY_COURSE) {
+            require(j.getString("course")==course && j.getString("book")==book &&
+                j.getString("owner")==owner) { "Book metadata belongs to a different shelf" }
+            require(e.base>=0L && e.state in setOf("local","pending","clean","conflict","auth")) {
+                "Invalid PDF synchronization metadata"
+            }
+        }
         require(e.generation.matches(Regex("[0-9a-f-]{36}")) && e.lineage.matches(Regex("[0-9a-f-]{36}")))
         check(pdf(e).isFile && pdf(e).length()==e.size) { "Book file is missing or incomplete" }
         return e
@@ -133,7 +165,7 @@ internal class OfflineBooks(context: Context) {
     fun info(owner: String,book: String,course: String = LEGACY_COURSE): Entry? = synchronized(lock) { activeOwner(owner); infoInternal(owner,book,course) }
     fun syncing(owner:String,book:String,course:String=LEGACY_COURSE):Boolean = synchronized(lock) {
         activeOwner(owner); validateScope(owner,book,course)
-        course == LEGACY_COURSE && "$owner/$book" in active
+        bookLeaseKey(owner,book,course) in active
     }
     private fun writeMeta(entry: Entry) {
         val m=metadata(entry.owner,entry.book,entry.course)
@@ -204,15 +236,14 @@ internal class OfflineBooks(context: Context) {
         val old=infoInternal(owner,book,course)
         require(old?.generation==expected) { "This book changed on the tablet. Reopen before saving; your existing copy is safe." }
         require(mode in setOf("cache","local","annotate","replaceCloud"))
-        if (course != LEGACY_COURSE) require(base==0L && mode in setOf("local","annotate")) { "Only C++ books can use legacy cloud sync" }
+        if(course != LEGACY_COURSE && (mode=="cache" || mode=="replaceCloud")) require(owner!="guest")
         if(mode!="annotate")check(journalInternal(owner,book,course)==null){"Open and finish pending ink before replacing this PDF."}
         if (mode=="cache" && old!=null && old.state!="clean") error("Local PDF has unsynced changes")
         if (mode=="local" && old!=null && old.state in setOf("pending","auth","conflict"))
             error("Resolve the unsynced PDF before replacing it.")
-        if (mode=="replaceCloud") check("$owner/$book" !in active) { "Book is syncing; try again in a moment" }
+        if (mode=="replaceCloud") check(bookLeaseKey(owner,book,course) !in active) { "Book is syncing; try again in a moment" }
         val newBase=if (mode=="annotate") old?.base ?: base else base
         val state=when {
-            course != LEGACY_COURSE -> "local"
             mode=="cache" || mode=="replaceCloud" -> "clean"
             owner=="guest" || source.length()>MAX_CLOUD || mode=="local" -> "local"
             old?.state=="conflict" -> "conflict"
@@ -238,20 +269,20 @@ internal class OfflineBooks(context: Context) {
 
     /** Rebase only after explicit selection of the current server revision by the owner. */
     fun queue(owner: String,book: String,expected: String,base: Long,course:String=LEGACY_COURSE): Entry = synchronized(lock) {
-        activeOwner(owner); require(course==LEGACY_COURSE && owner!="guest" && base>=0)
+        activeOwner(owner); require(owner!="guest" && base>=0)
         val old=infoInternal(owner,book,course) ?: error("Book not stored")
         require(old.generation==expected && old.size<=MAX_CLOUD)
         check(journalInternal(owner,book,course)==null){"Open and finish pending ink first."}
-        check("$owner/$book" !in active) { "Book is syncing; try again in a moment" }
+        check(bookLeaseKey(owner,book,course) !in active) { "Book is syncing; try again in a moment" }
         val next=old.copy(base=base,state="pending",lineage=randomId())
         writeMeta(next); next
     }
     fun useCloud(owner: String,book: String,expected: String,course:String=LEGACY_COURSE): Unit = synchronized(lock) {
-        activeOwner(owner); require(course==LEGACY_COURSE) { "Only C++ books can use legacy cloud sync" }
+        activeOwner(owner)
         val old=infoInternal(owner,book,course) ?: return@synchronized
         require(old.generation==expected)
         check(journalInternal(owner,book,course)==null){"Open and finish pending ink first."}
-        check("$owner/$book" !in active) { "Book is syncing; try again in a moment" }
+        check(bookLeaseKey(owner,book,course) !in active) { "Book is syncing; try again in a moment" }
         metadata(owner,book,course).delete()
         folder(owner,book,course).listFiles()?.filter { it.name.endsWith(".pdf") }?.forEach{it.delete()}
     }
@@ -260,7 +291,7 @@ internal class OfflineBooks(context: Context) {
         require(course!=LEGACY_COURSE)
         val old=infoInternal(owner,book,course) ?: return@synchronized
         require(old.generation==expected) { "Book changed. Reopen it." }
-        check(old.state=="local" && old.base==0L)
+        check(old.state=="local")
         check(journalInternal(owner,book,course)==null) { "Open and finish pending ink first." }
         val meta=metadata(owner,book,course)
         meta.delete()
@@ -280,19 +311,22 @@ internal class OfflineBooks(context: Context) {
     }
     fun pending(owner: String): List<Entry> = synchronized(lock) {
         if (session().owner!=owner) return@synchronized emptyList()
-        ids.mapNotNull{infoInternal(owner,it)}.filter{it.state=="pending"}
+        localCourses(owner).flatMap { course ->
+            localBooks(owner,course).mapNotNull { runCatching { infoInternal(owner,it,course) }.getOrNull() }
+                .filter { it.state=="pending" }
+        }
     }
     fun begin(e: Entry): Lease? = synchronized(lock) {
-        if (e.course!=LEGACY_COURSE || session().owner!=e.owner) return@synchronized null
-        val now=infoInternal(e.owner,e.book) ?: return@synchronized null
-        if (now!=e || !active.add("${e.owner}/${e.book}")) return@synchronized null
+        if (session().owner!=e.owner) return@synchronized null
+        val now=infoInternal(e.owner,e.book,e.course) ?: return@synchronized null
+        val key=bookLeaseKey(e.owner,e.book,e.course)
+        if (now!=e || !active.add(key)) return@synchronized null
         try { Lease(e,FileInputStream(pdf(e))) }
-        catch(err:Exception) { active.remove("${e.owner}/${e.book}"); throw err }
+        catch(err:Exception) { active.remove(key); throw err }
     }
     fun finish(e: Entry,remoteRevision: Long?=null,errorState: String?=null) = synchronized(lock) {
-        if (e.course!=LEGACY_COURSE) return@synchronized
         try {
-            val current=infoInternal(e.owner,e.book) ?: return@synchronized
+            val current=infoInternal(e.owner,e.book,e.course) ?: return@synchronized
             // A newer local save derived from this same PDF contains the previous ink, too.
             if (current.lineage!=e.lineage || current.base!=e.base) return@synchronized
             if (remoteRevision!=null) {
@@ -301,44 +335,52 @@ internal class OfflineBooks(context: Context) {
             } else if(errorState!=null && current.state=="pending") {
                 writeMeta(current.copy(state=errorState))
             }
-        } finally { active.remove("${e.owner}/${e.book}") }
+        } finally { active.remove(bookLeaseKey(e.owner,e.book,e.course)) }
     }
 
     data class Progress(val owner:String,val generation:String,val base:Long,val payload:JSONObject,val state:String,
                         val basePayload:JSONObject?=null,val uiBase:Long=base,val uiPayload:JSONObject=payload,
-                        val lastSync:Long=0) {
+                        val lastSync:Long=0,val course:String=LEGACY_COURSE) {
         fun json()=JSONObject().put("generation",generation).put("base",base).put("payload",payload).put("state",state)
             .put("basePayload",basePayload).put("uiBase",uiBase).put("uiPayload",uiPayload).put("lastSync",lastSync)
+            .apply { if(course!=LEGACY_COURSE) put("course",course).put("owner",owner) }
     }
-    private fun progressFile(owner:String):AtomicFile {
+    private fun progressFile(owner:String,course:String,create:Boolean):AtomicFile {
         require(ownerOK(owner) && owner!="guest")
-        val dir=File(root,owner).apply{mkdirs()}
+        val dir=ownerFolder(owner,course)
+        if(create) dir.mkdirs()
         return AtomicFile(File(dir,"progress.json"))
     }
-    private fun progressInternal(owner:String):Progress? {
+    private fun progressInternal(owner:String,course:String):Progress? {
         if(owner=="guest")return null
-        val f=progressFile(owner);if(!f.baseFile.exists())return null
+        val f=progressFile(owner,course,false)
+        if(!f.baseFile.exists() && !File(f.baseFile.path+".bak").exists())return null
         val j=JSONObject(String(f.readFully(),Charsets.UTF_8))
+        if(course!=LEGACY_COURSE) require(j.getString("course")==course && j.getString("owner")==owner)
         val payload=j.getJSONObject("payload")
         return Progress(owner,j.getString("generation"),j.getLong("base"),payload,j.getString("state"),
-            j.optJSONObject("basePayload"),j.optLong("uiBase",j.getLong("base")),j.optJSONObject("uiPayload")?:payload,j.optLong("lastSync",0))
+            j.optJSONObject("basePayload"),j.optLong("uiBase",j.getLong("base")),j.optJSONObject("uiPayload")?:payload,j.optLong("lastSync",0),course)
     }
-    fun progress(owner:String):Progress?=synchronized(lock){activeOwner(owner);progressInternal(owner)}
-    fun progressInfo(owner:String):JSONObject=synchronized(lock){
+    fun progress(owner:String,course:String=LEGACY_COURSE):Progress?=synchronized(lock){activeOwner(owner);progressInternal(owner,course)}
+    fun pendingProgress(owner:String):List<Progress> = synchronized(lock) {
+        if(session().owner!=owner)return@synchronized emptyList()
+        localCourses(owner).mapNotNull { runCatching { progressInternal(owner,it) }.getOrNull() }.filter { it.state=="pending" }
+    }
+    fun progressInfo(owner:String,course:String=LEGACY_COURSE):JSONObject=synchronized(lock){
         activeOwner(owner)
-        val p=progressInternal(owner)
-        JSONObject().put("state",if(owner in activeProgress)"syncing" else p?.state?:"none")
+        val p=progressInternal(owner,course)
+        JSONObject().put("state",if(progressLeaseKey(owner,course) in activeProgress)"syncing" else p?.state?:"none")
             .put("base",p?.base?:0).put("lastSync",p?.lastSync?:0)
     }
     private fun writeProgress(p:Progress){
-        val f=progressFile(p.owner);val out=f.startWrite()
+        val f=progressFile(p.owner,p.course,true);val out=f.startWrite()
         try{out.write(p.json().toString().toByteArray(Charsets.UTF_8));f.finishWrite(out)}
         catch(e:Exception){f.failWrite(out);throw e}
     }
-    fun stageProgress(owner:String,base:Long,payload:JSONObject,basePayload:JSONObject?=null):Progress=synchronized(lock){
+    fun stageProgress(owner:String,base:Long,payload:JSONObject,basePayload:JSONObject?=null,course:String=LEGACY_COURSE):Progress=synchronized(lock){
         activeOwner(owner);require(owner!="guest" && base>=0 && payload.toString().length<256*1024)
         require(basePayload==null || basePayload.toString().length<256*1024)
-        val old=progressInternal(owner)
+        val old=progressInternal(owner,course)
         // The WebView may retain an older baseline while background writes commit.
         // Apply only the new UI delta to the durable snapshot, preserving remote edits.
         val matching=old!=null && old.uiBase==base
@@ -360,18 +402,18 @@ internal class OfflineBooks(context: Context) {
         }
         if(old!=null && old.base==revision && old.state==state && ProgressMerge.equal(old.payload,next) &&
             old.uiBase==base && ProgressMerge.equal(old.uiPayload,payload) && ProgressMerge.equal(old.basePayload,baseline))return@synchronized old
-        val p=Progress(owner,randomId(),revision,next,state,baseline,base,payload,old?.lastSync?:0)
+        val p=Progress(owner,randomId(),revision,next,state,baseline,base,payload,old?.lastSync?:0,course)
         writeProgress(p);p
     }
-    fun beginProgress(owner:String):Progress?=synchronized(lock){
+    fun beginProgress(owner:String,course:String=LEGACY_COURSE):Progress?=synchronized(lock){
         if(session().owner!=owner)return@synchronized null
-        val p=progressInternal(owner)?.takeIf{it.state=="pending"}?:return@synchronized null
-        if(!activeProgress.add(owner))return@synchronized null
+        val p=progressInternal(owner,course)?.takeIf{it.state=="pending"}?:return@synchronized null
+        if(!activeProgress.add(progressLeaseKey(owner,course)))return@synchronized null
         p
     }
-    fun endProgress(owner:String)=synchronized(lock){activeProgress.remove(owner)}
+    fun endProgress(owner:String,course:String=LEGACY_COURSE)=synchronized(lock){activeProgress.remove(progressLeaseKey(owner,course))}
     fun finishProgress(p:Progress,revision:Long?,status:String?,committed:JSONObject=p.payload)=synchronized(lock){
-        val current=progressInternal(p.owner)?:return@synchronized
+        val current=progressInternal(p.owner,p.course)?:return@synchronized
         if(current.base!=p.base)return@synchronized
         if(revision!=null && revision>=current.base){
             val next=if(current.generation==p.generation)committed else ProgressMerge.merge(p.payload,current.payload,committed)
@@ -379,11 +421,11 @@ internal class OfflineBooks(context: Context) {
                 state=if(ProgressMerge.equal(next,committed))"clean" else "pending",lastSync=System.currentTimeMillis()))
         }else if(status!=null && current.generation==p.generation)writeProgress(current.copy(state=status))
     }
-    fun acknowledgeProgress(owner:String,payload:JSONObject,revision:Long,submitted:JSONObject=payload)=synchronized(lock){
+    fun acknowledgeProgress(owner:String,payload:JSONObject,revision:Long,submitted:JSONObject=payload,course:String=LEGACY_COURSE)=synchronized(lock){
         activeOwner(owner);require(owner!="guest" && revision>=0)
-        val current=progressInternal(owner)
+        val current=progressInternal(owner,course)
         if(current==null){
-            writeProgress(Progress(owner,randomId(),revision,payload,"clean",payload,revision,payload,System.currentTimeMillis()))
+            writeProgress(Progress(owner,randomId(),revision,payload,"clean",payload,revision,payload,System.currentTimeMillis(),course))
             return@synchronized
         }
         if(revision<current.base)return@synchronized
@@ -416,12 +458,16 @@ class BookSyncWorker(context: Context, params: WorkerParameters): Worker(context
     override fun doWork(): Result {
         val session=shelf.session()
         val token=session.token ?: return Result.success()
-        if (shelf.pending(session.owner).isEmpty() && runCatching{shelf.progress(session.owner)?.state}.getOrNull()!="pending") return Result.success()
+        if (shelf.pending(session.owner).isEmpty() && shelf.pendingProgress(session.owner).isEmpty()) return Result.success()
         // Ensure the credential belongs to the owner recorded in the queue.
         val me=connection("/me",token,"GET")
         try {
             when(me.responseCode) {
-                401,403 -> { shelf.pending(session.owner).forEach { shelf.finish(it,errorState="auth") };runCatching{shelf.progress(session.owner)}.getOrNull()?.takeIf{it.state=="pending"}?.let{shelf.finishProgress(it,null,"auth")};return Result.success() }
+                401,403 -> {
+                    shelf.pending(session.owner).forEach { shelf.finish(it,errorState="auth") }
+                    shelf.pendingProgress(session.owner).forEach { shelf.finishProgress(it,null,"auth") }
+                    return Result.success()
+                }
                 200 -> {
                     val uid=JSONObject(me.inputStream.bufferedReader().use{it.readText()}).getJSONObject("user").getLong("id").toString()
                     if(uid!=session.owner) return Result.success()
@@ -435,7 +481,7 @@ class BookSyncWorker(context: Context, params: WorkerParameters): Worker(context
             val lease=shelf.begin(entry) ?: continue
             var revision:Long?=null
             var errorState:String?=null
-            val conn=connection("/books/${entry.book}?base=${entry.base}",token,"PUT")
+            val conn=connection(OfflineBooks.courseEndpoint(entry.course,"/books/${entry.book}?base=${entry.base}"),token,"PUT")
             try {
                 conn.doOutput=true;conn.setFixedLengthStreamingMode(entry.size)
                 conn.setRequestProperty("Content-Type","application/pdf")
@@ -455,20 +501,25 @@ class BookSyncWorker(context: Context, params: WorkerParameters): Worker(context
                 shelf.finish(entry,revision,errorState)
             }
         }
-        if(!isStopped && shelf.session()==session) {
-            val p=shelf.beginProgress(session.owner)
-            if(p!=null) try{
+        for (pending in shelf.pendingProgress(session.owner)) {
+            if(isStopped || shelf.session()!=session)break
+            val p=shelf.beginProgress(session.owner,pending.course)?:continue
+            val path=OfflineBooks.courseEndpoint(p.course,"/state")
+            try{
                 // A CAS retry always recomputes the edit from the original baseline.
                 // A legacy queue lacking that snapshot can submit only its exact revision.
                 var completed=false
                 for(attempt in 0 until 3){
                     if(isStopped || shelf.session()!=session)break
-                    val get=connection("/state",token,"GET")
+                    val get=connection(path,token,"GET")
                     val head:JSONObject
                     try{
                         when(get.responseCode){
                             200 -> head=JSONObject(get.inputStream.bufferedReader().use{it.readText()})
                             401,403 -> {shelf.finishProgress(p,null,"auth");completed=true;break}
+                            404 -> if(p.course!=OfflineBooks.LEGACY_COURSE) {
+                                shelf.finishProgress(p,null,"foreground");completed=true;break
+                            } else { retry=true;break }
                             else -> {retry=true;break}
                         }
                     }finally{get.disconnect()}
@@ -481,7 +532,7 @@ class BookSyncWorker(context: Context, params: WorkerParameters): Worker(context
                         shelf.finishProgress(p,revision,null,merged);completed=true;break
                     }
                     if(isStopped || shelf.session()!=session)break
-                    val conn=connection("/state?base=$"+"revision",token,"PUT")
+                    val conn=connection("$path?base=$revision",token,"PUT")
                     try{
                         val bytes=JSONObject().put("data",merged).toString().toByteArray(Charsets.UTF_8)
                         conn.doOutput=true;conn.setFixedLengthStreamingMode(bytes.size)
@@ -503,7 +554,7 @@ class BookSyncWorker(context: Context, params: WorkerParameters): Worker(context
                     }finally{conn.disconnect()}
                 }
                 if(!completed && !isStopped && shelf.session()==session)retry=true
-            }catch(e:Exception){retry=true}finally{shelf.endProgress(p.owner)}
+            }catch(e:Exception){retry=true}finally{shelf.endProgress(p.owner,p.course)}
         }
         return if(retry) Result.retry() else Result.success()
     }

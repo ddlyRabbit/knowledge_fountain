@@ -4,6 +4,9 @@ import { DatabaseSync } from "node:sqlite";
 import worker from "../src/index.js";
 import { ACCOUNT_BOOK_BYTES, MAX_BOOK_BYTES, TOTAL_BOOK_BYTES } from "../src/book-storage.js";
 import { sha256Hex } from "../src/s3.js";
+import { COURSES } from "../../courses.mjs";
+const originalCourseCount=COURSES.length;
+COURSES.push({id:"alpha-sync-test",status:"available",syncBooks:["tour"]},{id:"beta-sync-test",status:"available",syncBooks:["tour"]});
 
 const sqlite = new DatabaseSync(":memory:");
 let failBatch = null;
@@ -110,16 +113,19 @@ const setBook = (id, book, size, payload="old") => {
   sqlite.prepare("INSERT OR REPLACE INTO books VALUES (?,?,?,?,?)").run(id,book,size,"legacy",time);
   objects.set("users/"+id+"/"+book+".pdf",payload);
 };
-async function request(method, id, suffix="", body, length=body?.length) {
+async function request(method, id, suffix="", body, length=body?.length, basePath="/books") {
   const headers = id ? { Authorization:"Bearer "+account(id),Origin:"https://learn.societyofmind.co" } : {};
   if (length !== undefined) headers["Content-Length"] = String(length);
-  return worker.fetch(new Request("https://api.example.test/books"+suffix,{method,headers,
+  return worker.fetch(new Request("https://api.example.test"+basePath+suffix,{method,headers,
     ...(body===undefined ? {} : {body})}),env);
 }
 const get = (id,book) => request("GET",id,"/"+book);
 const del = (id,book) => request("DELETE",id,"/"+book);
 const put = (id,book,body,query="",length=body.length) => request("PUT",id,"/"+book+query,body,length);
 const summary = id => request("GET",id).then(r => r.json()).then(r => r.books);
+function scoped(method,id,course,suffix="",body) {
+  return request(method,id,suffix,body,body?.length,"/courses/"+course+"/books");
+}
 async function sweep() {
   let pending;
   worker.scheduled({},env,{waitUntil(task){ pending=task; }});
@@ -170,6 +176,32 @@ try {
   assert.notEqual(activeKey(1,"tour"),old);
   assert.equal(await (await get(1,"tour")).text(),"next");
   assert.ok(objects.has(old)); // deferred cleanup protects reads that already fetched the old key.
+
+  // Qualified books reuse the same storage quota, but do not leak into legacy shelves.
+  assert.equal(await (await scoped("GET",1,"cpp","/tour")).text(),"next");
+  assert.deepEqual(await (await scoped("GET",1,"cpp")).json(),{books:await summary(1)});
+  assert.equal((await scoped("GET",null,"alpha-sync-test")).status,401);
+  assert.equal((await scoped("GET",1,"missing-course")).status,404);
+  assert.equal((await scoped("PUT",1,"alpha-sync-test","/not-a-book","no")).status,404);
+  assert.equal((await scoped("PUT",1,"alpha-sync-test","/tour?base=0","over account cap")).status,413);
+  const scopedA=await scoped("PUT",2,"alpha-sync-test","/tour?base=0","alpha");
+  assert.equal(scopedA.status,200);
+  const alpha=await scopedA.json();
+  assert.equal(alpha.book,"tour");
+  assert.equal((await scoped("PUT",2,"beta-sync-test","/tour?base=0","beta")).status,200);
+  assert.equal(await (await scoped("GET",2,"alpha-sync-test","/tour")).text(),"alpha");
+  assert.equal(await (await scoped("GET",2,"beta-sync-test","/tour")).text(),"beta");
+  assert.equal(await (await get(2,"tour")).text(),"separate");
+  assert.deepEqual((await summary(2)).map(b=>b.book),["tour"]);
+  assert.deepEqual(await (await scoped("GET",2,"alpha-sync-test")).json(),{books:[alpha]});
+  assert.deepEqual(await (await scoped("GET",3,"alpha-sync-test")).json(),{books:[]});
+  assert.equal((await scoped("GET",3,"alpha-sync-test","/tour")).status,404);
+  assert.equal((await scoped("PUT",2,"alpha-sync-test","/tour?base=0","stale")).status,409);
+  assert.equal((await scoped("DELETE",2,"alpha-sync-test","/tour")).status,200);
+  assert.equal((await scoped("GET",2,"alpha-sync-test","/tour")).status,404);
+  assert.equal(await (await scoped("GET",2,"beta-sync-test","/tour")).text(),"beta");
+  assert.equal(await (await get(2,"tour")).text(),"separate");
+  console.log("PASS: scoped PDF isolation, route allowlist, old aliases and cross-course account quota");
 
   // Existing over-cap accounts can read, replace without growing, shrink, and delete.
   setBook(3,"emc",100_000_000); setBook(3,"tour",60_000_000);
@@ -249,6 +281,7 @@ try {
   assert.ok(calls.some(([method,key])=>method==="GET"&&key==="users/1/emc.pdf"));
   console.log("PASS: authenticated book routes, 150 MB account cap, shared reservations, atomic replacements, unchanged failed uploads, legacy access and deferred cleanup");
 } finally {
+  COURSES.length=originalCourseCount;
   globalThis.fetch=oldFetch;
   globalThis.FixedLengthStream=oldFixedLength;
   Date.now=oldNow;

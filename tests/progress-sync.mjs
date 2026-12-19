@@ -5,9 +5,9 @@ import vm from 'node:vm';
 const source=readFileSync(new URL('../app.js',import.meta.url),'utf8');
 const block=source.slice(source.indexOf('  var tabletProgressTail='),source.indexOf('  function redraw()')).replace('await import("./progress-sync.mjs?v=1")','testLib');
 const data=(checks={},notes={},off=[])=>({progress:{checks,notes,start:"",off},books:{}});
-function fixture(local,head,known,guestImport=false){
+function fixture(local,head,known,guestImport=false,localCourse=false){
  let revision=10,retries=0,puts=[],queue=[],persisted=new Map();
- let ctx=vm.createContext({testLib:lib,tabletMode:false,tabletScope:'1',acct:{token:'test',dirty:true,synced:10,guestImport},state:local.progress,bookMeta:{},syncing:false,syncAccount:null,pushInFlight:null,pushAccount:null,pushTimer:null,acctMsg:'',lastPull:0,
+ let ctx=vm.createContext({testLib:lib,tabletMode:false,tabletScope:'1',localCourse,courseId:localCourse?'python-robotics':'cpp',acct:{token:'test',dirty:true,synced:10,guestImport},state:local.progress,bookMeta:{},syncing:false,syncAccount:null,pushInFlight:null,pushAccount:null,pushTimer:null,acctMsg:'',lastPull:0,
  signedIn:()=>true,clearTimeout:()=>{},setTimeout:f=>{queue.push(f)},syncNote:()=>{},redraw:()=>{},saveAcct:()=>{},writeLocal:()=>{},fix:p=>p&&p.checks?p:data().progress,
  bundle:()=>({progress:ctx.state,books:ctx.bookMeta}),parseLocal:(k,d)=>persisted.get(k)??d,
  localStorage:{setItem:(k,v)=>persisted.set(k,JSON.parse(v))},bookPlaceAll:()=>{},cloudBooks:{},
@@ -19,7 +19,7 @@ function fixture(local,head,known,guestImport=false){
  // Simulate a fresh learner edit during the successful PUT.
  ctx.state={...ctx.state,checks:{...ctx.state.checks,late:1}};
  head=payload;return {json:async()=>({updated:++revision})};}});
- persisted.set('cpp-progress-base-v2:1',{revision:10,data:known});
+ persisted.set(localCourse?'som-course-v1:python-robotics:baseline:1':'cpp-progress-base-v2:1',{revision:10,data:known});
  vm.runInContext(block,ctx);
  return {ctx,puts,queue};
 }
@@ -43,3 +43,11 @@ assert.equal(guest.puts[0].payload.progress.checks.a,1);
 assert.equal(guest.puts[0].payload.progress.checks.z,1);
 assert.equal(guest.puts[0].payload.progress.notes.n,"old");
 console.log('PASS: guest import only fills gaps; existing remote choices retain precedence.');
+
+const python=fixture(local,remote,base,false,true);
+await python.ctx.pull();
+assert.equal(python.puts.length,2);
+assert.equal(python.puts[1].payload.progress.checks.a,0);
+assert.equal(python.puts[1].payload.progress.checks.remote,1);
+assert.equal(python.ctx.acct.synced,12);
+console.log('PASS: new courses reconcile using their own stored baseline.');

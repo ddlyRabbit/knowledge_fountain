@@ -110,7 +110,10 @@ export function homePage(catalog=COURSES) {
 })();
 document.querySelectorAll(".course[data-key]").forEach(function (a) {
   try {
-    var s = JSON.parse(localStorage.getItem(a.getAttribute("data-key")) || "{}");
+    var account=JSON.parse(localStorage.getItem("cpp-refresh-account-v1")||"{}")||{};
+    var owner=(account.cookie===true||account.token)&&/^[0-9]{1,20}$/.test(String(account.user?.id))?String(account.user.id):"guest";
+    var key=a.getAttribute("data-key");
+    var s=JSON.parse(localStorage.getItem(key+":"+owner)||"{}");
     var n = Object.values(s.checks || {}).filter(Boolean).length;
     if (n) { a.querySelector(".go").textContent = "Continue"; a.querySelector(".prog").textContent = "View course progress"; }
   } catch (e) {}

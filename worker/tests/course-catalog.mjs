@@ -6,32 +6,36 @@ import { buildHostedCourseCatalog } from "../../course-catalog-build.mjs";
 import { hostedCourseCatalogResponse } from "../src/course-catalog.js";
 import { homePage } from "../src/home.js";
 
-const source = await readFile(new URL("../../data.js", import.meta.url), "utf8");
-const catalog = await buildHostedCourseCatalog(path => {
-  assert.equal(path, "data.js");
-  return source;
+const sources=new Map(await Promise.all(["data.js","python-robotics/data.js"].map(async file=>
+  [file,await readFile(new URL("../../"+file,import.meta.url),"utf8")])));
+const catalog=await buildHostedCourseCatalog(path=>{
+  assert.ok(sources.has(path));
+  return sources.get(path);
 });
 const request = method => new Request("https://learn.societyofmind.co" + COURSE_CATALOG_PATH, { method });
 const fetchSource = async (url, options) => {
-  assert.equal(url.href, "https://ddlyrabbit.github.io/knowledge_fountain/data.js");
+  assert.equal(url.origin, "https://ddlyrabbit.github.io");
+  const file=url.pathname.slice("/knowledge_fountain/".length);
+  assert.ok(sources.has(file));
   assert.equal(options.method, "GET");
   assert.equal(options.redirect, "manual");
   assert.equal(options.headers, undefined);
-  return new Response(source);
+  return new Response(sources.get(file));
 };
 
-test("shared web and offline snapshot preserves current C++ and planned Python", () => {
+test("shared web and offline snapshot loads C++ and the real two-day Python course", () => {
   const [cpp, python] = catalog.courses;
   assert.equal(cpp.id, "cpp");
   assert.equal(cpp.plan.days.length, 21);
   assert.equal(cpp.progressKey, "cpp-refresh-progress-v1");
   assert.ok(!Object.hasOwn(cpp.plan, "curriculumEvidence"));
-  assert.equal(python.status, "coming-soon");
-  assert.ok(!python.plan);
+  assert.equal(python.status, "available");
+  assert.equal(python.plan.days.length,2);
+  assert.ok(!Object.hasOwn(cpp,"syncBooks")&&!Object.hasOwn(python,"syncBooks"));
   const html = homePage();
   assert.match(html, /href="\/c\+\+\/".*data-key="cpp-refresh-progress-v1"/);
   assert.match(html, /Python for robotics/);
-  assert.match(html, /aria-disabled="true"/);
+  assert.match(html, /href="\/python-robotics\/"/);
   assert.equal(validateHostedCourseCatalog(catalog), catalog);
 });
 

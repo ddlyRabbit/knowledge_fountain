@@ -19,7 +19,9 @@ globalThis.fetch = async (address, options) => {
   if (pathname.endsWith("/go")) {
     return new Response(null, { status: 302, headers: { Location: "https://ddlyrabbit.github.io/knowledge_fountain/read/" } });
   }
-  return new Response(options.method === "HEAD" ? null : "<h1>Fixture</h1>", {
+  const shell = '<link rel="stylesheet" href="style.css?v=34"><script src="data.js?v=37"></script><script src="app.js?v=51"></script>';
+  const page = pathname === "/knowledge_fountain/" ? shell : "<h1>Fixture</h1>";
+  return new Response(options.method === "HEAD" ? null : page, {
     headers: {
       "Content-Type": "text/html; charset=UTF-8",
       "Content-Security-Policy": "object-src 'none'",
@@ -67,4 +69,15 @@ test("proxy redirects and asset content types still work; API is unaffected", as
 });
 test("HSTS is not added to an HTTP response", () => {
   assert.equal(secureLearnSite(new Response(null, { status: 204 }), false).headers.get("Strict-Transport-Security"), null);
+});
+
+
+test("canonical course entry bootstraps the common catalog and keeps old redirects", async () => {
+  const entry = await worker.fetch(req("/c++/"), context);
+  assert.equal(entry.status, 200);
+  const html = await entry.text();
+  assert.match(html, /href="\/c\+\+\/style\.css\?v=34"/);
+  assert.match(html, /type="module" src="\/c\+\+\/course-web\.mjs\?v=2&amp;app=51"/);
+  assert.doesNotMatch(html, /<script src="(?:data|app)\.js/);
+  assert.equal((await worker.fetch(req("/cpp/?a=b"), context)).headers.get("Location"), "/c++/?a=b");
 });
