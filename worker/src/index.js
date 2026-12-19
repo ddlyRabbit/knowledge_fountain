@@ -1,7 +1,8 @@
 // cpp-refresh-api: GitHub sign-in, synced progress and private book storage for the C++ refresh site.
 // Bindings: DB (D1). Vars: B2_ENDPOINT, B2_BUCKET, B2_REGION, GITHUB_CLIENT_ID.
 // Secrets: B2_KEY_ID, B2_APP_KEY, GITHUB_CLIENT_SECRET.
-import { signS3, sha256Hex } from "./s3.js";
+import { sha256Hex } from "./s3.js";
+import { BOOK_STORAGE_SCHEMA, bookHandlers, sweepBookStorage } from "./book-storage.js";
 import { homePage } from "./home.js";
 
 const BOOK_IDS = ["emc", "tour", "ccia", "pr", "labbe", "lav", "mr"];
@@ -10,8 +11,6 @@ const DEFAULT_SITES = ["https://learn.societyofmind.co/c++/", "https://ddlyrabbi
 const SITE_HOST = "learn.societyofmind.co";
 const SITE_PREFIX = "/c++/";
 const PAGES_BASE = "https://ddlyrabbit.github.io/knowledge_fountain/";
-const MAX_BOOK = 100 * 1024 * 1024;          // Workers request body limit on the free plan
-const MAX_TOTAL = 9 * 1024 * 1024 * 1024;    // stay inside B2's 10 GB free storage
 const MAX_STATE = 256 * 1024;
 const SESSION_DAYS = 30;
 
@@ -21,7 +20,8 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS oauth_states (state TEXT PRIMARY KEY, return_to TEXT NOT NULL, created INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS login_codes (code_hash TEXT PRIMARY KEY, uid INTEGER NOT NULL, created INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS user_state (uid INTEGER PRIMARY KEY, data TEXT NOT NULL, updated INTEGER NOT NULL)",
-  "CREATE TABLE IF NOT EXISTS books (uid INTEGER NOT NULL, book TEXT NOT NULL, size INTEGER NOT NULL, name TEXT, updated INTEGER NOT NULL, PRIMARY KEY (uid, book))"
+  "CREATE TABLE IF NOT EXISTS books (uid INTEGER NOT NULL, book TEXT NOT NULL, size INTEGER NOT NULL, name TEXT, updated INTEGER NOT NULL, PRIMARY KEY (uid, book))",
+  ...BOOK_STORAGE_SCHEMA
 ];
 let schemaReady = null;
 function ensureSchema(env) {
@@ -191,61 +191,7 @@ async function putState(env, req, user) {
   return json(env, req, { updated: saved.updated });
 }
 
-function objectKey(uid, book) { return "users/" + uid + "/" + book + ".pdf"; }
-function s3(env, method, key, extraHeaders) {
-  return signS3({ method, endpoint: env.B2_ENDPOINT, region: env.B2_REGION, bucket: env.B2_BUCKET, key,
-    accessKeyId: env.B2_KEY_ID, secretAccessKey: env.B2_APP_KEY, extraHeaders });
-}
-
-async function listBooks(env, req, user) {
-  const r = await env.DB.prepare("SELECT book, size, name, updated FROM books WHERE uid = ?").bind(user.id).all();
-  return json(env, req, { books: r.results || [] });
-}
-
-async function putBook(env, req, user, book) {
-  const len = parseInt(req.headers.get("Content-Length") || "", 10);
-  if (!(len > 0)) return err(env, req, 411, "The upload needs a size.");
-  if (len > MAX_BOOK) return err(env, req, 413, "That PDF is over 100 MB, so it stays in this browser only.");
-  const old = await env.DB.prepare("SELECT size, updated FROM books WHERE uid = ? AND book = ?").bind(user.id, book).first();
-  const base = new URL(req.url).searchParams.get("base");
-  if (base !== null && base !== String(old ? old.updated : 0))
-    return err(env, req, 409, "Book changed elsewhere. Download your edits before reopening.");
-  const tot = await env.DB.prepare("SELECT COALESCE(SUM(size), 0) AS t FROM books").first();
-  if (tot.t - (old ? old.size : 0) + len > MAX_TOTAL) return err(env, req, 507, "Cloud book storage is full right now. Your copy stays in this browser.");
-  let name = req.headers.get("X-Book-Name") || "";
-  try { name = decodeURIComponent(name); } catch (e) { /* keep as sent */ }
-  name = name.slice(0, 200);
-  const s = await s3(env, "PUT", objectKey(user.id, book), { "content-type": "application/pdf", "content-length": String(len) });
-  const { readable, writable } = new FixedLengthStream(len);
-  req.body.pipeTo(writable).catch(() => {});
-  const r = await fetch(s.url, { method: "PUT", headers: s.headers, body: readable });
-  if (!r.ok) return err(env, req, 502, "Storage refused the upload (" + r.status + ").");
-  const t = now();
-  await env.DB.prepare("INSERT INTO books (uid, book, size, name, updated) VALUES (?, ?, ?, ?, ?) " +
-    "ON CONFLICT(uid, book) DO UPDATE SET size = excluded.size, name = excluded.name, updated = excluded.updated")
-    .bind(user.id, book, len, name, t).run();
-  return json(env, req, { book, size: len, name, updated: t });
-}
-
-async function getBook(env, req, user, book) {
-  const row = await env.DB.prepare("SELECT size FROM books WHERE uid = ? AND book = ?").bind(user.id, book).first();
-  if (!row) return err(env, req, 404, "Not in your account.");
-  const s = await s3(env, "GET", objectKey(user.id, book));
-  const r = await fetch(s.url, { headers: s.headers });
-  if (!r.ok) return err(env, req, 502, "Storage couldn't send the book (" + r.status + ").");
-  const h = Object.assign({ "Content-Type": "application/pdf", "Cache-Control": "private, no-store" }, cors(env, req));
-  const cl = r.headers.get("Content-Length");
-  if (cl) h["Content-Length"] = cl;
-  return new Response(r.body, { status: 200, headers: h });
-}
-
-async function deleteBook(env, req, user, book) {
-  const s = await s3(env, "DELETE", objectKey(user.id, book));
-  const r = await fetch(s.url, { method: "DELETE", headers: s.headers });
-  if (!r.ok && r.status !== 404) return err(env, req, 502, "Storage couldn't delete the book (" + r.status + ").");
-  await env.DB.prepare("DELETE FROM books WHERE uid = ? AND book = ?").bind(user.id, book).run();
-  return json(env, req, { ok: true });
-}
+const { listBooks, putBook, getBook, deleteBook } = bookHandlers({ json, err, cors });
 
 function redirect(to, status) {
   return new Response(null, { status: status || 302, headers: { Location: to, "Cache-Control": "no-store" } });
@@ -298,6 +244,9 @@ async function handle(req, env) {
 }
 
 export default {
+  scheduled(_event, env, ctx) {
+    ctx.waitUntil(ensureSchema(env).then(() => sweepBookStorage(env)));
+  },
   async fetch(req, env) {
     try { return await handle(req, env); }
     catch (e) { return err(env, req, 500, "Server error."); }
