@@ -35,33 +35,65 @@ class ReaderTest {
             waitFor("document.querySelector('.course[data-key]')")
             js("document.querySelector('.course[data-key]').click()")
             waitFor("document.querySelector('.plan-action')")
-            // Inspect generated embed URLs without depending on YouTube or emulator networking.
+            // Inspect generated embed URLs without depending on video servers or emulator networking.
             js("""
                 (() => {
                   const set = Element.prototype.setAttribute;
                   Element.prototype.setAttribute = function(name, value) {
-                    if (this.tagName==='IFRAME' && name==='src' && value.startsWith('https://www.youtube.com/embed/')) {
+                    if (this.tagName==='IFRAME' && name==='src' && (value.startsWith('https://www.youtube.com/embed/') || value.startsWith('https://player.vimeo.com/video/'))) {
                       set.call(this,'data-watch-test-src',value);
                       value='about:blank';
                     }
                     return set.call(this,name,value);
                   };
-                  location.hash='#/day/2';
+                  location.hash='#/day/1';
                 })()
             """)
-            val button = """document.querySelector('[aria-label="Watch Class design and initialization"]')"""
-            waitFor(button)
-            js("${button}.click()")
-            waitFor("document.querySelector('iframe[data-watch-test-src]')?.dataset.watchTestSrc.endsWith('/DIZkD_-9_J8?rel=0&autoplay=1&start=0&end=2061')")
-            waitFor("${button}.closest('li').querySelectorAll('input[type=checkbox]').length===1 && !document.querySelector('.watch-sequence')")
-            js("location.hash='#/day/5'")
-            val chapters = """document.querySelector('[aria-label="Watch Containers and complexity"]')"""
-            waitFor(chapters)
-            js("${chapters}.click()")
-            waitFor("document.querySelectorAll('.watch-sequence li').length===2")
-            js("document.querySelectorAll('.watch-sequence button')[1].click()")
-            waitFor("document.querySelector('iframe[data-watch-test-src]')?.dataset.watchTestSrc.endsWith('/ZMUKa2kWtTk?rel=0&autoplay=1&start=2731&end=3521')")
-            waitFor("${chapters}.closest('li').querySelectorAll('input[type=checkbox]').length===1")
+            fun openWatch(day: Int, name: String, parts: Int): String {
+                js("location.hash='#/day/$day'")
+                val button = """document.querySelector('[aria-label="Watch $name"]')"""
+                waitFor(button)
+                js("${button}.click()")
+                waitFor("document.querySelectorAll('.watch-sequence li').length===$parts")
+                waitFor("${button}.closest('li').querySelectorAll('input[type=checkbox]').length===1")
+                return button
+            }
+            fun waitEmbed(url: String) {
+                waitFor("document.querySelector('iframe[data-watch-test-src]')?.dataset.watchTestSrc==='$url'")
+            }
+            fun chooseNext() {
+                waitFor("document.querySelectorAll('.watch-sequence button').length===2")
+                js("document.querySelectorAll('.watch-sequence button')[1].click()")
+                waitFor("document.querySelectorAll('.watch-sequence button[aria-current=step]').length===1 && document.querySelectorAll('.watch-sequence button')[1].getAttribute('aria-current')==='step'")
+            }
+
+            val diagnostics = openWatch(1, "GDB and ASan", 2)
+            waitEmbed("https://www.youtube.com/embed/MTkDTjdDP3c?rel=0&autoplay=1&start=3201&end=5288")
+            chooseNext()
+            waitEmbed("https://www.youtube.com/embed/DblCoI8oAfQ?rel=0&autoplay=1&start=0&end=695")
+            waitFor("!${diagnostics}.closest('li').querySelector('input[type=checkbox]').checked")
+            js("document.querySelectorAll('.p-foot button')[1].click()")
+            waitFor("${diagnostics}.closest('li').querySelector('input[type=checkbox]').checked")
+            waitFor("${diagnostics}.closest('li').querySelectorAll('input[type=checkbox]').length===1")
+            js("document.querySelectorAll('.watch-sequence button')[0].click()")
+            waitEmbed("https://www.youtube.com/embed/MTkDTjdDP3c?rel=0&autoplay=1&start=3201&end=5288")
+            waitFor("${diagnostics}.closest('li').querySelector('input[type=checkbox]').checked")
+
+            openWatch(2, "Class design and initialization", 2)
+            waitEmbed("https://www.youtube.com/embed/DIZkD_-9_J8?rel=0&autoplay=1&start=0&end=2061")
+            chooseNext()
+            waitEmbed("https://www.youtube.com/embed/1nfuYMXjZsA?rel=0&autoplay=1&start=0&end=381")
+
+            openWatch(5, "Lambdas and captured state", 0)
+            waitEmbed("https://www.youtube.com/embed/3jCOwajNch0?rel=0&autoplay=1&start=0&end=2430")
+            openWatch(5, "Containers and complexity", 2)
+            chooseNext()
+            waitEmbed("https://www.youtube.com/embed/ZMUKa2kWtTk?rel=0&autoplay=1&start=2731&end=3521")
+
+            openWatch(19, "Executors, QoS and DDS", 2)
+            waitEmbed("https://www.youtube.com/embed/csRiu24Tmiw?rel=0&autoplay=1")
+            chooseNext()
+            waitEmbed("https://player.vimeo.com/video/379127762?autoplay=1")
         }
     }
 
