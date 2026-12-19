@@ -50,6 +50,34 @@ const server=http.createServer((req,res)=>{
    await page.goto('http://127.0.0.1:'+server.address().port+'/#/day/1');
    assert.equal(await page.locator('.sec-videos').count(),0);
    const rows=page.locator('.sec-topics li[data-k]');assert.equal(await rows.count(),3);
+   for (const host of ['www.learncpp.com','en.cppreference.com','isocpp.github.io']) {
+    await page.route('https://'+host+'/**', r=>r.fulfill({status:200,contentType:'text/html',body:'<h1>External article fixture</h1><p>'+('More reading. '.repeat(400))+'</p>'}));
+   }
+   const firstRead=rows.first().getByRole('button',{name:'Read Compilation and linking',exact:true});
+   await firstRead.click();
+   const readPane=page.locator('.pane');
+   const external=page.locator('.p-body.read-frame');
+   assert.equal(await external.locator('.p-note, summary').count(),0);
+   assert.ok(await external.evaluate(el=>Math.abs(el.clientHeight-el.querySelector('iframe').offsetHeight)<=2),`External reading fills the body at ${width}px`);
+   const fullscreen = () => readPane.evaluate(el=>{const r=el.getBoundingClientRect();return Math.abs(r.top)<=2&&Math.abs(r.width-innerWidth)<=2&&Math.abs(r.height-innerHeight)<=2;});
+   if(width>900){
+    assert.ok(await readPane.evaluate(el=>el.offsetWidth<innerWidth));
+    await page.getByRole('button',{name:'Full screen',exact:true}).click();
+    assert.ok(await fullscreen());
+    await page.getByRole('button',{name:'Split view',exact:true}).click();
+    assert.ok(await readPane.evaluate(el=>el.offsetWidth<innerWidth));
+   } else assert.ok(await fullscreen());
+   await page.getByRole('button',{name:'Close viewer',exact:true}).click();
+   await page.goto('http://127.0.0.1:'+server.address().port+'/#/day/2');
+   const raii=page.locator('.sec-topics li[data-k]').filter({hasText:'RAII and Rule of Zero'});
+   await raii.locator('[data-source-kind=read][data-source-index="0"]').click();
+   assert.equal(await page.locator('.p-body.read-frame').locator('summary, button, .p-note').count(),0);
+   assert.equal(await raii.locator('[data-source-kind=read]').count(),2);
+   await page.getByRole('button',{name:'Close viewer',exact:true}).click();
+   await raii.locator('[data-source-kind=read][data-source-index="1"]').click();
+   assert.match(await page.locator('.p-tools a').getAttribute('href'),/#Rc-zero$/);
+   await page.getByRole('button',{name:'Close viewer',exact:true}).click();
+   await page.goto('http://127.0.0.1:'+server.address().port+'/#/day/1');
    const last=rows.nth(2);assert.equal(await last.locator('input').count(),1);
    assert.match(await last.innerText(),/Watch covers part of this topic/);
    assert.doesNotMatch(await last.innerText(),/transcript extends|actual player/);
@@ -60,22 +88,15 @@ const server=http.createServer((req,res)=>{
    const content=await frame.getAttribute('srcdoc');assert.match(content,/Hosted article/);assert.match(content,/int x = 1/);
    assert.doesNotMatch(content,/<script|<img|onclick|javascript:|onerror/);
    assert.equal(await page.evaluate(()=>window.compromised),undefined);
-   const references=page.locator('.read-references');
-   const summary=references.locator('summary');
    const readGeometry=await page.locator('.p-body.hosted-read').evaluate(el=>({
-    body:el.clientHeight,frame:el.querySelector('iframe').offsetHeight,summary:el.querySelector('summary').offsetHeight
+    body:el.clientHeight,frame:el.querySelector('iframe').offsetHeight
    }));
-   assert.ok(readGeometry.frame>(width===320?300:350),`Reader height ${readGeometry.frame}px at ${width}px`);
-   assert.ok(Math.abs(readGeometry.body-readGeometry.frame-readGeometry.summary)<=2,`Reader fills its available height at ${width}px`);
-   assert.equal(await references.getAttribute('open'),null);
-   assert.equal(await summary.innerText(),'References (3)');
-   await summary.press('Enter');
-   assert.deepEqual(await references.locator('a').evaluateAll(links=>links.map(a=>a.href)),[
-    'https://sourceware.org/gdb/current/onlinedocs/gdb.html/Sample-Session.html',
-    'https://clang.llvm.org/docs/AddressSanitizer.html','https://example.com/reference'
-   ]);
-   await summary.press('Enter');
-   assert.equal(await references.getAttribute('open'),null);
+   assert.ok(readGeometry.frame>(width===320?300:350));
+   assert.ok(Math.abs(readGeometry.body-readGeometry.frame)<=2);
+   assert.equal(await page.locator('.p-body').locator('summary,button,.p-note').count(),0);
+   const references=last.locator('.concept-citations');
+   assert.equal(await references.locator('summary').textContent(),'Article references (1)');
+   assert.deepEqual(await references.locator('a').evaluateAll(links=>links.map(a=>a.href)),['https://example.com/reference']);
    if(mode==='tablet')assert.equal(await page.evaluate(()=>window.readSlug),'01-debugging-and-sanitizers');
    assert.equal(await last.locator('input').isChecked(),false);
    await page.locator('.p-foot button').nth(1).click();
@@ -117,7 +138,7 @@ const server=http.createServer((req,res)=>{
      const close=page.locator('.day.open .p-tools [aria-label="Close viewer"]');
      if(await close.isVisible())await close.click();
      await page.goto(local+'/#/day/'+day);
-     const button=page.getByRole('button',{name:'Watch '+title,exact:true});
+     const button=page.locator('.concept-routes [data-source-kind=watch][data-source-index="0"]').and(page.getByRole('button',{name:'Watch '+title}));
      const row=button.locator('xpath=ancestor::li');
      assert.equal(await row.getByRole('checkbox').count(),1);
      await button.click();
@@ -125,18 +146,21 @@ const server=http.createServer((req,res)=>{
      assert.equal(url.pathname,'/embed/'+id);
      assert.equal(url.searchParams.get('start'),start===null?null:String(start));
      assert.equal(url.searchParams.get('end'),end===null?null:String(end));
-     assert.equal(await page.locator('.watch-sequence li').count(),parts);
+     assert.equal(await row.locator('[data-source-kind=watch]').count(),Math.max(1,parts));
+     assert.equal(await page.locator('.p-body').locator('button,.p-note,.watch-sequence').count(),0);
+     assert.ok(await page.locator('.p-body.video').evaluate(el=>Math.abs(el.clientHeight-el.querySelector('iframe').offsetHeight)<=2));
      return row;
    };
    const classRow=await clip(2,'Class design and initialization','DIZkD_-9_J8',0,2061,2);
-   assert.equal(await page.locator('.watch-current').count(),1);
+   assert.equal(await classRow.locator('[data-source-kind=watch][aria-pressed=true]').count(),1);
    assert.doesNotMatch(await page.locator('.p-body').innerText(),/Watch covers part of this topic/);
    assert.doesNotMatch(await page.locator('.p-body').innerText(),/initializer-list syntax and declaration order/);
    assert.equal(await classRow.getByRole('checkbox').isChecked(),false);
    await page.locator('.p-foot button').nth(1).click();
    assert.equal(await classRow.getByRole('checkbox').isChecked(),true);
    const diagnostic=await clip(1,'GDB and ASan','MTkDTjdDP3c',3201,5288,2);
-   await page.getByRole('button',{name:'Shah: pointer errors and AddressSanitizer · 00:00–11:35',exact:true}).click();
+   if(width<=900) await page.getByRole('button',{name:'Close viewer',exact:true}).click();
+   await diagnostic.locator('[data-source-kind=watch][data-source-index="1"]').click();
    const asan=new URL(await page.locator('.p-body iframe').getAttribute('src'));
    assert.equal(asan.pathname,'/embed/DblCoI8oAfQ');assert.equal(asan.searchParams.get('end'),'695');
    assert.equal(await diagnostic.getByRole('checkbox').count(),1);
@@ -149,22 +173,25 @@ const server=http.createServer((req,res)=>{
    await clip(12,'Threading, locks and CV','F6Ipn7gCOsY',null,null);
    await clip(14,'Timing principles','P32hvk8b13M',2490,3197);
    await clip(14,'Byte-order concept','8OxtBxXfJHw',571,827);
-   await clip(19,'Executors, QoS and DDS','csRiu24Tmiw',null,null,2);
-   assert.match(await page.locator('.p-body').innerText(),/Watch covers part of this topic/);
+   const qos=await clip(19,'Executors, QoS and DDS','csRiu24Tmiw',null,null,2);
+   assert.match(await qos.innerText(),/Watch covers part of this topic/);
    assert.doesNotMatch(await page.locator('.p-body').innerText(),/current Jazzy behavior and details of DDS middleware/);
    await clip(11,'Fixed step intuition','lW6ZtvQVzyg',null,null);
    const nodes=await clip(19,'Nodes and topics','Gg25GfA456o',699,1289,2);
-   await page.getByRole('button',{name:'Topics · 1:03:35–1:14:05',exact:true}).click();
+   if(width<=900) await page.getByRole('button',{name:'Close viewer',exact:true}).click();
+   await nodes.locator('[data-source-kind=watch][data-source-index="1"]').click();
    const next=new URL(await page.locator('.p-body iframe').getAttribute('src'));
    assert.equal(next.pathname,'/embed/Gg25GfA456o');
    assert.equal(next.searchParams.get('start'),'3815');
    assert.equal(next.searchParams.get('end'),'4445');
    assert.equal(await nodes.getByRole('checkbox').isChecked(),false);
-   await page.locator('.p-tools').getByRole('button',{name:'Read',exact:true}).click();
+   if(width<=900) await page.getByRole('button',{name:'Close viewer',exact:true}).click();
+   await nodes.locator('[data-source-kind=read][data-source-index="0"]').click();
    assert.equal(await page.locator('.watch-sequence').count(),0);
    assert.equal(await nodes.getByRole('checkbox').count(),1);
-   await clip(1,'CMake/CTest','7YcbaupsY8I',null,null,2);
-   await page.getByRole('button',{name:'CTest · 03:00–41:27',exact:true}).click();
+   const cmake=await clip(1,'CMake/CTest','7YcbaupsY8I',null,null,2);
+   if(width<=900) await page.getByRole('button',{name:'Close viewer',exact:true}).click();
+   await cmake.locator('[data-source-kind=watch][data-source-index="1"]').click();
    const ctest=new URL(await page.locator('.p-body iframe').getAttribute('src'));
    assert.equal(ctest.pathname,'/embed/MRcztiUS7Uk');
    assert.equal(ctest.searchParams.get('start'),'180');
