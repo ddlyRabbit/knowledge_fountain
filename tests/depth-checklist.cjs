@@ -21,7 +21,8 @@ const server = http.createServer((req,res)=>{
   });
   const base='http://127.0.0.1:'+server.address().port;
   await page.goto(base+'/#/');
-  assert.equal(await page.locator('.plan-hero h1 + p').innerText(),'Modern C++ for Robotics');
+  assert.equal(await page.locator('.plan-hero h1').innerText(),'C++ refresh');
+  assert.equal(await page.locator('.plan-hero h1 + p').innerText(),'From modern C++17/20 to robotics and ROS 2.');
   for(const number of [1,2,21]){
     await page.goto(base+'/#/day/'+number);
     assert.match(await page.locator('.day-hero .day-meta').innerText(),new RegExp('Day '+number+'(?:\\s|$)'));
