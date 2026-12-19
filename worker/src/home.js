@@ -76,14 +76,15 @@ export function homePage() {
   <p class="blog-nudge">More from Society of Mind: <a href="https://societyofmind.co/" target="_blank" rel="noopener noreferrer">visit the blog</a>.</p>
 </main>
 <footer class="wrap">Progress saves in this browser. Sign in with GitHub to sync across devices.</footer>
+<script src="/c++/learn-web-session.js?v=1"></script>
 <script>
 (function () {
   var API = "https://api.societyofmind.co", AKEY = "cpp-refresh-account-v1";
   var b = document.getElementById("acct");
   function get() { try { return JSON.parse(localStorage.getItem(AKEY)) || {}; } catch (e) { return {}; } }
-  function paint() {
-    var a = get();
-    if (!a.token) return;
+  function paint(a) {
+    a = a || get();
+    if (!(a.token || a.cookie === true) || !a.user) return;
     var u = a.user || {};
     b.textContent = "";
     if (u.avatar && u.avatar.indexOf("https://") === 0) { var i = document.createElement("img"); i.src = u.avatar; i.alt = ""; b.appendChild(i); }
@@ -94,18 +95,42 @@ export function homePage() {
   var h = location.hash, m = h.match(/^#login=([A-Za-z0-9_-]+)$/), e = h.match(/^#login-error=([a-z]+)$/);
   if (m || e) history.replaceState(null, "", location.pathname + location.search);
   if (e) msg(e[1] === "cancelled" ? "Sign-in was cancelled." : "GitHub sign-in didn't finish. Try again.");
-  if (m) {
-    fetch(API + "/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: m[1] }) })
-      .then(function (r) { return r.json().then(function (x) { if (!r.ok) throw new Error(x.error || "sign-in failed"); return x; }); })
-      .then(function (x) {
-        // The course merges this browser's progress with the account the next time it opens.
-        localStorage.setItem(AKEY, JSON.stringify({ token: x.token, user: x.user, dirty: true, first: true, synced: 0 }));
-        paint();
-      })
-      .catch(function (err) { msg("Sign-in didn't finish: " + err.message); });
+  var web = window.learnWebSession;
+  function store(value) {
+    try { localStorage.setItem(AKEY, JSON.stringify(value)); } catch (error) {}
+    paint(value);
   }
-  paint();
-  window.addEventListener("pageshow", paint);
+  function legacyStart() {
+    if (m) {
+      fetch(API + "/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: m[1] }) })
+        .then(function (r) { return r.json().then(function (x) { if (!r.ok) throw new Error(x.error || "sign-in failed"); return x; }); })
+        .then(function (x) { store({ token: x.token, user: x.user, dirty: true, first: true, synced: 0 }); })
+        .catch(function (err) { msg("Sign-in didn't finish: " + err.message); });
+    }
+    paint();
+  }
+  if (web && web.canonical()) {
+    const prior = get();
+    web.probe().then(async function (result) {
+      if (result.enabled === false) {
+        if (!web.hasCookie(prior)) legacyStart();
+        return;
+      }
+      if (m) result = await web.signIn(m[1]);
+      else if (!result.user && prior.token) {
+        try { result = await web.signIn(null, prior.token); }
+        catch (error) { if (error.status !== 401) throw error; }
+      }
+      const current = web.account(result, prior);
+      if (current.user && m) { current.first = true; current.dirty = true; }
+      store(current);
+    }).catch(function(error) { if (m) msg("Sign-in didn't finish: " + error.message); });
+  } else if (window.tabletOffline || location.origin !== "https://learn.societyofmind.co") {
+    legacyStart();
+  } else if (m) {
+    msg("Sign-in didn't finish: reload the course and try again.");
+  }
+
 })();
 document.querySelectorAll(".course[data-key]").forEach(function (a) {
   try {

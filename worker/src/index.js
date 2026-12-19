@@ -3,6 +3,7 @@
 // Secrets: B2_KEY_ID, B2_APP_KEY, GITHUB_CLIENT_SECRET.
 import { signS3, sha256Hex } from "./s3.js";
 import { homePage } from "./home.js";
+import { WEB_SCHEMA, webOrigin, browserAccount, browserSession } from "./web-session.js";
 
 const BOOK_IDS = ["emc", "tour", "ccia", "pr", "labbe", "lav", "mr"];
 const DEFAULT_SITES = ["https://learn.societyofmind.co/c++/", "https://ddlyrabbit.github.io/knowledge_fountain/", "https://learn.societyofmind.co/"];
@@ -16,6 +17,7 @@ const MAX_STATE = 256 * 1024;
 const SESSION_DAYS = 30;
 
 const SCHEMA = [
+  WEB_SCHEMA,
   "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, login TEXT NOT NULL, avatar TEXT, created INTEGER NOT NULL, seen INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, uid INTEGER NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS oauth_states (state TEXT PRIMARY KEY, return_to TEXT NOT NULL, created INTEGER NOT NULL)",
@@ -43,6 +45,10 @@ function cors(env, req) {
     h["Access-Control-Allow-Methods"] = "GET, PUT, POST, DELETE, OPTIONS";
     h["Access-Control-Allow-Headers"] = "Authorization, Content-Type, X-Book-Name";
     h["Access-Control-Max-Age"] = "86400";
+    if (webOrigin(req)) {
+      h["Access-Control-Allow-Credentials"] = "true";
+      h["Access-Control-Allow-Headers"] += ", X-Learn-Account";
+    }
   }
   return h;
 }
@@ -278,10 +284,11 @@ async function handle(req, env) {
   await ensureSchema(env);
   if (p === "/login" && req.method === "GET") return login(env, req, url);
   if (p === "/callback" && req.method === "GET") return callback(env, req, url);
+  if (p === "/web-session") return browserSession(env, req, { json, err, randomToken });
   if (p === "/session" && req.method === "POST") return session(env, req);
   if (p === "/logout" && req.method === "POST") return logout(env, req);
 
-  const user = await currentUser(env, req);
+  const user = await browserAccount(env, req) || await currentUser(env, req);
   if (!user) return err(env, req, 401, "Not signed in.");
   if (p === "/me" && req.method === "GET") return json(env, req, { user });
   if (p === "/state" && req.method === "GET") return getState(env, req, user);
