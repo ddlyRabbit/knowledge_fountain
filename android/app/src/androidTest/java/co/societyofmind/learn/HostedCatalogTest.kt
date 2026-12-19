@@ -4,6 +4,7 @@ import android.os.SystemClock
 import android.graphics.pdf.PdfDocument
 import android.util.Base64
 import java.io.ByteArrayOutputStream
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -104,7 +105,8 @@ class HostedCatalogTest {
                 CourseCatalogFixture.setForTest(context,fixture("Fixture edition A",false))
                 load("index.html")
                 waitFor("document.querySelector('.course[data-key=\"cpp-refresh-progress-v1\"]')")
-                waitFor("navigator.onLine && document.querySelector('.catalog-refresh-button:not(:disabled)')")
+                waitFor("navigator.onLine && document.querySelector('.catalog-update-status')?.dataset.refreshing === 'false' && document.querySelector('.catalog-update-status')?.textContent === ''")
+                assertEquals("false",js("Boolean(document.querySelector('.catalog-refresh-button'))"))
                 js("""
                     (async()=>{
                       const cache=await import(new URL('/course-cache.mjs',location.href).href);
@@ -136,21 +138,14 @@ class HostedCatalogTest {
                     })().catch(e=>window.pdfProblem=e.message);true
                 """)
                 waitFor("window.pdfStored")
-                CourseCatalogFixture.setForTest(context,fixture("Fixture edition B",true))
                 load("index.html")
-                waitFor("navigator.onLine && document.querySelector('.catalog-refresh-button:not(:disabled)')")
-                js("""
-                    (async()=>{
-                      const cache=await import(new URL('/course-cache.mjs',location.href).href);
-                      const native=await cache.readNativeCatalog();
-                      window.fixtureBCount=native.courses.length;
-                      const candidate=await cache.refreshCatalog();
-                      window.fixtureBCacheCount=candidate.courses.length;
-                      document.querySelector('.catalog-refresh-button').click();
-                    })().catch(e=>window.catalogProblem=e.message);true
-                """)
-                waitFor("window.fixtureBCount===$expected && window.fixtureBCacheCount===$expected")
+                waitFor("document.querySelector('.course[data-key]') && document.querySelector('.catalog-update-status')?.dataset.refreshing === 'false' && document.querySelector('.catalog-update-status')?.textContent === ''")
+                waitFor("!document.querySelector('.course[href*=fixture-course]')")
+                scenario.moveToState(Lifecycle.State.CREATED)
+                CourseCatalogFixture.setForTest(context,fixture("Fixture edition B",true))
+                scenario.moveToState(Lifecycle.State.RESUMED)
                 waitFor("document.querySelector('.course[href*=fixture-course]')")
+                assertEquals("false",js("Boolean(document.querySelector('.catalog-refresh-button'))"))
                 js("document.querySelector('.course[href*=fixture-course]').click()")
                 waitFor("window.hostedCourse?.id==='fixture-course' && document.querySelector('.plan-action')")
                 js("location.hash='#/day/1'")
