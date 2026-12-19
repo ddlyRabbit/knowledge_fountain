@@ -59,6 +59,7 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    await page.getByRole('link',{name:/Python for robotics/}).click();
    await page.getByRole('heading',{name:'Python for robotics',exact:true}).waitFor();
    assert.equal(await page.locator('.lesson').count(),2);
+   assert.equal(await page.locator('.top-left .brand').getAttribute('data-course-mark'),'Py');
    assert.doesNotMatch(await page.locator('.plan-hero').innerText(),/C\+\+|Waypoint|12.hour/);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    await page.goto(ORIGIN+'/python-robotics/#/settings');

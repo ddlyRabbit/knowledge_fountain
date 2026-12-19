@@ -18,6 +18,9 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
     assert b'<a class="course' not in landing, "Course cards pre-rendered into the app"
     assert b'data.js' not in course, "Course script is loaded by the shell"
     shell = apk.read("assets/public/c++/app.js")
+    css = apk.read("assets/public/c++/style.css")
+    assert b'content:"C++"' not in css, "Hardcoded C++ course badge packaged"
+
     for text in (
         b"Modern C++ with Robotics Problems", b"From modern C++17/20",
         b"Waypoint robotics portfolio", b"12-hour window", b"Python for robotics",

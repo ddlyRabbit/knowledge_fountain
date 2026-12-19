@@ -53,7 +53,7 @@ async function openCourse() {
     }
     window.PLAN = course.plan;
     window.hostedCourse = Object.freeze({
-      id: course.id, title: course.title, path: course.path, assetBase: root.href,
+      id: course.id, title: course.title, mark: course.mark, path: course.path, assetBase: root.href,
       progressKey: course.progressKey,
     });
     document.title = course.title + " · Learn";

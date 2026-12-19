@@ -152,6 +152,15 @@ class HostedCatalogTest {
                 js("(()=>{const c=document.querySelector('.sec-problems input');if(!c.checked)c.click();})()")
                 val pythonId=js("'d'+window.PLAN.days[1].n+'-problems-'+window.PLAN.days[1].slots.problems[0]")
                 waitFor("JSON.parse(localStorage.getItem('python-robotics-progress-v1:guest')).checks[$pythonId]===1")
+                waitFor("document.querySelector('.top-left .brand')?.dataset.courseMark==='Py'")
+                val painted=ArrayBlockingQueue<Boolean>(1)
+                scenario.onActivity { activity->
+                    activity.bridge.webView.postVisualStateCallback(1,object:android.webkit.WebView.VisualStateCallback(){
+                        override fun onComplete(requestId:Long){painted.offer(true)}
+                    })
+                }
+                assertEquals("Python day WebView finished painting",true,painted.poll(5,TimeUnit.SECONDS))
+                SystemClock.sleep(250)
                 val screenshot=InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
                 assertNotNull("Python screen available for visual review",screenshot)
                 val values=ContentValues().apply {

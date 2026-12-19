@@ -16,6 +16,7 @@
   }
   var courseBrand = document.querySelector(".top-left .brand");
   if (courseBrand) {
+    if(course.mark)courseBrand.dataset.courseMark=course.mark;
     var totalDays = document.createElement("span");
     totalDays.textContent = PLAN.days.length + (PLAN.days.length === 1 ? " day" : " days");
     courseBrand.replaceChildren(document.createTextNode(course.title + " "), totalDays);
