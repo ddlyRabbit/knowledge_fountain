@@ -57,8 +57,9 @@ const server=createServer(async(req,res)=>{
   }}};});
   const page=await context.newPage();page.setDefaultTimeout(8000);
   await page.goto(url+"/");
-  await page.waitForFunction(()=>document.querySelector(".catalog-update-status").textContent.includes("Connection needed"));
+  await page.waitForFunction(()=>document.querySelector(".catalog-update-status").textContent.includes("Couldn't download courses"));
   assert.equal(await page.locator(".course[data-key]").count(),0);
+  assert.equal(await page.locator(".catalog-refresh-button").count(),0);
   await page.goto(url+"/c++/index.html#/day/1");
   await page.getByRole("heading",{name:"Connection needed"}).waitFor();
   assert.equal(await page.evaluate(()=>typeof window.PLAN),"undefined");
@@ -94,8 +95,15 @@ const server=createServer(async(req,res)=>{
   await page.waitForSelector(".course[href*=fixture-course]");
   await page.waitForFunction(()=>document.querySelector(".catalog-update-status").textContent.includes("Showing saved courses"));
   fixture=make("Updated B",true);
-  await page.getByRole("button",{name:"Check for course updates"}).click();
-  await page.waitForFunction(()=>document.querySelector(".catalog-update-status").textContent==="Courses are up to date.");
+  await page.evaluate(()=>window.dispatchEvent(new Event("online")));
+  await page.waitForFunction(()=>document.querySelector(".catalog-update-status").textContent==="");
+  assert.equal(await page.locator(".catalog-refresh-button").count(),0);
+  const later=make("Updated B",true);
+  later.courses[0].title="Refreshed in foreground";
+  fixture=later;
+  await page.evaluate(()=>window.dispatchEvent(new Event("som-catalog-resume")));
+  await page.getByRole("heading",{name:"Refreshed in foreground",exact:true}).waitFor();
+  fixture=make("Updated B",true);
   const older=await context.newPage(),newer=await context.newPage();
   await older.goto(url+"/test?stale");await newer.goto(url+"/test");
   const lag=older.evaluate(async()=>{const m=await import("/course-cache.mjs");return (await m.refreshCatalog()).courses[0].plan.days[0].concepts[0].title;});
@@ -113,6 +121,6 @@ const server=createServer(async(req,res)=>{
   assert.equal(await page.locator(".checklist input").first().isChecked(),true);
   await page.setViewportSize({width:1973,height:1210});await page.goto(url+"/");
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth),true);
-  console.log("PASS: bundled course A→B, second course, navigation, retry, racing stale response, offline snapshots, isolated progress and tablet width.");
+  console.log("PASS: bundled course A→B, second course, automatic reconnect and foreground refresh, racing stale response, offline snapshots, isolated progress and tablet width.");
  }finally{releaseFirst();release();await browser.close();server.close();}
 })().catch(error=>{console.error(error);server.close();process.exitCode=1;});
