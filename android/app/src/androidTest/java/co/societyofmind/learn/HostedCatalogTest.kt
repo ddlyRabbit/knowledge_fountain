@@ -150,8 +150,8 @@ class HostedCatalogTest {
                 assertEquals("true",js("document.documentElement.scrollWidth<=innerWidth+1"))
                 assertEquals("false",js("document.querySelector('.day-meta').textContent.includes('12-hour window')"))
                 js("(()=>{const c=document.querySelector('.sec-problems input');if(!c.checked)c.click();})()")
-                val python = js("localStorage.getItem('python-robotics-progress-v1:guest')")
-                assertTrue(python.contains("1"))
+                val pythonId=js("'d'+window.PLAN.days[1].n+'-problems-'+window.PLAN.days[1].slots.problems[0]")
+                waitFor("JSON.parse(localStorage.getItem('python-robotics-progress-v1:guest')).checks[$pythonId]===1")
                 val screenshot=InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
                 assertNotNull("Python screen available for visual review",screenshot)
                 val values=ContentValues().apply {
@@ -161,7 +161,9 @@ class HostedCatalogTest {
                 }
                 val resolver=context.contentResolver
                 val uri=checkNotNull(resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values))
-                resolver.openOutputStream(uri)?.use { screenshot!!.compress(Bitmap.CompressFormat.PNG,100,it) }
+                checkNotNull(resolver.openOutputStream(uri)).use {
+                    assertTrue("Python screenshot saved",screenshot!!.compress(Bitmap.CompressFormat.PNG,100,it))
+                }
                 screenshot?.recycle()
                 load("c++/index.html?course=python-robotics#/day/2",false)
                 waitFor("document.querySelector('.sec-problems input')?.checked")
