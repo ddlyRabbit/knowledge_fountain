@@ -1,6 +1,6 @@
 # Waypoint: an indoor rover in C++20
 
-Guide a simulated rover from the doorway to a marked cell on a tiny, fixed classroom floor plan. The same project grows from a grid utility into a tested mapping, estimation, planning, control, and telemetry loop. There is no hardware, network, or third-party runtime dependency.
+Build one C++20 project: a simulated indoor rover that plans a route through a known classroom, estimates its position from motion and occasional position readings, and follows the route one cell at a time. The point is to see how mapping, estimation, planning, and control fit together, and to make the result easy to verify: you can rerun it from a clean checkout and draw the rover’s actual path from its recorded trace. There is no hardware, network, or third-party runtime dependency.
 
 ## Run the reference
 
@@ -39,7 +39,11 @@ Use one repository and one floor-plan fixture. The reference is a runnable basel
 | 15–16 | Compare odometry-only with predict/correct position estimates. Remove two scheduled readings, then resume them. | Compare error against simulated truth and explain variance before and after correction. Treat the nonlinear reading as a separate small experiment, not a second estimator required to finish the rover. |
 | 17–18 | Plan a shortest grid route, then have the simulated rover follow it one cell at a time. | Test a detour, unreachable goal, and already-at-goal; show that the reference room takes nine legal moves. Compare other planners and controllers in Read/Watch. |
 | 19 | Wire simulator, estimator, planner, and recorder together. Extend the baseline with input replay. | Record timestamped simulated tick inputs with a schema version; reload the trace and compare resulting route, pose, and terminal state. Keep ROS 2 as a separate teaching lab, not a dependency. |
-| 20–21 | Fix one reproducible defect and publish a tagged, runnable project. | Clean-checkout instructions, passing test output, a run trace from all three scenarios, a diagram and two short design decisions. |
+| 20–21 | Fix one reproducible defect and publish a tagged, runnable project. | Clean-checkout instructions, passing test output, run traces from all three scenarios, a route SVG, and two short design decisions. |
+
+### Day 21: Draw the run
+
+Use C++ to write a standalone `waypoint.svg` from the existing room fixture and the `x,y` positions in a successful run trace. The trace begins after the first move, so prepend the start cell before drawing the path. Draw the walls, label the start and goal, and connect the recorded cell centers in tick order. Open the SVG in a browser and confirm that the nominal run shows nine moves, matching the trace. This replaces the portfolio diagram; there is no chart, animation, or simulator change required.
 
 ## Model limits
 
