@@ -1,0 +1,30 @@
+name: Book quota checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'worker/**'
+      - '.github/workflows/book-quota-checks.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'worker/**'
+      - '.github/workflows/book-quota-checks.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  worker-book-quota:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --check worker/src/book-storage.js
+      - run: node worker/tests/book-storage.mjs
+      - run: node worker/tests/progress-cas.mjs

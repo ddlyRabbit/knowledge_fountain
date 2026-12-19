@@ -1,5 +1,7 @@
 name: Depth checklist checks
 on:
+  push:
+    branches: [main]
   pull_request:
     branches: [main, codex/android-app]
     paths:
