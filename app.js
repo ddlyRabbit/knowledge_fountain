@@ -105,7 +105,11 @@
         copy(depthId(d,r),entries.map(function(e){return own(e.id)?e.id:e.aggregate;}));
       });
       (d.slots&&d.slots.problems||[]).forEach(function(id){
-        if(String(id).startsWith("leetcode-"))copy("d"+d.n+"-problems-"+id,m.problems[String(id).slice(9)]||[]);
+        if(String(id).startsWith("leetcode-")){
+          var previous=m.problems[String(id).slice(9)]||[];
+          var modern=previous.filter(function(k){return /^dv2-\d+-problems-leetcode-/.test(k)&&own(k);});
+          copy("d"+d.n+"-problems-"+id,modern.length?modern:previous);
+        }
         else if(m.localProblems&&m.localProblems[id])copy("d"+d.n+"-problems-"+id,m.localProblems[id]);
       });
     });
@@ -733,8 +737,7 @@
         pBody.className = "p-body text";
         var c = el("div", { "class": "p-card txt" }, step.html);
         if(concept&&href)c.appendChild(el("p",null,"<a href=\""+esc(href)+"\" target=\"_blank\" rel=\"noopener noreferrer\">Open selected resource ↗</a>"));
-        if (r && r.kind === "external") c.appendChild(el("p", { "class": "muted" }, "This site can't be shown inside another page, so it opens in a new tab."));
-        if (step.sec === "problems") c.appendChild(el("p", { "class": "muted" }, "Solve it on LeetCode in another tab, then come back and tick it."));
+        if (r && r.kind === "external" && step.sec !== "problems") c.appendChild(el("p", { "class": "muted" }, "This site can't be shown inside another page, so it opens in a new tab."));
         if (step.sec === "build") {
           c.appendChild(el("p", { "class": "muted" }, "Links above open in this pane. Use Notes and gaps for anything to revisit."));
         }

@@ -91,6 +91,27 @@ const server=http.createServer((req,res)=>{
    assert.ok(await page.getByRole('button',{name:'Retry'}).isVisible());
    await page.route('https://www.youtube.com/embed/**', r => r.fulfill({status:200,contentType:'text/html',body:'<p>Video embed fixture</p>'}));
    const local='http://127.0.0.1:'+server.address().port;
+   for(const [day,num,slug] of [
+    [13,622,'design-circular-queue'],[15,295,'find-median-from-data-stream'],
+    [16,1232,'check-if-it-is-a-straight-line'],[20,138,'copy-list-with-random-pointer'],
+    [21,165,'compare-version-numbers']
+   ]){
+    await page.goto(local+'/#/day/'+day);
+    const problem=page.locator('.sec-problems li[data-k]');
+    await problem.first().waitFor();
+    assert.equal(await problem.count(),1);
+    assert.match(await problem.locator('a').innerText(),new RegExp('^'+num+' '));
+    assert.equal(await problem.locator('a').getAttribute('href'),'https://leetcode.com/problems/'+slug+'/');
+   }
+   const exercise=page.locator('.sec-problems li[data-k]').getByRole('checkbox');
+   await exercise.check();
+   await page.reload();
+   assert.ok(await exercise.isChecked());
+   await exercise.uncheck();
+   await page.getByRole('button',{name:'Open Problems item 1 here'}).click();
+   assert.doesNotMatch(await page.locator('.p-body').innerText(),/come back and tick|can't be shown/);
+   assert.equal(await page.locator('.p-tools a').getAttribute('href'),'https://leetcode.com/problems/compare-version-numbers/');
+   await page.locator('.p-tools [aria-label="Close viewer"]').click();
    const clip=async (day,title,id,start,end,parts=0)=>{
      const close=page.locator('.day.open .p-tools [aria-label="Close viewer"]');
      if(await close.isVisible())await close.click();

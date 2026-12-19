@@ -131,17 +131,13 @@ window.PLAN = {
    ],
    "problems": [
     "<a href=\"https://leetcode.com/problems/two-sum/\" target=\"_blank\" rel=\"noopener\">1 Two Sum</a>",
-    "<a href=\"https://leetcode.com/problems/valid-palindrome/\" target=\"_blank\" rel=\"noopener\">125 Valid Palindrome</a>",
-    "<a href=\"https://leetcode.com/problems/best-time-to-buy-and-sell-stock/\" target=\"_blank\" rel=\"noopener\">121 Best Time to Buy and Sell Stock</a>",
-    "Explain two compiler errors."
+    "<a href=\"https://leetcode.com/problems/valid-palindrome/\" target=\"_blank\" rel=\"noopener\">125 Valid Palindrome</a>"
    ],
    "done": "<p>Clean build and tests; diagnose the failures from actual tool output.</p>",
    "slots": {
     "problems": [
      "leetcode-1",
-     "leetcode-125",
-     "leetcode-121",
-     "local-1"
+     "leetcode-125"
     ]
    },
    "oldNoteKeys": [
@@ -251,17 +247,13 @@ window.PLAN = {
    ],
    "problems": [
     "<a href=\"https://leetcode.com/problems/design-parking-system/\" target=\"_blank\" rel=\"noopener\">1603 Design Parking System</a>",
-    "<a href=\"https://leetcode.com/problems/min-stack/\" target=\"_blank\" rel=\"noopener\">155 Min Stack</a>",
-    "<a href=\"https://leetcode.com/problems/valid-parentheses/\" target=\"_blank\" rel=\"noopener\">20 Valid Parentheses</a>",
-    "Predict construction and destruction order."
+    "<a href=\"https://leetcode.com/problems/min-stack/\" target=\"_blank\" rel=\"noopener\">155 Min Stack</a>"
    ],
    "done": "<p>Explain lifetime vs scope and which pieces own resources; show tests covering invariants.</p>",
    "slots": {
     "problems": [
      "leetcode-1603",
-     "leetcode-155",
-     "leetcode-20",
-     "local-2"
+     "leetcode-155"
     ]
    },
    "oldNoteKeys": [
@@ -395,16 +387,12 @@ window.PLAN = {
     }
    ],
    "problems": [
-    "<a href=\"https://leetcode.com/problems/merge-intervals/\" target=\"_blank\" rel=\"noopener\">56 Merge Intervals</a>",
-    "<a href=\"https://leetcode.com/problems/product-of-array-except-self/\" target=\"_blank\" rel=\"noopener\">238 Product Except Self</a>",
-    "Trace copies versus moves; reason about exception guarantees."
+    "<a href=\"https://leetcode.com/problems/merge-intervals/\" target=\"_blank\" rel=\"noopener\">56 Merge Intervals</a>"
    ],
    "done": "<p>Predict special-member behavior and state why any noexcept declaration is actually valid.</p>",
    "slots": {
     "problems": [
-     "leetcode-56",
-     "leetcode-238",
-     "local-3"
+     "leetcode-56"
     ]
    },
    "oldNoteKeys": [
@@ -525,19 +513,13 @@ window.PLAN = {
    ],
    "problems": [
     "<a href=\"https://leetcode.com/problems/reverse-linked-list/\" target=\"_blank\" rel=\"noopener\">206 Reverse Linked List</a>",
-    "<a href=\"https://leetcode.com/problems/merge-two-sorted-lists/\" target=\"_blank\" rel=\"noopener\">21 Merge Two Sorted Lists</a>",
-    "<a href=\"https://leetcode.com/problems/linked-list-cycle/\" target=\"_blank\" rel=\"noopener\">141 Linked List Cycle</a>",
-    "<a href=\"https://leetcode.com/problems/copy-list-with-random-pointer/\" target=\"_blank\" rel=\"noopener\">138 Copy List with Random Pointer</a>",
-    "Draw ownership graph and describe a cycle."
+    "<a href=\"https://leetcode.com/problems/linked-list-cycle/\" target=\"_blank\" rel=\"noopener\">141 Linked List Cycle</a>"
    ],
    "done": "<p>Ownership diagram matches implementation; relevant sanitizers clean; explain when raw pointer/reference is non-owning.</p>",
    "slots": {
     "problems": [
      "leetcode-206",
-     "leetcode-21",
-     "leetcode-141",
-     "leetcode-138",
-     "local-4"
+     "leetcode-141"
     ]
    },
    "oldNoteKeys": [
@@ -709,24 +691,14 @@ window.PLAN = {
     }
    ],
    "problems": [
-    "<a href=\"https://leetcode.com/problems/valid-anagram/\" target=\"_blank\" rel=\"noopener\">242 Valid Anagram</a>",
-    "<a href=\"https://leetcode.com/problems/contains-duplicate/\" target=\"_blank\" rel=\"noopener\">217 Contains Duplicate</a>",
-    "<a href=\"https://leetcode.com/problems/sort-array-by-increasing-frequency/\" target=\"_blank\" rel=\"noopener\">1636 Sort Array by Increasing Frequency</a>",
-    "<a href=\"https://leetcode.com/problems/implement-queue-using-stacks/\" target=\"_blank\" rel=\"noopener\">232 Implement Queue using Stacks</a>",
-    "<a href=\"https://leetcode.com/problems/lru-cache/\" target=\"_blank\" rel=\"noopener\">146 LRU Cache</a>",
     "<a href=\"https://leetcode.com/problems/group-anagrams/\" target=\"_blank\" rel=\"noopener\">49 Group Anagrams</a>",
-    "Compare complexities on empty and adversarial input."
+    "<a href=\"https://leetcode.com/problems/sort-array-by-increasing-frequency/\" target=\"_blank\" rel=\"noopener\">1636 Sort Array by Increasing Frequency</a>"
    ],
    "done": "<p>Justify container choice and invalidation implications; handle empty and adversarial inputs.</p>",
    "slots": {
     "problems": [
-     "leetcode-242",
-     "leetcode-217",
-     "leetcode-1636",
-     "leetcode-232",
-     "leetcode-146",
      "leetcode-49",
-     "local-5"
+     "leetcode-1636"
     ]
    },
    "oldNoteKeys": [
@@ -865,14 +837,12 @@ window.PLAN = {
     }
    ],
    "problems": [
-    "<a href=\"https://leetcode.com/problems/implement-trie-prefix-tree/\" target=\"_blank\" rel=\"noopener\">208 Implement Trie</a>",
-    "Write a forwarding matrix for lvalue/rvalue, const and move-only inputs."
+    "<a href=\"https://leetcode.com/problems/flatten-nested-list-iterator/\" target=\"_blank\" rel=\"noopener\">341 Flatten Nested List Iterator</a>"
    ],
    "done": "<p>Explain deduction, cv/ref behavior and what is instantiated; test template behavior across representative types.</p>",
    "slots": {
     "problems": [
-     "leetcode-208",
-     "local-6"
+     "leetcode-341"
     ]
    },
    "oldNoteKeys": [
@@ -1017,15 +987,13 @@ window.PLAN = {
    ],
    "problems": [
     "<a href=\"https://leetcode.com/problems/design-hashmap/\" target=\"_blank\" rel=\"noopener\">706 Design HashMap</a>",
-    "<a href=\"https://leetcode.com/problems/design-hashset/\" target=\"_blank\" rel=\"noopener\">705 Design HashSet</a>",
-    "Compile-time rejection and boundary tests."
+    "<a href=\"https://leetcode.com/problems/insert-delete-getrandom-o1/\" target=\"_blank\" rel=\"noopener\">380 Insert Delete GetRandom O(1)</a>"
    ],
    "done": "<p>Correct capacity, erase and rehash behavior demonstrated; constraints carry understandable failure messages.</p>",
    "slots": {
     "problems": [
      "leetcode-706",
-     "leetcode-705",
-     "local-7"
+     "leetcode-380"
     ]
    },
    "oldNoteKeys": [
@@ -1149,28 +1117,14 @@ window.PLAN = {
     }
    ],
    "problems": [
-    "<a href=\"https://leetcode.com/problems/top-k-frequent-elements/\" target=\"_blank\" rel=\"noopener\">347 Top K Frequent Elements</a>",
-    "<a href=\"https://leetcode.com/problems/kth-largest-element-in-an-array/\" target=\"_blank\" rel=\"noopener\">215 Kth Largest Element</a>",
-    "<a href=\"https://leetcode.com/problems/kth-largest-element-in-a-stream/\" target=\"_blank\" rel=\"noopener\">703 Kth Largest in a Stream</a>",
-    "<a href=\"https://leetcode.com/problems/find-median-from-data-stream/\" target=\"_blank\" rel=\"noopener\">295 Find Median from Data Stream</a>",
-    "<a href=\"https://leetcode.com/problems/sliding-window-maximum/\" target=\"_blank\" rel=\"noopener\">239 Sliding Window Maximum</a>",
-    "<a href=\"https://leetcode.com/problems/kth-smallest-element-in-a-sorted-matrix/\" target=\"_blank\" rel=\"noopener\">378 Kth Smallest in Sorted Matrix</a>",
-    "<a href=\"https://leetcode.com/problems/insert-delete-getrandom-o1/\" target=\"_blank\" rel=\"noopener\">380 Insert Delete GetRandom O(1)</a>",
-    "<a href=\"https://leetcode.com/problems/lfu-cache/\" target=\"_blank\" rel=\"noopener\">460 LFU Cache</a>",
-    "Reproduce and fix a dangling view."
+    "<a href=\"https://leetcode.com/problems/merge-sorted-array/\" target=\"_blank\" rel=\"noopener\">88 Merge Sorted Array</a>",
+    "<a href=\"https://leetcode.com/problems/kth-largest-element-in-an-array/\" target=\"_blank\" rel=\"noopener\">215 Kth Largest Element</a>"
    ],
    "done": "<p>A clean build runs one fixture test; later code lives in this same project.</p>",
    "slots": {
     "problems": [
-     "leetcode-347",
-     "leetcode-215",
-     "leetcode-703",
-     "leetcode-295",
-     "leetcode-239",
-     "leetcode-378",
-     "leetcode-380",
-     "leetcode-460",
-     "local-8"
+     "leetcode-88",
+     "leetcode-215"
     ]
    },
    "oldNoteKeys": [
@@ -1266,22 +1220,14 @@ window.PLAN = {
     }
    ],
    "problems": [
-    "<a href=\"https://leetcode.com/problems/max-points-on-a-line/\" target=\"_blank\" rel=\"noopener\">149 Max Points on a Line</a>",
-    "<a href=\"https://leetcode.com/problems/rectangle-area/\" target=\"_blank\" rel=\"noopener\">223 Rectangle Area</a>",
     "<a href=\"https://leetcode.com/problems/rotate-image/\" target=\"_blank\" rel=\"noopener\">48 Rotate Image</a>",
-    "<a href=\"https://leetcode.com/problems/valid-square/\" target=\"_blank\" rel=\"noopener\">593 Valid Square</a>",
-    "<a href=\"https://leetcode.com/problems/check-if-it-is-a-straight-line/\" target=\"_blank\" rel=\"noopener\">1232 Check If It Is a Straight Line</a>",
-    "Check abstract coordinate transforms on known examples."
+    "<a href=\"https://leetcode.com/problems/valid-square/\" target=\"_blank\" rel=\"noopener\">593 Valid Square</a>"
    ],
    "done": "<p>An asymmetric fixture catches swapped axes and off-by-one bounds.</p>",
    "slots": {
     "problems": [
-     "leetcode-149",
-     "leetcode-223",
      "leetcode-48",
-     "leetcode-593",
-     "leetcode-1232",
-     "local-9"
+     "leetcode-593"
     ]
    },
    "oldNoteKeys": [
@@ -1365,13 +1311,13 @@ window.PLAN = {
    "refs": [],
    "problems": [
     "<a href=\"https://leetcode.com/problems/spiral-matrix/\" target=\"_blank\" rel=\"noopener\">54 Spiral Matrix</a>",
-    "Diagnose row/column ordering and boundary cases."
+    "<a href=\"https://leetcode.com/problems/number-of-islands/\" target=\"_blank\" rel=\"noopener\">200 Number of Islands</a>"
    ],
    "done": "<p>Start, walls, rectangular dimensions, and out-of-bounds cases are covered by tests.</p>",
    "slots": {
     "problems": [
      "leetcode-54",
-     "local-10"
+     "leetcode-200"
     ]
    },
    "oldNoteKeys": []
@@ -1501,16 +1447,12 @@ window.PLAN = {
     }
    ],
    "problems": [
-    "<a href=\"https://leetcode.com/problems/robot-bounded-in-circle/\" target=\"_blank\" rel=\"noopener\">1041 Robot Bounded in Circle</a>",
-    "<a href=\"https://leetcode.com/problems/walking-robot-simulation/\" target=\"_blank\" rel=\"noopener\">874 Walking Robot Simulation</a>",
-    "Explain the assumptions of a toy motion model."
+    "<a href=\"https://leetcode.com/problems/walking-robot-simulation/\" target=\"_blank\" rel=\"noopener\">874 Walking Robot Simulation</a>"
    ],
    "done": "<p>The rover follows a scripted turn and rejects a wall step without changing its pose.</p>",
    "slots": {
     "problems": [
-     "leetcode-1041",
-     "leetcode-874",
-     "local-11"
+     "leetcode-874"
     ]
    },
    "oldNoteKeys": [
@@ -1638,19 +1580,13 @@ window.PLAN = {
    ],
    "problems": [
     "<a href=\"https://leetcode.com/problems/print-in-order/\" target=\"_blank\" rel=\"noopener\">1114 Print in Order</a>",
-    "<a href=\"https://leetcode.com/problems/print-foobar-alternately/\" target=\"_blank\" rel=\"noopener\">1115 Print FooBar Alternately</a>",
-    "<a href=\"https://leetcode.com/problems/design-bounded-blocking-queue/\" target=\"_blank\" rel=\"noopener\">1188 Bounded Blocking Queue</a>",
-    "<a href=\"https://leetcode.com/problems/the-dining-philosophers/\" target=\"_blank\" rel=\"noopener\">1226 Dining Philosophers</a>",
-    "Trace clean shutdown and waiting states."
+    "<a href=\"https://leetcode.com/problems/print-foobar-alternately/\" target=\"_blank\" rel=\"noopener\">1115 Print FooBar Alternately</a>"
    ],
    "done": "<p>Tests cover overflow, cancelled waits, and terminating without a dangling thread.</p>",
    "slots": {
     "problems": [
      "leetcode-1114",
-     "leetcode-1115",
-     "leetcode-1188",
-     "leetcode-1226",
-     "local-12"
+     "leetcode-1115"
     ]
    },
    "oldNoteKeys": [
@@ -1786,12 +1722,12 @@ window.PLAN = {
     }
    ],
    "problems": [
-    "Trace happens-before; describe benchmark uncertainty."
+    "<a href=\"https://leetcode.com/problems/design-circular-queue/\" target=\"_blank\" rel=\"noopener\">622 Design Circular Queue</a>"
    ],
    "done": "<p>A repeatable benchmark and queue tests support the transport choice.</p>",
    "slots": {
     "problems": [
-     "local-13"
+     "leetcode-622"
     ]
    },
    "oldNoteKeys": []
@@ -1926,22 +1862,14 @@ window.PLAN = {
    "depth": "Application and source review; no duplicate book checklist.",
    "refs": [],
    "problems": [
-    "<a href=\"https://leetcode.com/problems/number-of-1-bits/\" target=\"_blank\" rel=\"noopener\">191 Number of 1 Bits</a>",
     "<a href=\"https://leetcode.com/problems/reverse-bits/\" target=\"_blank\" rel=\"noopener\">190 Reverse Bits</a>",
-    "<a href=\"https://leetcode.com/problems/sum-of-two-integers/\" target=\"_blank\" rel=\"noopener\">371 Sum of Two Integers</a>",
-    "<a href=\"https://leetcode.com/problems/single-number/\" target=\"_blank\" rel=\"noopener\">136 Single Number</a>",
-    "<a href=\"https://leetcode.com/problems/task-scheduler/\" target=\"_blank\" rel=\"noopener\">621 Task Scheduler</a>",
-    "Compare cache layouts and scheduling assumptions for a desktop application."
+    "<a href=\"https://leetcode.com/problems/task-scheduler/\" target=\"_blank\" rel=\"noopener\">621 Task Scheduler</a>"
    ],
    "done": "<p>Golden bytes round-trip; truncated or unknown-version records fail safely.</p>",
    "slots": {
     "problems": [
-     "leetcode-191",
      "leetcode-190",
-     "leetcode-371",
-     "leetcode-136",
-     "leetcode-621",
-     "local-14"
+     "leetcode-621"
     ]
    },
    "oldNoteKeys": [
@@ -2032,12 +1960,12 @@ window.PLAN = {
     }
    ],
    "problems": [
-    "Hand-run a simple non-navigation statistical example."
+    "<a href=\"https://leetcode.com/problems/find-median-from-data-stream/\" target=\"_blank\" rel=\"noopener\">295 Find Median from Data Stream</a>"
    ],
    "done": "<p>A trace shows error and uncertainty before and after correction.</p>",
    "slots": {
     "problems": [
-     "local-15"
+     "leetcode-295"
     ]
    },
    "oldNoteKeys": [
@@ -2152,12 +2080,12 @@ window.PLAN = {
     }
    ],
    "problems": [
-    "Compare estimating assumptions at a conceptual level."
+    "<a href=\"https://leetcode.com/problems/check-if-it-is-a-straight-line/\" target=\"_blank\" rel=\"noopener\">1232 Check If It Is a Straight Line</a>"
    ],
    "done": "<p>Both rover traces reproduce; the report explains what the toy estimate cannot claim.</p>",
    "slots": {
     "problems": [
-     "local-16"
+     "leetcode-1232"
     ]
    },
    "oldNoteKeys": []
@@ -2228,30 +2156,14 @@ window.PLAN = {
     }
    ],
    "problems": [
-    "<a href=\"https://leetcode.com/problems/number-of-islands/\" target=\"_blank\" rel=\"noopener\">200 Number of Islands</a>",
-    "<a href=\"https://leetcode.com/problems/rotting-oranges/\" target=\"_blank\" rel=\"noopener\">994 Rotting Oranges</a>",
     "<a href=\"https://leetcode.com/problems/shortest-path-in-binary-matrix/\" target=\"_blank\" rel=\"noopener\">1091 Shortest Path in Binary Matrix</a>",
-    "<a href=\"https://leetcode.com/problems/network-delay-time/\" target=\"_blank\" rel=\"noopener\">743 Network Delay Time</a>",
-    "<a href=\"https://leetcode.com/problems/path-with-minimum-effort/\" target=\"_blank\" rel=\"noopener\">1631 Path With Minimum Effort</a>",
-    "<a href=\"https://leetcode.com/problems/cheapest-flights-within-k-stops/\" target=\"_blank\" rel=\"noopener\">787 Cheapest Flights Within K Stops</a>",
-    "<a href=\"https://leetcode.com/problems/course-schedule/\" target=\"_blank\" rel=\"noopener\">207 Course Schedule</a>",
-    "<a href=\"https://leetcode.com/problems/clone-graph/\" target=\"_blank\" rel=\"noopener\">133 Clone Graph</a>",
-    "<a href=\"https://leetcode.com/problems/word-search/\" target=\"_blank\" rel=\"noopener\">79 Word Search</a>",
-    "Explain costs and complexity for an abstract graph."
+    "<a href=\"https://leetcode.com/problems/network-delay-time/\" target=\"_blank\" rel=\"noopener\">743 Network Delay Time</a>"
    ],
    "done": "<p>Known classroom route has nine legal moves; a disconnected room produces no route.</p>",
    "slots": {
     "problems": [
-     "leetcode-200",
-     "leetcode-994",
      "leetcode-1091",
-     "leetcode-743",
-     "leetcode-1631",
-     "leetcode-787",
-     "leetcode-207",
-     "leetcode-133",
-     "leetcode-79",
-     "local-17"
+     "leetcode-743"
     ]
    },
    "oldNoteKeys": [
@@ -2365,14 +2277,12 @@ window.PLAN = {
     }
    ],
    "problems": [
-    "<a href=\"https://leetcode.com/problems/k-closest-points-to-origin/\" target=\"_blank\" rel=\"noopener\">973 K Closest Points</a>",
-    "Compare research assumptions without implementing navigation or path tracking."
+    "<a href=\"https://leetcode.com/problems/k-closest-points-to-origin/\" target=\"_blank\" rel=\"noopener\">973 K Closest Points</a>"
    ],
    "done": "<p>Both nominal and missing-observation runs arrive; an unreachable goal emits no moves.</p>",
    "slots": {
     "problems": [
-     "leetcode-973",
-     "local-18"
+     "leetcode-973"
     ]
    },
    "oldNoteKeys": []
@@ -2502,15 +2412,13 @@ window.PLAN = {
    ],
    "problems": [
     "<a href=\"https://leetcode.com/problems/time-based-key-value-store/\" target=\"_blank\" rel=\"noopener\">981 Time Based Key-Value Store</a>",
-    "<a href=\"https://leetcode.com/problems/design-underground-system/\" target=\"_blank\" rel=\"noopener\">1396 Design Underground System</a>",
-    "Trace a message from producer to consumer in your architecture diagram; identify ownership, queueing and error boundaries."
+    "<a href=\"https://leetcode.com/problems/design-underground-system/\" target=\"_blank\" rel=\"noopener\">1396 Design Underground System</a>"
    ],
    "done": "<p>The live and replayed traces agree on route, poses, and finish status.</p>",
    "slots": {
     "problems": [
      "leetcode-981",
-     "leetcode-1396",
-     "retained-local-16-2"
+     "leetcode-1396"
     ]
    },
    "oldNoteKeys": [
@@ -2662,12 +2570,12 @@ window.PLAN = {
     }
    ],
    "problems": [
-    "Concept Quiz: explain each answer before revealing it"
+    "<a href=\"https://leetcode.com/problems/copy-list-with-random-pointer/\" target=\"_blank\" rel=\"noopener\">138 Copy List with Random Pointer</a>"
    ],
    "done": "<p>Before-and-after test evidence shows what was fixed and which failure mode it protects.</p>",
    "slots": {
     "problems": [
-     "retained-local-11-3"
+     "leetcode-138"
     ]
    },
    "oldNoteKeys": [
@@ -2751,16 +2659,12 @@ window.PLAN = {
    "depth": "Application and source review; no duplicate book checklist.",
    "refs": [],
    "problems": [
-    "Implement a hash map or graph traversal from scratch; explain its invariants and complexity.",
-    "Write a unit test that fails before a bug fix and passes afterward.",
-    "Compare two earlier solutions for clarity, resource usage and edge cases; record the trade-off."
+    "<a href=\"https://leetcode.com/problems/compare-version-numbers/\" target=\"_blank\" rel=\"noopener\">165 Compare Version Numbers</a>"
    ],
    "done": "<p>A clean checkout reproduces all three outcomes; the final project is one system, not a folder of exercises.</p>",
    "slots": {
     "problems": [
-     "retained-local-18-0",
-     "retained-local-18-1",
-     "retained-local-18-2"
+     "leetcode-165"
     ]
    },
    "oldNoteKeys": [
@@ -3430,6 +3334,7 @@ window.PLAN = {
     "d6-problems-3"
    ],
    "138": [
+    "dv2-4-problems-leetcode-138",
     "d2-problems-2"
    ],
    "141": [
@@ -3451,6 +3356,7 @@ window.PLAN = {
     "d6-problems-0"
    ],
    "200": [
+    "dv2-17-problems-leetcode-200",
     "d3-problems-0"
    ],
    "206": [
@@ -3485,6 +3391,7 @@ window.PLAN = {
     "dw3-problems-0"
    ],
    "295": [
+    "dv2-8-problems-leetcode-295",
     "d4-problems-1"
    ],
    "347": [
@@ -3497,6 +3404,7 @@ window.PLAN = {
     "d9-problems-3"
    ],
    "380": [
+    "dv2-8-problems-leetcode-380",
     "d7-problems-1"
    ],
    "460": [
@@ -3555,6 +3463,7 @@ window.PLAN = {
     "d5-problems-3"
    ],
    "1232": [
+    "dv2-9-problems-leetcode-1232",
     "d11-problems-1"
    ],
    "1396": [
