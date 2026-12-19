@@ -1,0 +1,132 @@
+name: Signed Android upgrade smoke
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/android-signed-upgrade-smoke.yml']
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  signed-upgrade:
+    if: github.head_ref == 'codex/signed-android-027-smoke' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    env:
+      PACKAGE: co.societyofmind.learn.preview
+    steps:
+      - name: Verify the two exact signed preview artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/signed"
+          cd "$RUNNER_TEMP/signed"
+          download() {
+            local id="$1" digest="$2" version="$3"
+            gh api "/repos/ddlyRabbit/knowledge_fountain/actions/artifacts/${id}/zip" > "${version}.zip"
+            printf '%s  %s.zip\n' "$digest" "$version" | sha256sum --check -
+            unzip -p "${version}.zip" app-release-signed.apk > "${version}.apk"
+          }
+          download 17318193497 503053b4beb8d7365e5186790982f719ea96b5ac5d5a39c74df455cd7d7baf8a 0.1.26
+          download 17319277245 39cfab914ff4f5b2e8c855713007a5c3f41ba5fd6a334a9c4e8b3fa94414bef2 0.1.27
+          signer="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          test -x "$signer"
+          aapt="$(dirname "$signer")/aapt"
+          for version in 0.1.26 0.1.27; do
+            "$signer" verify --verbose --print-certs "${version}.apk" | tee "${version}.cert"
+            "$aapt" dump badging "${version}.apk" > "${version}.identity"
+            grep -F "package: name='$PACKAGE'" "${version}.identity" | grep -F "versionName='$version'"
+          done
+          grep 'certificate SHA-256 digest:' 0.1.26.cert > cert-26
+          grep 'certificate SHA-256 digest:' 0.1.27.cert > cert-27
+          diff -u cert-26 cert-27
+      - name: Install signed 0.1.26 and upgrade in place to signed 0.1.27
+        run: |
+          set -euo pipefail
+          sudo chmod 666 /dev/kvm
+          ulimit -c 0
+          export ANDROID_USER_HOME="$RUNNER_TEMP/android-user"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          sdk_bin="$ANDROID_HOME/cmdline-tools/latest/bin"
+          if [[ ! -x "$sdk_bin/sdkmanager" ]]; then
+            sdkmanager="$(find -L "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)"
+            sdk_bin="$(dirname "$sdkmanager")"
+          fi
+          export PATH="$sdk_bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          timeout -k 5s 5m sdkmanager --sdk_root="$ANDROID_HOME" platform-tools emulator 'system-images;android-36;google_apis;x86_64'
+          printf 'no\n' | timeout -k 5s 30s avdmanager create avd -f -n signed-smoke -p "$ANDROID_AVD_HOME/signed-smoke.avd" -k 'system-images;android-36;google_apis;x86_64'
+          test -s "$ANDROID_AVD_HOME/signed-smoke.ini"
+          emulator -avd signed-smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -skin 1080x1920 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          emulator_pid=$!
+          export ANDROID_SERIAL=emulator-5554
+          cleanup() {
+            result=$?
+            trap - EXIT
+            if (( result != 0 )); then
+              tail -80 "$RUNNER_TEMP/emulator.log" || true
+              timeout 8s adb logcat -d -s AndroidRuntime:E chromium:E Capacitor/Console:E | tail -70 || true
+            fi
+            timeout 5s adb emu kill || true
+            exit "$result"
+          }
+          trap cleanup EXIT
+          for i in {1..90}; do
+            kill -0 "$emulator_pid"
+            if timeout 4s adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | grep -qx 1; then break; fi
+            sleep 2
+          done
+          timeout 8s adb shell getprop sys.boot_completed | tr -d '\r' | grep -qx 1
+          timeout 8s adb shell wm size 1080x1920
+          timeout 8s adb shell wm density 320
+          timeout 8s adb shell input keyevent 82
+          cd "$RUNNER_TEMP/signed"
+          timeout 40s adb install 0.1.26.apk
+          timeout 8s adb shell dumpsys package "$PACKAGE" | grep -F 'versionName=0.1.26'
+          activity="$(timeout 8s adb shell cmd package resolve-activity --brief "$PACKAGE" | tr -d '\r' | tail -1)"
+          [[ "$activity" == "$PACKAGE/"* ]]
+          timeout 20s adb shell am start -W -n "$activity" | grep -F 'Status: ok'
+          timeout 8s adb shell pidof "$PACKAGE"
+          timeout 8s adb shell am force-stop "$PACKAGE"
+          timeout 40s adb install -r 0.1.27.apk
+          timeout 8s adb shell dumpsys package "$PACKAGE" | grep -F 'versionName=0.1.27'
+          timeout 20s adb shell am start -W -n "$activity" | grep -F 'Status: ok'
+          timeout 8s adb shell pidof "$PACKAGE"
+
+          # Observe the signed, non-debuggable app through normal UI accessibility.
+          # No sign-in, progress edits, or production API writes are performed.
+          cat > "$RUNNER_TEMP/find-label.py" <<'PY'
+          import re, sys, xml.etree.ElementTree as ET
+          for n in ET.parse(sys.argv[1]).iter("node"):
+              if sys.argv[2] in (n.get("text"), n.get("content-desc")):
+                  bounds = re.findall(r'\d+', n.get("bounds", ""))
+                  if len(bounds) == 4:
+                      x1,y1,x2,y2 = map(int,bounds)
+                      if x2>x1 and y2>y1:
+                          print((x1+x2)//2, (y1+y2)//2)
+                          raise SystemExit(0)
+          raise SystemExit(1)
+          PY
+          find_label() {
+            local label="$1" xy
+            for i in {1..12}; do
+              if timeout 10s adb shell uiautomator dump /sdcard/signed-smoke.xml >/dev/null 2>&1 &&
+                 timeout 8s adb pull /sdcard/signed-smoke.xml "$RUNNER_TEMP/signed-smoke.xml" >/dev/null 2>&1 &&
+                 xy="$(python3 "$RUNNER_TEMP/find-label.py" "$RUNNER_TEMP/signed-smoke.xml" "$label")"; then
+                printf '%s\n' "$xy"
+                return 0
+              fi
+              sleep 2
+            done
+            printf 'Could not confirm visible label: %s\n' "$label" >&2
+            return 1
+          }
+          card="$(find_label 'C++ refresh')"
+          # Coordinates are a pair of validated numeric values from uiAutomator.
+          timeout 8s adb shell input tap $card
+          find_label 'Concept Quiz' >/dev/null
+          echo 'Signed v0.1.26 installed; in-place signed v0.1.27 upgrade accepted; live C++ course and Concept Quiz verified in the app.'
