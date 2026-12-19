@@ -42,7 +42,7 @@ async function boot(){
       return;
     }
     window.PLAN=course.plan;
-    window.hostedCourse=Object.freeze({id:course.id,title:course.title,path:course.path});
+    window.hostedCourse=Object.freeze({id:course.id,title:course.title,path:course.path,progressKey:course.progressKey});
     document.title=course.title+" · Learn";
     const brand=document.querySelector(".top-left .brand");if(brand)brand.textContent=course.title;
     await import("/c++/app.js");

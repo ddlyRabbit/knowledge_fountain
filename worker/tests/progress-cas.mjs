@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import worker from "../src/index.js";
 import { sha256Hex } from "../src/s3.js";
+import { COURSES } from "../../courses.mjs";
+const originalCourseCount=COURSES.length;
+COURSES.push({id:"alpha-sync-test",status:"available",syncBooks:[]},{id:"beta-sync-test",status:"available",syncBooks:[]});
 
 const sqlite = new DatabaseSync(":memory:");
 const DB = {
@@ -27,8 +30,8 @@ const now = Date.now;
 Date.now = () => 1700000000000;
 const tokenA = "test_account_A_000000000000000000";
 const tokenB = "test_account_B_000000000000000000";
-async function request(method, token, query="", data, raw=false) {
-  const r = await worker.fetch(new Request("https://api.example.test/state" + query, {
+async function request(method, token, query="", data, raw=false, path="/state") {
+  const r = await worker.fetch(new Request("https://api.example.test" + path + query, {
     method,
     headers: token ? {Authorization:"Bearer "+token,"Content-Type":"application/json"} : {},
     ...(data === undefined ? {} : {body:raw ? data : JSON.stringify(data)})
@@ -38,8 +41,10 @@ async function request(method, token, query="", data, raw=false) {
 const get = token => request("GET",token);
 const put = (token, query, data) => request("PUT",token,query,{data});
 
+const courseReq = (method,token,course,query="",data) => request(method,token,query,data===undefined?undefined:{data},false,"/courses/"+course+"/state");
 try {
   assert.equal((await get(null)).status,401);
+  assert.equal((await courseReq("GET",null,"alpha-sync-test")).status,401);
   assert.equal((await put(null,"?base=0",{})).status,401);
   for (const [id,token] of [[1,tokenA],[2,tokenB]]) {
     sqlite.prepare("INSERT INTO users VALUES (?, ?, NULL, ?, ?)").run(id,"test"+id,Date.now(),Date.now());
@@ -95,8 +100,38 @@ try {
   assert.equal(fresh.json.updated,legacy.json.updated+1);
   assert.deepEqual((await get(tokenA)).json,{data:{progress:{checks:{}}},updated:fresh.json.updated,conditional:true});
   assert.deepEqual((await get(tokenB)).json.data,{progress:{notes:{local:"test"}}});
+  const fetchCourse=(id,token=tokenA)=>courseReq("GET",token,id);
+  const writeCourse=(id,base,data,token=tokenA)=>courseReq("PUT",token,id,"?base="+base,data);
+  assert.deepEqual(await fetchCourse("cpp"),await get(tokenA));
+  const cppWrite=await writeCourse("cpp",fresh.json.updated,{legacyAlias:1});
+  assert.equal(cppWrite.status,200);
+  assert.deepEqual((await get(tokenA)).json.data,{legacyAlias:1});
+  assert.equal((await fetchCourse("not-a-course")).status,404);
+  assert.deepEqual((await fetchCourse("alpha-sync-test")).json,{data:null,updated:0,conditional:true});
+  assert.equal((await courseReq("PUT",tokenA,"alpha-sync-test","",{unconditional:true})).status,400);
+  assert.equal((await courseReq("PUT",tokenA,"alpha-sync-test","?base=0&base=0",{duplicate:true})).status,400);
+  assert.equal((await writeCourse("alpha-sync-test",1,{wrong:true})).status,409);
+  const courseWrites=await Promise.all([
+    writeCourse("alpha-sync-test",0,{first:true}),writeCourse("alpha-sync-test",0,{second:true})
+  ]);
+  assert.deepEqual(courseWrites.map(r=>r.status).sort(),[200,409]);
+  const alpha=(await fetchCourse("alpha-sync-test")).json;
+  assert.deepEqual(alpha.data,courseWrites[0].status===200?{first:true}:{second:true});
+  assert.equal((await fetchCourse("alpha-sync-test",tokenB)).json.data,null);
+  assert.equal((await fetchCourse("beta-sync-test")).json.data,null);
+  assert.equal((await writeCourse("beta-sync-test",0,{beta:true})).status,200);
+  assert.equal((await writeCourse("alpha-sync-test",0,{otherAccount:true},tokenB)).status,200);
+  assert.equal((await writeCourse("alpha-sync-test",alpha.updated,{large:"é".repeat(140000)})).status,413);
+  assert.deepEqual((await fetchCourse("alpha-sync-test")).json,alpha);
+  assert.equal((await writeCourse("alpha-sync-test",alpha.updated,{valid:true})).json.updated,alpha.updated+1);
+  assert.equal((await writeCourse("alpha-sync-test",alpha.updated,{stale:true})).status,409);
+  assert.deepEqual((await fetchCourse("alpha-sync-test",tokenB)).json.data,{otherAccount:true});
+  assert.deepEqual((await fetchCourse("beta-sync-test")).json.data,{beta:true});
+  assert.deepEqual((await get(tokenA)).json.data,{legacyAlias:1});
+  console.log("PASS: scoped progress CAS and strict payload caps, isolated users/courses, live legacy C++ alias");
   console.log("PASS: actual Worker /state routes, two synthetic users, first-write and update races, stale and invalid inputs, legacy monotonic revisions, authorization and isolation");
 } finally {
+  COURSES.length=originalCourseCount;
   Date.now = now;
   sqlite.close();
 }

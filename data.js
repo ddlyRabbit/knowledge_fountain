@@ -1,6 +1,6 @@
 window.PLAN = {
- "title": "C++ refresher · 21-day learning plan",
- "lead": "21 days, 12-hour windows including two hours of breaks. Learn through one conceptual outcome with Read or Watch routes. Depth, building, problem practice and retrieval remain independent.",
+ "title": "C++ refresh",
+ "lead": "Modern C++ with Robotics Problems",
  "days": [
   {
    "n": "v2-1",
@@ -2713,7 +2713,7 @@ window.PLAN = {
  "showcase": {
   "head": [
    "Day",
-   "Module",
+   "Waypoint robotics portfolio",
    "Build",
    "Checkpoint"
   ],
@@ -2945,7 +2945,7 @@ window.PLAN = {
    "items": [
     "Read or Watch a matched outcome; one shared completion checkbox.",
     "Full depth remains independently checkable.",
-    "The curated shortlist gives 55 candidate Read/Watch pairs, with 10 focused closure items before publication. Runtime claims are confined to stated evidence."
+    "Use Read for the parts a video does not cover. Build and Problems remain separate."
    ],
    "chips": []
   },

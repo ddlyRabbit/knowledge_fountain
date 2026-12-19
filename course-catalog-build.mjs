@@ -15,8 +15,15 @@ export function parseLegacyCourseSource(source) {
 }
 
 export async function buildHostedCourseCatalog(readSource) {
-  const courses = await Promise.all(COURSES.map(async ({ source, ...card }) =>
-    card.status === "available" ? { ...card, plan: parseLegacyCourseSource(await readSource(source)) } : card));
+  const courses = await Promise.all(COURSES.map(async ({ source, syncBooks, ...card }) => {
+    if(card.status !== "available")return card;
+    const plan=parseLegacyCourseSource(await readSource(source));
+    const bookIds=plan.booklist?.map(book=>book.id)||[];
+    check(Array.isArray(syncBooks) && new Set(syncBooks).size===syncBooks.length &&
+      syncBooks.length===bookIds.length && syncBooks.every(id=>bookIds.includes(id)),
+      "book registry for "+card.id);
+    return {...card,plan};
+  }));
   const catalog = { schemaVersion: COURSE_CATALOG_VERSION, courses };
   validateHostedCourseCatalog(catalog);
   check(new TextEncoder().encode(JSON.stringify(catalog)).byteLength <= MAX_CATALOG_BYTES, "catalog size");

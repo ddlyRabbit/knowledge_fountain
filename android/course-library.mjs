@@ -24,10 +24,10 @@ function render(snapshot){
     const a=item(enabled?"a":"div","course"+(enabled?"":" is-soon")+(c.theme==="py"?" t-py":""));
     let continued=false;
     if(enabled){
-      const key=c.id==="cpp"?"cpp-refresh-progress-v1":"som-course-v1:"+c.id+":progress";
+      const key=c.progressKey;
       a.href="/c++/index.html"+(c.id==="cpp"?"":"?course="+encodeURIComponent(c.id));
       a.dataset.key=key;
-      try{continued=Object.values(JSON.parse(localStorage.getItem(key+":"+profile)||"{}").checks||{}).some(Boolean);}catch(_){}
+      try{continued=Object.values(JSON.parse(localStorage.getItem(key+":"+profile)||localStorage.getItem("som-course-v1:"+c.id+":progress:"+profile)||"{}").checks||{}).some(Boolean);}catch(_){}
     }else a.setAttribute("aria-disabled","true");
     const art=item("div","art");
     art.setAttribute("aria-hidden","true");
@@ -51,29 +51,67 @@ function render(snapshot){
   });
   courses.replaceChildren(...cards);
   hasSaved=true;
-  button.textContent="Check for course updates";
 }
-const tools=item("div","catalog-refresh");
-const button=item("button","catalog-refresh-button","Retry");
-button.type="button";
-const status=item("span","catalog-update-status");
-status.setAttribute("role","status");
-tools.append(button,status);
-document.querySelector(".courses")?.before(tools);
 
-async function update(manual=false){
-  if(button.disabled)return;
-  button.disabled=true;
-  status.textContent=hasSaved?"Checking for course updates…":"Downloading courses…";
+const status=item("p","catalog-update-status");
+status.setAttribute("role","status");
+document.querySelector(".courses")?.before(status);
+
+const retryDelays=[4000,12000,30000];
+let running=false,recheck=false,retries=0,retryTimer;
+function notify(text){status.textContent=text;}
+function clearRetry(){clearTimeout(retryTimer);retryTimer=undefined;}
+
+async function update(){
+  if(running)return;
+  clearRetry();
+  running=true;
+  status.dataset.refreshing="true";
+  if(!hasSaved)notify(navigator.onLine===false?"Connection needed · Courses will download automatically when you reconnect.":"Downloading courses…");
   try{
     render(await refreshCatalog());
-    status.textContent=manual?"Courses are up to date.":"";
+    retries=0;
+    notify("");
   }catch(_){
     if(!hasSaved)try{render(await cachedCatalog());}catch(_){}
-    status.textContent=!hasSaved?"Connection needed · Connect to the internet and tap Retry to download courses.":navigator.onLine===false?"Offline · Showing saved courses.":"Couldn't check for changes · Showing saved courses.";
-  }finally{button.disabled=false;}
+    const offline=navigator.onLine===false;
+    const willRetry=!offline && retries<retryDelays.length;
+    notify(hasSaved
+      ? (offline?"Offline · Showing saved courses.":"Couldn't check for changes · Showing saved courses.")
+      : (offline?"Connection needed · Courses will download automatically when you reconnect."
+        : willRetry?"Couldn't download courses · Trying again automatically."
+        :"Couldn't download courses · We'll try again when you reopen the app or reconnect."));
+    if(willRetry){
+      retryTimer=setTimeout(()=>{
+        retryTimer=undefined;
+        if(document.visibilityState!=="hidden")void update();
+      },retryDelays[retries++]);
+    }
+  }finally{
+    running=false;
+    status.dataset.refreshing="false";
+    if(recheck){recheck=false;void update();}
+  }
 }
-button.addEventListener("click",()=>update(true));
-cachedCatalog().then(render).catch(()=>{}).finally(()=>update());
-window.addEventListener("online",()=>update());
-window.addEventListener("pageshow",e=>{if(e.persisted)update();});
+function reconnect(){
+  retries=0;
+  if(running)recheck=true;
+  else void update();
+}
+function foreground(){
+  if(document.visibilityState==="hidden")return;
+  retries=0;
+  if(running)recheck=true;
+  else void update();
+}
+function showOffline(){
+  clearRetry();
+  notify(hasSaved?"Offline · Showing saved courses.":"Connection needed · Courses will download automatically when you reconnect.");
+}
+
+cachedCatalog().then(render).catch(()=>{}).finally(()=>void update());
+window.addEventListener("online",reconnect);
+window.addEventListener("offline",showOffline);
+window.addEventListener("pageshow",e=>{if(e.persisted)foreground();});
+window.addEventListener("som-catalog-resume",foreground);
+document.addEventListener("visibilitychange",foreground);

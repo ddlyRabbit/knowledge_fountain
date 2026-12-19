@@ -95,7 +95,7 @@ class Tablet : Plugin() {
     fun login(call: PluginCall) {
         activity.runOnUiThread {
             try {
-                (activity as MainActivity).signIn()
+                (activity as MainActivity).signIn(course(call))
                 call.resolve()
             } catch (e: Exception) { call.reject("Open a browser to sign in.", e) }
         }
@@ -189,7 +189,10 @@ class Tablet : Plugin() {
         val json = call.getBoolean("json",false) == true
         val values = ContentValues().apply {
             val supplied = call.getString("name")?.replace(Regex("[^\\p{L}\\p{N}._ -]"), "_")?.take(160)
-            put(MediaStore.MediaColumns.DISPLAY_NAME, if (json) "cpp-refresh-progress.json" else (supplied?.takeIf { it.endsWith(".pdf", true) } ?: "Annotated book.pdf"))
+            val scope=course(call).takeIf { it.matches(Regex("[a-z][a-z0-9-]{0,39}")) } ?: OfflineBooks.LEGACY_COURSE
+            put(MediaStore.MediaColumns.DISPLAY_NAME, if (json) {
+                if(scope==OfflineBooks.LEGACY_COURSE) "cpp-refresh-progress.json" else "$scope-progress.json"
+            } else (supplied?.takeIf { it.endsWith(".pdf", true) } ?: "Annotated book.pdf"))
             put(MediaStore.MediaColumns.MIME_TYPE, if (json) "application/json" else "application/pdf")
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
@@ -265,7 +268,8 @@ class Tablet : Plugin() {
         try {
             val owner=call.getString("owner")!!;val book=call.getString("book")!!
             val generation=call.getString("generation")!!;val scope=course(call)
-            if(scope==OfflineBooks.LEGACY_COURSE)shelf.useCloud(owner,book,generation)
+            if(scope==OfflineBooks.LEGACY_COURSE || shelf.info(owner,book,scope)?.state=="clean")
+                shelf.useCloud(owner,book,generation,scope)
             else shelf.removeLocal(owner,book,generation,scope)
             call.resolve()
         } catch(e:Exception){call.reject(e.message,e)}
@@ -277,7 +281,7 @@ class Tablet : Plugin() {
             val owner=call.getString("owner")!!
             val base=(call.data.opt("base") as? Number)?.toLong() ?: error("Missing revision")
             val payload=call.getObject("payload") ?: error("Missing progress")
-            val record=shelf.stageProgress(owner,base,payload,call.getObject("basePayload"))
+            val record=shelf.stageProgress(owner,base,payload,call.getObject("basePayload"),course(call))
             if(record.state=="pending")shelf.schedule()
             call.resolve()
         } catch(e:Exception){call.reject(e.message,e)}
@@ -288,8 +292,8 @@ class Tablet : Plugin() {
         try {
             shelf.acknowledgeProgress(call.getString("owner")!!,call.getObject("payload")!!,
                 (call.data.opt("base") as? Number)?.toLong() ?: error("Missing revision"),
-                call.getObject("submitted") ?: call.getObject("payload")!!)
-            if(shelf.progress(call.getString("owner")!!)?.state=="pending")shelf.schedule()
+                call.getObject("submitted") ?: call.getObject("payload")!!,course(call))
+            if(shelf.progress(call.getString("owner")!!,course(call))?.state=="pending")shelf.schedule()
             call.resolve()
         } catch(e:Exception){call.reject(e.message,e)}
     }
@@ -297,7 +301,7 @@ class Tablet : Plugin() {
     @PluginMethod
     fun offlineProgressInfo(call:PluginCall) {
         try {
-            val info=shelf.progressInfo(call.getString("owner")!!)
+            val info=shelf.progressInfo(call.getString("owner")!!,course(call))
             call.resolve(JSObject().put("state",info.getString("state")).put("base",info.getLong("base")).put("lastSync",info.getLong("lastSync")))
         }catch(e:Exception){call.reject(e.message,e)}
     }

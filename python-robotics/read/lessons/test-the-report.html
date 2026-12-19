@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Test the report at its boundaries | Python for robotics</title>
+<style>body{font:1rem/1.55 system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem;color:#1a2030;background:#f7f8fc}pre{overflow:auto;padding:1rem;background:#e9edf5;border-radius:.5rem}a{color:#453294}@media(prefers-color-scheme:dark){body{color:#e8edfa;background:#161b29}pre{background:#242c3e}a{color:#c6b8ff}}</style></head>
+<body><main><article><h1>Test the report at its boundaries</h1><p>A small test names an input and expected result. Compare exact text for the report contract, not for an intermediate value. Supply text streams with <code>StringIO</code> so parsing tests don’t need temporary data files.</p>
+<h2>Make failure a tested behavior</h2><pre><code>from io import StringIO
+import unittest
+from rover_report import read_samples
+
+class InputContractTest(unittest.TestCase):
+    def test_rejects_negative_range(self):
+        source = StringIO("sensor,range_cm\nfront,-1\n")
+        with self.assertRaisesRegex(ValueError, "line 2"):
+            read_samples(source)
+
+if __name__ == "__main__":
+    unittest.main()</code></pre><p>Save this next to the example as <code>test_input_contract.py</code> and run <code>python3 -m unittest -v test_input_contract</code>. The Watch route illustrates the same principles with assertions and pytest; this project uses the built-in <code>unittest</code> module so no install is needed.</p>
+<h2>Run it end to end</h2><p>In the <a href="https://github.com/ddlyRabbit/knowledge_fountain/tree/main/python-robotics/examples">example directory</a>, run <code>python3 rover_report.py telemetry.csv</code> and <code>python3 -m unittest -v</code>.</p><pre><code>front: 2 samples, mean 100.0 cm
+left: 2 samples, mean 80.0 cm</code></pre><p>Then change the final number in a copy of the CSV to <code>oops</code>. The program should exit with code 2 and explain the invalid field, without printing a data report.</p>
+<p><a href="https://docs.python.org/3/library/unittest.html#basic-example">Python reference: unittest basic example</a></p></article></main></body></html>

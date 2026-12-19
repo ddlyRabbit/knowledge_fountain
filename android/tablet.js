@@ -3,7 +3,7 @@ document.addEventListener("click", event => {
   if (!link || !link.href.startsWith("https://api.societyofmind.co/login?")) return;
   event.preventDefault();
   event.stopImmediatePropagation();
-  window.Capacitor.Plugins.Tablet.login().catch(error => alert(error.message));
+  window.Capacitor.Plugins.Tablet.login({course:activeCourse()}).catch(error => alert(error.message));
 }, true);
 
 // The course owns navigation and PDF serialization. The tablet stores PDFs privately
@@ -70,7 +70,7 @@ function transferThen(blob, action) {
   return task;
 }
 window.tabletDownload = (blob,json=false) =>
-  transferThen(blob, () => tablet().download({json,name:blob.name || ""}));
+  transferThen(blob, () => tablet().download({json,name:blob.name || "",course:activeCourse()}));
 
 let lastOfflineSession = null;
 let sessionTail=Promise.resolve();
@@ -122,9 +122,9 @@ window.tabletOffline = {
   },
   discard(entry) { return tablet().offlineDiscard({owner:entry.owner,book:entry.book,course:entry.course||activeCourse(),generation:entry.generation}); },
   retry() { return tablet().offlineRetry(); },
-  progress(owner,base,payload,basePayload) { return tablet().offlineProgress({owner,base,payload,basePayload}); },
-  progressAck(owner,base,payload,submitted) { return tablet().offlineProgressAck({owner,base,payload,submitted}); },
-  progressInfo(owner) { return tablet().offlineProgressInfo({owner}); },
+  progress(owner,base,payload,basePayload) { return tablet().offlineProgress({owner,base,payload,basePayload,course:activeCourse()}); },
+  progressAck(owner,base,payload,submitted) { return tablet().offlineProgressAck({owner,base,payload,submitted,course:activeCourse()}); },
+  progressInfo(owner) { return tablet().offlineProgressInfo({owner,course:activeCourse()}); },
   async merge(base,local,remote) {
     const {mergeOfflineProgress}=await import("/offline-progress.mjs");
     return mergeOfflineProgress(base,local,remote);

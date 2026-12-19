@@ -4,6 +4,7 @@ export const COURSES = [
     id: "cpp",
     status: "available",
     source: "data.js",
+    syncBooks: ["emc", "tour", "ccia", "pr", "labbe", "lav", "mr"],
     path: "/c++/",
     progressKey: "cpp-refresh-progress-v1",
     mark: "C++",
@@ -15,16 +16,19 @@ export const COURSES = [
     code: "std::vector values{1, 2, 3};\nfor (int value : values)\n    record(value);"
   },
   {
-    // Placeholder card: no course page yet, so it is not a link.
     id: "python-robotics",
-    status: "coming-soon",
+    status: "available",
+    source: "python-robotics/data.js",
+    path: "/python-robotics/",
+    progressKey: "python-robotics-progress-v1",
+    syncBooks: ["think-python"],
     theme: "py",
     mark: "Py",
-    eyebrow: "14-day course \u00b7 coming soon",
+    eyebrow: "2-day course · live",
     title: "Python for robotics",
-    tagline: "Revisit Python through two weeks of hands-on robotics exercises. The daily readings, videos, and practice problems are still in development.",
-    stats: [["14", "days"], ["6–8 h", "a day"]],
-    topics: [],
-    code: "pose = ekf.update(z)\nfor wp in route:\n    await reach(wp)"
+    tagline: "Use Python to inspect simulated rover telemetry and build a tested CSV report.",
+    stats: [["2", "days"], ["4", "Read/Watch pairs"], ["2", "problems"]],
+    topics: ["Functions and dictionaries", "CSV validation", "Small automated tests"],
+    code: "for sensor, values in groups.items():\n    print(sensor, mean(values))"
   }
 ];
