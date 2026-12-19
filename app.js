@@ -411,10 +411,10 @@
     var scPct = scDays.length ? Math.round(scDays.reduce(function (a, d) { return a + dayPct(d); }, 0) / scDays.length) : 0;
     var sc = el("section", { id: "showcase", "class": "week wp-sec" });
     sc.appendChild(el("div", { "class": "week-band" },
-      '<div class="wb-text"><div class="wb-eyebrow">Engineering portfolio · Day 6 to Day 21</div>' +
-      '<h2><span class="wb-k">Engineering portfolio</span></h2>' +
-      '<p class="wb-sub">Build, test and document general-purpose C++ exercises.</p></div>' +
-      '<div class="wb-prog"><div class="wb-pct">' + scPct + '%</div><div class="wb-bar"><i style="width:' + scPct + '%"></i></div><div class="wb-lbl">built</div></div>'));
+      '<div class="wb-text"><div class="wb-eyebrow">Showcase project · Day 8 to Day 21</div>' +
+      '<h2><span class="wb-k">Waypoint robotics portfolio</span></h2>' +
+      '<p class="wb-sub">Build, test, and document one indoor rover in simulation.</p></div>' +
+      '<div class="wb-prog"><div class="wb-pct">' + scPct + '%</div><div class="wb-bar"><i style="width:' + scPct + '%"></i></div><div class="wb-lbl">study progress</div></div>'));
     var body = el("div", { "class": "week-body wp-body" });
     var top = el("div", { "class": "wp-top" });
     top.appendChild(el("div", { "class": "wp-intro" },
