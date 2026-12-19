@@ -85,8 +85,18 @@ gradle --console=plain :app:assembleRelease :app:testDebugUnitTest
 
 Keep the shared [design styles](learn.css), test light and dark modes and narrow layouts, and pair color with a text label. If PDF.js changes, verify that a saved multi-page document reopens with ink and highlights in an independent PDF reader.
 
+## Publish a course without an app update
+
+`data.js`, each course’s `data.js`, and `courses.mjs` are editable sources. The public Learn catalog serves the reviewed [v1 publication snapshot](worker/published/course-catalog-v1.json), not the latest unreviewed source. This keeps a bad edit to one course from blocking every course. Android and the web use the same published snapshot.
+
+1. Edit the course source and add any new Read files. Keep existing progress keys, lesson IDs, and Read URLs stable. If a lesson needs an incompatible rewrite, give it a new slug and keep the previous file until old snapshots no longer use it.
+2. On Node.js 24, run `node scripts/publish-course.mjs cpp` or `node scripts/publish-course.mjs python-robotics`. You can name more than one course. Valid courses are promoted individually; if one fails validation, the command reports its location, leaves that course untouched, and exits nonzero. A failed new course stays unpublished.
+3. Review and commit the source and generated snapshot together. The publication workflow verifies changed entries are reproducible from their sources and checks that referenced Read files exist. Merge, then wait for the Learn Worker deployment. No APK installation is needed.
+
+Simple `<br>`, `<br/>`, and `<br />` in plain Build, Depth, Done, and Problems copy become paragraphs. If the passage already uses markup, use balanced `<p>` blocks directly. Unknown learner fields and unsupported markup still fail validation; editorial `curriculumEvidence` stays out of the published snapshot.
+
 ## Deploy and verify
 
-- **Course files:** GitHub Pages serves the static source from `main`. Verify [the public course](https://learn.societyofmind.co/c++/) and a hosted Read lesson after publication. There is no root `npm run build`.
+- **Course files:** GitHub Pages serves static lesson pages and assets from `main`; the Learn Worker controls published catalog content. Verify [the public course](https://learn.societyofmind.co/c++/) and a hosted Read lesson after publication. There is no root `npm run build`.
 - **Library and API:** Cloudflare Workers Builds runs separately from the [`worker/` directory](worker/README.md). Verify the [library homepage](https://learn.societyofmind.co/), blog link, sign-in and progress capability there. The Worker setup does not require a manual database schema migration.
 - **Android:** pushes to `main` start the [Android preview workflow](.github/workflows/android-preview.yml). Distribute the signed artifact from a successful run, not a PR or unsigned fallback. After the web deployment, verify online hosted Read as a guest and the offline retry state in the installed APK. The download is an Android preview, not a production store release.

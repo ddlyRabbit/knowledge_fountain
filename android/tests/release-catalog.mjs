@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { buildHostedCourseCatalog } from "../../course-catalog-build.mjs";
-import { MAX_CATALOG_BYTES } from "../../course-catalog.mjs";
+import { MAX_CATALOG_BYTES, validateHostedCourseCatalog } from "../../course-catalog.mjs";
 import { verifyReleaseCatalog, PUBLIC_CATALOG } from "../verify-hosted-release.mjs";
-const expected = await buildHostedCourseCatalog(file => readFile(new URL("../../" + file, import.meta.url), "utf8"));
+const expected = validateHostedCourseCatalog(JSON.parse(await readFile(new URL("../../worker/published/course-catalog-v1.json", import.meta.url), "utf8")));
 const json = value => new Response(JSON.stringify(value), { headers: { "Content-Type": "application/json; charset=utf-8" } });
 const hex = await verifyReleaseCatalog(expected, async (url, opts) => {
   assert.equal(url, PUBLIC_CATALOG);

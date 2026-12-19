@@ -1,11 +1,10 @@
 // Local only: actual Worker fetch routes and statements, with an in-memory SQLite D1 adapter.
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import worker from "../src/index.js";
+import { createWorker } from "../src/index.js";
 import { sha256Hex } from "../src/s3.js";
-import { COURSES } from "../../courses.mjs";
-const originalCourseCount=COURSES.length;
-COURSES.push({id:"alpha-sync-test",status:"available",syncBooks:[]},{id:"beta-sync-test",status:"available",syncBooks:[]});
+import { publishedRuntimeCourses } from "../src/course-catalog.js";
+const worker = createWorker([...publishedRuntimeCourses, {id:"alpha-sync-test",status:"available",syncBooks:[]},{id:"beta-sync-test",status:"available",syncBooks:[]}]);
 
 const sqlite = new DatabaseSync(":memory:");
 const DB = {
@@ -131,7 +130,6 @@ try {
   console.log("PASS: scoped progress CAS and strict payload caps, isolated users/courses, live legacy C++ alias");
   console.log("PASS: actual Worker /state routes, two synthetic users, first-write and update races, stale and invalid inputs, legacy monotonic revisions, authorization and isolation");
 } finally {
-  COURSES.length=originalCourseCount;
   Date.now = now;
   sqlite.close();
 }

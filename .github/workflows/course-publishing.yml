@@ -1,0 +1,43 @@
+name: Course publishing checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'course-catalog*.mjs'
+      - 'courses.mjs'
+      - '**/data.js'
+      - '**/read/lessons/**'
+      - 'scripts/publish-course.mjs'
+      - 'worker/published/**'
+      - 'worker/src/course-catalog.js'
+      - 'worker/tests/course-catalog.mjs'
+      - '.github/workflows/course-publishing.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'course-catalog*.mjs'
+      - 'courses.mjs'
+      - '**/data.js'
+      - '**/read/lessons/**'
+      - 'scripts/publish-course.mjs'
+      - 'worker/published/**'
+      - 'worker/src/course-catalog.js'
+      - 'worker/tests/course-catalog.mjs'
+      - '.github/workflows/course-publishing.yml'
+permissions:
+  contents: read
+jobs:
+  publication:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node scripts/publish-course.mjs --review "$BASE_SHA"
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+      - run: node --test worker/tests/course-catalog.mjs

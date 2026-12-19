@@ -1,5 +1,4 @@
 // The home page at learn.societyofmind.co: one card per course.
-import { COURSES } from "../../courses.mjs";
 
 function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -26,7 +25,7 @@ function card(c) {
   </${tag}>`;
 }
 
-export function homePage(catalog=COURSES) {
+export function homePage(catalog=[]) {
   return `<!doctype html>
 <html lang="en">
 <head>

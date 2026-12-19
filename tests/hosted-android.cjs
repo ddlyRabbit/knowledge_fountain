@@ -48,13 +48,17 @@ const server=createServer(async(req,res)=>{
  const url="http://127.0.0.1:"+server.address().port;
  const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
  try{
-  const context=await browser.newContext({viewport:{width:412,height:867}});
-  await context.addInitScript(()=>{if(location.search.includes("cache-delay")){const open=indexedDB.open.bind(indexedDB);let delayed=false;indexedDB.open=(...args)=>{if(!delayed){delayed=true;return {};}return open(...args);};}const handles=new Map();let next=0;window.Capacitor={Plugins:{Tablet:{
+  async function appContext(){
+   const context=await browser.newContext({viewport:{width:412,height:867}});
+   await context.addInitScript(()=>{if(location.search.includes("cache-delay")){const open=indexedDB.open.bind(indexedDB);let delayed=false;indexedDB.open=(...args)=>{if(!delayed){delayed=true;return {};}return open(...args);};}const handles=new Map();let next=0;window.Capacitor={Plugins:{Tablet:{
     fetchCourseCatalog:async()=>{const r=await fetch("/fixture"+(location.search.includes("stale")?"?stale=yes":location.search.includes("hold")?"?hold=yes":""));if(!r.ok)throw Error("Offline");const bytes=new TextEncoder().encode(await r.text());const id=String(++next);handles.set(id,bytes);return {id,size:bytes.length};},
     courseCatalogPart:async({id,offset})=>{const all=handles.get(id);const end=Math.min(all.length,offset+32768);const data=btoa(String.fromCharCode(...all.slice(offset,end)));if(end===all.length)handles.delete(id);return {offset:location.search.includes("chunkfail")?offset+1:offset,data};},
     cancelCourseCatalog:async({id})=>{handles.delete(id);},
     offlineSession:async()=>{},versionInfo:async()=>({versionCode:1,versionName:"debug"}),offlineInfo:async()=>({entry:null})
-  }}};});
+   }}};});
+   return context;
+  }
+  const context=await appContext();
   const page=await context.newPage();page.setDefaultTimeout(8000);
   await page.goto(url+"/");
   await page.waitForFunction(()=>document.querySelector(".catalog-update-status").textContent.includes("Couldn't download courses"));
@@ -133,6 +137,36 @@ const server=createServer(async(req,res)=>{
   assert.equal(await page.locator(".checklist input").first().isChecked(),true);
   await page.setViewportSize({width:1973,height:1210});await page.goto(url+"/");
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth),true);
+  const {promoteCourses}=await import("../course-catalog-build.mjs");
+  const warmContext=await appContext(), warm=await warmContext.newPage();
+  fixture=base;
+  await warm.goto(url+"/c++/index.html#/day/1");
+  await warm.waitForSelector(".day .checklist");
+  assert.equal(await warm.evaluate(()=>window.PLAN.days[0].concepts[0].title),base.courses[0].plan.days[0].concepts[0].title);
+  await warm.locator(".checklist input").first().check();
+  const change=await promoteCourses(base,["python-robotics","cpp"],file=>{
+    const plan=structuredClone(base.courses[file==="data.js"?0:1].plan);
+    if (file==="data.js") plan.days[0].concepts[0].title="C++ updated despite rejected Python draft";
+    else plan.days[0].unexpectedDraftField=true;
+    return "window.PLAN = "+JSON.stringify(plan)+";";
+  });
+  assert.deepEqual(change.published,["cpp"]);
+  assert.deepEqual(change.catalog.courses[1],base.courses[1]);
+  fixture=change.catalog;
+  await warm.reload();
+  await warm.waitForFunction(()=>window.PLAN?.days[0].concepts[0].title==="C++ updated despite rejected Python draft");
+  assert.equal(await warm.locator(".checklist input").first().isChecked(),true);
+  const freshContext=await appContext(), fresh=await freshContext.newPage();
+  await fresh.goto(url+"/");
+  await fresh.getByRole("link",{name:/Python for robotics/}).waitFor();
+  await fresh.getByRole("link",{name:/C\+\+ refresh/}).click();
+  await fresh.waitForSelector(".plan-action");
+  assert.equal(await fresh.evaluate(()=>window.PLAN.days[0].concepts[0].title),"C++ updated despite rejected Python draft");
+  await fresh.goto(url+"/");
+  await fresh.getByRole("link",{name:/Python for robotics/}).click();
+  await fresh.waitForSelector(".plan-action");
+  assert.equal(await fresh.evaluate(()=>window.PLAN.days[0].theme),base.courses[1].plan.days[0].theme);
+  console.log("PASS: fresh and cached clients receive new C++ and last-good Python after rejected Python authoring.");
   console.log("PASS: bundled course A→B, second course, automatic reconnect and foreground refresh, racing stale response, offline snapshots, isolated progress and tablet width.");
  }finally{releaseFirst();release();await browser.close();server.close();}
 })().catch(error=>{console.error(error);server.close();process.exitCode=1;});
