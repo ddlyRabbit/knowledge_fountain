@@ -10,7 +10,7 @@ const type = {
   py: "text/plain; charset=utf-8", md: "text/plain; charset=utf-8",
 };
 
-export function previewAsset(file, options, fetchResource = globalThis.fetch, revision = previewRevision) {
+export function previewAsset(file, options, fetchResource = (url, opts) => globalThis.fetch(url, opts), revision = previewRevision) {
   if (!/^[a-f0-9]{40}$/.test(revision)) return Promise.resolve(new Response("Preview revision unavailable", { status: 503 }));
   if (!publicFiles.test(file) || file.split("/").some(p => !p || p.startsWith("."))) {
     return Promise.resolve(new Response("Not found", { status: 404 }));
@@ -23,6 +23,9 @@ export function previewAsset(file, options, fetchResource = globalThis.fetch, re
     headers.set("X-Robots-Tag", "noindex, nofollow");
     headers.set("Cache-Control", "no-store");
     return new Response(response.body, { status: response.status, headers });
+  }).catch(error => {
+    console.warn("Preview branch asset fetch failed:", file, error.message);
+    return new Response("Could not load the preview asset from this branch", { status: 502 });
   });
 }
 
