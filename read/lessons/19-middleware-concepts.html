@@ -68,7 +68,7 @@
 </tbody>
 </table>
 <p>For sensor streams, a new scan replaces the old one, so resending a lost scan only delays the next one. <code>rclcpp::SensorDataQoS()</code> gives <code>best_effort</code> and <code>keep_last(5)</code>. For a map published once, use <code>reliable</code> plus <code>transient_local</code> with <code>keep_last(1)</code>, so a node that starts later still receives the latest map.</p>
-<p>Publisher and subscriber profiles must be <strong>compatible</strong>, or they silently never connect:</p>
+<p>Publisher and subscriber profiles must be <strong>compatible</strong>, or no messages flow between them. ROS 2 logs an "incompatible QoS" warning, but your callback simply never runs:</p>
 <table>
 <thead>
 <tr class="header">
@@ -265,7 +265,16 @@ int main(int argc, char** argv) {
     executor.spin();
     rclcpp::shutdown();
 }</code></pre>
-<p>Add it to an <code>ament_cmake</code> package with <code>find_package(rclcpp REQUIRED)</code>, <code>find_package(sensor_msgs REQUIRED)</code> and <code>find_package(std_msgs REQUIRED)</code>, then build with <code>colcon build</code>. Two details are easy to miss. The speed defaults to 0 until the first scan arrives, so the robot is stopped rather than driving blind. And the lock is held only to copy one number, never during the slow scan loop.</p>
+<p>To build it, create a package in your workspace's <code>src</code> folder, replace the generated source file with this one, and build:</p>
+<pre class="sh"><code>ros2 pkg create --build-type ament_cmake --license MIT \
+    --dependencies rclcpp sensor_msgs std_msgs --node-name mapper_node mapper
+# copy mapper_node.cpp over mapper/src/mapper_node.cpp, then from the workspace root:
+colcon build &amp;&amp; source install/setup.bash
+ros2 run mapper mapper_node</code></pre>
+<p>In a second terminal, publish a fake scan and watch the speed command. It reads 0.3 m/s; change the ranges to <code>[2.0, 0.3]</code> and it drops to 0, because the nearest reading is now under half a metre:</p>
+<pre class="sh"><code>ros2 topic pub -r 20 /scan sensor_msgs/msg/LaserScan &quot;{range_max: 10.0, ranges: [2.0, 1.5]}&quot;
+ros2 topic echo /speed_cmd</code></pre>
+<p>This node was built and run this way on ROS 2 Jazzy. Two details are easy to miss. The speed defaults to 0 until the first scan arrives, so the robot is stopped rather than driving blind. And the lock is held only to copy one number, never during the slow scan loop.</p>
 <h2 id="record-replay-and-inspect">Record, replay and inspect</h2>
 <ul>
 <li><code>ros2 topic hz /scan</code> and <code>ros2 topic echo /speed_cmd</code> show whether data is flowing at the expected rate.</li>

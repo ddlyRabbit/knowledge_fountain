@@ -28,7 +28,7 @@ Every publisher and subscriber carries a **quality of service** profile. Four se
 
 For sensor streams, a new scan replaces the old one, so resending a lost scan only delays the next one. `rclcpp::SensorDataQoS()` gives `best_effort` and `keep_last(5)`. For a map published once, use `reliable` plus `transient_local` with `keep_last(1)`, so a node that starts later still receives the latest map.
 
-Publisher and subscriber profiles must be **compatible**, or they silently never connect:
+Publisher and subscriber profiles must be **compatible**, or no messages flow between them. ROS 2 logs an "incompatible QoS" warning, but your callback simply never runs:
 
 | Publisher | Subscriber | Connects? |
 | --- | --- | --- |
@@ -222,7 +222,24 @@ int main(int argc, char** argv) {
 }
 ```
 
-Add it to an `ament_cmake` package with `find_package(rclcpp REQUIRED)`, `find_package(sensor_msgs REQUIRED)` and `find_package(std_msgs REQUIRED)`, then build with `colcon build`. Two details are easy to miss. The speed defaults to 0 until the first scan arrives, so the robot is stopped rather than driving blind. And the lock is held only to copy one number, never during the slow scan loop.
+To build it, create a package in your workspace's `src` folder, replace the generated source file with this one, and build:
+
+```sh
+ros2 pkg create --build-type ament_cmake --license MIT \
+    --dependencies rclcpp sensor_msgs std_msgs --node-name mapper_node mapper
+# copy mapper_node.cpp over mapper/src/mapper_node.cpp, then from the workspace root:
+colcon build && source install/setup.bash
+ros2 run mapper mapper_node
+```
+
+In a second terminal, publish a fake scan and watch the speed command. It reads 0.3 m/s; change the ranges to `[2.0, 0.3]` and it drops to 0, because the nearest reading is now under half a metre:
+
+```sh
+ros2 topic pub -r 20 /scan sensor_msgs/msg/LaserScan "{range_max: 10.0, ranges: [2.0, 1.5]}"
+ros2 topic echo /speed_cmd
+```
+
+This node was built and run this way on ROS 2 Jazzy. Two details are easy to miss. The speed defaults to 0 until the first scan arrives, so the robot is stopped rather than driving blind. And the lock is held only to copy one number, never during the slow scan loop.
 
 ## Record, replay and inspect
 
