@@ -69,6 +69,7 @@ async function update(manual=false){
     render(await refreshCatalog());
     status.textContent=manual?"Courses are up to date.":"";
   }catch(_){
+    if(!hasSaved)try{render(await cachedCatalog());}catch(_){}
     status.textContent=!hasSaved?"Connection needed · Connect to the internet and tap Retry to download courses.":navigator.onLine===false?"Offline · Showing saved courses.":"Couldn't check for changes · Showing saved courses.";
   }finally{button.disabled=false;}
 }

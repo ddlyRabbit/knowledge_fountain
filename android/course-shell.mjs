@@ -34,7 +34,8 @@ async function boot(){
       notice("Opening course","Downloading course content…",false);
       remote=await refresh;
     }
-    const course=find(remote||local);
+    let course=find(remote||local);
+    if(!course&&!remote&&!local)course=find(await cachedCatalog());
     if(!course){
       if(remote)notice("Course unavailable","This course is not in the current catalog.",true);
       else notice("Connection needed","Connect to the internet and tap Retry to download this course. Existing progress and PDFs are kept.",true);

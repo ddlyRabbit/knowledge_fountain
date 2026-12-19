@@ -6,7 +6,7 @@ function database(){
     const r=indexedDB.open("som-hosted-courses-v1",1);
     r.onupgradeneeded=()=>r.result.createObjectStore("catalog");
     let done=false;
-    const timer=setTimeout(()=>finish(new Error("Course cache unavailable")),1000);
+    const timer=setTimeout(()=>finish(new Error("Course cache unavailable")),2500);
     function finish(error){
       if(done)return;done=true;clearTimeout(timer);
       if(error)reject(error);else resolve(r.result);
@@ -26,7 +26,7 @@ async function transaction(mode, work){
     return await new Promise((resolve,reject)=>{
       const tx=db.transaction("catalog",mode);
       let value;
-      const timer=setTimeout(()=>{try{tx.abort();}catch(_){}reject(new Error("Course cache timed out"));},1200);
+      const timer=setTimeout(()=>{try{tx.abort();}catch(_){}reject(new Error("Course cache timed out"));},3000);
       tx.oncomplete=()=>{clearTimeout(timer);resolve(value);};
       tx.onabort=()=>{clearTimeout(timer);reject(tx.error||new Error("Course cache unavailable"));};
       tx.onerror=()=>{clearTimeout(timer);reject(tx.error||new Error("Course cache unavailable"));};
@@ -62,10 +62,14 @@ function commitCandidate(snapshot,order){
   });
 }
 export async function cachedCatalog(){
-  try{
-    const raw=await current();
-    if(raw!==undefined)return validateHostedCourseCatalog(raw);
-  }catch(_){/* No usable snapshot; caller offers an online download. */}
+  // A busy WebView may miss a local storage callback even though the validated
+  // snapshot is committed. Retry a transient read; never retry invalid data.
+  for(let attempt=0;attempt<2;attempt++){
+    let raw;
+    try{raw=await current();}catch(_){continue;}
+    if(raw===undefined)return null;
+    try{return validateHostedCourseCatalog(raw);}catch(_){return null;}
+  }
   return null;
 }
 export async function readNativeCatalog(){

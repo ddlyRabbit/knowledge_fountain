@@ -49,7 +49,7 @@ const server=createServer(async(req,res)=>{
  const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
  try{
   const context=await browser.newContext({viewport:{width:412,height:867}});
-  await context.addInitScript(()=>{const handles=new Map();let next=0;window.Capacitor={Plugins:{Tablet:{
+  await context.addInitScript(()=>{if(location.search.includes("cache-delay")){const open=indexedDB.open.bind(indexedDB);let delayed=false;indexedDB.open=(...args)=>{if(!delayed){delayed=true;return {};}return open(...args);};}const handles=new Map();let next=0;window.Capacitor={Plugins:{Tablet:{
     fetchCourseCatalog:async()=>{const r=await fetch("/fixture"+(location.search.includes("stale")?"?stale=yes":location.search.includes("hold")?"?hold=yes":""));if(!r.ok)throw Error("Offline");const bytes=new TextEncoder().encode(await r.text());const id=String(++next);handles.set(id,bytes);return {id,size:bytes.length};},
     courseCatalogPart:async({id,offset})=>{const all=handles.get(id);const end=Math.min(all.length,offset+32768);const data=btoa(String.fromCharCode(...all.slice(offset,end)));if(end===all.length)handles.delete(id);return {offset:location.search.includes("chunkfail")?offset+1:offset,data};},
     cancelCourseCatalog:async({id})=>{handles.delete(id);},
@@ -106,7 +106,7 @@ const server=createServer(async(req,res)=>{
   await newer.goto(url+"/test?chunkfail=1");
   assert.equal(await newer.evaluate(async()=>{const m=await import("/course-cache.mjs");try{await m.refreshCatalog();return false;}catch(e){return e.message.includes("transfer order");}}),true);
   fixture=null;
-  await page.goto(url+"/c++/index.html?course=fixture-course#/day/1");
+  await page.goto(url+"/c++/index.html?course=fixture-course&cache-delay=1#/day/1");
   await page.waitForFunction(()=>window.PLAN?.days[0].concepts[0].title==="Different course lesson");
   await page.goto(url+"/c++/index.html#/day/1");
   await page.waitForFunction(()=>window.PLAN?.days[0].concepts[0].title==="Updated B");
