@@ -1,6 +1,6 @@
 # Hosted courses in the Android app
 
-The app keeps its existing native shell, PDF renderer without bundling course content. Public course data comes from the Learn site's fixed anonymous endpoint, `https://learn.societyofmind.co/course-catalog/v1.json`. The catalog is validated before one atomic IndexedDB update. First launch needs a connection and a successful download; if offline or a download fails, use Retry. Previously saved progress and PDFs are not deleted. A later offline launch uses its last complete, valid snapshot. Opening a course takes a snapshot; a refresh never replaces the reader in the middle of a session. Reopen the course from Courses to see new or edited material.
+The app keeps its existing native shell, PDF renderer without bundling course content. Public course data comes from the Learn site's fixed anonymous endpoint, `https://learn.societyofmind.co/course-catalog/v1.json`. The catalog is validated before one atomic IndexedDB update. First launch needs a connection and a successful download. The Courses screen checks automatically on opening, returning to the app, or reconnecting. Temporary online failures retry automatically; a saved course list stays available and there is no manual update button. Previously saved progress and PDFs are not deleted. A later offline launch uses its last complete, valid snapshot. Opening a course takes a snapshot; a refresh never replaces the reader in the middle of a session. Reopen the course from Courses to see new or edited material.
 
 ## Register and publish
 
