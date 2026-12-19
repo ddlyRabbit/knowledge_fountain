@@ -32,6 +32,11 @@ jobs:
           gradle-version: '8.14.3'
       - run: npm ci --ignore-scripts && node --check tablet.js && node --check ../app.js && node tests/pdf-ink.mjs && node tests/annotation-import.mjs && node tests/offline-progress.mjs && node tests/progress-cas.mjs && node tests/updates.mjs
       - run: gradle --console=plain :app:assembleRelease :app:assembleDebugAndroidTest
+      - name: Gate APK distribution on the anonymous hosted catalog
+        timeout-minutes: 6
+        run: |
+          python3 verify-release-assets.py app/build/outputs/apk/release/app-release-unsigned.apk
+          node verify-hosted-release.mjs
       - name: Sign private Android preview
         id: sign
         env:

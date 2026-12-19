@@ -1137,7 +1137,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Refactor a data utility to tested span/string_view/ranges interfaces, reproduce and repair a dangling view, model error/missing values. Scaffold Waypoint targets, test fixtures, CI and module interfaces.</p>",
+   "build": "<p>Refactor a data utility to use tested views with explicit lifetimes. Start Waypoint in one repository: add an app target, a test target, a small classroom floor-plan fixture, and module interfaces. Use the <a href=\"https://github.com/ddlyRabbit/knowledge_fountain/tree/main/projects/waypoint\" target=\"_blank\" rel=\"noopener\">Waypoint lab and runnable reference</a> as your project map.</p>",
    "depth": "Assigned original book sections.",
    "refs": [
     {
@@ -1159,7 +1159,7 @@ window.PLAN = {
     "<a href=\"https://leetcode.com/problems/lfu-cache/\" target=\"_blank\" rel=\"noopener\">460 LFU Cache</a>",
     "Reproduce and fix a dangling view."
    ],
-   "done": "<p>Safe ownership boundaries and passing sanitizers; clean scaffold compiles/tests from scratch.</p>",
+   "done": "<p>A clean build runs one fixture test; later code lives in this same project.</p>",
    "slots": {
     "problems": [
      "leetcode-347",
@@ -1254,7 +1254,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Use a generic graphics example to examine rotation conventions and round-trip tests. Record unit and frame assumptions.</p>",
+   "build": "<p>Define world-to-cell and cell-to-world conventions for the classroom map; use the graphics exercise to check axis and rotation conventions. Write round-trip and edge tests before drawing the map.</p>",
    "depth": "Assigned original book sections.",
    "refs": [
     {
@@ -1273,7 +1273,7 @@ window.PLAN = {
     "<a href=\"https://leetcode.com/problems/check-if-it-is-a-straight-line/\" target=\"_blank\" rel=\"noopener\">1232 Check If It Is a Straight Line</a>",
     "Check abstract coordinate transforms on known examples."
    ],
-   "done": "<p>Explain rotation convention and units.</p>",
+   "done": "<p>An asymmetric fixture catches swapped axes and off-by-one bounds.</p>",
    "slots": {
     "problems": [
      "leetcode-149",
@@ -1360,14 +1360,14 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Study the existing grid traversal article and its abstract grid examples. Compare two memory representations and test a general rectangular-array utility.</p>",
+   "build": "<p>Build an occupancy grid from the room fixture and expose checked row-major access. Use the first-party grid lesson to trace a sample ray on paper and explain free, occupied, and unknown cells. The required demo uses a known map; sensor-based mapping is an extension.</p>",
    "depth": "Application and source review; no duplicate book checklist.",
    "refs": [],
    "problems": [
     "<a href=\"https://leetcode.com/problems/spiral-matrix/\" target=\"_blank\" rel=\"noopener\">54 Spiral Matrix</a>",
     "Diagnose row/column ordering and boundary cases."
    ],
-   "done": "<p>Generic rectangular-array tests pass; record bounds assumptions.</p>",
+   "done": "<p>Start, walls, rectangular dimensions, and out-of-bounds cases are covered by tests.</p>",
    "slots": {
     "problems": [
      "leetcode-54",
@@ -1475,7 +1475,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Read the existing motion model and PID references as conceptual background. Explain model assumptions and contrast conceptual feedback examples; record limitations.</p>",
+   "build": "<p>Add a fixed-step simulator with one legal adjacent cell per tick. Feed it a short scripted move sequence and record accepted moves and blocked moves. Compare fixed versus variable time steps and document why the beginner demo uses a discrete model.</p>",
    "depth": "Assigned original book sections.",
    "refs": [
     {
@@ -1505,7 +1505,7 @@ window.PLAN = {
     "<a href=\"https://leetcode.com/problems/walking-robot-simulation/\" target=\"_blank\" rel=\"noopener\">874 Walking Robot Simulation</a>",
     "Explain the assumptions of a toy motion model."
    ],
-   "done": "<p>Describe conceptual model assumptions and limitations.</p>",
+   "done": "<p>The rover follows a scripted turn and rejects a wall step without changing its pose.</p>",
    "slots": {
     "problems": [
      "leetcode-1041",
@@ -1611,7 +1611,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Typed bus::Bus with mutex-protected bounded subscriber queues, explicit overflow/cancellation policy, deterministic tests with producer/consumer waiting and clean shutdown.</p>",
+   "build": "<p>Build a typed bounded queue for simulator tick records. Make overflow and cancellation policies explicit; test waiting producers and consumers and a clean shutdown before wiring it to telemetry.</p>",
    "depth": "Assigned original book sections.",
    "refs": [
     {
@@ -1643,7 +1643,7 @@ window.PLAN = {
     "<a href=\"https://leetcode.com/problems/the-dining-philosophers/\" target=\"_blank\" rel=\"noopener\">1226 Dining Philosophers</a>",
     "Trace clean shutdown and waiting states."
    ],
-   "done": "<p>Correct shutdown and full/empty behavior; no observed TSan race in tests.</p>",
+   "done": "<p>Tests cover overflow, cancelled waits, and terminating without a dangling thread.</p>",
    "slots": {
     "problems": [
      "leetcode-1114",
@@ -1760,7 +1760,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Implement SpscRing&lt;T,N&gt; for exactly one producer/consumer; test wrap-around, full/empty and lifetimes; benchmark versus Day 12 baseline with the same workload. Explain lock-free does not guarantee bounded latency.</p>",
+   "build": "<p>Implement an SPSC queue for the same tick records. Check wrap-around, full and empty cases, and object lifetime. Benchmark it against Day 12 on the same workload; keep the simpler transport if the added complexity does not pay off.</p>",
    "depth": "Assigned original book sections.",
    "refs": [
     {
@@ -1788,7 +1788,7 @@ window.PLAN = {
    "problems": [
     "Trace happens-before; describe benchmark uncertainty."
    ],
-   "done": "<p>Measured comparison and safety reasoning with assumptions; no claim of hard real-time.</p>",
+   "done": "<p>A repeatable benchmark and queue tests support the transport choice.</p>",
    "slots": {
     "problems": [
      "local-13"
@@ -1922,7 +1922,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>rt::RateLoop with missed-deadline accounting; bounded PMR resource pool; telemetry with explicit endian, bounds and version; golden bytes and log/replay added to simulator. Never dump raw struct layout as wire format.</p>",
+   "build": "<p>Add a timing and telemetry module for Waypoint. Record missed deadlines; test a bounded PMR pool as a separate exercise. Encode tick records with an explicit version, byte order, and field bounds. Do not write raw struct bytes as a file format.</p>",
    "depth": "Application and source review; no duplicate book checklist.",
    "refs": [],
    "problems": [
@@ -1933,7 +1933,7 @@ window.PLAN = {
     "<a href=\"https://leetcode.com/problems/task-scheduler/\" target=\"_blank\" rel=\"noopener\">621 Task Scheduler</a>",
     "Compare cache layouts and scheduling assumptions for a desktop application."
    ],
-   "done": "<p>Min/max/p99 jitter, sample count and environment; tests verify malformed packets, allocation policy and replay.</p>",
+   "done": "<p>Golden bytes round-trip; truncated or unknown-version records fail safely.</p>",
    "slots": {
     "problems": [
      "leetcode-191",
@@ -2013,7 +2013,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Read linear estimation references and compare assumptions in a generic measurement/statistics example; report uncertainty and limitations.</p>",
+   "build": "<p>Use deterministic noisy odometry to estimate the rover’s cell-space position. Add position observations and compare odometry-only with a simple predict/correct update against simulator ground truth.</p>",
    "depth": "Assigned original book sections.",
    "refs": [
     {
@@ -2034,7 +2034,7 @@ window.PLAN = {
    "problems": [
     "Hand-run a simple non-navigation statistical example."
    ],
-   "done": "<p>Explain uncertainty, residual and modeling assumptions.</p>",
+   "done": "<p>A trace shows error and uncertainty before and after correction.</p>",
    "slots": {
     "problems": [
      "local-15"
@@ -2112,7 +2112,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Read nonlinear estimation and sensor limitations as conceptual background; compare assumptions and the distinction between linear and nonlinear models.</p>",
+   "build": "<p>Withhold two scheduled position observations, then resume them. Record uncertainty during the gap and after correction. Separately compare the linear rover model with the nonlinear estimator example in Read; do not make that extension a dependency of the rover.</p>",
    "depth": "Assigned original book sections.",
    "refs": [
     {
@@ -2154,7 +2154,7 @@ window.PLAN = {
    "problems": [
     "Compare estimating assumptions at a conceptual level."
    ],
-   "done": "<p>Describe differences between linear and nonlinear estimation.</p>",
+   "done": "<p>Both rover traces reproduce; the report explains what the toy estimate cannot claim.</p>",
    "slots": {
     "problems": [
      "local-16"
@@ -2209,7 +2209,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Implement BFS and shortest-path search on a generic graph with labelled vertices. Test empty and disconnected graphs and explain complexity.</p>",
+   "build": "<p>Build shortest-path search on the same occupancy grid. Start with BFS on unit-cost moves; compare A* on the same fixture as an extension. Test blocked endpoints, unreachable goals and an already-complete route.</p>",
    "depth": "Assigned original book sections.",
    "refs": [
     {
@@ -2239,7 +2239,7 @@ window.PLAN = {
     "<a href=\"https://leetcode.com/problems/word-search/\" target=\"_blank\" rel=\"noopener\">79 Word Search</a>",
     "Explain costs and complexity for an abstract graph."
    ],
-   "done": "<p>Generic graph tests pass; explain costs and complexity.</p>",
+   "done": "<p>Known classroom route has nine legal moves; a disconnected room produces no route.</p>",
    "slots": {
     "problems": [
      "leetcode-200",
@@ -2353,7 +2353,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Review the existing sampling and tracking references conceptually. Compare their assumptions and limits; do not construct a navigation controller.</p>",
+   "build": "<p>Join the simulator and planner with a one-cell waypoint follower. Advance only after a legal tick and stop clearly if an estimated move and the simulation guard disagree. Contrast other planning and tracking approaches in Read/Watch without depending on them for the demo.</p>",
    "depth": "Assigned original book sections.",
    "refs": [
     {
@@ -2368,7 +2368,7 @@ window.PLAN = {
     "<a href=\"https://leetcode.com/problems/k-closest-points-to-origin/\" target=\"_blank\" rel=\"noopener\">973 K Closest Points</a>",
     "Compare research assumptions without implementing navigation or path tracking."
    ],
-   "done": "<p>Comparison of published conceptual models and limitations is documented.</p>",
+   "done": "<p>Both nominal and missing-observation runs arrive; an unreachable goal emits no moves.</p>",
    "slots": {
     "problems": [
      "leetcode-973",
@@ -2489,7 +2489,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Build a neutral publisher/subscriber toy example exchanging text status records. Document interface contracts and lifecycle assumptions.</p>",
+   "build": "<p>Integrate simulator, estimator, route planner, and recorder behind explicit interfaces. Extend the reference with input replay: feed recorded versioned tick inputs into a fresh run and compare outputs. Do the ROS 2 publisher/subscriber lab separately so the main demo builds with only C++20.</p>",
    "depth": "Assigned original book sections.",
    "refs": [
     {
@@ -2505,7 +2505,7 @@ window.PLAN = {
     "<a href=\"https://leetcode.com/problems/design-underground-system/\" target=\"_blank\" rel=\"noopener\">1396 Design Underground System</a>",
     "Trace a message from producer to consumer in your architecture diagram; identify ownership, queueing and error boundaries."
    ],
-   "done": "<p>Neutral message example and interface contracts documented.</p>",
+   "done": "<p>The live and replayed traces agree on route, poses, and finish status.</p>",
    "slots": {
     "problems": [
      "leetcode-981",
@@ -2650,7 +2650,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Find and fix a reproducible fault in a general C++ utility. Add regression tests, practice type erasure and review previously written general-purpose C++ examples.</p>",
+   "build": "<p>Find a reproducible fault in Waypoint. Capture a failing trace, write a regression test, then fix it and rerun the nominal, missing-observation, and blocked-room scenarios. Review lifetime and design assumptions.</p>",
    "depth": "Assigned original book sections.",
    "refs": [
     {
@@ -2662,9 +2662,9 @@ window.PLAN = {
     }
    ],
    "problems": [
-    "Concept review: explain each answer before revealing it"
+    "Concept Quiz: explain each answer before revealing it"
    ],
-   "done": "<p>Report root cause, fix and regression evidence.</p>",
+   "done": "<p>Before-and-after test evidence shows what was fixed and which failure mode it protects.</p>",
    "slots": {
     "problems": [
      "retained-local-11-3"
@@ -2747,7 +2747,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Clean checkout, reproducible build and test instructions, two architecture decision records, measurements and limitations; tag the reviewed generic C++ exercises.</p>",
+   "build": "<p>Package the Waypoint robotics portfolio: one runnable indoor-rover demo, tests, an architecture diagram, and traces for normal motion, missing observations, and a blocked route. Document reproducible commands, two design decisions, and simulation limitations.</p>",
    "depth": "Application and source review; no duplicate book checklist.",
    "refs": [],
    "problems": [
@@ -2755,7 +2755,7 @@ window.PLAN = {
     "Write a unit test that fails before a bug fix and passes afterward.",
     "Compare two earlier solutions for clarity, resource usage and edge cases; record the trade-off."
    ],
-   "done": "<p>Reproducible documentation and tests match the tagged revision.</p>",
+   "done": "<p>A clean checkout reproduces all three outcomes; the final project is one system, not a folder of exercises.</p>",
    "slots": {
     "problems": [
      "retained-local-18-0",
@@ -2815,55 +2815,91 @@ window.PLAN = {
   ],
   "rows": [
    [
-    6,
-    "Generic C++",
-    "Template exercises",
-    "Unit tests"
-   ],
-   [
-    7,
-    "Data structures",
-    "Bounded storage",
-    "Invariants"
-   ],
-   [
     8,
-    "Library",
-    "Modern views",
-    "Safe lifetimes"
+    "Project scaffold",
+    "One build, test target and floor plan",
+    "First test passes"
+   ],
+   [
+    9,
+    "Coordinates",
+    "Define axes and transform between world and grid",
+    "Round-trip tests"
+   ],
+   [
+    10,
+    "Occupancy map",
+    "Represent the room and its walls",
+    "Bounds and walls verified"
+   ],
+   [
+    11,
+    "Simulator tick",
+    "Move one cell per step",
+    "Illegal moves rejected"
    ],
    [
     12,
-    "Concurrency",
-    "Blocking transport",
-    "Shutdown"
+    "Tick transport",
+    "Bounded event queue and shutdown",
+    "Overload behaves as documented"
    ],
    [
     13,
-    "Atomics",
-    "General producer/consumer examples",
-    "Invariants"
+    "Queue benchmark",
+    "Compare SPSC against a mutex queue",
+    "Same-workload comparison"
    ],
    [
     14,
     "Telemetry",
-    "Portable data layout",
-    "Evidence"
+    "Versioned tick records and timing",
+    "Round-trip and deadline evidence"
+   ],
+   [
+    15,
+    "Position estimate",
+    "Predict with odometry, correct with observations",
+    "Compare with simulated truth"
+   ],
+   [
+    16,
+    "Missing observations",
+    "Run the same estimator without two early fixes",
+    "Uncertainty rises and recovers"
+   ],
+   [
+    17,
+    "Route planner",
+    "Find a shortest path in the room",
+    "Nine legal steps; no route when blocked"
+   ],
+   [
+    18,
+    "Waypoint follower",
+    "Run the route one simulated step at a time",
+    "Arrivals and clean stops"
+   ],
+   [
+    19,
+    "Integration and replay",
+    "Wire modules together and replay recorded inputs",
+    "Repeatable final state"
    ],
    [
     20,
-    "Review",
-    "Debugging and regression",
-    "Tests"
+    "Regression lab",
+    "Diagnose and fix a reproducible fault",
+    "Failing test turns green"
    ],
    [
     21,
-    "Release",
-    "Document reproducible results",
-    "Review"
+    "Robotics portfolio",
+    "Package the runnable indoor rover",
+    "Clean checkout, traces and tests"
    ]
   ],
-  "intro": "General-purpose C++ engineering portfolio."
+  "intro": "One floor plan, one simulation, and a trace you can reproduce from a clean checkout."
  },
  "bank": {
   "head": [
@@ -3573,7 +3609,7 @@ window.PLAN = {
   }
  },
  "curriculumEvidence": {
-  "source": "https://chatgpt.com/space/page_1f940c7c9c8c8191940820797a3ff5b3",
+  "source": "https://github.com/ddlyRabbit/knowledge_fountain/tree/main/projects/waypoint",
   "closure": [
    "Class invariants",
    "Capture lifetime",

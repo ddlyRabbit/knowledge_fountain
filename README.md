@@ -24,7 +24,7 @@ The 21 days use 12-hour study windows including two hours of breaks. There are 5
 - **Read / Watch:** two routes for one concept, with one shared completion check.
 - **Depth:** independent chapter checks and direct navigation into your own book.
 - **Build / Problems:** separate projects and coding practice.
-- **Concept review:** recall prompts with revealable answers and their own completion count.
+- **Concept Quiz:** recall prompts with revealable answers and their own completion count.
 
 ### Watch coverage and known discrepancies
 
@@ -48,9 +48,9 @@ The [55-row Watch ledger](CURRICULUM-DRAFT.md#curated-row-ledger) links the curr
 | 17 | Graph search | Interactive comparison; the sequence now includes academic BFS, Dijkstra and A*. |
 | 19 | Executors, QoS and DDS | Current Jazzy details and DDS middleware; Watch includes executors/callback groups and a ROSCon 2019 QoS overview. |
 
-### What the robotics material covers
+### Waypoint robotics capstone
 
-The plan retains conceptual robotics readings and references. It does not reproduce the earlier practical integrated capstone or claim equivalent outcomes. The [curriculum integration ledger](CURRICULUM-DRAFT.md) records which outcomes changed, why, and how earlier progress is retained.
+Days 8–21 build one simulated indoor rover. You start with a room and test fixture, add a grid, estimator, planner and waypoint follower, then integrate the modules with telemetry. The final deliverable is a runnable demo, tests, traces and reproducible build instructions. The [Waypoint lab](projects/waypoint/) includes a dependency-free C++20 reference with nominal, missing-observation and blocked-route scenarios. The reference is intentionally discrete; the Read and Watch material goes deeper than the simulator.
 
 ## How the platform works
 

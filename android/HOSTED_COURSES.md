@@ -15,3 +15,9 @@ C++ keeps its existing owner-scoped keys, native shelf, annotations, and upload/
 
 The debug test APK is for an emulator or spare test device. Its development signature cannot replace the signed preview; do not uninstall your current app to try it.
 
+
+The Android preview workflow checks the unsigned release assets and the anonymous
+production catalog before signing or publishing any downloadable artifact.
+The public catalog must validate and match the checkout's exact SHA-256
+snapshot. If the Worker or GitHub Pages is still rolling out when the check
+times out, wait until it is verified and rerun **Android preview** on main.

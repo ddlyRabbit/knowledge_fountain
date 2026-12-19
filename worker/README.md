@@ -12,3 +12,15 @@ Deployed by Cloudflare Workers Builds from this folder. Settings it expects in t
 - Secrets `GITHUB_CLIENT_SECRET`, `B2_KEY_ID`, `B2_APP_KEY`
 
 Tables are created on first use, so there is no migration step.
+
+## Learn browser security headers
+
+Public Learn responses add HSTS (one year, host only), an origin-only referrer
+on cross-site requests, and a MIME sniffing guard. HTML adds an enforced
+same-origin framing rule. The broader candidate CSP is **report-only**:
+check the console on the home page, along with signed-in progress, hosted
+Read, PDF.js (including a local PDF) and embedded Watch before tightening it.
+Run the check on phone-width web and the Android app; do not remove the
+YouTube referrer or turn the entire policy on just to remove console reports.
+The API responses and native session credentials are unchanged by these
+public-site headers.

@@ -7,12 +7,12 @@ export const COURSES = [
     path: "/c++/",
     progressKey: "cpp-refresh-progress-v1",
     mark: "C++",
-    eyebrow: "21-day course · draft",
+    eyebrow: "21-day course · live",
     title: "C++ refresh",
-    tagline: "Return to modern C++17/20 with core language foundations, robotics concepts and practical general-purpose engineering exercises.",
+    tagline: "Return to modern C++17/20 with core language foundations, hands-on exercises, and an indoor robotics capstone.",
     stats: [["21", "days"], ["12 h", "daily window"], ["48", "book anchors"], ["58", "problems"]],
     topics: ["RAII and move semantics", "Templates and concepts", "Concurrency", "Real-time C++", "Quaternions", "State estimation", "Planning", "Control", "ROS 2", "Engineering review"],
-    code: "auto values = std::vector{1, 2, 3};\nfor (const auto& value : values)\n    record(value);"
+    code: "std::vector values{1, 2, 3};\nfor (int value : values)\n    record(value);"
   },
   {
     // Placeholder card: no course page yet, so it is not a link.

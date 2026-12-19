@@ -1,0 +1,41 @@
+name: Waypoint capstone checks
+on:
+  pull_request:
+    paths:
+      - 'projects/waypoint/**'
+      - '.github/workflows/waypoint-checks.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'projects/waypoint/**'
+      - '.github/workflows/waypoint-checks.yml'
+permissions:
+  contents: read
+jobs:
+  demo:
+    strategy:
+      matrix:
+        compiler: [g++, clang++]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: projects/waypoint
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile and exercise all three scenarios
+        env:
+          CXX: ${{ matrix.compiler }}
+        run: |
+          set -eu
+          flags=(-std=c++20 -O2 -Wall -Wextra -Wpedantic -Werror)
+          "$CXX" "${flags[@]}" tests.cpp -o waypoint-tests
+          "$CXX" "${flags[@]}" main.cpp -o waypoint
+          ./waypoint-tests
+          ./waypoint nominal | grep -Fx 'GOAL REACHED'
+          ./waypoint missing-fixes > first.trace
+          ./waypoint missing-fixes > second.trace
+          diff -u first.trace second.trace
+          grep -Fx 'GOAL REACHED' first.trace
+          ./waypoint blocked | grep -Fx 'NO ROUTE'
