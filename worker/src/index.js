@@ -6,9 +6,8 @@ import { BOOK_STORAGE_SCHEMA, bookHandlers, sweepBookStorage } from "./book-stor
 import { COURSE_PROGRESS_SCHEMA, courseSync } from "./course-sync.js";
 import { homePage } from "./home.js";
 import { privacyPage } from "./privacy.js";
-import { COURSES } from "../../courses.mjs";
 import { COURSE_CATALOG_PATH } from "../../course-catalog.mjs";
-import { hostedCourseCatalogResponse } from "./course-catalog.js";
+import { hostedCourseCatalogResponse, publishedRuntimeCourses } from "./course-catalog.js";
 import { secureLearnSite } from "./site-security.js";
 import { previewAsset, previewResponse } from "./preview-site.js";
 import { attemptCookie, attemptKey, browserNonce, clearAttemptCookie, OAUTH_ATTEMPT_MS } from "./oauth-attempt.js";
@@ -258,14 +257,11 @@ function courseEntryHTML(html, preview) {
     .replace(entry, '<script type="module" src="/c++/course-web.mjs?v=3&amp;app=$1"></script>');
 }
 
-async function serveSite(req, env, url) {
+async function serveSite(req, env, url, courses) {
   const preview = env.LEARN_PREVIEW === "1";
   const pages = env.PAGES_BASE || PAGES_BASE;
   let p = url.pathname.replace(/^\/c%2B%2B(?=\/|$)/i, "/c++");
-  if (p === COURSE_CATALOG_PATH) {
-    return preview ? hostedCourseCatalogResponse(req, (upstream, opts) =>
-      previewAsset(upstream.pathname.slice(new URL(PAGES_BASE).pathname.length), opts)) : hostedCourseCatalogResponse(req);
-  }
+  if (p === COURSE_CATALOG_PATH) return hostedCourseCatalogResponse(req);
   if (req.method !== "GET" && req.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
   if (p === "/privacy") return redirect("/privacy/" + url.search);
   if (p === "/privacy/") {
@@ -274,11 +270,11 @@ async function serveSite(req, env, url) {
     });
   }
   if (p === "/" || p === "/index.html") {
-    return new Response(req.method === "HEAD" ? null : homePage(undefined, { preview }), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" } });
+    return new Response(req.method === "HEAD" ? null : homePage(courses, { preview }), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" } });
   }
   if (p === "/cpp" || p === "/c++") return redirect(SITE_PREFIX + url.search);
   if (p.startsWith("/cpp/")) return redirect(SITE_PREFIX + p.slice(5) + url.search);
-  const course = COURSES.find(c => c.status === "available" && (p.startsWith(c.path) || p === c.path.slice(0,-1)));
+  const course = courses.find(c => c.status === "available" && (p.startsWith(c.path) || p === c.path.slice(0,-1)));
   if (!course) return new Response("Not found", { status: 404 });
   if (p === course.path.slice(0,-1)) return redirect(course.path + url.search);
 
@@ -317,13 +313,13 @@ async function serveSite(req, env, url) {
   return new Response(response.body, { status: response.status, headers });
 }
 
-async function handle(req, env) {
+async function handle(req, env, courses) {
   const url = new URL(req.url);
   if (env.LEARN_PREVIEW === "1") {
-    return previewResponse(secureLearnSite(await serveSite(req, env, url), url.protocol === "https:"));
+    return previewResponse(secureLearnSite(await serveSite(req, env, url, courses), url.protocol === "https:"));
   }
   if (url.hostname === (env.SITE_HOST || SITE_HOST)) {
-    return secureLearnSite(await serveSite(req, env, url), url.protocol === "https:");
+    return secureLearnSite(await serveSite(req, env, url, courses), url.protocol === "https:");
   }
   const p = url.pathname;
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(env, req) });
@@ -338,18 +334,21 @@ async function handle(req, env) {
   const user = await browserAccount(env, req) || await currentUser(env, req);
   if (!user) return err(env, req, 401, "Not signed in.");
   if (p === "/me" && req.method === "GET") return json(env, req, { user });
-  const syncResponse = await handleCourseSync(env, req, user, p, COURSES);
+  const syncResponse = await handleCourseSync(env, req, user, p, courses);
   if (syncResponse) return syncResponse;
   return err(env, req, 404, "Not found.");
 }
 
-export default {
-  scheduled(_event, env, ctx) {
-    if (env.LEARN_PREVIEW === "1") return;
-    ctx.waitUntil(ensureSchema(env).then(() => sweepBookStorage(env)));
-  },
-  async fetch(req, env) {
-    try { return await handle(req, env); }
-    catch (e) { return err(env, req, 500, "Server error."); }
-  }
-};
+export function createWorker(courses = publishedRuntimeCourses) {
+  return {
+    scheduled(_event, env, ctx) {
+      if (env.LEARN_PREVIEW === "1") return;
+      ctx.waitUntil(ensureSchema(env).then(() => sweepBookStorage(env)));
+    },
+    async fetch(req, env) {
+      try { return await handle(req, env, courses); }
+      catch (e) { return err(env, req, 500, "Server error."); }
+    }
+  };
+}
+export default createWorker();

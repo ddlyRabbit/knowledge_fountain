@@ -2,27 +2,23 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { validateHostedCourseCatalog, COURSE_CATALOG_PATH, MAX_CATALOG_BYTES } from "../../course-catalog.mjs";
-import { buildHostedCourseCatalog } from "../../course-catalog-build.mjs";
-import { hostedCourseCatalogResponse } from "../src/course-catalog.js";
+import { promoteCourses } from "../../course-catalog-build.mjs";
+import { COURSES } from "../../courses.mjs";
+import { createHostedCourseCatalogResponse, publishedRuntimeCourses } from "../src/course-catalog.js";
+import worker from "../src/index.js";
+import catalog from "../published/course-catalog-v1.json" with { type: "json" };
 import { homePage } from "../src/home.js";
 
 const sources=new Map(await Promise.all(["data.js","python-robotics/data.js"].map(async file=>
   [file,await readFile(new URL("../../"+file,import.meta.url),"utf8")])));
-const catalog=await buildHostedCourseCatalog(path=>{
-  assert.ok(sources.has(path));
-  return sources.get(path);
-});
 const request = method => new Request("https://learn.societyofmind.co" + COURSE_CATALOG_PATH, { method });
-const fetchSource = async (url, options) => {
-  assert.equal(url.origin, "https://ddlyrabbit.github.io");
-  const file=url.pathname.slice("/knowledge_fountain/".length);
+const readEdited = (edits = {}) => async file => {
   assert.ok(sources.has(file));
-  assert.equal(options.method, "GET");
-  assert.equal(options.redirect, "manual");
-  assert.equal(options.headers, undefined);
-  return new Response(sources.get(file));
+  const src = sources.get(file);
+  const value = JSON.parse(src.match(/^\s*window\.PLAN\s*=\s*(\{[\s\S]*\})\s*;?\s*$/)[1]);
+  edits[file]?.(value);
+  return "window.PLAN=" + JSON.stringify(value) + ";";
 };
-
 test("shared web and offline snapshot loads C++ and the real two-day Python course", () => {
   const [cpp, python] = catalog.courses;
   assert.equal(cpp.id, "cpp");
@@ -32,7 +28,7 @@ test("shared web and offline snapshot loads C++ and the real two-day Python cour
   assert.equal(python.status, "available");
   assert.equal(python.plan.days.length,2);
   assert.ok(!Object.hasOwn(cpp,"syncBooks")&&!Object.hasOwn(python,"syncBooks"));
-  const html = homePage();
+  const html = homePage(publishedRuntimeCourses);
   assert.match(html, /href="\/c\+\+\/".*data-key="cpp-refresh-progress-v1"/);
   assert.match(html, /Python for robotics/);
   assert.match(html, /href="\/python-robotics\/"/);
@@ -61,28 +57,73 @@ test("rejects malformed schema, invalid URLs and unsupported markup", () => {
 });
 
 test("fixed anonymous endpoint returns the same snapshot, knows HEAD, and refuses writes", async () => {
-  const response = await hostedCourseCatalogResponse(request("GET"), fetchSource);
+  const response = await worker.fetch(request("GET"), {});
   assert.equal(response.status, 200);
   assert.equal(response.headers.get("content-type"), "application/json; charset=utf-8");
   assert.equal(response.headers.get("access-control-allow-origin"), null);
   assert.equal(response.headers.get("set-cookie"), null);
   assert.deepEqual(await response.json(), catalog);
-  const head = await hostedCourseCatalogResponse(request("HEAD"), fetchSource);
+  const head = await worker.fetch(request("HEAD"), {});
   assert.equal(head.status, 200);
   assert.equal(await head.text(), "");
-  const rejected = await hostedCourseCatalogResponse(request("POST"), () => assert.fail("Unexpected fetch"));
+  const rejected = await worker.fetch(request("POST"), {});
   assert.equal(rejected.status, 405);
   assert.equal(rejected.headers.get("allow"), "GET, HEAD");
 });
 
-test("redirected, oversized and invalid upstream responses fail closed", async () => {
-  for (const upstream of [
-    () => Response.redirect("https://example.org", 302),
-    () => new Response("too large", { headers: { "Content-Length": String(MAX_CATALOG_BYTES + 1) } }),
-    () => new Response("not a course")
-  ]) {
-    const result = await hostedCourseCatalogResponse(request("GET"), async () => upstream());
-    assert.equal(result.status, 503);
-    assert.equal(result.headers.get("cache-control"), "no-store");
+
+test("a broken Python edit keeps last-good Python while C++ updates for a fresh client", async () => {
+  const edit = readEdited({
+    "data.js": plan => { plan.days[0].build = "First step<br />Second step"; },
+    "python-robotics/data.js": plan => { plan.days[0].badAuthorField = "not part of v1"; },
+  });
+  const result = await promoteCourses(catalog, ["python-robotics", "cpp"], edit);
+  assert.deepEqual(result.published, ["cpp"]);
+  assert.equal(result.rejected.length, 1);
+  assert.match(result.rejected[0].reason, /python-robotics.*plan\.days\[0\]\.badAuthorField.*unexpected/);
+  assert.equal(result.catalog.courses[0].plan.days[0].build, "<p>First step</p><p>Second step</p>");
+  assert.deepEqual(result.catalog.courses[1], catalog.courses[1]);
+  assert.notEqual(result.catalog.courses[0].plan.days[0].build, catalog.courses[0].plan.days[0].build);
+  const fetchWithoutSource = createHostedCourseCatalogResponse(result.catalog);
+  const response = await fetchWithoutSource(request("GET"));
+  assert.equal(response.status, 200);
+  const fresh = validateHostedCourseCatalog(await response.json());
+  assert.deepEqual(fresh, result.catalog);
+  const warm = structuredClone(catalog);
+  assert.notDeepEqual(warm, fresh);
+  assert.deepEqual(warm.courses[1], fresh.courses[1]);
+});
+
+test("malformed markup and new invalid courses cannot replace a published course", async () => {
+  const broken = readEdited({ "python-robotics/data.js": plan => {
+    plan.days[0].build = "First<br onload=x>Second";
+  }});
+  const py = COURSES.find(course => course.id === "python-robotics");
+  const registry = [...COURSES, { ...py, id: "new-course", path: "/new-course/", progressKey: "new-course-v1" }];
+  const result = await promoteCourses(catalog, ["python-robotics", "new-course"], broken, registry);
+  assert.deepEqual(result.published, []);
+  assert.deepEqual(result.rejected.map(item => item.id), ["python-robotics", "new-course"]);
+  assert.match(result.rejected[0].reason, /plan\.days\[0\]\.build.*markup element/);
+  assert.equal(result.catalog, catalog);
+  assert.ok(!result.catalog.courses.some(c => c.id === "new-course"));
+});
+
+test("a published course cannot change its URL, progress identity or status implicitly", async () => {
+  for (const overrides of [{ progressKey: "new-progress-key" }, { status: "coming-soon", path: undefined }]) {
+    const registry = COURSES.map(c => c.id === "python-robotics" ? { ...c, ...overrides } : c);
+    const result = await promoteCourses(catalog, ["python-robotics"], readEdited(), registry);
+    assert.equal(result.published.length, 0);
+    assert.equal(result.rejected.length, 1);
+    assert.equal(result.catalog, catalog);
   }
+});
+
+test("oversized or invalid published artifacts fail before the endpoint can serve them", () => {
+  const garbage=structuredClone(catalog);
+  garbage.courses[1].plan.days[0].build="<button>Invalid</button>";
+  assert.throws(() => createHostedCourseCatalogResponse(garbage), /markup element/);
+  const oversized=structuredClone(catalog);
+  for (const day of oversized.courses[0].plan.days) day.topics.push(...Array(12).fill("x".repeat(16000)));
+  assert.ok(Buffer.byteLength(JSON.stringify(oversized)) > MAX_CATALOG_BYTES);
+  assert.throws(() => createHostedCourseCatalogResponse(oversized), /exceeds v1 size limit/);
 });
