@@ -2747,7 +2747,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Package the Waypoint robotics portfolio: one runnable indoor-rover demo, tests, an architecture diagram, and traces for normal motion, missing observations, and a blocked route. Document reproducible commands, two design decisions, and simulation limitations.</p>",
+   "build": "<p>Package the Waypoint robotics portfolio: one runnable indoor-rover demo, tests, and traces for normal motion, missing observations, and a blocked route. For the portfolio visual, write a small C++ SVG exporter that reads the existing map and one successful run trace. Draw the walls, start, goal, and the actual path from the recorded positions (include the start before the first tick). Open the SVG in a browser and check that the nine moves match the trace. No chart or animation is required. Document reproducible commands, two design decisions, and simulation limitations.</p>",
    "depth": "Application and source review; no duplicate book checklist.",
    "refs": [],
    "problems": [
@@ -2896,10 +2896,10 @@ window.PLAN = {
     21,
     "Robotics portfolio",
     "Package the runnable indoor rover",
-    "Clean checkout, traces and tests"
+    "Clean checkout, traces, tests, and a route SVG"
    ]
   ],
-  "intro": "One floor plan, one simulation, and a trace you can reproduce from a clean checkout."
+  "intro": "Build one C++20 project: a simulated indoor rover that plans a route through a known room, estimates its position from motion and occasional position readings, and follows that route one cell at a time. The point is to see how mapping, estimation, planning, and control fit together, and to make the result easy to verify: you can rerun it from a clean checkout and draw the rover’s actual path from its recorded trace. No hardware is required."
  },
  "bank": {
   "head": [
