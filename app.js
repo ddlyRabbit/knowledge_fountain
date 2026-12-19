@@ -105,7 +105,11 @@
         copy(depthId(d,r),entries.map(function(e){return own(e.id)?e.id:e.aggregate;}));
       });
       (d.slots&&d.slots.problems||[]).forEach(function(id){
-        if(String(id).startsWith("leetcode-"))copy("d"+d.n+"-problems-"+id,m.problems[String(id).slice(9)]||[]);
+        if(String(id).startsWith("leetcode-")){
+          var previous=m.problems[String(id).slice(9)]||[];
+          var modern=previous.filter(function(k){return /^dv2-\d+-problems-leetcode-/.test(k)&&own(k);});
+          copy("d"+d.n+"-problems-"+id,modern.length?modern:previous);
+        }
         else if(m.localProblems&&m.localProblems[id])copy("d"+d.n+"-problems-"+id,m.localProblems[id]);
       });
     });
@@ -640,8 +644,7 @@
         if (cb.checked) li.classList.add("checked");
         cb.addEventListener("change", function () { setCheck(step, cb.checked); });
         li.appendChild(cb);
-        var problemTitle = step.sec === "problems" && step.html.match(/^<p>([^<]+)<\/p>/);
-        var txt = el("div", { "class": "txt" }, problemTitle ? "<strong>" + problemTitle[1] + "</strong>" : step.html);
+        var txt = el("div", { "class": "txt" }, step.html);
         if(step.concept){
           var routes=el("div",{"class":"concept-routes"});
           var rd=el("button",{type:"button","class":"btn","aria-label":"Read "+step.concept.title},"Read");
@@ -698,8 +701,7 @@
       var clip=parts.find(function(part){return part.url===href;});
       var r = href ? resource(href,clip) : null;
       pBody.innerHTML = "";
-      var problemTitle = step.sec === "problems" && step.html.match(/^<p>([^<]+)<\/p>/);
-      var title = concept ? concept.title : problemTitle ? problemTitle[1] : href ? plain(step.html).replace(/^Start here:\s*/, "").split(":")[0] : step.label;
+      var title = concept ? concept.title : href ? plain(step.html).replace(/^Start here:\s*/, "").split(":")[0] : step.label;
       pHead.innerHTML = '<div class="p-crumb">' + esc(step.label) + " · item " + (step.i + 1) + " of " + list(d, step.sec).length +
         '</div><div class="p-title">' + esc(title) + "</div>";
       var tools = el("div", { "class": "p-tools" });

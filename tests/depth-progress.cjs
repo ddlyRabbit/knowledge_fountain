@@ -68,24 +68,22 @@ assert.equal(ctx.PLAN.days.length,21);
 const anchors=ctx.PLAN.days.flatMap(d=>d.refs.map(r=>r.b+':'+r.k+':'+r.x));
 assert.equal(anchors.length,48);
 assert.equal(new Set(anchors).size,48);
-const all=ctx.PLAN.days.flatMap(d=>d.slots.problems);
-assert.equal(all.length,63);
-assert.equal(new Set(all).size,63);
-for (const day of ctx.PLAN.days) {
-  assert.equal(day.problems.length,3,`Day ${day.num} coding workload`);
-  assert.equal(day.slots.problems.length,3,`Day ${day.num} progress slots`);
-  day.problems.forEach((problem,i)=>{
-    const id=day.slots.problems[i];
-    if(id.startsWith('leetcode-')){
-      assert.match(problem,/^<a href="https:\/\/leetcode\.com\/problems\//);
-      assert.ok(problem.includes('>'+id.slice(9)+' '));
-    } else {
-      assert.ok(id.startsWith('cpp-v2-'+day.num+'-'));
-      assert.match(problem,/^<p>[^<]+<\/p>.+/);
-    }
-    assert.doesNotMatch(problem,/trace clean shutdown|compare estimating assumptions|come back and tick/i);
+const approved = [[1,125],[1603,155],[56],[206,141],[49,1636],[341],[706,380],[88,215],[48,593],[54,200],[874],[1114,1115],[622],[190,621],[295],[1232],[1091,743],[973],[981,1396],[138],[165]];
+const ids=[];
+for (const [i,day] of ctx.PLAN.days.entries()){
+  assert.equal(day.problems.length,approved[i].length);
+  assert.deepEqual(Array.from(day.slots.problems),approved[i].map(id=>'leetcode-'+id));
+  day.problems.forEach((html,j)=>{
+    assert.match(html,/^<a href="https:\/\/leetcode\.com\/problems\/[a-z0-9-]+\/" target="_blank" rel="noopener">/);
+    assert.ok(html.includes('>'+approved[i][j]+' '));
   });
+  ids.push(...day.slots.problems);
 }
+assert.equal(ids.length,33);
+assert.equal(new Set(ids).size,33);
+assert.equal(ctx.migrateCourseProgress({'dv2-17-problems-leetcode-200':1},{}).checks['dv2-10-problems-leetcode-200'],1);
+assert.equal(ctx.migrateCourseProgress({'dv2-17-problems-leetcode-200':0,'d3-problems-0':1},{}).checks['dv2-10-problems-leetcode-200'],0);
+assert.equal(ctx.migrateCourseProgress({'dv2-17-problems-leetcode-200':1,'dv2-10-problems-leetcode-200':0},{}).checks['dv2-10-problems-leetcode-200'],0);
 assert.doesNotMatch(app,/solve it on leetcode in another tab/i);
 const concepts=ctx.PLAN.days.flatMap(d=>d.concepts);
 assert.equal(concepts.length,55);

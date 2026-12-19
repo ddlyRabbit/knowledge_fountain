@@ -10,7 +10,7 @@ export const COURSES = [
     eyebrow: "21-day course · live",
     title: "C++ refresh",
     tagline: "Return to modern C++17/20 with core language foundations, hands-on exercises, and an indoor robotics capstone.",
-    stats: [["21", "days"], ["12 h", "daily window"], ["48", "book anchors"], ["63", "problems"]],
+    stats: [["21", "days"], ["12 h", "daily window"], ["48", "book anchors"], ["33", "problems"]],
     topics: ["RAII and move semantics", "Templates and concepts", "Concurrency", "Real-time C++", "Quaternions", "State estimation", "Planning", "Control", "ROS 2", "Engineering review"],
     code: "std::vector values{1, 2, 3};\nfor (int value : values)\n    record(value);"
   },

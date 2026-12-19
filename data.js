@@ -131,14 +131,12 @@ window.PLAN = {
    ],
    "problems": [
     "<a href=\"https://leetcode.com/problems/two-sum/\" target=\"_blank\" rel=\"noopener\">1 Two Sum</a>",
-    "<p>Fix a two-file build</p>Put a declaration for <code>int twice(int)</code> in a header, its definition in one source file, and a call in another. Compile to two object files. Show that linking only the caller fails, then link both and assert <code>twice(4) == 8</code>.",
     "<a href=\"https://leetcode.com/problems/valid-palindrome/\" target=\"_blank\" rel=\"noopener\">125 Valid Palindrome</a>"
    ],
    "done": "<p>Clean build and tests; diagnose the failures from actual tool output.</p>",
    "slots": {
     "problems": [
      "leetcode-1",
-     "cpp-v2-1-fix-link",
      "leetcode-125"
     ]
    },
@@ -249,15 +247,13 @@ window.PLAN = {
    ],
    "problems": [
     "<a href=\"https://leetcode.com/problems/design-parking-system/\" target=\"_blank\" rel=\"noopener\">1603 Design Parking System</a>",
-    "<p>Release a lease once</p>Write a noncopyable scope guard around a fake lease whose release increments a counter. Test normal return and an exception after acquiring it. In both cases the counter must increase exactly once.",
-    "<p>Clean up after a failed constructor</p>Give a class a guard member that increments a live counter on construction and decrements it on destruction. Make the containing constructor throw after the member is initialized. Assert that the counter is back at zero after catching the exception."
+    "<a href=\"https://leetcode.com/problems/min-stack/\" target=\"_blank\" rel=\"noopener\">155 Min Stack</a>"
    ],
    "done": "<p>Explain lifetime vs scope and which pieces own resources; show tests covering invariants.</p>",
    "slots": {
     "problems": [
      "leetcode-1603",
-     "cpp-v2-2-scope-release",
-     "cpp-v2-2-construction-failure"
+     "leetcode-155"
     ]
    },
    "oldNoteKeys": [
@@ -391,16 +387,12 @@ window.PLAN = {
     }
    ],
    "problems": [
-    "<a href=\"https://leetcode.com/problems/merge-intervals/\" target=\"_blank\" rel=\"noopener\">56 Merge Intervals</a>",
-    "<p>Pass a move-only job</p>Write a function that takes a job with a <code>std::unique_ptr&lt;int&gt;</code> by value and returns it. Move in a job holding 7, assert that the result still owns 7 and the original pointer is null, and add a <code>static_assert</code> that the job cannot be copied.",
-    "<p>Keep the old value on failure</p>Implement replacement of a small vector by constructing a temporary and committing only after it succeeds. Use a test element whose copy throws on the second element. Assert that failure leaves the original vector unchanged and success replaces it entirely."
+    "<a href=\"https://leetcode.com/problems/merge-intervals/\" target=\"_blank\" rel=\"noopener\">56 Merge Intervals</a>"
    ],
    "done": "<p>Predict special-member behavior and state why any noexcept declaration is actually valid.</p>",
    "slots": {
     "problems": [
-     "leetcode-56",
-     "cpp-v2-3-move-only-job",
-     "cpp-v2-3-exception-rollback"
+     "leetcode-56"
     ]
    },
    "oldNoteKeys": [
@@ -521,15 +513,13 @@ window.PLAN = {
    ],
    "problems": [
     "<a href=\"https://leetcode.com/problems/reverse-linked-list/\" target=\"_blank\" rel=\"noopener\">206 Reverse Linked List</a>",
-    "<a href=\"https://leetcode.com/problems/linked-list-cycle/\" target=\"_blank\" rel=\"noopener\">141 Linked List Cycle</a>",
-    "<p>Make an observer expire</p>Write a function that takes a <code>weak_ptr</code> to an integer and returns <code>optional&lt;int&gt;</code>. With a live owner of 42 it returns 42; after the last owner is reset it returns an empty optional. Use one <code>lock()</code> per lookup."
+    "<a href=\"https://leetcode.com/problems/linked-list-cycle/\" target=\"_blank\" rel=\"noopener\">141 Linked List Cycle</a>"
    ],
    "done": "<p>Ownership diagram matches implementation; relevant sanitizers clean; explain when raw pointer/reference is non-owning.</p>",
    "slots": {
     "problems": [
      "leetcode-206",
-     "leetcode-141",
-     "cpp-v2-4-weak-observer"
+     "leetcode-141"
     ]
    },
    "oldNoteKeys": [
@@ -701,16 +691,14 @@ window.PLAN = {
     }
    ],
    "problems": [
-    "<a href=\"https://leetcode.com/problems/sort-array-by-increasing-frequency/\" target=\"_blank\" rel=\"noopener\">1636 Sort Array by Increasing Frequency</a>",
     "<a href=\"https://leetcode.com/problems/group-anagrams/\" target=\"_blank\" rel=\"noopener\">49 Group Anagrams</a>",
-    "<p>Erase by a runtime threshold</p>Use a lambda that captures a cutoff by value to remove numbers below it with <code>std::erase_if</code>. For cutoff 3, <code>[4,1,3,2,5]</code> must become <code>[4,3,5]</code> in that order. Test empty input and values exactly equal to the cutoff."
+    "<a href=\"https://leetcode.com/problems/sort-array-by-increasing-frequency/\" target=\"_blank\" rel=\"noopener\">1636 Sort Array by Increasing Frequency</a>"
    ],
    "done": "<p>Justify container choice and invalidation implications; handle empty and adversarial inputs.</p>",
    "slots": {
     "problems": [
-     "leetcode-1636",
      "leetcode-49",
-     "cpp-v2-5-erase-if"
+     "leetcode-1636"
     ]
    },
    "oldNoteKeys": [
@@ -849,16 +837,12 @@ window.PLAN = {
     }
    ],
    "problems": [
-    "<p>Deduce a built-in array length</p>Write <code>count_of</code> that takes a built-in array by reference and deduces its size. Add compile-time checks for lengths 1 and 4, including a const array. Check that a bare pointer is not accepted.",
-    "<p>Forward to the right overload</p>Write a forwarding wrapper around overloads that return different labels for <code>int&amp;</code>, <code>const int&amp;</code>, and <code>int&amp;&amp;</code>. Assert that a mutable variable, a const variable, and a temporary produce those three labels respectively.",
-    "<p>Write a sum that accepts zero arguments</p>Use a fold expression that returns an <code>int</code> sum for integer arguments. Assert at compile time that <code>sum() == 0</code> and <code>sum(3,-2,4) == 5</code>."
+    "<a href=\"https://leetcode.com/problems/flatten-nested-list-iterator/\" target=\"_blank\" rel=\"noopener\">341 Flatten Nested List Iterator</a>"
    ],
    "done": "<p>Explain deduction, cv/ref behavior and what is instantiated; test template behavior across representative types.</p>",
    "slots": {
     "problems": [
-     "cpp-v2-6-deduce-array",
-     "cpp-v2-6-forward-to-overloads",
-     "cpp-v2-6-fold-empty"
+     "leetcode-341"
     ]
    },
    "oldNoteKeys": [
@@ -1003,15 +987,13 @@ window.PLAN = {
    ],
    "problems": [
     "<a href=\"https://leetcode.com/problems/design-hashmap/\" target=\"_blank\" rel=\"noopener\">706 Design HashMap</a>",
-    "<p>Constrain a reserve helper</p>Define a C++20 concept for objects on which <code>reserve(std::size_t)</code> is valid. Use it to constrain a helper. Check that <code>vector&lt;int&gt;</code> qualifies, <code>array&lt;int,4&gt;</code> does not, and reserving 8 leaves the size unchanged.",
-    "<p>Compute a bounded index at compile time</p>Implement a <code>constexpr</code> function mapping a row and column in a 2×3 grid to <code>optional&lt;size_t&gt;</code>. Assert that (1,2) maps to 5, while (2,0) and (0,3) are rejected."
+    "<a href=\"https://leetcode.com/problems/insert-delete-getrandom-o1/\" target=\"_blank\" rel=\"noopener\">380 Insert Delete GetRandom O(1)</a>"
    ],
    "done": "<p>Correct capacity, erase and rehash behavior demonstrated; constraints carry understandable failure messages.</p>",
    "slots": {
     "problems": [
      "leetcode-706",
-     "cpp-v2-7-constrain-reserve",
-     "cpp-v2-7-constexpr-index"
+     "leetcode-380"
     ]
    },
    "oldNoteKeys": [
@@ -1135,16 +1117,14 @@ window.PLAN = {
     }
    ],
    "problems": [
-    "<p>Return text that outlives a temporary</p>Repair a function that returns a view into a local string. Make its returned value own the text. Test that formatting two distinct inputs in succession does not change the text from the first call.",
-    "<p>Return a typed parse error</p>Use <code>std::variant&lt;int,ParseError&gt;</code> for decimal parsing with <code>std::from_chars</code>. Test <code>42</code>, trailing text <code>42x</code>, an empty string, and an out-of-range integer. Distinguish malformed input from overflow.",
-    "<p>Filter and transform through a view</p>Write a C++20 range pipeline that keeps nonnegative even values, then squares them. Materialize its result and test that <code>[-2,0,3,4]</code> becomes <code>[0,16]</code>. Use small inputs, and test the empty range."
+    "<a href=\"https://leetcode.com/problems/merge-sorted-array/\" target=\"_blank\" rel=\"noopener\">88 Merge Sorted Array</a>",
+    "<a href=\"https://leetcode.com/problems/kth-largest-element-in-an-array/\" target=\"_blank\" rel=\"noopener\">215 Kth Largest Element</a>"
    ],
    "done": "<p>A clean build runs one fixture test; later code lives in this same project.</p>",
    "slots": {
     "problems": [
-     "cpp-v2-8-owning-return",
-     "cpp-v2-8-parse-result",
-     "cpp-v2-8-range-filter"
+     "leetcode-88",
+     "leetcode-215"
     ]
    },
    "oldNoteKeys": [
@@ -1241,15 +1221,13 @@ window.PLAN = {
    ],
    "problems": [
     "<a href=\"https://leetcode.com/problems/rotate-image/\" target=\"_blank\" rel=\"noopener\">48 Rotate Image</a>",
-    "<p>Rotate vectors without changing their length</p>Implement an integer 90° counterclockwise rotation for a Cartesian vector. Check that <code>(2,1)</code> becomes <code>(-1,2)</code>, squared length stays 5, and four rotations recover the original vector.",
-    "<p>Round-trip a point between frames</p>Use a 90° counterclockwise rotation and translation <code>(10,3)</code> to map local <code>(2,1)</code> to world <code>(9,5)</code>. Implement the inverse and test that it recovers <code>(2,1)</code> and maps the translated origin to <code>(0,0)</code>."
+    "<a href=\"https://leetcode.com/problems/valid-square/\" target=\"_blank\" rel=\"noopener\">593 Valid Square</a>"
    ],
    "done": "<p>An asymmetric fixture catches swapped axes and off-by-one bounds.</p>",
    "slots": {
     "problems": [
      "leetcode-48",
-     "cpp-v2-9-rotate-point",
-     "cpp-v2-9-inverse-pose"
+     "leetcode-593"
     ]
    },
    "oldNoteKeys": [
@@ -1333,15 +1311,13 @@ window.PLAN = {
    "refs": [],
    "problems": [
     "<a href=\"https://leetcode.com/problems/spiral-matrix/\" target=\"_blank\" rel=\"noopener\">54 Spiral Matrix</a>",
-    "<p>Catch swapped grid coordinates</p>For a grid 4 cells wide and 2 high, implement checked row-major lookup taking <code>(x,y)</code>. Assert <code>(3,1) → 7</code> and reject <code>(4,1)</code>, <code>(1,2)</code>, and negative coordinates.",
-    "<p>Enumerate crossed grid cells</p>For a ray segment from <code>(0.5,0.5)</code> to <code>(2.5,1.5)</code> in a 3×2 unit grid, implement boundary stepping and expect <code>(0,0), (1,0), (1,1), (2,1)</code>. Include the starting cell and test a zero-length segment as a one-cell result. Corner ties are out of scope."
+    "<a href=\"https://leetcode.com/problems/number-of-islands/\" target=\"_blank\" rel=\"noopener\">200 Number of Islands</a>"
    ],
    "done": "<p>Start, walls, rectangular dimensions, and out-of-bounds cases are covered by tests.</p>",
    "slots": {
     "problems": [
      "leetcode-54",
-     "cpp-v2-10-checked-index",
-     "cpp-v2-10-trace-diagonal"
+     "leetcode-200"
     ]
    },
    "oldNoteKeys": []
@@ -1471,16 +1447,12 @@ window.PLAN = {
     }
    ],
    "problems": [
-    "<a href=\"https://leetcode.com/problems/walking-robot-simulation/\" target=\"_blank\" rel=\"noopener\">874 Walking Robot Simulation</a>",
-    "<p>Consume whole simulation ticks</p>Implement a step accumulator using integer milliseconds and a 10 ms tick. Frame deltas <code>[7,8,16]</code> must emit <code>[0,1,2]</code> ticks with 1 ms left. Confirm a single 31 ms frame produces the same total.",
-    "<p>Stop accumulating error at the limit</p>Write a scalar integral controller with unit gain and an integral clamped to <code>[-3,3]</code>. Starting at zero, errors <code>[2,2,2,-1]</code> must yield <code>[2,3,3,2]</code>. Test lower-limit saturation separately."
+    "<a href=\"https://leetcode.com/problems/walking-robot-simulation/\" target=\"_blank\" rel=\"noopener\">874 Walking Robot Simulation</a>"
    ],
    "done": "<p>The rover follows a scripted turn and rejects a wall step without changing its pose.</p>",
    "slots": {
     "problems": [
-     "leetcode-874",
-     "cpp-v2-11-fixed-step",
-     "cpp-v2-11-pid-saturation"
+     "leetcode-874"
     ]
    },
    "oldNoteKeys": [
@@ -1608,15 +1580,13 @@ window.PLAN = {
    ],
    "problems": [
     "<a href=\"https://leetcode.com/problems/print-in-order/\" target=\"_blank\" rel=\"noopener\">1114 Print in Order</a>",
-    "<p>Cancel an empty-queue wait</p>In a short standalone test, use a stoppable condition-variable wait with an always-false data predicate. Signal that the consumer has entered the wait protocol, request stop, then assert it exits without returning a value. Use a promise/latch and a test timeout, not a sleep.",
-    "<p>Drain queued values on close</p>Implement the close behavior for a two-slot queue: closing rejects later pushes, leaves buffered values readable in FIFO order, and makes a pop on an empty closed queue return an explicit end result. Test with 3 and 5 already buffered."
+    "<a href=\"https://leetcode.com/problems/print-foobar-alternately/\" target=\"_blank\" rel=\"noopener\">1115 Print FooBar Alternately</a>"
    ],
    "done": "<p>Tests cover overflow, cancelled waits, and terminating without a dangling thread.</p>",
    "slots": {
     "problems": [
      "leetcode-1114",
-     "cpp-v2-12-cancel-wait",
-     "cpp-v2-12-close-drain"
+     "leetcode-1115"
     ]
    },
    "oldNoteKeys": [
@@ -1752,16 +1722,12 @@ window.PLAN = {
     }
    ],
    "problems": [
-    "<p>Count across two threads</p>Start two threads that each increment a shared <code>std::atomic&lt;int&gt;</code> 10,000 times using relaxed ordering. Join both and assert a count of 20,000. Do not use the counter to signal that other data is ready.",
-    "<p>Test a ring buffer across wrap-around</p>For a ring with three usable slots, push 1, 2, 3 and assert a fourth push fails. Pop 1, push 4, then assert that the remaining pops yield 2, 3, 4 followed by empty. Run this test on one thread.",
-    "<p>Verify a release/acquire handoff</p>Use one producer and one consumer to publish a single non-atomic payload behind an atomic ready flag. Write 42 before the release store; read it only after the acquire load sees true. Assert the value and bound the test with a timeout."
+    "<a href=\"https://leetcode.com/problems/design-circular-queue/\" target=\"_blank\" rel=\"noopener\">622 Design Circular Queue</a>"
    ],
    "done": "<p>A repeatable benchmark and queue tests support the transport choice.</p>",
    "slots": {
     "problems": [
-     "cpp-v2-13-atomic-counter",
-     "cpp-v2-13-spsc-wrap",
-     "cpp-v2-13-spsc-handoff"
+     "leetcode-622"
     ]
    },
    "oldNoteKeys": []
@@ -1897,15 +1863,13 @@ window.PLAN = {
    "refs": [],
    "problems": [
     "<a href=\"https://leetcode.com/problems/reverse-bits/\" target=\"_blank\" rel=\"noopener\">190 Reverse Bits</a>",
-    "<p>Count missed deadlines with a fake clock</p>Implement a function that counts lateness for deadlines <code>[10,20,30,40]</code> ms and completion times <code>[9,20,33,42]</code> ms. Return two late completions and a maximum lateness of 3 ms; a completion exactly on its deadline is on time.",
-    "<p>Decode a big-endian field</p>Read a 16-bit unsigned integer from two bytes without aliasing a wider type or assuming host byte order. Assert that <code>[0x12,0x34]</code> gives <code>0x1234</code>, <code>[0xFF,0xFF]</code> gives 65535, and a one-byte input is rejected."
+    "<a href=\"https://leetcode.com/problems/task-scheduler/\" target=\"_blank\" rel=\"noopener\">621 Task Scheduler</a>"
    ],
    "done": "<p>Golden bytes round-trip; truncated or unknown-version records fail safely.</p>",
    "slots": {
     "problems": [
      "leetcode-190",
-     "cpp-v2-14-deadline-ticks",
-     "cpp-v2-14-read-u16"
+     "leetcode-621"
     ]
    },
    "oldNoteKeys": [
@@ -1996,16 +1960,12 @@ window.PLAN = {
     }
    ],
    "problems": [
-    "<p>Propagate one scalar prediction</p>Implement a unit-transition scalar prediction for a lab measurement. Add a known drift to the mean and process variance to the prior variance. Mean 2, variance 1, drift 0.5 and process variance 0.25 must produce mean 2.5 and variance 1.25.",
-    "<p>Correct a noisy temperature estimate</p>Write a scalar Kalman update. Prior mean 20°C, prior variance 4, observation 23°C and observation variance 1 must give gain 0.8, mean 22.4°C and variance 0.8. Test with a floating-point tolerance and verify that a noisier observation gives lower gain.",
-    "<p>Run a prediction without an observation</p>Write a scalar filter step accepting an optional observation. Start at variance 1 and use unit transition and process variance 0.25. Two missing observations must leave the mean unchanged with zero drift and raise the variance to 1.5. Check that the next valid observation reduces variance below that step’s predicted value."
+    "<a href=\"https://leetcode.com/problems/find-median-from-data-stream/\" target=\"_blank\" rel=\"noopener\">295 Find Median from Data Stream</a>"
    ],
    "done": "<p>A trace shows error and uncertainty before and after correction.</p>",
    "slots": {
     "problems": [
-     "cpp-v2-15-variance-predict",
-     "cpp-v2-15-scalar-update",
-     "cpp-v2-15-skip-measurement"
+     "leetcode-295"
     ]
    },
    "oldNoteKeys": [
@@ -2120,16 +2080,12 @@ window.PLAN = {
     }
    ],
    "problems": [
-    "<p>Check a nonlinear sensor derivative</p>For a toy sensor <code>h(x) = x²</code>, implement its derivative and a centered finite-difference check. At <code>x = -2, 0, 2</code>, check derivatives <code>-4, 0, 4</code> within a small tolerance. This is a sensor unit test, not a full EKF.",
-    "<p>Recover moments from three points</p>For a scalar toy signal, write a weighted mean and variance function. Points <code>[0,2,4]</code> with weights <code>[0.25,0.5,0.25]</code> must yield mean 2 and variance 2. Square the points and check that the transformed mean is 6 rather than the square of the original mean.",
-    "<p>Reject an outlying sensor residual</p>Implement a one-dimensional gate that accepts when <code>residual² / innovationVariance &lt;= 9</code>. With variance 4, accept residuals 2 and ±6, reject 8, and reject nonpositive innovation variance as invalid input."
+    "<a href=\"https://leetcode.com/problems/check-if-it-is-a-straight-line/\" target=\"_blank\" rel=\"noopener\">1232 Check If It Is a Straight Line</a>"
    ],
    "done": "<p>Both rover traces reproduce; the report explains what the toy estimate cannot claim.</p>",
    "slots": {
     "problems": [
-     "cpp-v2-16-jacobian-check",
-     "cpp-v2-16-sigma-moments",
-     "cpp-v2-16-innovation-gate"
+     "leetcode-1232"
     ]
    },
    "oldNoteKeys": []
@@ -2201,15 +2157,13 @@ window.PLAN = {
    ],
    "problems": [
     "<a href=\"https://leetcode.com/problems/shortest-path-in-binary-matrix/\" target=\"_blank\" rel=\"noopener\">1091 Shortest Path in Binary Matrix</a>",
-    "<a href=\"https://leetcode.com/problems/network-delay-time/\" target=\"_blank\" rel=\"noopener\">743 Network Delay Time</a>",
-    "<p>Verify a reported path cost</p>Write a validator for an abstract weighted graph. Given edges <code>A→B:2</code>, <code>B→C:3</code>, <code>A→C:9</code>, calculate 5 for <code>A,B,C</code> and 9 for <code>A,C</code>; reject any path containing a nonexistent edge."
+    "<a href=\"https://leetcode.com/problems/network-delay-time/\" target=\"_blank\" rel=\"noopener\">743 Network Delay Time</a>"
    ],
    "done": "<p>Known classroom route has nine legal moves; a disconnected room produces no route.</p>",
    "slots": {
     "problems": [
      "leetcode-1091",
-     "leetcode-743",
-     "cpp-v2-17-validate-cost"
+     "leetcode-743"
     ]
    },
    "oldNoteKeys": [
@@ -2323,16 +2277,12 @@ window.PLAN = {
     }
    ],
    "problems": [
-    "<a href=\"https://leetcode.com/problems/k-closest-points-to-origin/\" target=\"_blank\" rel=\"noopener\">973 K Closest Points</a>",
-    "<p>Generate repeatable bounded samples</p>Write a seeded sampler for integer points in a 3×2 rectangle using <code>std::mt19937</code>. Check that two runs with the same seed and standard-library implementation match and that every point lies inside the rectangle. Do not require a particular cross-library sequence.",
-    "<p>Interpolate a point along a segment</p>Implement a 2D segment helper that advances a requested distance from the start and clamps to the end. From <code>(0,0)</code> to <code>(6,8)</code>, distance 5 gives <code>(3,4)</code> and distance 11 gives <code>(6,8)</code>. A zero-length segment returns its only point."
+    "<a href=\"https://leetcode.com/problems/k-closest-points-to-origin/\" target=\"_blank\" rel=\"noopener\">973 K Closest Points</a>"
    ],
    "done": "<p>Both nominal and missing-observation runs arrive; an unreachable goal emits no moves.</p>",
    "slots": {
     "problems": [
-     "leetcode-973",
-     "cpp-v2-18-repeatable-samples",
-     "cpp-v2-18-lookahead-point"
+     "leetcode-973"
     ]
    },
    "oldNoteKeys": []
@@ -2462,15 +2412,13 @@ window.PLAN = {
    ],
    "problems": [
     "<a href=\"https://leetcode.com/problems/time-based-key-value-store/\" target=\"_blank\" rel=\"noopener\">981 Time Based Key-Value Store</a>",
-    "<p>Replay equal-time messages in input order</p>Implement a stable ordering for records with integer timestamps. Input <code>(20,A),(10,B),(20,C)</code> must replay as <code>B,A,C</code>. Check that an empty input emits nothing and test equal timestamps explicitly.",
-    "<p>Route a typed message exactly once</p>Use a <code>variant</code> containing a tick or a reset message and dispatch with <code>std::visit</code>. With state initially 0, replay tick(2), reset, tick(3) and assert intermediate states <code>[2,0,3]</code>."
+    "<a href=\"https://leetcode.com/problems/design-underground-system/\" target=\"_blank\" rel=\"noopener\">1396 Design Underground System</a>"
    ],
    "done": "<p>The live and replayed traces agree on route, poses, and finish status.</p>",
    "slots": {
     "problems": [
      "leetcode-981",
-     "cpp-v2-19-replay-order",
-     "cpp-v2-19-dispatch-event"
+     "leetcode-1396"
     ]
    },
    "oldNoteKeys": [
@@ -2622,16 +2570,12 @@ window.PLAN = {
     }
    ],
    "problems": [
-    "<p>Catch a sliced object with a test</p>Make a base class and a derived class with different implementations of the same virtual method. Write a failing test for a caller that passes the base by value, then change the caller to take a const reference and verify that the derived implementation runs.",
-    "<p>Preserve a substring across owner changes</p>Write a regression test for a helper that needs a text snapshot after the source string is mutated. Change the helper to return an owning copy; assert the original substring is still available after replacing the source string. Do not dereference an invalid view in the test.",
-    "<p>Make two callables share one interface</p>Store a function and a capturing lambda in a container of <code>std::function&lt;int(int)&gt;</code>. Apply both to 4 and assert results 5 and 12 for increment and multiply-by-three callables. Include an empty-container test."
+    "<a href=\"https://leetcode.com/problems/copy-list-with-random-pointer/\" target=\"_blank\" rel=\"noopener\">138 Copy List with Random Pointer</a>"
    ],
    "done": "<p>Before-and-after test evidence shows what was fixed and which failure mode it protects.</p>",
    "slots": {
     "problems": [
-     "cpp-v2-20-fix-slicing",
-     "cpp-v2-20-repair-view",
-     "cpp-v2-20-callable-erasure"
+     "leetcode-138"
     ]
    },
    "oldNoteKeys": [
@@ -2715,16 +2659,12 @@ window.PLAN = {
    "depth": "Application and source review; no duplicate book checklist.",
    "refs": [],
    "problems": [
-    "<p>Validate demo command-line options</p>Write a parser that accepts exactly one of <code>--scenario normal</code>, <code>--scenario missed-fixes</code>, and <code>--scenario blocked</code>. Test all valid choices, an unknown name, a missing value, and duplicate flags. No simulator changes are needed.",
-    "<p>Compare reproducible trace outputs</p>Given two sequences of records with <code>(tick,x,y,status)</code>, implement a comparison that returns the first differing tick or reports equality. Test identical records, a coordinate change at tick 2, and a truncated second trace.",
-    "<p>Test the route coordinate conversion</p>Write an automated test for turning a path into SVG point coordinates. With cell size 10 and no margin, cell centers <code>(0,0), (1,0), (1,1)</code> map to <code>5,5 15,5 15,15</code>. Assert that the start is included and point order is unchanged; do not rewrite the Day 21 exporter."
+    "<a href=\"https://leetcode.com/problems/compare-version-numbers/\" target=\"_blank\" rel=\"noopener\">165 Compare Version Numbers</a>"
    ],
    "done": "<p>A clean checkout reproduces all three outcomes; the final project is one system, not a folder of exercises.</p>",
    "slots": {
     "problems": [
-     "cpp-v2-21-parse-demo-args",
-     "cpp-v2-21-compare-traces",
-     "cpp-v2-21-verify-svg"
+     "leetcode-165"
     ]
    },
    "oldNoteKeys": [
@@ -3394,6 +3334,7 @@ window.PLAN = {
     "d6-problems-3"
    ],
    "138": [
+    "dv2-4-problems-leetcode-138",
     "d2-problems-2"
    ],
    "141": [
@@ -3415,6 +3356,7 @@ window.PLAN = {
     "d6-problems-0"
    ],
    "200": [
+    "dv2-17-problems-leetcode-200",
     "d3-problems-0"
    ],
    "206": [
@@ -3449,6 +3391,7 @@ window.PLAN = {
     "dw3-problems-0"
    ],
    "295": [
+    "dv2-8-problems-leetcode-295",
     "d4-problems-1"
    ],
    "347": [
@@ -3461,6 +3404,7 @@ window.PLAN = {
     "d9-problems-3"
    ],
    "380": [
+    "dv2-8-problems-leetcode-380",
     "d7-problems-1"
    ],
    "460": [
@@ -3519,6 +3463,7 @@ window.PLAN = {
     "d5-problems-3"
    ],
    "1232": [
+    "dv2-9-problems-leetcode-1232",
     "d11-problems-1"
    ],
    "1396": [

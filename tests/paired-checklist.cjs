@@ -91,30 +91,26 @@ const server=http.createServer((req,res)=>{
    assert.ok(await page.getByRole('button',{name:'Retry'}).isVisible());
    await page.route('https://www.youtube.com/embed/**', r => r.fulfill({status:200,contentType:'text/html',body:'<p>Video embed fixture</p>'}));
    const local='http://127.0.0.1:'+server.address().port;
-   for(const day of [13,15,16,20,21]){
+   for(const [day,num,slug] of [
+    [13,622,'design-circular-queue'],[15,295,'find-median-from-data-stream'],
+    [16,1232,'check-if-it-is-a-straight-line'],[20,138,'copy-list-with-random-pointer'],
+    [21,165,'compare-version-numbers']
+   ]){
     await page.goto(local+'/#/day/'+day);
-    await page.locator('.sec-problems li[data-k]').first().waitFor();
-    assert.equal(await page.locator('.sec-problems input[type=checkbox]').count(),3);
+    const problem=page.locator('.sec-problems li[data-k]');
+    await problem.first().waitFor();
+    assert.equal(await problem.count(),1);
+    assert.match(await problem.locator('a').innerText(),new RegExp('^'+num+' '));
+    assert.equal(await problem.locator('a').getAttribute('href'),'https://leetcode.com/problems/'+slug+'/');
    }
-   const problem=page.locator('.sec-problems li[data-k]').first();
-   assert.match(await problem.innerText(),/Validate demo command-line options/);
-   assert.doesNotMatch(await problem.innerText(),/No simulator changes/);
-   await problem.getByRole('button',{name:'Open Problems item 1 here'}).click();
-   assert.equal(await page.locator('.p-title').innerText(),'Validate demo command-line options');
-   assert.match(await page.locator('.p-body').innerText(),/duplicate flags/);
-   assert.doesNotMatch(await page.locator('.p-body').innerText(),/LeetCode|come back and tick/);
-   await page.locator('.p-tools [aria-label="Close viewer"]').click();
-   const exercise=problem.getByRole('checkbox');
+   const exercise=page.locator('.sec-problems li[data-k]').getByRole('checkbox');
    await exercise.check();
    await page.reload();
    assert.ok(await exercise.isChecked());
-   assert.equal(await page.locator('.sec-problems input[type=checkbox]:checked').count(),1);
    await exercise.uncheck();
-   await page.goto(local+'/#/day/1');
-   const external=page.locator('.sec-problems li[data-k]').first();
-   assert.equal(await external.getByRole('link',{name:'1 Two Sum'}).getAttribute('href'),'https://leetcode.com/problems/two-sum/');
-   await external.getByRole('button',{name:'Open Problems item 1 here'}).click();
+   await page.getByRole('button',{name:'Open Problems item 1 here'}).click();
    assert.doesNotMatch(await page.locator('.p-body').innerText(),/come back and tick|can't be shown/);
+   assert.equal(await page.locator('.p-tools a').getAttribute('href'),'https://leetcode.com/problems/compare-version-numbers/');
    await page.locator('.p-tools [aria-label="Close viewer"]').click();
    const clip=async (day,title,id,start,end,parts=0)=>{
      const close=page.locator('.day.open .p-tools [aria-label="Close viewer"]');
