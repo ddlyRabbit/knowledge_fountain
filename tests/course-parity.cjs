@@ -21,7 +21,7 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
  const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox','--disable-dev-shm-usage']});
  try{
   for(const width of [360,800,1440]){
-   const context=await browser.newContext({viewport:{width,height:850}});
+   const context=await browser.newContext({viewport:{width,height:850},colorScheme:width===360?"dark":"light"});
    const states=new Map(), writes=[];
    await context.addInitScript(()=>{
     if(location.origin!=='https://learn.societyofmind.co'||localStorage.getItem('parity-qa-seed'))return;
@@ -56,6 +56,10 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    const page=await context.newPage(), errors=[];
    page.on('pageerror',error=>errors.push(String(error)));
    await page.goto(ORIGIN+'/');
+   await page.getByRole('link',{name:'Privacy',exact:true}).click();
+   await page.getByRole('heading',{name:'Learn privacy notice',exact:true}).waitFor();
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+   await page.getByRole('link',{name:'Back to Learn',exact:true}).click();
    await page.getByRole('link',{name:/Python for robotics/}).click();
    await page.getByRole('heading',{name:'Python for robotics',exact:true}).waitFor();
    assert.equal(await page.locator('.lesson').count(),2);
@@ -89,6 +93,11 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    await page.getByRole('heading',{name:'C++ refresh',exact:true}).waitFor();
    assert.equal(await page.locator('.plan-hero h1 + p').innerText(),'Modern C++ with Robotics Problems');
    assert.equal(await page.locator('.lesson').count(),21);
+   await page.goto(ORIGIN+'/c++/#/books');
+   const privacy=page.getByRole('link',{name:'Learn privacy notice',exact:true});
+   await privacy.waitFor();
+   assert.equal(await privacy.getAttribute('href'),'/privacy/');
+   assert.equal(await page.locator('[data-book-privacy] + section.book').count(),1);
    await page.goto(ORIGIN+'/c++/#/day/1');
    await page.locator('.day-meta').waitFor();
    assert.equal(await page.getByRole('textbox',{name:'Notes and gaps'}).inputValue(),'C++ note only');

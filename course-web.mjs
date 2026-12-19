@@ -69,5 +69,19 @@ async function openCourse() {
   }
 }
 
+// Only the web entry point adds this notice, next to the book upload controls.
+new MutationObserver(() => {
+  const book = view.querySelector(".book-guide ~ section.book");
+  if (!book || view.querySelector("[data-book-privacy]")) return;
+  const note = document.createElement("p");
+  note.className = "muted";
+  note.dataset.bookPrivacy = "";
+  const link = document.createElement("a");
+  link.href = "/privacy/";
+  link.textContent = "Learn privacy notice";
+  note.append("About private PDF storage and sync: ", link);
+  book.before(note);
+}).observe(view, { childList: true });
+
 void openCourse();
 window.addEventListener("online", openCourse);

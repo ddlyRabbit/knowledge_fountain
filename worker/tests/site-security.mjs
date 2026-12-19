@@ -77,7 +77,27 @@ test("canonical course entry bootstraps the common catalog and keeps old redirec
   assert.equal(entry.status, 200);
   const html = await entry.text();
   assert.match(html, /href="\/c\+\+\/style\.css\?v=34"/);
-  assert.match(html, /type="module" src="\/c\+\+\/course-web\.mjs\?v=2&amp;app=51"/);
+  assert.match(html, /type="module" src="\/c\+\+\/course-web\.mjs\?v=3&amp;app=51"/);
   assert.doesNotMatch(html, /<script src="(?:data|app)\.js/);
   assert.equal((await worker.fetch(req("/cpp/?a=b"), context)).headers.get("Location"), "/c++/?a=b");
+});
+
+
+test("Learn privacy notice is public, linked from sign-in, and does not contact the upstream", async () => {
+  const before = fetched.length;
+  const home = await worker.fetch(req("/"), context);
+  assert.match(await home.text(), /id="acct"[\s\S]*?href="\/privacy\/"[^>]*>Privacy<\/a>/);
+  const redirect = await worker.fetch(req("/privacy?from=learn"), context);
+  assert.equal(redirect.status, 302);
+  assert.equal(redirect.headers.get("Location"), "/privacy/?from=learn");
+  const resp = await worker.fetch(req("/privacy/"), context);
+  assert.equal(resp.status, 200);
+  assert.match(resp.headers.get("Content-Type"), /text\/html/);
+  assert.equal(resp.headers.get("Content-Security-Policy"), "frame-ancestors 'self'");
+  const html = await resp.text();
+  for (const text of ["Learn privacy notice", "GitHub account ID", "Cloudflare", "Backblaze B2"]) assert.ok(html.includes(text));
+  const head = await worker.fetch(req("/privacy/", { method: "HEAD" }), context);
+  assert.equal(head.status, 200);
+  assert.equal(await head.text(), "");
+  assert.equal(fetched.length, before);
 });

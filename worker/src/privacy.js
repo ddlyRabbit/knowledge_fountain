@@ -1,0 +1,37 @@
+// Public, unauthenticated notice for the Learn website and Android app.
+export function privacyPage() {
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Learn privacy notice · Society of Mind</title>
+<link rel="icon" href="/c++/layers.svg">
+<link rel="stylesheet" href="/c++/learn.css?v=36">
+<style>
+  .library .privacy-notice{box-sizing:border-box;width:min(91%,46rem);margin:clamp(24px,6vw,64px) auto;padding:clamp(20px,5vw,48px);background:var(--card);border:1px solid var(--line);border-radius:var(--radius);line-height:1.65}
+  .library .privacy-notice h2{font-size:1.22rem;margin:1.6em 0 .35em}
+  .library .privacy-notice p{color:var(--ink2);margin:.45em 0}
+  .library .privacy-notice a{color:var(--accent);text-decoration:underline;text-underline-offset:.18em}
+</style>
+</head>
+<body class="library">
+<header><div class="wrap"><a class="brand" href="/">Society of Mind <span>Learn</span></a></div></header>
+<main class="privacy-notice">
+  <h1>Learn privacy notice</h1>
+  <p>This notice covers Society of Mind Learn on the web and Android.</p>
+  <h2>What stays on your device</h2>
+  <p>You can study without signing in. Your progress, notes, study dates, and PDFs you add can be saved in your browser or Android app. Other learners cannot see them. Clearing your browser’s site data or uninstalling the app can remove local copies that haven’t synced or been exported.</p>
+  <h2>What GitHub sign-in shares</h2>
+  <p>Learn receives your GitHub account ID, username, and avatar URL. It stores these profile fields, first and most recent sign-in times, and session records so it can recognize your account and sync your study data. Learn doesn’t ask for your GitHub password or store your email address as an account field.</p>
+  <h2>What syncs</h2>
+  <p>If you sign in and sync, Learn can store your checkmarks, notes, study dates, and book details such as filenames and chapter locations. Cloudflare hosts Learn’s API and database. PDFs you upload for sync, including annotations saved with them, are stored in a private Backblaze B2 bucket. Other learners cannot access your uploaded books. Only upload PDFs you have permission to store.</p>
+  <h2>Managing your copies</h2>
+  <p>Use Books to remove a book and check whether its synced copy has been removed. Older storage versions may remain under the storage provider’s lifecycle settings. Progress offers export and reset controls. Signing out ends your session but does not delete saved progress or PDFs. A file you downloaded is managed separately on your device.</p>
+  <h2>External resources</h2>
+  <p>Course links and embedded videos can take you to or load content from other providers. Those providers handle your interaction according to their own privacy policies.</p>
+  <p><a href="/">Back to Learn</a> · <a href="https://societyofmind.co/privacy/">Blog privacy notice</a></p>
+</main>
+</body>
+</html>`;
+}
