@@ -381,7 +381,7 @@
     var videos = PLAN.days.reduce(function(total,d){return total+(d.concepts||[]).filter(function(c){return !!c.watch;}).length;},0);
     var hero = el("section", { "class": "plan-hero" },
       '<h1>' + (localCourse?esc(window.hostedCourse.title):"C++ refresh") + '</h1><p>' +
-      (localCourse?esc(plain(PLAN.lead)):"From modern C++17/20 to robotics and ROS 2.") + '</p>' +
+      (localCourse?esc(plain(PLAN.lead)):"Modern C++ with Robotics and ROS2") + '</p>' +
       '<div class="stats"><span>' + PLAN.days.length + (PLAN.days.length===1?' day':' days') + '</span>' +
       (!localCourse?'<span>12 h windows</span>':'') + '<span>' + videos + ' Watch routes</span><span>' +
       (localCourse?PLAN.days.reduce(function(n,d){return n+(d.refs||[]).length;},0):48) + ' book anchors</span></div>' +
@@ -554,7 +554,7 @@
 
     var date = dateFor(d);
     var hero = el("section", { "class": "plan-hero day-hero" },
-      '<div class="day-meta">' + d.label + ' · ' + badgeText(d, true) + ' · 12-hour window' +
+      '<div class="day-meta">' + d.label + ' · ' + badgeText(d, true) +
       (date ? ' · ' + date : '') + (todayN() === d.n ? ' · Today' : '') + '</div><h1>' + d.theme + '</h1>');
     var startBtn = el("button", { type: "button", "class": "plan-action" });
     hero.appendChild(startBtn);

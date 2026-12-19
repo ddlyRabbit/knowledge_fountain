@@ -19,6 +19,14 @@ const server = http.createServer((req,res)=>{
     window.tabletOffline={session:async()=> 'guest',info:async(owner,book)=>({owner,book,name:'book.pdf',generation:'test',base:0,state:'local'}),retry:async()=>{}};
     window.tabletReader=async info=>{window.openedChapter={id:info.id,page:info.page,owner:info.stored.owner};};
   });
+  const base='http://127.0.0.1:'+server.address().port;
+  await page.goto(base+'/#/');
+  assert.equal(await page.locator('.plan-hero h1 + p').innerText(),'Modern C++ with Robotics and ROS2');
+  for(const number of [1,2,21]){
+    await page.goto(base+'/#/day/'+number);
+    assert.match(await page.locator('.day-hero .day-meta').innerText(),new RegExp('Day '+number+'(?:\\s|$)'));
+    assert.doesNotMatch(await page.locator('.day-hero .day-meta').innerText(),/12-hour window/i);
+  }
   await page.goto('http://127.0.0.1:'+server.address().port+'/#/day/2');
   await page.evaluate(async tablet=>{
     const suffix=':guest';
