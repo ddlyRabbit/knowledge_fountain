@@ -1,0 +1,41 @@
+name: Learn browser session checks
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/learn-web-session-checks.yml'
+      - 'worker/src/index.js'
+      - 'worker/src/web-session.js'
+      - 'worker/src/home.js'
+      - 'worker/tests/web-session.mjs'
+      - 'app.js'
+      - 'index.html'
+      - 'learn-web-session.js'
+      - 'tests/web-session.cjs'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/learn-web-session-checks.yml'
+      - 'worker/src/**'
+      - 'worker/tests/web-session.mjs'
+      - 'app.js'
+      - 'index.html'
+      - 'learn-web-session.js'
+      - 'tests/web-session.cjs'
+
+permissions:
+  contents: read
+
+jobs:
+  cookie-session:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --check app.js && node worker/tests/web-session.mjs && node worker/tests/progress-cas.mjs
+      - run: npm install --no-save --package-lock=false playwright && npx playwright install --with-deps chromium
+      - run: node tests/web-session.cjs

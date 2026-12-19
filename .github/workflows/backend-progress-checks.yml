@@ -20,3 +20,4 @@ jobs:
           node-version: '24'
       - run: node --check worker/src/index.js
       - run: node worker/tests/progress-cas.mjs
+      - run: node --test worker/tests/site-security.mjs

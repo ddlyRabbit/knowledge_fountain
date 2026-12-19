@@ -21,3 +21,7 @@ database_id = "aa07fa5e-9f46-4d91-bdd9-d54a6c69e80b"
 
 # Secrets, set in the dashboard and never committed:
 #   B2_KEY_ID, B2_APP_KEY, GITHUB_CLIENT_SECRET
+
+# Expire abandoned uploads and reconcile retired private objects.
+[triggers]
+crons = ["*/15 * * * *"]
