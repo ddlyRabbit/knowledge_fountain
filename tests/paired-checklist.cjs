@@ -107,6 +107,17 @@ const server=http.createServer((req,res)=>{
    assert.equal(ctest.pathname,'/embed/MRcztiUS7Uk');
    assert.equal(ctest.searchParams.get('start'),'180');
    assert.equal(ctest.searchParams.get('end'),'2487');
+   await page.goto(local+'/#/');
+   const showcase=page.locator('#showcase');
+   await showcase.getByRole('heading',{name:'Waypoint robotics portfolio',exact:true}).waitFor();
+   assert.equal(await showcase.locator('.wp-mod').count(),14);
+   assert.match(await showcase.getByRole('link',{name:'Open Day 19',exact:true}).innerText(),/Integration and replay/);
+   await showcase.getByRole('link',{name:'Open Day 19',exact:true}).click();
+   assert.match(page.url(),/#\/day\/19$/);
+   assert.match(await page.locator('.sec-build').innerText(),/input replay/);
+   await page.goto(local+'/#/day/8');
+   assert.equal(await page.getByRole('link',{name:'Waypoint lab and runnable reference'}).getAttribute('href'),
+     'https://github.com/ddlyRabbit/knowledge_fountain/tree/main/projects/waypoint');
    await page.close();
   }
  }finally{await browser.close();server.close();}
