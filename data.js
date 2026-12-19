@@ -2662,7 +2662,7 @@ window.PLAN = {
     }
    ],
    "problems": [
-    "Concept review: explain each answer before revealing it"
+    "Concept Quiz: explain each answer before revealing it"
    ],
    "done": "<p>Report root cause, fix and regression evidence.</p>",
    "slots": {

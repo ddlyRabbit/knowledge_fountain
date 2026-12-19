@@ -296,7 +296,7 @@
     var tabs = document.getElementById("tabs"), t = todayN();
     tabs.innerHTML = "";
     var current = route.startsWith("#/day/") && byNum(route.split("/").pop());
-    var links = [["#/", "Full plan"], ["#/bank", "Concept review"], ["#/books", "Books"], ["#/settings", "Progress"]];
+    var links = [["#/", "Full plan"], ["#/bank", "Concept Quiz"], ["#/books", "Books"], ["#/settings", "Progress"]];
     links.forEach(function (l) {
       var a = el("a", { href: l[0] }, l[1]);
       if (l[0] === route) { a.className = "on"; a.setAttribute("aria-current", "page"); }
@@ -1000,7 +1000,7 @@
 
   function bank(v) {
     var rows = PLAN.bank.rows;
-    toolHeader(v, "bank", "C++ concept review", "Explain your reasoning, reveal the answer, then tick the question.", rows.length + " questions");
+    toolHeader(v, "bank", "Concept Quiz", "Explain your reasoning, reveal the answer, then tick the question.", rows.length + " questions");
     var layout = el("div", { "class": "practice-layout" });
     var index = el("nav", { "class": "outline", "aria-label": "Question navigator" },
       '<div class="outline-head"><strong>Practice progress</strong><b></b></div>' +
