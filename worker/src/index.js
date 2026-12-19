@@ -238,40 +238,62 @@ const { listBooks, putBook, getBook, deleteBook } = bookHandlers({ json, err, co
 function redirect(to, status) {
   return new Response(null, { status: status || 302, headers: { Location: to, "Cache-Control": "no-store" } });
 }
+// The canonical site serves one renderer and the same public catalog for every course.
+// The plain Pages index still works independently for legacy direct links.
+function courseEntryHTML(html) {
+  const entry = /<script src="app\.js\?v=([a-z0-9._-]+)"><\/script>/i;
+  if (!entry.test(html)) throw new TypeError("Invalid course shell");
+  return html
+    .replace(/<script src="data\.js[^"]*"><\/script>\s*/i, "")
+    .replace(/((?:src|href)=")((?:style\.css|learn\.css|layers\.svg|books\.js|learn-web-session\.js)(?:\?[^"]*)?)"/gi, '$1/c++/$2"')
+    .replace(entry, '<script type="module" src="/c++/course-web.mjs?v=1&amp;app=$1"></script>');
+}
+
 async function serveSite(req, env, url) {
   const pages = env.PAGES_BASE || PAGES_BASE;
   let p = url.pathname.replace(/^\/c%2B%2B(?=\/|$)/i, "/c++");
   if (p === COURSE_CATALOG_PATH) return hostedCourseCatalogResponse(req);
+  if (req.method !== "GET" && req.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
   if (p === "/" || p === "/index.html") {
-    if (req.method !== "GET" && req.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
     return new Response(req.method === "HEAD" ? null : homePage(), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" } });
   }
   if (p === "/cpp" || p === "/c++") return redirect(SITE_PREFIX + url.search);
   if (p.startsWith("/cpp/")) return redirect(SITE_PREFIX + p.slice(5) + url.search);
-  if (!p.startsWith(SITE_PREFIX)) {
-    // Future courses are served only from their explicitly registered public path.
-    const course=COURSES.find(c=>c.id!=="cpp"&&c.status==="available"&&(p.startsWith(c.path)||p===c.path.slice(0,-1)));
-    if (!course) return new Response("Not found", { status: 404 });
-    if (req.method !== "GET" && req.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
-    if (p===course.path.slice(0,-1)) return redirect(course.path+url.search);
-    const result=await fetch(new URL(p.slice(1)+url.search,pages), { method:req.method,redirect:"manual",cf:{cacheTtl:300} });
-    const headers=new Headers(result.headers);
-    const target=headers.get("Location");
-    if(target){
-      const root=new URL(pages);
-      const resolved=new URL(target, new URL(p.slice(1),root));
-      if(resolved.origin!==root.origin||!resolved.pathname.startsWith(root.pathname+course.path.slice(1)))return new Response("Invalid course redirect",{status:502});
-      headers.set("Location","/"+resolved.pathname.slice(root.pathname.length)+resolved.search+resolved.hash);
-    }
-    return new Response(result.body,{status:result.status,headers});
+  const course = COURSES.find(c => c.status === "available" && (p.startsWith(c.path) || p === c.path.slice(0,-1)));
+  if (!course) return new Response("Not found", { status: 404 });
+  if (p === course.path.slice(0,-1)) return redirect(course.path + url.search);
+
+  const isEntry = p === course.path || p === course.path + "index.html";
+  const isLegacyRoot = course.path === SITE_PREFIX;
+  const suffix = isEntry
+    ? (p.endsWith("index.html") ? "index.html" : "")
+    : (isLegacyRoot ? p.slice(SITE_PREFIX.length) : p.slice(1));
+  const upstream = new URL(suffix + url.search, pages);
+  const response = await fetch(upstream, { method: req.method, redirect: "manual", cf: { cacheTtl: 300 } });
+  const headers = new Headers(response.headers);
+  const target = headers.get("Location");
+  if (target) {
+    const root = new URL(pages);
+    const resolved = new URL(target, upstream);
+    if (resolved.origin !== root.origin || !resolved.pathname.startsWith(root.pathname))
+      return new Response("Invalid course redirect", { status: 502 });
+    const targetSuffix = resolved.pathname.slice(root.pathname.length);
+    if (!isEntry && !isLegacyRoot && !targetSuffix.startsWith(course.path.slice(1)))
+      return new Response("Invalid course redirect", { status: 502 });
+    const redirectPath = isEntry ? course.path : isLegacyRoot ? SITE_PREFIX + targetSuffix : "/" + targetSuffix;
+    headers.set("Location", redirectPath + resolved.search + resolved.hash);
   }
-  if (req.method !== "GET" && req.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
-  const r = await fetch(pages + p.slice(SITE_PREFIX.length) + url.search, { method: req.method, redirect: "manual", cf: { cacheTtl: 300 } });
-  const h = new Headers(r.headers);
-  const loc = h.get("Location");
-  if (loc && loc.startsWith(pages)) h.set("Location", SITE_PREFIX + loc.slice(pages.length));
-  else if (loc && loc.startsWith(new URL(pages).pathname)) h.set("Location", SITE_PREFIX + loc.slice(new URL(pages).pathname.length));
-  return new Response(r.body, { status: r.status, headers: h });
+  if (isEntry && response.ok && /^text\/html\b/i.test(headers.get("Content-Type") || "")) {
+    for (const key of ["Content-Length", "Content-Encoding", "ETag", "Last-Modified"]) headers.delete(key);
+    headers.set("Cache-Control", "public, max-age=60");
+    let body = null;
+    if (req.method === "GET") {
+      try { body = courseEntryHTML(await response.text()); }
+      catch (_) { return new Response("Course unavailable", { status: 502, headers: { "Cache-Control": "no-store" } }); }
+    }
+    return new Response(body, { status: response.status, headers });
+  }
+  return new Response(response.body, { status: response.status, headers });
 }
 
 async function handle(req, env) {
