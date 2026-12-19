@@ -41,8 +41,6 @@ class ReaderTest {
                 it.bridge.webView.setNetworkAvailable(true)
                 it.bridge.webView.loadUrl("https://learn.societyofmind.co/index.html")
             }
-            waitFor("document.querySelector('.catalog-refresh-button:not(:disabled)')")
-            js("if(!document.querySelector('.course[data-key]'))document.querySelector('.catalog-refresh-button').click()")
             waitFor("document.querySelector('.course[data-key]')")
             js("document.querySelector('.course[data-key]').click()")
             waitFor("document.querySelector('.plan-action')")
@@ -126,8 +124,6 @@ class ReaderTest {
                 it.bridge.webView.setNetworkAvailable(true)
                 it.bridge.webView.loadUrl("https://learn.societyofmind.co/index.html")
             }
-            waitFor("document.querySelector('.catalog-refresh-button:not(:disabled)')")
-            js("if(!document.querySelector('.course[data-key]'))document.querySelector('.catalog-refresh-button').click()")
             waitFor("document.querySelector('.course[data-key]')")
             js("document.querySelector('.course[data-key]').click()")
             waitFor("document.querySelector('.plan-action')")
