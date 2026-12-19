@@ -37,6 +37,12 @@ class ReaderTest {
                 }
                 fail("Missing packaged Watch state: $expr")
             }
+            scenario.onActivity {
+                it.bridge.webView.setNetworkAvailable(true)
+                it.bridge.webView.loadUrl("https://learn.societyofmind.co/index.html")
+            }
+            waitFor("document.querySelector('.catalog-refresh-button:not(:disabled)')")
+            js("if(!document.querySelector('.course[data-key]'))document.querySelector('.catalog-refresh-button').click()")
             waitFor("document.querySelector('.course[data-key]')")
             js("document.querySelector('.course[data-key]').click()")
             waitFor("document.querySelector('.plan-action')")
@@ -116,6 +122,12 @@ class ReaderTest {
                 }
                 fail("Missing $expr. Page: "+js("document.body?.innerText?.slice(-260)")+" Error: "+js("window.problem"))
             }
+            scenario.onActivity {
+                it.bridge.webView.setNetworkAvailable(true)
+                it.bridge.webView.loadUrl("https://learn.societyofmind.co/index.html")
+            }
+            waitFor("document.querySelector('.catalog-refresh-button:not(:disabled)')")
+            js("if(!document.querySelector('.course[data-key]'))document.querySelector('.catalog-refresh-button').click()")
             waitFor("document.querySelector('.course[data-key]')")
             js("document.querySelector('.course[data-key]').click()")
             waitFor("document.querySelector('.plan-action')")

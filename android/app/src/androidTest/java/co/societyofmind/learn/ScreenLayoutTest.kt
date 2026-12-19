@@ -81,7 +81,7 @@ class ScreenLayoutTest {
                     if(js("Boolean($expr)") == "true") return
                     SystemClock.sleep(150)
                 }
-                fail("Missing $expr at "+js("location.href"))
+                fail("Missing $expr at "+js("location.href")+" | online="+js("navigator.onLine")+" | "+js("document.querySelector('.catalog-update-status')?.textContent"))
             }
             fun geometry(label: String) {
                 SystemClock.sleep(350)
@@ -132,6 +132,12 @@ class ScreenLayoutTest {
                 } finally { bitmap.recycle() }
             }
             scenario.onActivity { it.bridge.webView.loadUrl("https://learn.societyofmind.co/") }
+            scenario.onActivity {
+                it.bridge.webView.setNetworkAvailable(true)
+                it.bridge.webView.loadUrl("https://learn.societyofmind.co/index.html")
+            }
+            waitFor("document.querySelector('.catalog-refresh-button:not(:disabled)')")
+            js("if(!document.querySelector('.course[data-key]'))document.querySelector('.catalog-refresh-button').click()")
             waitFor("document.querySelector('.course[data-key]')")
             geometry("library")
             js("document.querySelector('.course[data-key]').click()")
