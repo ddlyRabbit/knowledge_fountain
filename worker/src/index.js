@@ -3,6 +3,7 @@
 // Secrets: B2_KEY_ID, B2_APP_KEY, GITHUB_CLIENT_SECRET.
 import { signS3, sha256Hex } from "./s3.js";
 import { homePage } from "./home.js";
+import { attemptCookie, attemptKey, browserNonce, clearAttemptCookie, OAUTH_ATTEMPT_MS } from "./oauth-attempt.js";
 
 const BOOK_IDS = ["emc", "tour", "ccia", "pr", "labbe", "lav", "mr"];
 const DEFAULT_SITES = ["https://learn.societyofmind.co/c++/", "https://ddlyrabbit.github.io/knowledge_fountain/", "https://learn.societyofmind.co/"];
@@ -85,65 +86,96 @@ async function login(env, req, url) {
   if (!ret) return new Response("That return address isn't allowed.", { status: 400 });
   if (!env.GITHUB_CLIENT_ID) return new Response("Sign-in isn't set up yet (GITHUB_CLIENT_ID missing).", { status: 503 });
   const state = randomToken(24);
+  const nonce = randomToken(24);
   const t = now();
   await env.DB.batch([
-    env.DB.prepare("DELETE FROM oauth_states WHERE created < ?").bind(t - 15 * 60 * 1000),
+    env.DB.prepare("DELETE FROM oauth_states WHERE created < ?").bind(t - OAUTH_ATTEMPT_MS),
     env.DB.prepare("DELETE FROM login_codes WHERE created < ?").bind(t - 5 * 60 * 1000),
     env.DB.prepare("DELETE FROM sessions WHERE expires < ?").bind(t),
-    env.DB.prepare("INSERT INTO oauth_states (state, return_to, created) VALUES (?, ?, ?)").bind(state, ret, t)
+    env.DB.prepare("INSERT INTO oauth_states (state, return_to, created) VALUES (?, ?, ?)").bind(await attemptKey(state, nonce), ret, t)
   ]);
   const gh = new URL(githubBase(env) + "/login/oauth/authorize");
   gh.searchParams.set("client_id", env.GITHUB_CLIENT_ID);
   gh.searchParams.set("redirect_uri", callbackUrl(env, req));
   gh.searchParams.set("state", state);
   gh.searchParams.set("allow_signup", "true");
-  return Response.redirect(gh.toString(), 302);
+  return new Response(null, {
+    status: 302,
+    headers: { ...OAUTH_RESPONSE_HEADERS, Location: gh.toString(), "Set-Cookie": attemptCookie(state, nonce) }
+  });
 }
 
-function backTo(ret, frag) {
-  return new Response(null, { status: 302, headers: { Location: ret + "#" + frag, "Cache-Control": "no-store" } });
+const OAUTH_RESPONSE_HEADERS = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
+function backTo(ret, frag, state) {
+  return new Response(null, {
+    status: 302,
+    headers: { ...OAUTH_RESPONSE_HEADERS, Location: ret + "#" + frag, "Set-Cookie": clearAttemptCookie(state) }
+  });
+}
+
+function expiredLogin(state) {
+  const headers = { ...OAUTH_RESPONSE_HEADERS };
+  if (state) headers["Set-Cookie"] = clearAttemptCookie(state);
+  return new Response("This sign-in link has expired. Go back to the site and sign in again.", { status: 400, headers });
 }
 
 async function callback(env, req, url) {
-  const state = url.searchParams.get("state") || "";
+  const states = url.searchParams.getAll("state");
+  const state = states.length === 1 ? states[0] : "";
   const code = url.searchParams.get("code") || "";
-  const row = await env.DB.prepare("SELECT return_to, created FROM oauth_states WHERE state = ?").bind(state).first();
-  if (!row) return new Response("This sign-in link has expired. Go back to the site and sign in again.", { status: 400 });
-  await env.DB.prepare("DELETE FROM oauth_states WHERE state = ?").bind(state).run();
-  if (now() - row.created > 15 * 60 * 1000) return backTo(row.return_to, "login-error=expired");
-  if (!code) return backTo(row.return_to, "login-error=cancelled");
+  const nonce = browserNonce(req, state);
+  if (!nonce) return expiredLogin();
+  // Claim the matched browser's attempt in one D1 write. Another callback cannot claim it again.
+  const row = await env.DB.prepare("DELETE FROM oauth_states WHERE state = ? RETURNING return_to, created")
+    .bind(await attemptKey(state, nonce)).first();
+  if (!row) return expiredLogin(state);
+  if (now() - row.created >= OAUTH_ATTEMPT_MS) return backTo(row.return_to, "login-error=expired", state);
+  if (!code) return backTo(row.return_to, "login-error=cancelled", state);
 
-  const tokRes = await fetch(githubBase(env) + "/login/oauth/access_token", {
-    method: "POST",
-    headers: { "Accept": "application/json", "Content-Type": "application/json", "User-Agent": "cpp-refresh-api" },
-    body: JSON.stringify({ client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code, redirect_uri: callbackUrl(env, req) })
-  });
-  const tok = await tokRes.json().catch(() => ({}));
-  if (!tok.access_token) return backTo(row.return_to, "login-error=github");
-  const userRes = await fetch(githubApi(env) + "/user", {
-    headers: { "Authorization": "Bearer " + tok.access_token, "Accept": "application/vnd.github+json", "User-Agent": "cpp-refresh-api" }
-  });
-  const gu = await userRes.json().catch(() => ({}));
-  if (!userRes.ok || typeof gu.id !== "number") return backTo(row.return_to, "login-error=github");
+  let gu;
+  try {
+    const tokRes = await fetch(githubBase(env) + "/login/oauth/access_token", {
+      method: "POST",
+      headers: { "Accept": "application/json", "Content-Type": "application/json", "User-Agent": "cpp-refresh-api" },
+      body: JSON.stringify({ client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code, redirect_uri: callbackUrl(env, req) })
+    });
+    const tok = await tokRes.json();
+    if (!tokRes.ok || typeof tok?.access_token !== "string" || !tok.access_token) {
+      return backTo(row.return_to, "login-error=github", state);
+    }
+    const userRes = await fetch(githubApi(env) + "/user", {
+      headers: { "Authorization": "Bearer " + tok.access_token, "Accept": "application/vnd.github+json", "User-Agent": "cpp-refresh-api" }
+    });
+    gu = await userRes.json();
+    if (!userRes.ok || typeof gu?.id !== "number") return backTo(row.return_to, "login-error=github", state);
+  } catch {
+    return backTo(row.return_to, "login-error=github", state);
+  }
 
   const t = now();
   const loginCode = randomToken(24);
-  await env.DB.batch([
-    env.DB.prepare("INSERT INTO users (id, login, avatar, created, seen) VALUES (?, ?, ?, ?, ?) " +
-      "ON CONFLICT(id) DO UPDATE SET login = excluded.login, avatar = excluded.avatar, seen = excluded.seen")
-      .bind(gu.id, String(gu.login || ""), String(gu.avatar_url || ""), t, t),
-    env.DB.prepare("INSERT INTO login_codes (code_hash, uid, created) VALUES (?, ?, ?)").bind(await sha256Hex(loginCode), gu.id, t)
-  ]);
+  try {
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO users (id, login, avatar, created, seen) VALUES (?, ?, ?, ?, ?) " +
+        "ON CONFLICT(id) DO UPDATE SET login = excluded.login, avatar = excluded.avatar, seen = excluded.seen")
+        .bind(gu.id, String(gu.login || ""), String(gu.avatar_url || ""), t, t),
+      env.DB.prepare("INSERT INTO login_codes (code_hash, uid, created) VALUES (?, ?, ?)").bind(await sha256Hex(loginCode), gu.id, t)
+    ]);
+  } catch {
+    return new Response("Sign-in is temporarily unavailable. Please start again.", {
+      status: 503,
+      headers: { ...OAUTH_RESPONSE_HEADERS, "Set-Cookie": clearAttemptCookie(state) }
+    });
+  }
   // The GitHub token is not kept; it was only needed to learn who signed in.
-  return backTo(row.return_to, "login=" + loginCode);
+  return backTo(row.return_to, "login=" + loginCode, state);
 }
 
 async function session(env, req) {
   const body = await req.json().catch(() => ({}));
   const h = await sha256Hex(String(body.code || ""));
-  const row = await env.DB.prepare("SELECT uid, created FROM login_codes WHERE code_hash = ?").bind(h).first();
+  const row = await env.DB.prepare("DELETE FROM login_codes WHERE code_hash = ? RETURNING uid, created").bind(h).first();
   if (!row) return err(env, req, 400, "That sign-in code isn't valid. Sign in again.");
-  await env.DB.prepare("DELETE FROM login_codes WHERE code_hash = ?").bind(h).run();
   if (now() - row.created > 2 * 60 * 1000) return err(env, req, 400, "That sign-in code has expired. Sign in again.");
   const token = randomToken(32);
   const t = now();
