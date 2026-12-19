@@ -640,8 +640,8 @@
         if (cb.checked) li.classList.add("checked");
         cb.addEventListener("change", function () { setCheck(step, cb.checked); });
         li.appendChild(cb);
-        var problemTitle = step.sec === "problems" && step.html.match(/^<strong>([^<]+)<\/strong>:/);
-        var txt = el("div", { "class": "txt" }, problemTitle ? problemTitle[0].slice(0, -1) : step.html);
+        var problemTitle = step.sec === "problems" && step.html.match(/^<p>([^<]+)<\/p>/);
+        var txt = el("div", { "class": "txt" }, problemTitle ? "<strong>" + problemTitle[1] + "</strong>" : step.html);
         if(step.concept){
           var routes=el("div",{"class":"concept-routes"});
           var rd=el("button",{type:"button","class":"btn","aria-label":"Read "+step.concept.title},"Read");
@@ -698,7 +698,7 @@
       var clip=parts.find(function(part){return part.url===href;});
       var r = href ? resource(href,clip) : null;
       pBody.innerHTML = "";
-      var problemTitle = step.sec === "problems" && step.html.match(/^<strong>([^<]+)<\/strong>:/);
+      var problemTitle = step.sec === "problems" && step.html.match(/^<p>([^<]+)<\/p>/);
       var title = concept ? concept.title : problemTitle ? problemTitle[1] : href ? plain(step.html).replace(/^Start here:\s*/, "").split(":")[0] : step.label;
       pHead.innerHTML = '<div class="p-crumb">' + esc(step.label) + " · item " + (step.i + 1) + " of " + list(d, step.sec).length +
         '</div><div class="p-title">' + esc(title) + "</div>";

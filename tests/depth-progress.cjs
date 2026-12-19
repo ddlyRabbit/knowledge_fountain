@@ -81,7 +81,7 @@ for (const day of ctx.PLAN.days) {
       assert.ok(problem.includes('>'+id.slice(9)+' '));
     } else {
       assert.ok(id.startsWith('cpp-v2-'+day.num+'-'));
-      assert.match(problem,/^<strong>[^<]+<\/strong>: .+/);
+      assert.match(problem,/^<p>[^<]+<\/p>.+/);
     }
     assert.doesNotMatch(problem,/trace clean shutdown|compare estimating assumptions|come back and tick/i);
   });
