@@ -96,12 +96,26 @@ jobs:
           adb shell input keyevent 82
           gradle --console=plain :app:connectedDebugAndroidTest
           if [ -f app/build/outputs/apk/release/app-release-signed.apk ]; then
-            # Only this ephemeral QA emulator has the debug fixture; no user data is involved.
+            # Gradle may already have removed the debug app after instrumentation.
+            # Require it to be absent before installing the differently signed release.
             package=co.societyofmind.learn.preview
-            adb uninstall "$package"
+            for candidate in "$package.test" "$package"; do
+              installed="$(adb shell pm list packages -u --user 0 "$candidate" | tr -d '\r')"
+              if grep -Fxq "package:$candidate" <<< "$installed"; then
+                adb uninstall "$candidate" || echo "::warning::Uninstall returned failure; verifying package state."
+              fi
+              installed="$(adb shell pm list packages -u --user 0 "$candidate" | tr -d '\r')"
+              if grep -Fxq "package:$candidate" <<< "$installed"; then
+                echo "::error::Package still registered on the smoke-test emulator: $candidate"
+                exit 1
+              fi
+            done
             adb install app/build/outputs/apk/release/app-release-signed.apk
+            installed_path="$(adb shell pm path --user 0 "$package")"
+            grep -q '^package:' <<< "$installed_path"
             adb shell am start -W -n "$package/co.societyofmind.learn.MainActivity"
             for i in $(seq 1 12); do
+              adb shell rm -f /sdcard/som-release.xml
               timeout -k 2s 8s adb shell uiautomator dump /sdcard/som-release.xml >/dev/null 2>&1 || true
               xml="$(adb shell cat /sdcard/som-release.xml 2>/dev/null || true)"
               if grep -Fq 'Python for robotics' <<< "$xml" && grep -Fq 'C++ refresh' <<< "$xml"; then
