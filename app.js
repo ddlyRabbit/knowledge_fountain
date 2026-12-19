@@ -653,21 +653,48 @@
         li.appendChild(cb);
         var txt = el("div", { "class": "txt" }, step.html);
         if(step.concept){
-          var routes=el("div",{"class":"concept-routes"});
-          var rd=el("button",{type:"button","class":"btn","aria-label":"Read "+step.concept.title},"Read");
-          rd.onclick=function(){open(k,step.concept.read);};
-          var parts=step.concept.watchSteps||[], first=parts[0];
-          var wt=el("button",{type:"button","class":"btn","aria-label":"Watch "+step.concept.title},first?"Watch"+(parts.length>1?" · "+parts.length+" parts":first.range?" · "+first.range:""):"Watch unavailable");
-          wt.disabled=!step.concept.watch;
-          if(step.concept.watch) wt.onclick=function(){open(k,step.concept.watch);};
-          routes.appendChild(rd);routes.appendChild(wt);txt.appendChild(routes);
-          var source=el("small",{"class":"muted"});source.textContent="Read: "+step.concept.readTitle+" · Watch: "+(step.concept.watchTitle||"unavailable");txt.appendChild(source);
+          var concept = step.concept, routes = el("div", { "class": "concept-routes" });
+          var read = [{ url: concept.read, title: concept.readTitle }];
+          var readUrls = new Set([concept.read]);
+          (concept.readOptions || []).forEach(function (entry) {
+            if (!readUrls.has(entry.url)) { readUrls.add(entry.url); read.push(entry); }
+          });
+          var watch = concept.watchSteps && concept.watchSteps.length ? concept.watchSteps
+            : concept.watch ? [{ url: concept.watch, title: concept.watchTitle }] : [];
+          step.sourceButtons = [];
+          function sourceButtons(type, entries) {
+            if (!entries.length) return;
+            var group = el("div", { "class": "source-group", role: "group", "aria-label": type + " sources" });
+            entries.forEach(function (entry, index) {
+              var label = type + (entries.length > 1 ? " · " + entry.title : "") + (entry.range ? " · " + entry.range : "");
+              var accessible = index === 0 ? type + " " + concept.title : type + " " + entry.title + " for " + concept.title;
+              if (entries.length > 1) accessible += index === 0 ? " · " + entry.title : "";
+              if (entry.range && index) accessible += " · " + entry.range;
+              var button = el("button", { type: "button", "class": "btn", "aria-label": accessible,
+                "data-source-kind": type.toLowerCase(), "data-source-index": index, "aria-pressed": "false" });
+              button.textContent = label;
+              button.onclick = function () { open(k, entry.url); };
+              step.sourceButtons.push({ url: entry.url, button: button });
+              group.appendChild(button);
+            });
+            routes.appendChild(group);
+          }
+          sourceButtons("Read", read);
+          sourceButtons("Watch", watch);
+          txt.appendChild(routes);
+          var source = el("small", { "class": "muted" });
+          source.textContent = (read.length === 1 ? "Read: " + concept.readTitle : "") +
+            (read.length === 1 && watch.length === 1 ? " · " : "") +
+            (watch.length === 1 ? "Watch: " + (concept.watchTitle || watch[0].title) : "");
+          if (source.textContent) txt.appendChild(source);
           if(step.concept.watchStatus==="partial")txt.appendChild(el("div",{"class":"muted"},WATCH_PARTIAL_NOTE));
         }
         li.appendChild(txt);
-        var go = el("button", { "class": "open", title: "Open here", "aria-label": "Open " + sl + " item " + (step.i + 1) + " here" }, "▸");
-        go.addEventListener("click", function () { open(k); });
-        li.appendChild(go);
+        if (!step.concept) {
+          var go = el("button", { "class": "open", title: "Open here", "aria-label": "Open " + sl + " item " + (step.i + 1) + " here" }, "▸");
+          go.addEventListener("click", function () { open(k); });
+          li.appendChild(go);
+        }
         lis[step.id] = li;
         ul.appendChild(li);
       });
@@ -701,24 +728,45 @@
     var pFoot = el("div", { "class": "p-foot" });
     pane.appendChild(pHead); pane.appendChild(pBody); pane.appendChild(pFoot);
 
+    var readSplit = true;
+    function setFullscreenRead(enabled) {
+      document.body.classList.toggle("reading-fullscreen", enabled);
+      if (enabled) {
+        pane.setAttribute("role", "dialog");
+        pane.setAttribute("aria-modal", "true");
+      } else {
+        pane.removeAttribute("role");
+        pane.removeAttribute("aria-modal");
+      }
+      syncViewerFocus();
+    }
     function show(href) {
       var step=steps[cur], concept=step.concept;
       if(concept && !href)href=concept.read;
       var parts=concept?(concept.watchSteps||[]):[];
       var clip=parts.find(function(part){return part.url===href;});
       var r = href ? resource(href,clip) : null;
+      var isRead = !!(concept && href && !clip && !(r && r.kind === "video"));
+      setFullscreenRead(isRead && !readSplit);
+      steps.forEach(function (item) {
+        (item.sourceButtons || []).forEach(function (source) {
+          source.button.setAttribute("aria-pressed", String(item === step && source.url === href));
+        });
+      });
       pBody.innerHTML = "";
       var title = concept ? concept.title : href ? plain(step.html).replace(/^Start here:\s*/, "").split(":")[0] : step.label;
       pHead.innerHTML = '<div class="p-crumb">' + esc(step.label) + " · item " + (step.i + 1) + " of " + list(d, step.sec).length +
         '</div><div class="p-title">' + esc(title) + "</div>";
       var tools = el("div", { "class": "p-tools" });
       if (href) tools.appendChild(el("a", { "class": "btn", href: href, target: "_blank", rel: "noopener noreferrer" }, "Open in new tab ↗"));
-      if(concept){
-        var route=clip?"Read":"Watch";
-        var alt=el("button",{type:"button","class":"btn"},route);
-        alt.disabled=route==="Watch"&&!concept.watch;
-        alt.onclick=function(){open(cur,route==="Read"?concept.read:concept.watch);};
-        tools.appendChild(alt);
+      if (isRead) {
+        var expand = el("button", { "class": "btn reader-layout", type: "button" }, readSplit ? "Full screen" : "Split view");
+        expand.onclick = function () {
+          readSplit = !readSplit;
+          setFullscreenRead(!readSplit);
+          expand.textContent = readSplit ? "Full screen" : "Split view";
+        };
+        tools.appendChild(expand);
       }
       var x = el("button", { "class": "btn", "aria-label": "Close viewer" }, "✕");
       x.addEventListener("click", close);
@@ -738,47 +786,15 @@
           attrs.sandbox = concept || (tabletMode && window.hostedCourse) ? "allow-scripts allow-popups allow-popups-to-escape-sandbox" : "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms";
         }
         pBody.appendChild(el("iframe", attrs));
-        pBody.className = "p-body " + r.kind;
-        if (r.kind === "video" && !concept) pBody.appendChild(el("div", { "class": "p-note txt" }, step.html));
+        pBody.className = "p-body " + r.kind + (isRead ? " read-frame" : "");
       } else {
         pBody.className = "p-body text";
         var c = el("div", { "class": "p-card txt" }, step.html);
-        if(concept&&href)c.appendChild(el("p",null,"<a href=\""+esc(href)+"\" target=\"_blank\" rel=\"noopener noreferrer\">Open selected resource ↗</a>"));
         if (r && r.kind === "external" && step.sec !== "problems") c.appendChild(el("p", { "class": "muted" }, "This site can't be shown inside another page, so it opens in a new tab."));
         if (step.sec === "build") {
           c.appendChild(el("p", { "class": "muted" }, "Links above open in this pane. Use Notes and gaps for anything to revisit."));
         }
         pBody.appendChild(c);
-      }
-      if (clip) {
-        var watchNote=el("div",{"class":"p-note"});
-        var current=el("strong",{"class":"watch-current"});
-        current.textContent=clip.title+(clip.range?" · "+clip.range:"");
-        watchNote.appendChild(current);
-        if(concept.watchStatus==="partial")watchNote.appendChild(el("p",null,WATCH_PARTIAL_NOTE));
-        if (parts.length>1) {
-          var sequence=el("ol",{"class":"watch-sequence","aria-label":"Watch in order"});
-          parts.forEach(function(part){
-            var item=el("li");
-            var button=el("button",{type:"button","class":"btn"});
-            button.textContent=part.title+(part.range?" · "+part.range:"");
-            if (part===clip) button.setAttribute("aria-current","step");
-            button.disabled=part===clip;
-            button.onclick=function(){open(cur,part.url);};
-            item.appendChild(button);
-            sequence.appendChild(item);
-          });
-          watchNote.appendChild(sequence);
-        }
-        pBody.appendChild(watchNote);
-      } else if (concept && concept.readOptions && concept.readOptions.length) {
-        var info=el("div",{"class":"p-note"});
-        info.appendChild(el("p",null,esc(concept.readTitle)));
-        concept.readOptions.forEach(function(src){
-          var b=el("button",{type:"button","class":"btn"},esc(src.title));
-          b.disabled=src.url===href;b.onclick=function(){open(cur,src.url);};info.appendChild(b);
-        });
-        pBody.appendChild(info);
       }
       pBody.scrollTop = 0;
       paneFoot();
@@ -829,20 +845,23 @@
         var frame=el("iframe",{sandbox:"",title:concept.title,referrerpolicy:"no-referrer"});
         frame.srcdoc=sanitized.document;
         pBody.appendChild(frame);
-        var references=el("details",{"class":"read-references"}), list=el("ul"), seen=new Set();
-        (concept.readOptions||[]).concat(sanitized.links).some(function(ref){
-          var u;
-          try{u=new URL(ref.url);}catch(e){return false;}
-          if(u.protocol!=="https:"||u.username||u.password||seen.has(u.href))return false;
-          seen.add(u.href);
-          var link=el("a",{href:u.href,target:"_blank",rel:"noopener noreferrer"});link.textContent=ref.title+" ↗";
-          var item=el("li");item.appendChild(link);list.appendChild(item);
-          return seen.size===30;
+        var card = lis[steps[cur].id].querySelector(".concept-routes");
+        var previous = card.querySelector(".concept-citations");
+        if (previous) previous.remove();
+        var refs = el("details", { "class": "concept-citations" }), citations = el("ul");
+        var seen = new Set([concept.read].concat((concept.readOptions || []).map(function (entry) { return entry.url; })));
+        sanitized.links.some(function (ref) {
+          if (seen.has(ref.url)) return false;
+          seen.add(ref.url);
+          var link = el("a", { href: ref.url, target: "_blank", rel: "noopener noreferrer" });
+          link.textContent = ref.title + " ↗";
+          var item = el("li"); item.appendChild(link); citations.appendChild(item);
+          return citations.children.length === 30;
         });
-        if(seen.size){
-          references.appendChild(el("summary",null,"References ("+seen.size+")"));
-          references.appendChild(list);
-          pBody.appendChild(references);
+        if (citations.children.length) {
+          refs.appendChild(el("summary", null, "Article references (" + citations.children.length + ")"));
+          refs.appendChild(citations);
+          card.appendChild(refs);
         }
       }catch(e){
         if(token!==openEpoch||!layout.isConnected)return;
@@ -874,6 +893,7 @@
       pFoot.appendChild(prev); pFoot.appendChild(tick); pFoot.appendChild(nxt);
     }
     function finished() {
+      setFullscreenRead(false);
       pHead.innerHTML = '<div class="p-title">' + d.label + " complete</div>";
       var tools = el("div", { "class": "p-tools" }), x = el("button", { "class": "btn", "aria-label": "Close viewer" }, "✕");
       x.addEventListener("click", close); tools.appendChild(x); pHead.appendChild(tools);
@@ -904,7 +924,7 @@
       describeDrawer();
       pHead.prepend(drawer);
       syncViewerFocus();
-      pHead.querySelector(".p-tools button").focus({ preventScroll: true });
+      pHead.querySelector('.p-tools [aria-label="Close viewer"]').focus({ preventScroll: true });
     }
     function revealViewer() {
       var first = !layout.classList.contains("open");
@@ -947,6 +967,7 @@
     }
     // Show the visitor's own copy of a book at the found page.
     function openBook(k, href, label, id, page) {
+      setFullscreenRead(false);
       if (k >= 0 && k < steps.length) {
         cur = k;
         Object.keys(lis).forEach(function (id) { lis[id].classList.remove("current"); });
@@ -976,12 +997,16 @@
       layout.classList.remove("open", "collapsed");
       pBody.innerHTML = "";
       document.body.classList.remove("viewing");
-      syncViewerFocus();
+      readSplit = true;
+      steps.forEach(function (item) {
+        (item.sourceButtons || []).forEach(function (source) { source.button.setAttribute("aria-pressed", "false"); });
+      });
+      setFullscreenRead(false);
       Object.keys(lis).forEach(function (id) { lis[id].classList.remove("current"); });
       cur = -1;
       if (active) {
         active.scrollIntoView({ block: "nearest" });
-        active.querySelector(".open").focus({ preventScroll: true });
+        active.querySelector(".open, .concept-routes button")?.focus({ preventScroll: true });
       }
     }
 
@@ -1010,7 +1035,7 @@
         return;
       }
       if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
-      if (a.closest(".depth-note") || a.closest(".p-tools") || a.closest(".pager") || a.closest(".p-note") || a.getAttribute("href").charAt(0) === "#") return;
+      if (a.closest(".depth-note") || a.closest(".p-tools") || a.closest(".pager") || a.closest(".concept-citations") || a.getAttribute("href").charAt(0) === "#") return;
       var r = resource(a.href);
       if (!r || r.kind === "external") return;
       e.preventDefault();
@@ -2053,7 +2078,8 @@
 
   // Keep keyboard navigation inside the viewer only while it covers the whole screen.
   function syncViewerFocus() {
-    var fullScreen = document.body.classList.contains("viewing") && window.matchMedia("(max-width: 900px)").matches;
+    var fullScreen = document.body.classList.contains("viewing") &&
+      (document.body.classList.contains("reading-fullscreen") || window.matchMedia("(max-width: 900px)").matches);
     document.querySelectorAll(".top, .day-hero, .checklist, .foot").forEach(function (part) {
       part.inert = fullScreen;
     });
@@ -2083,7 +2109,7 @@
     var previousY = samePage ? window.scrollY : 0;
     v.dataset.route = route;
     v.innerHTML = "";
-    document.body.classList.remove("wide", "viewing", "plan-page", "day-page", "tools-page", "bank-page", "books-page", "settings-page");
+    document.body.classList.remove("wide", "viewing", "reading-fullscreen", "plan-page", "day-page", "tools-page", "bank-page", "books-page", "settings-page");
     var m = route.match(/^#\/day\/(w?\d+)$/);
     if (m && /^w/.test(m[1]) && byKey(m[1])) { location.replace(dayHref(byKey(m[1]))); return; }
     if (m) dayView(v, m[1]);
