@@ -1,0 +1,217 @@
+export const COURSE_CATALOG_PATH = "/course-catalog/v1.json";
+export const COURSE_CATALOG_VERSION = 1;
+export const MAX_CATALOG_BYTES = 2 * 1024 * 1024;
+const BAD_KEY = /^(?:__proto__|prototype|constructor)$/;
+const ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
+const SCOPE = /^[a-z][a-z0-9-]{0,39}$/;
+const PATH = /^\/[a-z0-9][a-z0-9+_-]{0,79}\/$/;
+
+function check(value, label) {
+  if (!value) throw new TypeError("Invalid course catalog: " + label);
+}
+function record(value, label) {
+  check(value && typeof value === "object" && !Array.isArray(value) &&
+    [Object.prototype, null].includes(Object.getPrototypeOf(value)), label);
+  return value;
+}
+function keys(value, required, optional = []) {
+  record(value, "object");
+  check(required.every(k => Object.hasOwn(value, k)) &&
+    Object.keys(value).every(k => required.includes(k) || optional.includes(k)), "object fields");
+}
+function list(value, limit, f) {
+  check(Array.isArray(value) && value.length <= limit, "array");
+  value.forEach(f);
+}
+function string(value, label = "text", max = 16_384) {
+  check(typeof value === "string" && value.length <= max && !/[\u0000-\u0008\u000b-\u001f\u007f]/.test(value), label);
+  return value;
+}
+function plain(value, max = 1000) {
+  check(!/[<>]/.test(string(value, "plain text", max)), "plain text");
+}
+function integer(value, min, max) {
+  check(Number.isInteger(value) && value >= min && value <= max, "integer");
+}
+function safeUrl(value) {
+  check(/^https?:\/\/[^<>"'\s\\]+$/i.test(string(value, "URL", 3000)), "URL");
+  let parsed;
+  try { parsed = new URL(value.replaceAll("&amp;", "&")); } catch {}
+  check(parsed && ["https:", "http:"].includes(parsed.protocol) && !parsed.username && !parsed.password, "URL");
+  check(parsed.protocol === "https:" || parsed.href === "http://www.rossbencina.com/code/real-time-audio-programming-101-time-waits-for-nothing", "HTTPS resource");
+  if (parsed.hostname === "learn.societyofmind.co") {
+    check(parsed.protocol === "https:" && /^\/[a-z0-9][a-z0-9+_-]*\/read\/lessons\/[a-z0-9][a-z0-9-]*\.html$/.test(parsed.pathname) && !parsed.search && !parsed.hash, "same-origin lesson URL");
+  }
+  return parsed;
+}
+
+// Legacy PLAN contains inline HTML. Do not parse it with a live DOM. Accept only the
+// actual inert markup used by the existing course, or reject the entire snapshot.
+function safeFragment(value) {
+  string(value);
+  const stack = [];
+  const tokens = /<[^<>]*>|</g;
+  let end = 0;
+  for (const match of value.matchAll(tokens)) {
+    check(!/\bhref\s*=/i.test(value.slice(end, match.index)), "bare markup attribute");
+    const token = match[0];
+    const simple = /^<(p|code|\/p|\/code|\/a)>$/.exec(token);
+    if (simple) {
+      const tag = simple[1];
+      if (tag.startsWith("/")) check(stack.pop() === tag.slice(1), "markup balance");
+      else stack.push(tag);
+    } else {
+      const anchor = /^<a href="([^"]+)" target="_blank" rel="noopener">$/.exec(token);
+      check(anchor && !stack.includes("a"), "markup element");
+      safeUrl(anchor[1]);
+      stack.push("a");
+    }
+    end = match.index + token.length;
+  }
+  check(stack.length === 0 && !/\bhref\s*=/i.test(value.slice(end)), "markup balance");
+}
+const URL_FIELDS = new Set(["read", "watch", "url", "fallback"]);
+function validateValues(value, label, depth = 0, budget = { left: 65000 }) {
+  check(--budget.left >= 0 && depth <= 12, "complexity");
+  if (typeof value === "string") {
+    if (URL_FIELDS.has(label) && value) safeUrl(value);
+    else safeFragment(value);
+  } else if (typeof value === "number") {
+    integer(value, -1_000_000, 1_000_000);
+  } else if (Array.isArray(value)) {
+    list(value, 3000, item => validateValues(item, label, depth + 1, budget));
+  } else if (value && typeof value === "object") {
+    record(value, label);
+    for (const [k, v] of Object.entries(value)) {
+      check(/^[a-zA-Z0-9_:.+-]{1,100}$/.test(k) && !BAD_KEY.test(k), "map key");
+      validateValues(v, k, depth + 1, budget);
+    }
+  } else {
+    check(value === null || typeof value === "boolean", "value");
+  }
+}
+
+const PLAN_KEYS = ["title","lead","days","legacy_start","booklist","showcase","bank","answers","leadList","leadGroups","books","notes","migration"];
+const DAY_KEYS = ["n","num","theme","week","label","short","kind","concepts","topics","videos","vk","build","depth","refs","problems","done","slots","oldNoteKeys"];
+const CONCEPT_KEYS = ["title","id","read","readTitle","fallback","fallbackTitle","readOptions","watch","watchTitle"];
+function validatePlan(plan, coursePath) {
+  keys(plan, PLAN_KEYS);
+  validateValues(plan, "plan");
+  for (const k of ["title","lead","legacy_start","notes"]) string(plan[k]);
+  list(plan.leadList, 128, item => string(item));
+  for (const [name, cols] of [["showcase",4],["bank",3],["books",2]]) {
+    const table = plan[name];
+    keys(table, ["head","rows"], name === "showcase" ? ["intro","visual"] : []);
+    if (name === "showcase") string(table.intro);
+    if (Object.hasOwn(table, "visual")) string(table.visual);
+    check(table.head.length === cols && Array.isArray(table.head), "table heading");
+    table.head.forEach(item => string(item));
+    list(table.rows, 1000, row => {
+      check(Array.isArray(row) && row.length === cols, "table row");
+      row.forEach((item, i) => name === "showcase" && i === 0 ? integer(item, 1, 400) : string(item));
+    });
+  }
+  record(plan.answers, "answers");
+  for (const val of Object.values(plan.answers)) string(val);
+  keys(plan.migration, ["version","depth","problems","notes","localProblems"]);
+  string(plan.migration.version);
+  for (const val of Object.values(record(plan.migration.notes, "note migration"))) string(val);
+  for (const k of ["problems","localProblems"]) {
+    for (const items of Object.values(record(plan.migration[k], k))) list(items, 1000, item => string(item));
+  }
+  for (const items of Object.values(record(plan.migration.depth, "depth migration"))) {
+    list(items, 1000, item => { keys(item, ["id","aggregate"]); string(item.id); string(item.aggregate); });
+  }
+  list(plan.leadGroups, 30, g => {
+    keys(g, ["title","items","chips"]);
+    string(g.title);
+    for (const k of ["items","chips"]) list(g[k], 100, item => string(item));
+  });
+  const bookIds=new Set();
+  list(plan.booklist, 40, b => {
+    keys(b, ["id","title","unit"]);
+    check(SCOPE.test(string(b.id))&&!bookIds.has(b.id), "book id"); bookIds.add(b.id);
+    plain(b.title); plain(b.unit);
+  });
+  const dayKeys = new Set(), effectiveIds = new Set();
+  function distinct(id){check(!effectiveIds.has(id),"duplicate progress identity");effectiveIds.add(id);}
+  list(plan.days, 200, (day, index) => {
+    keys(day, DAY_KEYS);
+    check(ID.test(string(day.n)) && !dayKeys.has(day.n), "day id");
+    dayKeys.add(day.n);
+    check(day.num === index + 1, "day order");
+    integer(day.week, 0, 40);
+    for (const k of ["theme","label","short","kind","build","depth","done"]) string(day[k]);
+    for (const k of ["topics","videos","vk","problems","oldNoteKeys"]) list(day[k], 300, item => string(item));
+    record(day.slots, "slots");
+    for (const slot of Object.values(day.slots)) list(slot, 300, item => string(item));
+    list(day.refs, 100, r => {
+      keys(r, ["b","k","x","l","t"]);
+      Object.values(r).forEach(x => string(x));
+      distinct("d"+day.n+"-depth-"+r.b+":"+r.k+":"+r.x);
+      check(bookIds.has(r.b) && ["chapter","item","section"].includes(r.k) && /^[0-9]+(?:\.[0-9]+)*$/.test(r.x), "book reference");
+    });
+    for(const section of ["build","problems","done"]){
+      const values=Array.isArray(day[section])?day[section]:[day[section]];
+      const slots=day.slots[section];
+      check(!slots||slots.length===values.length,"section slots");
+      values.forEach((_,i)=>distinct("d"+day.n+"-"+section+"-"+(slots?.[i]??i)));
+    }
+    list(day.concepts, 200, c => {
+      keys(c, CONCEPT_KEYS, ["watchStatus","watchEvidence","slug","legacy","watchSteps"]);
+      check(ID.test(string(c.id)), "concept id");
+      distinct(c.id);
+      for (const k of ["title","readTitle","watchTitle"]) string(c[k]);
+      safeUrl(c.read);
+      if (c.watch) safeUrl(c.watch); else string(c.watch);
+      if (c.fallback !== null) safeUrl(c.fallback);
+      if (c.fallbackTitle !== null) string(c.fallbackTitle);
+      for (const k of ["watchStatus","watchEvidence"]) if (Object.hasOwn(c,k)) string(c[k]);
+      if (c.slug != null) {
+        check(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(string(c.slug,"lesson slug",80)), "lesson slug");
+        const url = safeUrl(c.read);
+        check(url.origin === "https://learn.societyofmind.co" &&
+          url.pathname === coursePath + "read/lessons/" + c.slug + ".html" && !url.hash && !url.search, "hosted lesson path");
+      }
+      if (c.legacy) list(c.legacy, 100, item => string(item));
+      list(c.readOptions, 100, option => {
+        keys(option, ["title","url"]); string(option.title); safeUrl(option.url);
+      });
+      if (c.watchSteps) list(c.watchSteps, 100, part => {
+        keys(part, ["title","url"], ["range","start","end"]); string(part.title); safeUrl(part.url);
+        if (["range","start","end"].some(key => Object.hasOwn(part,key))) {
+          string(part.range); integer(part.start, 0, 100_000); integer(part.end, part.start + 1, 100_000);
+        }
+      });
+    });
+  });
+  check(plan.days.length > 0, "empty course");
+}
+
+export function validateHostedCourseCatalog(catalog) {
+  keys(catalog, ["schemaVersion","courses"]);
+  check(catalog.schemaVersion === COURSE_CATALOG_VERSION, "version");
+  const ids = new Set(), paths = new Set(), progress = new Set();
+  list(catalog.courses, 30, c => {
+    keys(c, ["id","status","mark","eyebrow","title","tagline","stats","topics","code"], ["theme","path","progressKey","plan"]);
+    check(SCOPE.test(string(c.id)) && !ids.has(c.id), "course id"); ids.add(c.id);
+    for (const k of ["mark","eyebrow","title","tagline"]) { plain(c[k]); check(c[k].length > 0, "empty metadata"); }
+    if ("theme" in c) check(ID.test(string(c.theme)), "theme");
+    string(c.code);
+    list(c.stats, 30, stat => {
+      check(Array.isArray(stat) && stat.length === 2, "stat");
+      stat.forEach(item => plain(item, 80));
+    });
+    list(c.topics, 100, item => plain(item, 250));
+    if (c.status === "available") {
+      check(PATH.test(string(c.path)) && !paths.has(c.path), "course path"); paths.add(c.path);
+      check(ID.test(string(c.progressKey)) && !progress.has(c.progressKey), "progress key"); progress.add(c.progressKey);
+      if (c.id === "cpp") check(c.path === "/c++/" && c.progressKey === "cpp-refresh-progress-v1", "C++ identity");
+      validatePlan(c.plan, c.path);
+    } else {
+      check(c.status === "coming-soon" && !("path" in c) && !("progressKey" in c) && !("plan" in c), "placeholder");
+    }
+  });
+  check(catalog.courses.some(c=>c.id==="cpp"&&c.status==="available"), "C++ missing");
+  return catalog;
+}

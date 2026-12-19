@@ -6,6 +6,16 @@
   var webSession = window.learnWebSession, canonicalWeb = location.origin === "https://learn.societyofmind.co" && !window.tabletOffline;
   var webSessionReady = !canonicalWeb;
   var tabletMode = !!window.tabletOffline, tabletScope = ownerFor(parseLocal(AKEY, {}));
+  var courseId = tabletMode && window.hostedCourse ? window.hostedCourse.id : "cpp";
+  var localCourse = courseId !== "cpp";
+  if (localCourse) {
+    KEY_BASE = "som-course-v1:"+courseId+":progress";
+    BKEY_BASE = "som-course-v1:"+courseId+":books";
+    var courseBrand=document.querySelector(".top-left .brand");
+    if(courseBrand)courseBrand.textContent=window.hostedCourse.title;
+    var courseFoot=document.querySelector(".foot p");
+    if(courseFoot)courseFoot.textContent="Progress and annotated PDFs for this course stay on this device.";
+  }
   function parseLocal(key, fallback) {
     try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch(e) { return fallback; }
   }
@@ -14,7 +24,7 @@
       String(account.user.id) : "guest";
   }
   var legacyOwnerKey = "cpp-tablet-v1-legacy-owner";
-  if (tabletMode) {
+  if (tabletMode && !localCourse) {
     // Tag legacy data only once; never allow a later account to adopt old PDFs.
     try {
       if (localStorage.getItem(legacyOwnerKey) === null) {
@@ -26,7 +36,7 @@
         });
       }
     } catch(e) {}
-  } else {
+  } else if (!tabletMode) {
     // Web's legacy owner marker and IDB namespaces are unchanged.
     try {
       var marker="cpp-web-v2-legacy-owner";
@@ -300,7 +310,7 @@
     var tabs = document.getElementById("tabs"), t = todayN();
     tabs.innerHTML = "";
     var current = route.startsWith("#/day/") && byNum(route.split("/").pop());
-    var links = [["#/", "Full plan"], ["#/bank", "Concept review"], ["#/books", "Books"], ["#/settings", "Progress"]];
+    var links = [["#/", "Full plan"], ["#/bank", "Concept Quiz"], ["#/books", "Books"], ["#/settings", "Progress"]];
     links.forEach(function (l) {
       var a = el("a", { href: l[0] }, l[1]);
       if (l[0] === route) { a.className = "on"; a.setAttribute("aria-current", "page"); }
@@ -370,11 +380,15 @@
     next = next || PLAN.days[0];
     var videos = PLAN.days.reduce(function(total,d){return total+(d.concepts||[]).filter(function(c){return !!c.watch;}).length;},0);
     var hero = el("section", { "class": "plan-hero" },
-      '<h1>C++ refresh</h1><p>From modern C++17/20 to robotics and ROS 2.</p>' +
-      '<div class="stats"><span>' + PLAN.days.length + ' days</span><span>12 h windows</span><span>' + videos + ' Watch routes</span><span>48 book anchors</span></div>' +
+      '<h1>' + (localCourse?esc(window.hostedCourse.title):"C++ refresh") + '</h1><p>' +
+      (localCourse?esc(plain(PLAN.lead)):"From modern C++17/20 to robotics and ROS 2.") + '</p>' +
+      '<div class="stats"><span>' + PLAN.days.length + (PLAN.days.length===1?' day':' days') + '</span>' +
+      (!localCourse?'<span>12 h windows</span>':'') + '<span>' + videos + ' Watch routes</span><span>' +
+      (localCourse?PLAN.days.reduce(function(n,d){return n+(d.refs||[]).length;},0):48) + ' book anchors</span></div>' +
       '<div class="row"><a class="plan-action" href="' + dayHref(next) + '">' + action + ' ' + next.label + ' →</a>' +
-      '<button type="button">Showcase project ↓</button></div>');
-    hero.querySelector("button").onclick = function () { document.getElementById("showcase").scrollIntoView(); };
+      (localCourse&&!PLAN.showcase.rows.length?'':'<button type="button">Showcase project ↓</button>') + '</div>');
+    var showcaseButton=hero.querySelector("button");
+    if(showcaseButton)showcaseButton.onclick = function () { document.getElementById("showcase").scrollIntoView(); };
     v.appendChild(hero);
 
     var guide = el("details", { "class": "guide" }, '<summary>How the course works</summary><div class="lead-groups">' +
@@ -386,10 +400,13 @@
     v.appendChild(guide);
     var heading = el("div", { "class": "plan-heading" }, '<h2>Full plan</h2><button id="expand">Expand all</button>');
     v.appendChild(heading);
-    ["Week 1 · C++ foundations", "Week 2 · Applied concepts", "Week 3 · Integration and review"].forEach(function (title, w) {
+    var weekTitles=["Week 1 · C++ foundations", "Week 2 · Applied concepts", "Week 3 · Integration and review"];
+    var weeks=Array.from(new Set(PLAN.days.map(function(d){return d.week;}))).sort(function(a,b){return a-b;});
+    weeks.forEach(function (w) {
+      var title=(!localCourse&&weekTitles[w])||"Week "+(w+1);
       var days = PLAN.days.filter(function (d) { return d.week === w; });
       var keys = days.flatMap(ids);
-      var pct = Math.round(100 * keys.filter(function (id) { return state.checks[id]; }).length / keys.length);
+      var pct = keys.length ? Math.round(100 * keys.filter(function (id) { return state.checks[id]; }).length / keys.length) : 0;
       var week = el("section", { "class": "phase" },
         '<h3>' + title + '<small>' + pct + '% complete</small></h3>');
       days.forEach(function (d) {
@@ -411,13 +428,14 @@
     };
 
     // Showcase: a panel in the same family as the week panels, with one card per module.
+    if(localCourse&&!PLAN.showcase.rows.length)return;
     var scDays = PLAN.showcase.rows.map(function (r) { return byNum(r[0]); }).filter(Boolean);
     var scPct = scDays.length ? Math.round(scDays.reduce(function (a, d) { return a + dayPct(d); }, 0) / scDays.length) : 0;
     var sc = el("section", { id: "showcase", "class": "week wp-sec" });
     sc.appendChild(el("div", { "class": "week-band" },
-      '<div class="wb-text"><div class="wb-eyebrow">Showcase project · Day 8 to Day 21</div>' +
-      '<h2><span class="wb-k">Waypoint robotics portfolio</span></h2>' +
-      '<p class="wb-sub">Build, test, and document one indoor rover in simulation.</p></div>' +
+      '<div class="wb-text"><div class="wb-eyebrow">' + (localCourse ? 'Course practice' : 'Showcase project · Day 8 to Day 21') + '</div>' +
+      '<h2><span class="wb-k">' + (localCourse ? 'Engineering portfolio' : 'Waypoint robotics portfolio') + '</span></h2>' +
+      '<p class="wb-sub">' + (localCourse ? 'Apply your learning in independent exercises.' : 'Build, test, and document one indoor rover in simulation.') + '</p></div>' +
       '<div class="wb-prog"><div class="wb-pct">' + scPct + '%</div><div class="wb-bar"><i style="width:' + scPct + '%"></i></div><div class="wb-lbl">study progress</div></div>'));
     var body = el("div", { "class": "week-body wp-body" });
     var top = el("div", { "class": "wp-top" });
@@ -457,7 +475,7 @@
 
   // ---------- day: checklist on the left, the resource on the right ----------
   // Desktop reader width is a device preference, separate from synced progress.
-  var widthKey = "cpp-refresh-checklist-width";
+  var widthKey = localCourse?"som-course-v1:"+courseId+":checklist-width":"cpp-refresh-checklist-width";
   var preferredWidth = 0;
   try { preferredWidth = Number(localStorage.getItem(widthKey)) || 0; } catch (e) {}
 
@@ -524,7 +542,7 @@
     var d = /^w/.test(k) ? byKey(k) : byNum(k);
     if (!d) { v.appendChild(el("p", null, "No such day.")); return; }
     document.body.classList.add("plan-page", "day-page");
-    document.title = d.label + " · " + d.theme + " | C++ refresh";
+    document.title = d.label + " · " + d.theme + " | " + (localCourse?window.hostedCourse.title:"C++ refresh");
     var di = idx(d), prevD = PLAN.days[di - 1], nextD = PLAN.days[di + 1];
 
     var steps = [];
@@ -706,7 +724,7 @@
           attrs.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
           attrs.allowfullscreen = "";
         } else {
-          attrs.sandbox = concept ? "allow-scripts allow-popups allow-popups-to-escape-sandbox" : "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms";
+          attrs.sandbox = concept || (tabletMode && window.hostedCourse) ? "allow-scripts allow-popups allow-popups-to-escape-sandbox" : "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms";
         }
         pBody.appendChild(el("iframe", attrs));
         pBody.className = "p-body " + r.kind;
@@ -768,12 +786,12 @@
       }
       try{
         if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)||slug.length>96||
-           concept.read!=="https://learn.societyofmind.co/c++/read/lessons/"+slug+".html")throw Error("Invalid lesson");
+           concept.read!=="https://learn.societyofmind.co"+(tabletMode&&window.hostedCourse ? window.hostedCourse.path : "/c++/")+"read/lessons/"+slug+".html")throw Error("Invalid lesson");
         var html, controller;
         if(tabletMode){
           var bridge=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.Tablet;
           if(!bridge||!bridge.fetchReadLesson)throw Error("Hosted article requires the updated app bridge.");
-          var result=await bridge.fetchReadLesson({slug:slug});html=result&&result.html;
+          var result=await bridge.fetchReadLesson({slug:slug,coursePath:window.hostedCourse?.path});html=result&&result.html;
         }else{
           controller=new AbortController();
           var timer=setTimeout(function(){controller.abort();},15000);
@@ -999,7 +1017,7 @@
 
   function toolHeader(v, page, title, description, meta) {
     document.body.classList.add("plan-page", "tools-page", page + "-page");
-    document.title = title + " | C++ refresh";
+    document.title = title + " | " + (localCourse?window.hostedCourse.title:"C++ refresh");
     var hero = el("section", { "class": "plan-hero tool-hero" },
       '<div class="day-meta">' + meta + '</div><h1>' + title + '</h1><p>' + description + '</p>');
     v.appendChild(hero);
@@ -1007,7 +1025,7 @@
 
   function bank(v) {
     var rows = PLAN.bank.rows;
-    toolHeader(v, "bank", "C++ concept review", "Explain your reasoning, reveal the answer, then tick the question.", rows.length + " questions");
+    toolHeader(v, "bank", "Concept Quiz", "Explain your reasoning, reveal the answer, then tick the question.", rows.length + " questions");
     var layout = el("div", { "class": "practice-layout" });
     var index = el("nav", { "class": "outline", "aria-label": "Question navigator" },
       '<div class="outline-head"><strong>Practice progress</strong><b></b></div>' +
@@ -1086,6 +1104,7 @@
   }
   function tabletSession() { return window.tabletOffline.session(acct); }
   function legacyPdf(id,owner) {
+    if(localCourse)return Promise.resolve(null);
     // One-time narrow migration from the previous release's browser cache.
     var marker = "cpp-tablet-v1-migrated:"+owner+":"+id;
     try {
@@ -1132,7 +1151,7 @@
       var base=typeof revision==="number" ? revision : (current ? current.base : 0);
       var saved=await window.tabletOffline.put(owner,id,blob,blob.name || (bookMeta[id]&&bookMeta[id].name) || id+".pdf",
         base,typeof revision==="number" ? "cache" : "local",current&&current.generation);
-      try{localStorage.setItem("cpp-tablet-v1-migrated:"+owner+":"+id,"1");}catch(e){}
+      try{if(!localCourse)localStorage.setItem("cpp-tablet-v1-migrated:"+owner+":"+id,"1");}catch(e){}
       return saved;
     }
     return idb("readwrite", function (st) {
@@ -1385,7 +1404,7 @@
               // Do not queue a destructive delete; require the live account operation to succeed.
               if(signedIn()) { var remote=await remoteBook(b.id); if(remote) await api("/books/"+b.id,{method:"DELETE"}); delete cloudBooks[b.id]; }
               if(entry) await window.tabletOffline.discard(entry);
-              try{localStorage.setItem("cpp-tablet-v1-migrated:"+owner+":"+b.id,"1");}catch(e){}
+              try{if(!localCourse)localStorage.setItem("cpp-tablet-v1-migrated:"+owner+":"+b.id,"1");}catch(e){}
               dropURL(b.id);delete bookMeta[b.id];saveBookChanges();
             })().catch(function(e){toast("Couldn't remove PDF: "+e.message,6000)});
             return;
@@ -1562,7 +1581,7 @@
   var MAX_UPLOAD = 100 * 1024 * 1024;
   var acct = (function () { try { return JSON.parse(localStorage.getItem(AKEY)) || {}; } catch (e) { return {}; } })();
   var cloudBooks = {}, syncing = false, syncAccount = null, pushTimer = null, pushInFlight = null, pushAccount = null, dirtyVersion = 0, lastPull = 0, acctMsg = "", uploading = {};
-  function signedIn() { return !!(webSessionReady&&acct&&ownerFor(acct)!=="guest"); }
+  function signedIn() { return !localCourse && !!(webSessionReady&&acct&&ownerFor(acct)!=="guest"); }
   function saveAcct() { try { localStorage.setItem(AKEY, JSON.stringify(acct)); } catch (e) {} }
   function api(path, opts) {
     opts = opts || {};
@@ -1848,6 +1867,12 @@
     var b = document.getElementById("acct-btn");
     if (!b) return;
     b.innerHTML = "";
+    if(localCourse){
+      b.textContent=ownerFor(acct)==="guest"?"Account":(acct.user?.login||"Account");
+      b.setAttribute("href","/c++/index.html#/settings");
+      b.setAttribute("title","Manage the account used on this device");
+      return;
+    }
     if (signedIn()) {
       var u = acct.user || {};
       if (u.avatar && /^https:\/\//.test(u.avatar)) b.appendChild(el("img", { src: u.avatar, alt: "", width: "22", height: "22" }));
@@ -1864,6 +1889,11 @@
   }
   function accountCard() {
     var c = el("section", { "class": "card account" });
+    if(localCourse){
+      c.appendChild(el("div",{"class":"sec-h"},"<h3>Saved on this device</h3><small>Progress and private PDF annotations for this course do not sync across devices yet.</small>"));
+      c.appendChild(el("a",{"class":"btn",href:"/c++/index.html#/settings"},"Manage account"));
+      return c;
+    }
     if (!signedIn()) {
       c.innerHTML = '<div class="sec-h"><h3>Your account</h3><small>Sign in with GitHub to sync checkmarks, notes, dates and private book PDFs across devices.</small></div>';
       var row = el("div", { "class": "row" });
@@ -1899,6 +1929,10 @@
     return c;
   }
   function cloudStart() {
+    if(localCourse){
+      tabletSession().catch(function(e){toast(e.message,4500);});
+      return;
+    }
     if(tabletMode) setInterval(function(){ if(document.visibilityState==="visible"){if(location.hash==="#/books")bookPlaceAll();if(location.hash==="#/settings")syncNote();} },4000);
     var h = location.hash, m = h.match(/^#login=([A-Za-z0-9_-]+)$/), e = h.match(/^#login-error=(\w+)$/);
     if (m || e) history.replaceState(null, "", location.pathname + location.search + "#/settings");

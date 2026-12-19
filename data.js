@@ -1137,7 +1137,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Refactor a data utility to use tested views with explicit lifetimes. Start Waypoint in one repository: add an app target, a test target, a small classroom floor-plan fixture, and module interfaces. Use the <a href='https://github.com/ddlyRabbit/knowledge_fountain/tree/main/projects/waypoint'>Waypoint lab and runnable reference</a> as your project map.</p>",
+   "build": "<p>Refactor a data utility to use tested views with explicit lifetimes. Start Waypoint in one repository: add an app target, a test target, a small classroom floor-plan fixture, and module interfaces. Use the <a href=\"https://github.com/ddlyRabbit/knowledge_fountain/tree/main/projects/waypoint\" target=\"_blank\" rel=\"noopener\">Waypoint lab and runnable reference</a> as your project map.</p>",
    "depth": "Assigned original book sections.",
    "refs": [
     {
@@ -2662,7 +2662,7 @@ window.PLAN = {
     }
    ],
    "problems": [
-    "Concept review: explain each answer before revealing it"
+    "Concept Quiz: explain each answer before revealing it"
    ],
    "done": "<p>Before-and-after test evidence shows what was fixed and which failure mode it protects.</p>",
    "slots": {

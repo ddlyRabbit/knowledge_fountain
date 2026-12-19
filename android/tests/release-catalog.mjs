@@ -1,0 +1,24 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { buildHostedCourseCatalog } from "../../course-catalog-build.mjs";
+import { MAX_CATALOG_BYTES } from "../../course-catalog.mjs";
+import { verifyReleaseCatalog, PUBLIC_CATALOG } from "../verify-hosted-release.mjs";
+const expected = await buildHostedCourseCatalog(file => readFile(new URL("../../" + file, import.meta.url), "utf8"));
+const json = value => new Response(JSON.stringify(value), { headers: { "Content-Type": "application/json; charset=utf-8" } });
+const hex = await verifyReleaseCatalog(expected, async (url, opts) => {
+  assert.equal(url, PUBLIC_CATALOG);
+  assert.equal(opts.credentials, "omit");
+  assert.equal(opts.redirect, "error");
+  assert.equal(opts.headers.Authorization, undefined);
+  return json(expected);
+});
+assert.match(hex, /^[0-9a-f]{64}$/);
+await assert.rejects(verifyReleaseCatalog(expected, () => new Response("waiting", { status: 404 })), /HTTP 404/);
+const stale = structuredClone(expected);
+stale.courses[0].title += " old";
+await assert.rejects(verifyReleaseCatalog(expected, () => json(stale)), /differs/);
+const invalid = structuredClone(expected);
+invalid.courses[0].plan.days[0].build = "<script>unexpected</script>";
+await assert.rejects(verifyReleaseCatalog(expected, () => json(invalid)), /Invalid course catalog/);
+await assert.rejects(verifyReleaseCatalog(expected, () => new Response(Buffer.alloc(MAX_CATALOG_BYTES + 1), { headers: { "Content-Type": "application/json" } })), /size limit/);
+console.log("PASS: signed release catalog gate requires exact, bounded, anonymous public snapshot.");

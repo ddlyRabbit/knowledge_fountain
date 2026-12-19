@@ -4,6 +4,9 @@
 import { sha256Hex } from "./s3.js";
 import { BOOK_STORAGE_SCHEMA, bookHandlers, sweepBookStorage } from "./book-storage.js";
 import { homePage } from "./home.js";
+import { COURSES } from "../../courses.mjs";
+import { COURSE_CATALOG_PATH } from "../../course-catalog.mjs";
+import { hostedCourseCatalogResponse } from "./course-catalog.js";
 import { secureLearnSite } from "./site-security.js";
 import { attemptCookie, attemptKey, browserNonce, clearAttemptCookie, OAUTH_ATTEMPT_MS } from "./oauth-attempt.js";
 import { WEB_SCHEMA, webOrigin, browserAccount, browserSession } from "./web-session.js";
@@ -238,13 +241,30 @@ function redirect(to, status) {
 async function serveSite(req, env, url) {
   const pages = env.PAGES_BASE || PAGES_BASE;
   let p = url.pathname.replace(/^\/c%2B%2B(?=\/|$)/i, "/c++");
+  if (p === COURSE_CATALOG_PATH) return hostedCourseCatalogResponse(req);
   if (p === "/" || p === "/index.html") {
     if (req.method !== "GET" && req.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
     return new Response(req.method === "HEAD" ? null : homePage(), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" } });
   }
   if (p === "/cpp" || p === "/c++") return redirect(SITE_PREFIX + url.search);
   if (p.startsWith("/cpp/")) return redirect(SITE_PREFIX + p.slice(5) + url.search);
-  if (!p.startsWith(SITE_PREFIX)) return new Response("Not found", { status: 404 });
+  if (!p.startsWith(SITE_PREFIX)) {
+    // Future courses are served only from their explicitly registered public path.
+    const course=COURSES.find(c=>c.id!=="cpp"&&c.status==="available"&&(p.startsWith(c.path)||p===c.path.slice(0,-1)));
+    if (!course) return new Response("Not found", { status: 404 });
+    if (req.method !== "GET" && req.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
+    if (p===course.path.slice(0,-1)) return redirect(course.path+url.search);
+    const result=await fetch(new URL(p.slice(1)+url.search,pages), { method:req.method,redirect:"manual",cf:{cacheTtl:300} });
+    const headers=new Headers(result.headers);
+    const target=headers.get("Location");
+    if(target){
+      const root=new URL(pages);
+      const resolved=new URL(target, new URL(p.slice(1),root));
+      if(resolved.origin!==root.origin||!resolved.pathname.startsWith(root.pathname+course.path.slice(1)))return new Response("Invalid course redirect",{status:502});
+      headers.set("Location","/"+resolved.pathname.slice(root.pathname.length)+resolved.search+resolved.hash);
+    }
+    return new Response(result.body,{status:result.status,headers});
+  }
   if (req.method !== "GET" && req.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
   const r = await fetch(pages + p.slice(SITE_PREFIX.length) + url.search, { method: req.method, redirect: "manual", cf: { cacheTtl: 300 } });
   const h = new Headers(r.headers);

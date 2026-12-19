@@ -32,6 +32,21 @@ const server=http.createServer((req,res)=>{
     assert.ok(await code.evaluate(el=>el.scrollWidth<=el.clientWidth),`Code fits at ${width}px`);
    }
    await page.goto('http://127.0.0.1:'+server.address().port+'/#/day/1');
+   const quiz = page.getByRole('link',{name:'Concept Quiz',exact:true});
+   assert.equal(await quiz.first().getAttribute('href'),'#/bank');
+   await quiz.first().click();
+   await page.getByRole('heading',{name:'Concept Quiz',exact:true}).waitFor();
+   assert.equal(await page.title(),'Concept Quiz | C++ refresh');
+   const answer = page.locator('details.ans').first();
+   await answer.locator('summary').click();
+   assert.equal(await answer.evaluate(el=>el.open),true);
+   const question = page.locator('.questions input[type=checkbox]').first();
+   const questionLabel = await question.getAttribute('aria-label');
+   await question.check();
+   await page.reload();
+   assert.equal(await page.getByRole('checkbox',{name:questionLabel,exact:true}).isChecked(),true);
+   await page.getByRole('checkbox',{name:questionLabel,exact:true}).uncheck();
+   await page.goto('http://127.0.0.1:'+server.address().port+'/#/day/1');
    assert.equal(await page.locator('.sec-videos').count(),0);
    const rows=page.locator('.sec-topics li[data-k]');assert.equal(await rows.count(),3);
    const last=rows.nth(2);assert.equal(await last.locator('input').count(),1);

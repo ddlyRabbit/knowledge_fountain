@@ -14,10 +14,15 @@ import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.Before
+import org.junit.After
 import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ReaderTest {
+    @Before fun installCatalog()=CatalogTestData.install()
+    @After fun resetCatalog()=CatalogTestData.install(null)
+
     @Test fun selectedWatchClipsOpenInPackagedCourse() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             fun js(expr: String): String {
@@ -32,6 +37,12 @@ class ReaderTest {
                 }
                 fail("Missing packaged Watch state: $expr")
             }
+            scenario.onActivity {
+                it.bridge.webView.setNetworkAvailable(true)
+                it.bridge.webView.loadUrl("https://learn.societyofmind.co/index.html")
+            }
+            waitFor("document.querySelector('.catalog-refresh-button:not(:disabled)')")
+            js("if(!document.querySelector('.course[data-key]'))document.querySelector('.catalog-refresh-button').click()")
             waitFor("document.querySelector('.course[data-key]')")
             js("document.querySelector('.course[data-key]').click()")
             waitFor("document.querySelector('.plan-action')")
@@ -111,6 +122,12 @@ class ReaderTest {
                 }
                 fail("Missing $expr. Page: "+js("document.body?.innerText?.slice(-260)")+" Error: "+js("window.problem"))
             }
+            scenario.onActivity {
+                it.bridge.webView.setNetworkAvailable(true)
+                it.bridge.webView.loadUrl("https://learn.societyofmind.co/index.html")
+            }
+            waitFor("document.querySelector('.catalog-refresh-button:not(:disabled)')")
+            js("if(!document.querySelector('.course[data-key]'))document.querySelector('.catalog-refresh-button').click()")
             waitFor("document.querySelector('.course[data-key]')")
             js("document.querySelector('.course[data-key]').click()")
             waitFor("document.querySelector('.plan-action')")
@@ -133,7 +150,7 @@ class ReaderTest {
             waitFor("window.transferVerified && window.binaryVerified")
             js("location.hash='#/day/1'")
             waitFor("document.querySelector('.day .checklist')")
-            js("document.querySelector('.checklist input').click()")
+            js("(()=>{const c=document.querySelector('.checklist input');if(!c.checked)c.click();})()")
             waitFor("document.querySelector('.checklist input').checked")
             val stream = ByteArrayOutputStream()
             val doc = PdfDocument()

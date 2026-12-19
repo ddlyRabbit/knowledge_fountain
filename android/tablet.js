@@ -74,6 +74,7 @@ window.tabletDownload = (blob,json=false) =>
 
 let lastOfflineSession = null;
 let sessionTail=Promise.resolve();
+const activeCourse = ()=>window.hostedCourse?.id||"cpp";
 window.tabletOffline = {
   async session(account) {
     const owner = account?.token && account?.user?.id != null ? String(account.user.id) : "guest";
@@ -88,15 +89,15 @@ window.tabletOffline = {
     sessionTail=task.catch(()=>{});
     return task;
   },
-  async info(owner,book) { return (await tablet().offlineInfo({owner,book})).entry || null; },
+  async info(owner,book) { return (await tablet().offlineInfo({owner,book,course:activeCourse()})).entry || null; },
   async put(owner,book,blob,name,base,mode,expected) {
-    return (await transferThen(blob, () => tablet().offlinePut({owner,book,name,base,mode,expected}))).entry;
+    return (await transferThen(blob, () => tablet().offlinePut({owner,book,course:activeCourse(),name,base,mode,expected}))).entry;
   },
   async blob(entry) {
     const parts=[];
     const binary=binaryAvailable(),chunk=binary?BINARY_CHUNK:384*1024;
     for(let offset=0;offset<entry.size;offset+=chunk) {
-      const request={owner:entry.owner,book:entry.book,generation:entry.generation,offset};
+      const request={owner:entry.owner,book:entry.book,course:entry.course||activeCourse(),generation:entry.generation,offset};
       let bytes;
       if(binary){
         const data=await binaryRequest(JSON.stringify(request));
@@ -117,9 +118,9 @@ window.tabletOffline = {
     return new File(parts,entry.name,{type:"application/pdf"});
   },
   async queue(entry,base) {
-    return (await tablet().offlineQueue({owner:entry.owner,book:entry.book,generation:entry.generation,base})).entry;
+    return (await tablet().offlineQueue({owner:entry.owner,book:entry.book,course:entry.course||activeCourse(),generation:entry.generation,base})).entry;
   },
-  discard(entry) { return tablet().offlineDiscard({owner:entry.owner,book:entry.book,generation:entry.generation}); },
+  discard(entry) { return tablet().offlineDiscard({owner:entry.owner,book:entry.book,course:entry.course||activeCourse(),generation:entry.generation}); },
   retry() { return tablet().offlineRetry(); },
   progress(owner,base,payload,basePayload) { return tablet().offlineProgress({owner,base,payload,basePayload}); },
   progressAck(owner,base,payload,submitted) { return tablet().offlineProgressAck({owner,base,payload,submitted}); },
@@ -316,13 +317,13 @@ window.tabletReader = async ({id,blob,page,name,save,pdfjs,editor,stored,loadBlo
       controls();
     }));
     listeners.push(await plugin.addListener("inkPause",()=>flush().catch(showError)));
-    const {count,journal} = stored ? await plugin.openStored({...bounds(),owner:stored.owner,book:stored.book,generation:stored.generation,key:stored.owner+"-"+id+"-"+name,page}) :
-      await transferThen(blob, () => plugin.open({...bounds(),key:id+"-"+name,page}));
+    const {count,journal} = stored ? await plugin.openStored({...bounds(),owner:stored.owner,book:stored.book,course:stored.course||activeCourse(),generation:stored.generation,key:(activeCourse()==="cpp"?"":activeCourse()+"-")+stored.owner+"-"+id+"-"+name,page}) :
+      await transferThen(blob, () => plugin.open({...bounds(),key:(activeCourse()==="cpp"?"":activeCourse()+"-")+id+"-"+name,page}));
     opened=true;
     if(journal?.delta){
       const parts=[];
       for(let offset=0;offset<journal.size;offset+=384*1024){
-        const {data}=await plugin.journalPart({owner:stored.owner,book:stored.book,offset});
+        const {data}=await plugin.journalPart({owner:stored.owner,book:stored.book,course:stored.course||activeCourse(),offset});
         const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
         if(bytes.length!==Math.min(384*1024,journal.size-offset))throw new Error("Incomplete ink recovery");
         parts.push(bytes);

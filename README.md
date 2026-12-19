@@ -24,7 +24,7 @@ The 21 days use 12-hour study windows including two hours of breaks. There are 5
 - **Read / Watch:** two routes for one concept, with one shared completion check.
 - **Depth:** independent chapter checks and direct navigation into your own book.
 - **Build / Problems:** separate projects and coding practice.
-- **Concept review:** recall prompts with revealable answers and their own completion count.
+- **Concept Quiz:** recall prompts with revealable answers and their own completion count.
 
 ### Watch coverage and known discrepancies
 

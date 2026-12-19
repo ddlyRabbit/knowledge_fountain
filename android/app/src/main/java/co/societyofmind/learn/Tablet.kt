@@ -25,7 +25,7 @@ class Tablet : Plugin() {
     /** Returns public HTML as data only. The bundled UI owns inert sanitization and display. */
     @PluginMethod
     fun fetchReadLesson(call: PluginCall) {
-        val accepted = ReadLessonClient.fetch(call.data.opt("slug") as? String) { html ->
+        val accepted = ReadLessonClient.fetch(call.data.opt("slug") as? String,call.data.opt("coursePath") as? String) { html ->
             if (html == null) call.reject(
                 "Could not load this reading. Connect to the internet and try again.",
                 "READ_LESSON_UNAVAILABLE"
@@ -33,6 +33,62 @@ class Tablet : Plugin() {
             else call.resolve(JSObject().put("html", html))
         }
         if (!accepted) call.reject("That reading is not available.", "READ_LESSON_INVALID")
+    }
+
+    private data class CatalogTransfer(val bytes:ByteArray,val expiry:Long,var next:Int=0)
+    private val catalogs=linkedMapOf<String,CatalogTransfer>()
+    private fun prepareCatalog(json:String):JSObject {
+        val bytes=json.toByteArray(Charsets.UTF_8)
+        require(bytes.isNotEmpty() && bytes.size<=CourseCatalogClient.MAX_BYTES)
+        val id=java.util.UUID.randomUUID().toString()
+        synchronized(catalogs){
+            if(catalogs.size>=2)catalogs.remove(catalogs.keys.first())
+            catalogs[id]=CatalogTransfer(bytes,android.os.SystemClock.elapsedRealtime()+20_000L)
+        }
+        return JSObject().put("id",id).put("size",bytes.size)
+    }
+
+    /** Returns a bounded transfer handle, not one potentially huge bridge message. */
+    @PluginMethod
+    fun fetchCourseCatalog(call: PluginCall) {
+        val finish: (String?) -> Unit = { json ->
+            if (json == null) call.reject(
+                "Could not load the course catalog. Connect to the internet and try again.",
+                "COURSE_CATALOG_UNAVAILABLE"
+            )
+            else try { call.resolve(prepareCatalog(json)) }catch(e:Exception){call.reject(e.message,e)}
+        }
+        val fixture = CourseCatalogFixture.read(context)
+        if (fixture != null) finish(fixture) else CourseCatalogClient.fetch(finish)
+    }
+
+    @PluginMethod
+    fun courseCatalogPart(call:PluginCall) {
+        try{
+            val id=call.getString("id")?:error("Missing catalog handle")
+            val offset=call.getInt("offset")?:error("Missing offset")
+            val part=synchronized(catalogs){
+                val transfer=catalogs[id]?:error("Catalog transfer expired")
+                if(android.os.SystemClock.elapsedRealtime()>transfer.expiry){
+                    catalogs.remove(id);error("Catalog transfer expired")
+                }
+                val bytes=transfer.bytes
+                require(offset==transfer.next && offset in bytes.indices) { "Unexpected catalog offset" }
+                val end=minOf(offset+32*1024,bytes.size)
+                val slice=bytes.copyOfRange(offset,end)
+                transfer.next=end
+                if(end==bytes.size)catalogs.remove(id)
+                slice
+            }
+            call.resolve(JSObject().put("offset",offset).put("data",Base64.encodeToString(part,Base64.NO_WRAP)))
+        }catch(e:Exception){call.reject(e.message,e)}
+    }
+
+    @PluginMethod
+    fun cancelCourseCatalog(call:PluginCall) {
+        val id=call.getString("id")
+        if(id!=null)synchronized(catalogs){catalogs.remove(id)}
+        call.resolve()
     }
 
     @PluginMethod
@@ -71,6 +127,8 @@ class Tablet : Plugin() {
     private var reader: Reader? = null
     private var journalOwner:String?=null
     private var journalBook:String?=null
+    private var journalCourse:String=OfflineBooks.LEGACY_COURSE
+    private fun course(call:PluginCall)=call.getString("course") ?: OfflineBooks.LEGACY_COURSE
     private val incoming get() = File(context.cacheDir, "incoming.tmp")
 
     // Binary chunks avoid base64 encoding, JSON strings and per-byte JavaScript decoding.
@@ -97,7 +155,7 @@ class Tablet : Plugin() {
                     } else {
                         val request=JSONObject(command ?: error("Missing read request"))
                         val data=shelf.part(request.getString("owner"),request.getString("book"),
-                            request.getString("generation"),request.getLong("offset"),OfflineBooks.BINARY_CHUNK)
+                            request.getString("generation"),request.getLong("offset"),OfflineBooks.BINARY_CHUNK,request.optString("course",OfflineBooks.LEGACY_COURSE))
                         activity.runOnUiThread { reply.postMessage(data) }
                     }
                 } catch(e:Exception) {
@@ -164,9 +222,9 @@ class Tablet : Plugin() {
     @PluginMethod
     fun offlineInfo(call: PluginCall) {
         try {
-            val entry=shelf.info(call.getString("owner")!!,call.getString("book")!!)
+            val entry=shelf.info(call.getString("owner")!!,call.getString("book")!!,course(call))
             val response=JSObject()
-            response.put("entry", entry?.let { it.json().put("syncing",shelf.syncing(it.owner,it.book)).put("inkJournal",shelf.journalPending(it.owner,it.book)) } ?: org.json.JSONObject.NULL)
+            response.put("entry", entry?.let { it.json().put("syncing",shelf.syncing(it.owner,it.book,it.course)).put("inkJournal",shelf.journalPending(it.owner,it.book,it.course)) } ?: org.json.JSONObject.NULL)
             call.resolve(response)
         } catch(e:Exception){call.reject(e.message,e)}
     }
@@ -176,7 +234,7 @@ class Tablet : Plugin() {
         try {
             val entry=shelf.store(call.getString("owner")!!,call.getString("book")!!,incoming,
                 call.getString("name") ?: "Book.pdf",(call.data.opt("base") as? Number)?.toLong() ?: error("Missing revision"),
-                call.getString("mode")!!,call.getString("expected"),moveSource=true)
+                call.getString("mode")!!,call.getString("expected"),moveSource=true,course=course(call))
             if(entry.state=="pending") shelf.schedule()
             call.resolve(JSObject().put("entry",entry.json()))
         } catch(e:Exception){ call.reject(e.message,e) }
@@ -187,7 +245,7 @@ class Tablet : Plugin() {
     fun offlinePart(call: PluginCall) {
         try {
             val bytes=shelf.part(call.getString("owner")!!,call.getString("book")!!,
-                call.getString("generation")!!,(call.data.opt("offset") as? Number)?.toLong() ?: error("Missing offset"))
+                call.getString("generation")!!,(call.data.opt("offset") as? Number)?.toLong() ?: error("Missing offset"),course=course(call))
             call.resolve(JSObject().put("data",Base64.encodeToString(bytes,Base64.NO_WRAP)))
         } catch(e:Exception){call.reject(e.message,e)}
     }
@@ -196,7 +254,7 @@ class Tablet : Plugin() {
     fun offlineQueue(call: PluginCall) {
         try {
             val entry=shelf.queue(call.getString("owner")!!,call.getString("book")!!,
-                call.getString("generation")!!,(call.data.opt("base") as? Number)?.toLong() ?: error("Missing revision"))
+                call.getString("generation")!!,(call.data.opt("base") as? Number)?.toLong() ?: error("Missing revision"),course(call))
             shelf.schedule()
             call.resolve(JSObject().put("entry",entry.json()))
         } catch(e:Exception){call.reject(e.message,e)}
@@ -205,7 +263,10 @@ class Tablet : Plugin() {
     @PluginMethod
     fun offlineDiscard(call: PluginCall) {
         try {
-            shelf.useCloud(call.getString("owner")!!,call.getString("book")!!,call.getString("generation")!!)
+            val owner=call.getString("owner")!!;val book=call.getString("book")!!
+            val generation=call.getString("generation")!!;val scope=course(call)
+            if(scope==OfflineBooks.LEGACY_COURSE)shelf.useCloud(owner,book,generation)
+            else shelf.removeLocal(owner,book,generation,scope)
             call.resolve()
         } catch(e:Exception){call.reject(e.message,e)}
     }
@@ -250,7 +311,7 @@ class Tablet : Plugin() {
     @PluginMethod
     fun journalPart(call:PluginCall) {
         try{val bytes=shelf.journalPart(call.getString("owner")!!,call.getString("book")!!,
-            (call.data.opt("offset") as? Number)?.toLong()?:error("Offset required"))
+            (call.data.opt("offset") as? Number)?.toLong()?:error("Offset required"),course(call))
             call.resolve(JSObject().put("data",Base64.encodeToString(bytes,Base64.NO_WRAP)))
         }catch(e:Exception){call.reject(e.message,e)}
     }
@@ -262,13 +323,14 @@ class Tablet : Plugin() {
     fun openStored(call:PluginCall) {
         try {
             val owner=call.getString("owner")!!;val book=call.getString("book")!!;val generation=call.getString("generation")!!
-            val file=shelf.input(owner,book,generation)
-            val journal=shelf.journalOpen(owner,book,generation)
-            openPdf(call,file,false,journal,owner,book)
+            val c=course(call)
+            val file=shelf.input(owner,book,generation,c)
+            val journal=shelf.journalOpen(owner,book,generation,c)
+            openPdf(call,file,false,journal,owner,book,c)
         } catch(e:Exception){call.reject(e.message,e)}
     }
 
-    private fun openPdf(call:PluginCall,file:File,temporary:Boolean,journal:JSONObject?=null,owner:String?=null,book:String?=null) {
+    private fun openPdf(call:PluginCall,file:File,temporary:Boolean,journal:JSONObject?=null,owner:String?=null,book:String?=null,course:String=OfflineBooks.LEGACY_COURSE) {
         val pdf = try {
             val fd = ParcelFileDescriptor.open(file,ParcelFileDescriptor.MODE_READ_ONLY)
             try { PdfRenderer(fd) } catch (e: Exception) { fd.close(); throw e }
@@ -284,7 +346,7 @@ class Tablet : Plugin() {
                         val current=reader
                         val event=JSObject().put("dirty",current?.dirty==true)
                         if(current?.dirty==true && owner!=null && book!=null) {
-                            try{shelf.journalStage(owner,book,current.snapshot())}
+                            try{shelf.journalStage(owner,book,current.snapshot(),course)}
                             catch(e:Exception){event.put("journalError",e.message ?: "Could not retain ink")}
                         }
                         notifyListeners("edits",event)
@@ -294,7 +356,7 @@ class Tablet : Plugin() {
                 val parent = activity.findViewById<FrameLayout>(android.R.id.content)
                 parent.addView(created,created.layoutParams)
                 reader = created
-                journalOwner=owner;journalBook=book
+                journalOwner=owner;journalBook=book;journalCourse=course
                 call.resolve(JSObject().put("count",pdf.pageCount).put("journal",journal))
             } catch (e: Exception) {
                 if (view != null) {
@@ -348,7 +410,7 @@ class Tablet : Plugin() {
                         if (call.getBoolean("saved",false) == true) view.saved()
                         view.frozen = false
                     }
-                    "close" -> { check(!view.dirty){"Pending ink is not saved yet"}; val o=journalOwner;val b=journalBook;if(view.ready&&o!=null&&b!=null)shelf.journalClear(o,b);dismiss() }
+                    "close" -> { check(!view.dirty){"Pending ink is not saved yet"}; val o=journalOwner;val b=journalBook;if(view.ready&&o!=null&&b!=null)shelf.journalClear(o,b,journalCourse);dismiss() }
                 }
                 call.resolve()
             } catch (e: Exception) { call.reject(e.message,e) }
@@ -361,7 +423,7 @@ class Tablet : Plugin() {
             it.paper.close()
         }
         reader = null
-        journalOwner=null;journalBook=null
+        journalOwner=null;journalBook=null;journalCourse=OfflineBooks.LEGACY_COURSE
     }
     override fun handleOnPause() { reader?.paper?.persist();notifyListeners("inkPause",JSObject()) }
     override fun handleOnDestroy() { dismiss(); incoming.delete() }

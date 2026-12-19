@@ -1,0 +1,118 @@
+const {chromium}=require("playwright");
+const assert=require("node:assert/strict");
+const {readFileSync}=require("node:fs");
+const {createServer}=require("node:http");
+const {resolve,extname}=require("node:path");
+const root=resolve(__dirname,"../android/app/build/site/public");
+const base=JSON.parse(readFileSync(resolve(root,"../../catalog-test/course-catalog-fixture.json"),"utf8"));
+function make(title,extra=false){
+  const b=structuredClone(base),c=b.courses.find(x=>x.id==="cpp");
+  c.plan.days[0].concepts[0].title=title;
+  if(extra){
+    const n=structuredClone(c);
+    Object.assign(n,{id:"fixture-course",path:"/fixture-course/",title:"Fixture course",progressKey:"fixture-course-progress-v1"});
+    n.plan.days=n.plan.days.slice(0,1);
+    n.plan.days[0].week=4;
+    n.plan.showcase.rows=[];
+    n.plan.days[0].concepts[0].title="Different course lesson";
+    for(const day of n.plan.days)for(const concept of day.concepts)if(concept.slug)concept.read=concept.read.replace("/c++/","/fixture-course/");
+    b.courses.push(n);
+  }
+  return b;
+}
+let fixture=null,release,started,releaseFirst,startedFirst;
+const startedRequest=new Promise(resolve=>{started=resolve;});
+const staleRequest=new Promise(resolve=>{release=resolve;});
+const firstRequested=new Promise(resolve=>{startedFirst=resolve;});
+const firstResponse=new Promise(resolve=>{releaseFirst=resolve;});
+const mime={".js":"text/javascript",".mjs":"text/javascript",".json":"application/json",".html":"text/html",".css":"text/css"};
+const server=createServer(async(req,res)=>{
+  try{
+    const url=new URL(req.url,"http://localhost");
+    if(url.pathname==="/test")return res.writeHead(200,{"Content-Type":"text/html"}).end("<!doctype html><title>Course cache test</title>");
+    if(url.pathname==="/fixture"){
+      let response=fixture;
+      if(url.searchParams.get("hold")==="yes"){startedFirst();await firstResponse;response=make("Deferred lesson");}
+      if(url.searchParams.get("stale")==="yes"){started();await staleRequest;response=make("Stale response");}
+      if(!response)return res.writeHead(503).end();
+      return res.writeHead(200,{"Content-Type":"application/json"}).end(JSON.stringify(response));
+    }
+    const file=resolve(root,"."+(url.pathname==="/"?"/index.html":url.pathname));
+    assert(file.startsWith(root+"/"));
+    const bytes=readFileSync(file);
+    res.writeHead(200,{"Content-Type":mime[extname(file)]||"application/octet-stream"}).end(bytes);
+  }catch(_){if(!res.headersSent)res.writeHead(404);res.end();}
+});
+(async()=>{
+ await new Promise(r=>server.listen(0,"127.0.0.1",r));
+ const url="http://127.0.0.1:"+server.address().port;
+ const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),headless:true,args:["--no-sandbox","--disable-dev-shm-usage"]});
+ try{
+  const context=await browser.newContext({viewport:{width:412,height:867}});
+  await context.addInitScript(()=>{if(location.search.includes("cache-delay")){const open=indexedDB.open.bind(indexedDB);let delayed=false;indexedDB.open=(...args)=>{if(!delayed){delayed=true;return {};}return open(...args);};}const handles=new Map();let next=0;window.Capacitor={Plugins:{Tablet:{
+    fetchCourseCatalog:async()=>{const r=await fetch("/fixture"+(location.search.includes("stale")?"?stale=yes":location.search.includes("hold")?"?hold=yes":""));if(!r.ok)throw Error("Offline");const bytes=new TextEncoder().encode(await r.text());const id=String(++next);handles.set(id,bytes);return {id,size:bytes.length};},
+    courseCatalogPart:async({id,offset})=>{const all=handles.get(id);const end=Math.min(all.length,offset+32768);const data=btoa(String.fromCharCode(...all.slice(offset,end)));if(end===all.length)handles.delete(id);return {offset:location.search.includes("chunkfail")?offset+1:offset,data};},
+    cancelCourseCatalog:async({id})=>{handles.delete(id);},
+    offlineSession:async()=>{},versionInfo:async()=>({versionCode:1,versionName:"debug"}),offlineInfo:async()=>({entry:null})
+  }}};});
+  const page=await context.newPage();page.setDefaultTimeout(8000);
+  await page.goto(url+"/");
+  await page.waitForFunction(()=>document.querySelector(".catalog-update-status").textContent.includes("Connection needed"));
+  assert.equal(await page.locator(".course[data-key]").count(),0);
+  await page.goto(url+"/c++/index.html#/day/1");
+  await page.getByRole("heading",{name:"Connection needed"}).waitFor();
+  assert.equal(await page.evaluate(()=>typeof window.PLAN),"undefined");
+  await page.evaluate(()=>localStorage.setItem("cpp-refresh-progress-v1:guest",JSON.stringify({checks:{preserved:1}})));
+  await page.reload();
+  await page.getByRole("heading",{name:"Connection needed"}).waitFor();
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("cpp-refresh-progress-v1:guest")).checks.preserved),1);
+  fixture=base;
+  await page.getByRole("button",{name:"Retry"}).click();
+  await page.waitForSelector(".day .checklist");
+  await page.goto(url+"/c++/index.html?hold=1#/day/1");
+  await firstRequested;
+  await page.waitForSelector(".day .checklist");
+  assert.equal(await page.evaluate(()=>window.PLAN?.days[0].concepts[0].title),base.courses[0].plan.days[0].concepts[0].title);
+  releaseFirst();
+  await page.waitForFunction(async()=>{const m=await import("/course-cache.mjs");return (await m.cachedCatalog()).courses[0].plan.days[0].concepts[0].title==="Deferred lesson";});
+  assert.notEqual(await page.evaluate(()=>window.PLAN?.days[0].concepts[0].title),"Deferred lesson");
+  fixture=make("Updated A");
+  await page.goto(url+"/c++/index.html?fixture=1#/day/1");
+  await page.waitForFunction(()=>window.PLAN?.days[0].concepts[0].title==="Updated A");
+  await page.locator(".checklist input").first().check();
+  fixture=make("Updated B",true);await page.goto(url+"/");
+  await page.waitForSelector(".course[href*=fixture-course]");
+  await page.click(".course[href*=fixture-course]");
+  await page.waitForFunction(()=>window.hostedCourse?.id==="fixture-course");
+  await page.getByRole("heading",{name:/Week 5/}).waitFor();
+  assert.match(await page.locator(".plan-hero h1").textContent(),/Fixture course/);
+  await page.evaluate(()=>location.hash="#/day/1");
+  await page.waitForSelector(".day .checklist");
+  assert.equal(await page.locator(".checklist input").first().isChecked(),false);
+  await page.goBack();await page.waitForSelector(".plan-action");
+  fixture={schemaVersion:1,courses:[]};await page.goto(url+"/");
+  await page.waitForSelector(".course[href*=fixture-course]");
+  await page.waitForFunction(()=>document.querySelector(".catalog-update-status").textContent.includes("Showing saved courses"));
+  fixture=make("Updated B",true);
+  await page.getByRole("button",{name:"Check for course updates"}).click();
+  await page.waitForFunction(()=>document.querySelector(".catalog-update-status").textContent==="Courses are up to date.");
+  const older=await context.newPage(),newer=await context.newPage();
+  await older.goto(url+"/test?stale");await newer.goto(url+"/test");
+  const lag=older.evaluate(async()=>{const m=await import("/course-cache.mjs");return (await m.refreshCatalog()).courses[0].plan.days[0].concepts[0].title;});
+  await startedRequest;
+  await newer.evaluate(async()=>await (await import("/course-cache.mjs")).refreshCatalog());
+  release();
+  assert.equal(await lag,"Updated B");
+  await newer.goto(url+"/test?chunkfail=1");
+  assert.equal(await newer.evaluate(async()=>{const m=await import("/course-cache.mjs");try{await m.refreshCatalog();return false;}catch(e){return e.message.includes("transfer order");}}),true);
+  fixture=null;
+  await page.goto(url+"/c++/index.html?course=fixture-course&cache-delay=1#/day/1");
+  await page.waitForFunction(()=>window.PLAN?.days[0].concepts[0].title==="Different course lesson");
+  await page.goto(url+"/c++/index.html#/day/1");
+  await page.waitForFunction(()=>window.PLAN?.days[0].concepts[0].title==="Updated B");
+  assert.equal(await page.locator(".checklist input").first().isChecked(),true);
+  await page.setViewportSize({width:1973,height:1210});await page.goto(url+"/");
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth),true);
+  console.log("PASS: bundled course A→B, second course, navigation, retry, racing stale response, offline snapshots, isolated progress and tablet width.");
+ }finally{releaseFirst();release();await browser.close();server.close();}
+})().catch(error=>{console.error(error);server.close();process.exitCode=1;});

@@ -40,10 +40,16 @@ internal object ReadLessonClient {
         .callTimeout(12, TimeUnit.SECONDS)
         .build()
 
-    internal fun request(slug: String?): Request? {
-        if (slug !in approved) return null
+    internal fun request(slug: String?, coursePath: String? = null): Request? {
+        val base = if (coursePath == null) {
+            if (slug !in approved) return null
+            BASE
+        } else {
+            if (!coursePath.matches(Regex("/[a-z0-9][a-z0-9+_-]{0,79}/")) || slashless(slug).not()) return null
+            "https://learn.societyofmind.co" + coursePath + "read/lessons/"
+        }
         return Request.Builder()
-            .url(BASE + slug + ".html")
+            .url(base + slug + ".html")
             .header("Accept", "text/html")
             .get()
             .build()
@@ -67,9 +73,11 @@ internal object ReadLessonClient {
         Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString().removePrefix("\uFEFF")
     }
 
-    /** Returns false for unapproved slugs, before starting any network work. */
-    fun fetch(slug: String?, result: (String?) -> Unit): Boolean {
-        val request = request(slug) ?: return false
+    private fun slashless(slug:String?)=slug!=null&&slug.length<=80&&slug.matches(Regex("[a-z0-9]+(?:-[a-z0-9]+)*"))
+
+    /** Old clients keep the bundled slug allowlist. Hosted callers can only reach the fixed public lesson tree. */
+    fun fetch(slug: String?, coursePath: String? = null, result: (String?) -> Unit): Boolean {
+        val request = request(slug,coursePath) ?: return false
         if (!slots.tryAcquire()) {
             result(null)
             return true

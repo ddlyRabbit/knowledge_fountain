@@ -33,9 +33,11 @@ internal class OfflineBooks(context: Context) {
 
     data class Session(val owner: String, val token: String?)
     data class Entry(val owner: String, val book: String, val generation: String, val lineage: String,
-                     val name: String, val size: Long, val base: Long, val state: String) {
+                     val name: String, val size: Long, val base: Long, val state: String,
+                     val course: String = LEGACY_COURSE) {
         fun json() = JSONObject().put("owner",owner).put("book",book).put("generation",generation)
             .put("lineage",lineage).put("name",name).put("size",size).put("base",base).put("state",state)
+            .apply { if (course != LEGACY_COURSE) put("course",course) }
     }
     data class Lease(val entry: Entry, val input: FileInputStream)
 
@@ -44,6 +46,8 @@ internal class OfflineBooks(context: Context) {
         private val active = mutableSetOf<String>()
         private val activeProgress = mutableSetOf<String>()
         private val ids = setOf("emc","tour","ccia","pr","labbe","lav","mr")
+        const val LEGACY_COURSE = "cpp"
+        private val localId = Regex("[a-z][a-z0-9-]{0,39}")
         const val MAX_CLOUD = 100L * 1024 * 1024
         const val MAX_LOCAL = 512L * 1024 * 1024
         const val CHUNK = 384 * 1024
@@ -102,103 +106,120 @@ internal class OfflineBooks(context: Context) {
         // local bytes never uses that token; avoid a Keystore decrypt per chunk.
         require(ownerOK(owner) && prefs.getString("owner","guest")==owner) { "The book belongs to a different account" }
     }
-    private fun folder(owner: String, book: String): File {
-        require(ownerOK(owner) && book in ids)
-        return File(File(root,owner),book).apply { mkdirs() }
+    private fun validateScope(owner: String, book: String, course: String) {
+        require(ownerOK(owner) && (if (course == LEGACY_COURSE) book in ids else
+            localId.matches(course) && localId.matches(book))) { "Invalid course or book ID" }
     }
-    private fun metadata(owner: String,book: String) = AtomicFile(File(folder(owner,book),"entry.json"))
-    private fun pdf(entry: Entry) = File(folder(entry.owner,entry.book),entry.generation+".pdf")
-    private fun infoInternal(owner: String,book: String): Entry? {
-        val m=metadata(owner,book)
+    private fun folder(owner: String, book: String, course: String): File {
+        validateScope(owner,book,course)
+        // The legacy C++ shelf, stored metadata, and worker queue are unchanged.
+        val scopedRoot = if (course == LEGACY_COURSE) root else File(File(root,"_courses"),course)
+        return File(File(scopedRoot,owner),book).apply { mkdirs() }
+    }
+    private fun metadata(owner: String,book: String,course: String) = AtomicFile(File(folder(owner,book,course),"entry.json"))
+    private fun pdf(entry: Entry) = File(folder(entry.owner,entry.book,entry.course),entry.generation+".pdf")
+    private fun infoInternal(owner: String,book: String,course: String = LEGACY_COURSE): Entry? {
+        val m=metadata(owner,book,course)
         if (!m.baseFile.exists()) return null
         val j=JSONObject(String(m.readFully(),Charsets.UTF_8))
         val e=Entry(owner,book,j.getString("generation"),j.getString("lineage"),j.getString("name"),
-            j.getLong("size"),j.getLong("base"),j.getString("state"))
+            j.getLong("size"),j.getLong("base"),j.getString("state"),course)
+        if (course != LEGACY_COURSE) require(j.getString("course")==course && j.getString("book")==book &&
+            j.getString("owner")==owner && e.state=="local" && e.base==0L) { "Book metadata belongs to a different shelf" }
         require(e.generation.matches(Regex("[0-9a-f-]{36}")) && e.lineage.matches(Regex("[0-9a-f-]{36}")))
         check(pdf(e).isFile && pdf(e).length()==e.size) { "Book file is missing or incomplete" }
         return e
     }
-    fun info(owner: String,book: String): Entry? = synchronized(lock) { activeOwner(owner); infoInternal(owner,book) }
-    fun syncing(owner:String,book:String):Boolean = synchronized(lock) { activeOwner(owner); "$owner/$book" in active }
+    fun info(owner: String,book: String,course: String = LEGACY_COURSE): Entry? = synchronized(lock) { activeOwner(owner); infoInternal(owner,book,course) }
+    fun syncing(owner:String,book:String,course:String=LEGACY_COURSE):Boolean = synchronized(lock) {
+        activeOwner(owner); validateScope(owner,book,course)
+        course == LEGACY_COURSE && "$owner/$book" in active
+    }
     private fun writeMeta(entry: Entry) {
-        val m=metadata(entry.owner,entry.book)
+        val m=metadata(entry.owner,entry.book,entry.course)
         val out=m.startWrite()
         try { out.write(entry.json().toString().toByteArray(Charsets.UTF_8)); m.finishWrite(out) }
         catch(e: Exception) { m.failWrite(out); throw e }
     }
-    private fun journalFile(owner:String,book:String)=AtomicFile(File(folder(owner,book),"ink-journal.json"))
-    private fun journalBase(owner:String,book:String)=File(folder(owner,book),"ink-original.base")
-    private fun journalInternal(owner:String,book:String):JSONObject? {
-        val f=journalFile(owner,book)
-        return if(f.baseFile.exists())JSONObject(String(f.readFully(),Charsets.UTF_8)) else null
+    private fun journalFile(owner:String,book:String,course:String)=AtomicFile(File(folder(owner,book,course),"ink-journal.json"))
+    private fun journalBase(owner:String,book:String,course:String)=File(folder(owner,book,course),"ink-original.base")
+    private fun journalInternal(owner:String,book:String,course:String):JSONObject? {
+        val f=journalFile(owner,book,course)
+        return if(f.baseFile.exists()) JSONObject(String(f.readFully(),Charsets.UTF_8)).also { j ->
+            if (course != LEGACY_COURSE) require(j.getString("course")==course &&
+                j.getString("book")==book && j.getString("owner")==owner) { "Ink journal belongs to a different shelf" }
+        } else null
     }
-    private fun writeJournal(owner:String,book:String,j:JSONObject){
-        val f=journalFile(owner,book); val out=f.startWrite()
+    private fun writeJournal(owner:String,book:String,course:String,j:JSONObject){
+        val f=journalFile(owner,book,course); val out=f.startWrite()
         try{out.write(j.toString().toByteArray(Charsets.UTF_8));f.finishWrite(out)}
         catch(e:Exception){f.failWrite(out);throw e}
     }
-    fun journalOpen(owner:String,book:String,generation:String):JSONObject=synchronized(lock){
+    fun journalOpen(owner:String,book:String,generation:String,course:String=LEGACY_COURSE):JSONObject=synchronized(lock){
         activeOwner(owner)
-        val e=infoInternal(owner,book)?:error("Book not stored")
+        val e=infoInternal(owner,book,course)?:error("Book not stored")
         require(e.generation==generation)
-        val existing=journalInternal(owner,book)
+        val existing=journalInternal(owner,book,course)
         if(existing!=null){
-            check(existing.getString("lineage")==e.lineage && journalBase(owner,book).isFile){"Pending ink belongs to another PDF revision; your edits are retained."}
+            check(existing.getString("lineage")==e.lineage && journalBase(owner,book,course).isFile){"Pending ink belongs to another PDF revision; your edits are retained."}
             return@synchronized existing
         }
-        val base=journalBase(owner,book)
+        val base=journalBase(owner,book,course)
         base.delete()
         try{android.system.Os.link(pdf(e).absolutePath,base.absolutePath)}
         catch(err:Exception){FileOutputStream(base).use{out->pdf(e).inputStream().use{it.copyTo(out)};out.fd.sync()}}
         val j=JSONObject().put("lineage",e.lineage).put("size",base.length()).put("delta",JSONObject.NULL)
-        writeJournal(owner,book,j)
+            .apply { if (course != LEGACY_COURSE) put("course",course).put("book",book).put("owner",owner).put("baseGeneration",e.generation) }
+        writeJournal(owner,book,course,j)
         j
     }
-    fun journalStage(owner:String,book:String,delta:JSONObject)=synchronized(lock){
+    fun journalStage(owner:String,book:String,delta:JSONObject,course:String=LEGACY_COURSE)=synchronized(lock){
         // Completion is bound to the reader's original verified account, never
         // the currently signed-in account's file. Refuse changes after sign-out.
         activeOwner(owner)
-        val j=journalInternal(owner,book)?:error("Ink journal missing")
-        check(infoInternal(owner,book)?.lineage==j.getString("lineage"))
+        val j=journalInternal(owner,book,course)?:error("Ink journal missing")
+        check(infoInternal(owner,book,course)?.lineage==j.getString("lineage"))
         require(delta.toString().length<16*1024*1024){"Ink journal is too large"}
-        writeJournal(owner,book,j.put("delta",delta))
+        writeJournal(owner,book,course,j.put("delta",delta))
     }
-    fun journalPart(owner:String,book:String,offset:Long):ByteArray=synchronized(lock){
-        activeOwner(owner);check(journalInternal(owner,book)!=null)
-        val f=journalBase(owner,book);require(offset>=0 && offset<f.length())
+    fun journalPart(owner:String,book:String,offset:Long,course:String=LEGACY_COURSE):ByteArray=synchronized(lock){
+        activeOwner(owner);check(journalInternal(owner,book,course)!=null)
+        val f=journalBase(owner,book,course);require(offset>=0 && offset<f.length())
         RandomAccessFile(f,"r").use{r->ByteArray(minOf(CHUNK.toLong(),f.length()-offset).toInt()).also{r.seek(offset);r.readFully(it)}}
     }
-    fun journalClear(owner:String,book:String)=synchronized(lock){
+    fun journalClear(owner:String,book:String,course:String=LEGACY_COURSE)=synchronized(lock){
         activeOwner(owner)
-        journalFile(owner,book).delete()
-        journalBase(owner,book).delete()
+        journalFile(owner,book,course).delete()
+        journalBase(owner,book,course).delete()
     }
-    fun journalPending(owner:String,book:String):Boolean=synchronized(lock){
-        activeOwner(owner); journalInternal(owner,book)!=null
+    fun journalPending(owner:String,book:String,course:String=LEGACY_COURSE):Boolean=synchronized(lock){
+        activeOwner(owner); journalInternal(owner,book,course)!=null
     }
     private fun cleanUp(entry: Entry) {
-        folder(entry.owner,entry.book).listFiles()?.filter { it.name.endsWith(".pdf") && it.name!=entry.generation+".pdf" }
+        folder(entry.owner,entry.book,entry.course).listFiles()?.filter { it.name.endsWith(".pdf") && it.name!=entry.generation+".pdf" }
             ?.forEach { it.delete() }
     }
-    fun store(owner: String,book: String,source: File,name: String,base: Long,mode: String,expected: String?,moveSource:Boolean=false): Entry = synchronized(lock) {
+    fun store(owner: String,book: String,source: File,name: String,base: Long,mode: String,expected: String?,moveSource:Boolean=false,course:String=LEGACY_COURSE): Entry = synchronized(lock) {
         activeOwner(owner); require(base>=0 && source.isFile && source.length() in 1..MAX_LOCAL)
-        val old=infoInternal(owner,book)
+        val old=infoInternal(owner,book,course)
         require(old?.generation==expected) { "This book changed on the tablet. Reopen before saving; your existing copy is safe." }
         require(mode in setOf("cache","local","annotate","replaceCloud"))
-        if(mode!="annotate")check(journalInternal(owner,book)==null){"Open and finish pending ink before replacing this PDF."}
+        if (course != LEGACY_COURSE) require(base==0L && mode in setOf("local","annotate")) { "Only C++ books can use legacy cloud sync" }
+        if(mode!="annotate")check(journalInternal(owner,book,course)==null){"Open and finish pending ink before replacing this PDF."}
         if (mode=="cache" && old!=null && old.state!="clean") error("Local PDF has unsynced changes")
         if (mode=="local" && old!=null && old.state in setOf("pending","auth","conflict"))
             error("Resolve the unsynced PDF before replacing it.")
         if (mode=="replaceCloud") check("$owner/$book" !in active) { "Book is syncing; try again in a moment" }
         val newBase=if (mode=="annotate") old?.base ?: base else base
         val state=when {
+            course != LEGACY_COURSE -> "local"
             mode=="cache" || mode=="replaceCloud" -> "clean"
             owner=="guest" || source.length()>MAX_CLOUD || mode=="local" -> "local"
             old?.state=="conflict" -> "conflict"
             else -> "pending"
         }
         val entry=Entry(owner,book,randomId(),if(mode=="annotate") old?.lineage ?: randomId() else randomId(),
-            name.take(200),source.length(),newBase,state)
+            name.take(200),source.length(),newBase,state,course)
         val dest=pdf(entry)
         try {
             // Flush staged bytes before moving them in place. Cache and no-backup
@@ -216,31 +237,43 @@ internal class OfflineBooks(context: Context) {
     }
 
     /** Rebase only after explicit selection of the current server revision by the owner. */
-    fun queue(owner: String,book: String,expected: String,base: Long): Entry = synchronized(lock) {
-        activeOwner(owner); require(owner!="guest" && base>=0)
-        val old=infoInternal(owner,book) ?: error("Book not stored")
+    fun queue(owner: String,book: String,expected: String,base: Long,course:String=LEGACY_COURSE): Entry = synchronized(lock) {
+        activeOwner(owner); require(course==LEGACY_COURSE && owner!="guest" && base>=0)
+        val old=infoInternal(owner,book,course) ?: error("Book not stored")
         require(old.generation==expected && old.size<=MAX_CLOUD)
-        check(journalInternal(owner,book)==null){"Open and finish pending ink first."}
+        check(journalInternal(owner,book,course)==null){"Open and finish pending ink first."}
         check("$owner/$book" !in active) { "Book is syncing; try again in a moment" }
         val next=old.copy(base=base,state="pending",lineage=randomId())
         writeMeta(next); next
     }
-    fun useCloud(owner: String,book: String,expected: String): Unit = synchronized(lock) {
-        activeOwner(owner)
-        val old=infoInternal(owner,book) ?: return@synchronized
+    fun useCloud(owner: String,book: String,expected: String,course:String=LEGACY_COURSE): Unit = synchronized(lock) {
+        activeOwner(owner); require(course==LEGACY_COURSE) { "Only C++ books can use legacy cloud sync" }
+        val old=infoInternal(owner,book,course) ?: return@synchronized
         require(old.generation==expected)
-        check(journalInternal(owner,book)==null){"Open and finish pending ink first."}
+        check(journalInternal(owner,book,course)==null){"Open and finish pending ink first."}
         check("$owner/$book" !in active) { "Book is syncing; try again in a moment" }
-        metadata(owner,book).delete()
-        folder(owner,book).listFiles()?.filter { it.name.endsWith(".pdf") }?.forEach{it.delete()}
+        metadata(owner,book,course).delete()
+        folder(owner,book,course).listFiles()?.filter { it.name.endsWith(".pdf") }?.forEach{it.delete()}
     }
-    fun input(owner: String,book: String,generation: String): File = synchronized(lock) {
-        val e=info(owner,book) ?: error("Book not stored")
+    fun removeLocal(owner:String,book:String,expected:String,course:String):Unit = synchronized(lock) {
+        activeOwner(owner)
+        require(course!=LEGACY_COURSE)
+        val old=infoInternal(owner,book,course) ?: return@synchronized
+        require(old.generation==expected) { "Book changed. Reopen it." }
+        check(old.state=="local" && old.base==0L)
+        check(journalInternal(owner,book,course)==null) { "Open and finish pending ink first." }
+        val meta=metadata(owner,book,course)
+        meta.delete()
+        check(!meta.baseFile.exists()) { "Could not remove PDF metadata" }
+        folder(owner,book,course).listFiles()?.filter { it.name.endsWith(".pdf") }?.forEach { it.delete() }
+    }
+    fun input(owner: String,book: String,generation: String,course:String=LEGACY_COURSE): File = synchronized(lock) {
+        val e=info(owner,book,course) ?: error("Book not stored")
         require(e.generation==generation) { "Book changed. Reopen it." }
         pdf(e)
     }
-    fun part(owner: String,book: String,generation: String,offset: Long,chunk:Int=CHUNK): ByteArray = synchronized(lock) {
-        val f=input(owner,book,generation)
+    fun part(owner: String,book: String,generation: String,offset: Long,chunk:Int=CHUNK,course:String=LEGACY_COURSE): ByteArray = synchronized(lock) {
+        val f=input(owner,book,generation,course)
         require(offset>=0 && offset<f.length() && chunk in 1..BINARY_CHUNK)
         val n=minOf(chunk.toLong(),f.length()-offset).toInt()
         RandomAccessFile(f,"r").use { r -> ByteArray(n).also { r.seek(offset);r.readFully(it) } }
@@ -250,13 +283,14 @@ internal class OfflineBooks(context: Context) {
         ids.mapNotNull{infoInternal(owner,it)}.filter{it.state=="pending"}
     }
     fun begin(e: Entry): Lease? = synchronized(lock) {
-        if (session().owner!=e.owner) return@synchronized null
+        if (e.course!=LEGACY_COURSE || session().owner!=e.owner) return@synchronized null
         val now=infoInternal(e.owner,e.book) ?: return@synchronized null
         if (now!=e || !active.add("${e.owner}/${e.book}")) return@synchronized null
         try { Lease(e,FileInputStream(pdf(e))) }
         catch(err:Exception) { active.remove("${e.owner}/${e.book}"); throw err }
     }
     fun finish(e: Entry,remoteRevision: Long?=null,errorState: String?=null) = synchronized(lock) {
+        if (e.course!=LEGACY_COURSE) return@synchronized
         try {
             val current=infoInternal(e.owner,e.book) ?: return@synchronized
             // A newer local save derived from this same PDF contains the previous ink, too.

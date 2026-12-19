@@ -57,3 +57,7 @@
   .course .body{padding:16px}
   .course .tag,.course .stats{margin-bottom:14px}
 }
+
+.catalog-refresh{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 14px;margin:0 0 14px;font-size:14px;color:var(--mute)}
+.catalog-refresh-button{font:600 14px var(--sans);color:var(--ink);background:var(--card);border:1px solid var(--line2);border-radius:10px;min-height:44px;padding:8px 12px;cursor:pointer}
+.catalog-refresh-button:disabled{opacity:.6;cursor:wait}

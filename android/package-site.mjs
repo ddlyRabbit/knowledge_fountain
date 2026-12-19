@@ -1,11 +1,12 @@
-// Bundle only public course files. Never embed Worker code or repository metadata.
-import { mkdirSync, cpSync, writeFileSync, readFileSync } from 'node:fs';
+// Bundle the app shell and reader only. Content is hosted and cached after validation.
+import { mkdirSync, cpSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { homePage } from '../worker/src/home.js';
 const assets = 'app/build/site/';
 const root = assets + 'public/';
 const course = root + 'c++/';
+rmSync(assets,{recursive:true,force:true});
 mkdirSync(course, { recursive: true });
-for (const file of ['app.js','learn-web-session.js','progress-sync.mjs','books.js','data.js','annotate.mjs','style.css','learn.css','vendor','observatory.webp','alpine.webp','layers.svg']) {
+for (const file of ['app.js','learn-web-session.js','progress-sync.mjs','books.js','annotate.mjs','style.css','learn.css','vendor','observatory.webp','alpine.webp','layers.svg']) {
   cpSync('../' + file, course + file, { recursive: true });
 }
 writeFileSync(assets+'capacitor.plugins.json','[]');
@@ -22,9 +23,16 @@ cpSync('annotations.mjs',root+'annotations.mjs');
 cpSync('offline-progress.mjs',root+'offline-progress.mjs');
 cpSync('updates.mjs',root+'updates.mjs');
 cpSync('tablet.css',root+'tablet.css');
+cpSync('../course-catalog.mjs',root+'course-catalog.mjs');
+for(const file of ['course-cache.mjs','course-shell.mjs','course-library.mjs'])cpSync(file,root+file);
 function bundle(html) {
   return html.replaceAll('/c++/#','/c++/index.html#').replaceAll('href="/c++/"','href="/c++/index.html"')
     .replace('</head>','<link rel="stylesheet" href="/tablet.css"><script src="/tablet.js"></script></head>');
 }
-writeFileSync(root+'index.html',bundle(homePage()));
-writeFileSync(course+'index.html',bundle(readFileSync('../index.html','utf8')));
+writeFileSync(root+'index.html',bundle(homePage([])).replace('</head>','<script type="module" src="/course-library.mjs"></script></head>'));
+writeFileSync(course+'index.html',bundle(readFileSync('../index.html','utf8'))
+  .replace(/<script src="data\.js[^"]*"><\/script>\n?/,'')
+  .replace(/<title>[^<]*<\/title>/,'<title>Course · Learn</title>')
+  .replace(/<meta name="description"[^>]*>\n?/,'')
+  .replace(/>C\+\+ refresh <span>[^<]*<\/span><\/a>/,'>Course</a>')
+  .replace(/<script src="app\.js[^\"]*"><\/script>/,'<script type="module" src="/course-shell.mjs"></script>'));
