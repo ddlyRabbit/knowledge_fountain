@@ -5,6 +5,7 @@ import { sha256Hex } from "./s3.js";
 import { BOOK_STORAGE_SCHEMA, bookHandlers, sweepBookStorage } from "./book-storage.js";
 import { COURSE_PROGRESS_SCHEMA, courseSync } from "./course-sync.js";
 import { homePage } from "./home.js";
+import { privacyPage } from "./privacy.js";
 import { COURSES } from "../../courses.mjs";
 import { COURSE_CATALOG_PATH } from "../../course-catalog.mjs";
 import { hostedCourseCatalogResponse } from "./course-catalog.js";
@@ -247,7 +248,7 @@ function courseEntryHTML(html) {
   return html
     .replace(/<script src="data\.js[^"]*"><\/script>\s*/i, "")
     .replace(/((?:src|href)=")((?:style\.css|learn\.css|layers\.svg|books\.js|learn-web-session\.js)(?:\?[^"]*)?)"/gi, '$1/c++/$2"')
-    .replace(entry, '<script type="module" src="/c++/course-web.mjs?v=2&amp;app=$1"></script>');
+    .replace(entry, '<script type="module" src="/c++/course-web.mjs?v=3&amp;app=$1"></script>');
 }
 
 async function serveSite(req, env, url) {
@@ -255,6 +256,12 @@ async function serveSite(req, env, url) {
   let p = url.pathname.replace(/^\/c%2B%2B(?=\/|$)/i, "/c++");
   if (p === COURSE_CATALOG_PATH) return hostedCourseCatalogResponse(req);
   if (req.method !== "GET" && req.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
+  if (p === "/privacy") return redirect("/privacy/" + url.search);
+  if (p === "/privacy/") {
+    return new Response(req.method === "HEAD" ? null : privacyPage(), {
+      headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" },
+    });
+  }
   if (p === "/" || p === "/index.html") {
     return new Response(req.method === "HEAD" ? null : homePage(), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" } });
   }

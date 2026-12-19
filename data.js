@@ -2337,16 +2337,16 @@ window.PLAN = {
      "id": "concept-19-2",
      "read": "https://learn.societyofmind.co/c++/read/lessons/19-middleware-concepts.html",
      "readTitle": "First-party article",
-     "fallback": "https://docs.vulcanexus.org/en/jazzy/ros2_documentation/source/How-To-Guides/Using-callback-groups.html",
+     "fallback": "https://docs.ros.org/en/jazzy/How-To-Guides/Using-callback-groups.html",
      "fallbackTitle": "Jazzy callback groups",
      "readOptions": [
       {
        "title": "Jazzy callback groups",
-       "url": "https://docs.vulcanexus.org/en/jazzy/ros2_documentation/source/How-To-Guides/Using-callback-groups.html"
+       "url": "https://docs.ros.org/en/jazzy/How-To-Guides/Using-callback-groups.html"
       },
       {
        "title": "Jazzy QoS",
-       "url": "https://repo.test.ros2.org/en/jazzy/Concepts/Intermediate/About-Quality-of-Service-Settings.html"
+       "url": "https://docs.ros.org/en/jazzy/Concepts/Intermediate/About-Quality-of-Service-Settings.html"
       }
      ],
      "watch": "https://www.youtube.com/watch?v=csRiu24Tmiw",
