@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Exercise 3.6: Exploring the Jacobian</title>
+<style>:root{color-scheme:light dark;--ink:#202631;--muted:#5b6472;--bg:#fff;--line:#d7dce3;--accent:#3454b0}
+@media (prefers-color-scheme:dark){:root{--ink:#e8edf5;--muted:#a7b0bd;--bg:#151923;--line:#323a48;--accent:#a9c1ff}}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0 auto;max-width:76ch;padding:clamp(1rem,4vw,28px);background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,sans-serif;overflow-wrap:anywhere}
+h1{font-size:1.35rem;line-height:1.3;margin:0 0 .3rem}.source{color:var(--muted);font-size:.9rem;margin:0 0 1.2rem}
+.notebook{border:1px solid var(--line);border-radius:8px;padding:.6rem .8rem;margin:0 0 1.2rem;font-size:.95rem}
+a{color:var(--accent)}figure{margin:1rem 0;text-align:center}img{max-width:100%!important;height:auto;background:#fff;border-radius:4px}
+math[display=block]{margin:.8rem 0;overflow-x:auto;overflow-y:hidden;max-width:100%}
+pre,table{max-width:100%;overflow-x:auto}code{font-family:ui-monospace,monospace;font-size:.92em}
+ol[type=a]{list-style-type:lower-alpha}</style>
+</head>
+<body>
+<main>
+<h1>Exercise 3.6: Exploring the Jacobian</h1>
+<p class="source">From Russ Tedrake, <a href="https://manipulation.csail.mit.edu/pick.html#jacobian_exploration" target="_blank" rel="noopener"><cite>Robotic Manipulation</cite>, Chapter 3: Basic Pick and Place</a></p>
+<article>
+<p>Exercise 3.5 asked you to derive the translational Jacobian for the
+      planar two-link manipulator. In this problem we will explore the
+      translational Jacobian in more detail in the context of multi-link manipulators.</p>
+
+      <ol type="a">
+          <li>For the planar two-link manipulator, the size of the planar 
+          translational Jacobian is 2x2. Consider an N-link manipulator in which the 
+          joint angles are <math xmlns="http://www.w3.org/1998/Math/MathML"><mo stretchy="false">(</mo><msub><mi>q</mi><mrow><mn>0</mn></mrow></msub><mo>,</mo><msub><mi>q</mi><mrow><mn>1</mn></mrow></msub><mo>,</mo><mo>.</mo><mo>.</mo><mo>.</mo><mo>,</mo><msub><mi>q</mi><mrow><mi>N</mi><mo>&#x2212;</mo><mn>1</mn></mrow></msub><mo stretchy="false">)</mo></math>, and has an end-effector position 
+          described by (x, y, z). What is the size of the translational Jacobian?</li><br/>
+          <li>In considering these multi-link manipulators, we'll call the space of possible 
+          joint angles the <b>configuration space</b> and the space of possible end-effector 
+          positions the <b>operational space</b>.
+              <ol type="i">
+                  <li> If the shape of translational Jacobian is structured such that the 
+                  dimension of the configuration space is equal to the dimension of the 
+                  operational space, when can the inverse be computed? (give more than 
+                  "when the Jacobian is invertible"). If the inverse can be computed, how 
+                  many sets of joint velocities can be commanded to produce a desired end-effector 
+                  velocity?</li><br>
+                  <li>Consider if the dimension of the configuration space is greater than the
+                  dimension of the operational space. Would it be possible for there to be more
+                  than one set of joint velocities that can be commanded to produce a desired 
+                  end-effector velocity? If possible, when would this occur, and how many sets
+                  can be commanded? If not, explain why.</li><br>
+                  <li>Continuing from b.ii, is there ever an instance where there are no sets of 
+                  joint velocities that can be commanded to produce a desired end-effector velocity?
+                  Explain.</li><br>
+              </ol> </li><br/>
+          <li>Below, for the planar two-link manipulator, we draw the unit
+          circle of joint velocities in the <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mover><msub><mi>q</mi><mrow><mn>1</mn></mrow></msub><mo>&#x2D9;</mo></mover></mrow><mo>&#x2212;</mo><mrow><mover><msub><mi>q</mi><mrow><mn>2</mn></mrow></msub><mo>&#x2D9;</mo></mover></mrow></math>
+          plane. This circle is then mapped through the translational Jacobian
+          to an ellipse in the end effector velocity space. In other words,
+          this visualizes that the translational Jacobian maps the space of
+          joint velocities to the space of end-effector velocities.<br/><br/>
+          The ellipse in the end-effector velocity space is called the
+          <i>manipulability ellipsoid</i>. The manipulability ellipsoid
+          graphically captures the robot's ability to move its end effector in
+          each direction. For example, the closer the ellipsoid is to a circle,
+          the more easily the end effector can move in arbitrary directions.
+          When the robot is at a singularity, it cannot generate end effector
+          velocities in certain directions. Thinking back to the singularities
+          you explored in Exercise 3.5, at one of these singularities, what
+          shape would the manipulability ellipsoid collapse to?</li>
+      </ol>  
+
+      <figure>
+          <img style="width:80%", src="figures/pick-manipulability.png"/ alt="">
+          <figcaption>Manipulability ellipsoids for two different postures of the planar two-link manipulator. Adapted from [<a href="https://manipulation.csail.mit.edu/pick.html" target="_blank" rel="noopener">Lynch17</a>].</figcaption>
+      </figure>
+</article>
+</main>
+</body>
+</html>

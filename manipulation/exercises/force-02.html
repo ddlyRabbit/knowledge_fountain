@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Exercise 8.2: Box Flip-up</title>
+<style>:root{color-scheme:light dark;--ink:#202631;--muted:#5b6472;--bg:#fff;--line:#d7dce3;--accent:#3454b0}
+@media (prefers-color-scheme:dark){:root{--ink:#e8edf5;--muted:#a7b0bd;--bg:#151923;--line:#323a48;--accent:#a9c1ff}}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0 auto;max-width:76ch;padding:clamp(1rem,4vw,28px);background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,sans-serif;overflow-wrap:anywhere}
+h1{font-size:1.35rem;line-height:1.3;margin:0 0 .3rem}.source{color:var(--muted);font-size:.9rem;margin:0 0 1.2rem}
+.notebook{border:1px solid var(--line);border-radius:8px;padding:.6rem .8rem;margin:0 0 1.2rem;font-size:.95rem}
+a{color:var(--accent)}figure{margin:1rem 0;text-align:center}img{max-width:100%!important;height:auto;background:#fff;border-radius:4px}
+math[display=block]{margin:.8rem 0;overflow-x:auto;overflow-y:hidden;max-width:100%}
+pre,table{max-width:100%;overflow-x:auto}code{font-family:ui-monospace,monospace;font-size:.92em}
+ol[type=a]{list-style-type:lower-alpha}</style>
+</head>
+<body>
+<main>
+<h1>Exercise 8.2: Box Flip-up</h1>
+<p class="source">From Russ Tedrake, <a href="https://manipulation.csail.mit.edu/force.html#section6" target="_blank" rel="noopener"><cite>Robotic Manipulation</cite>, Chapter 8: Manipulator Control</a></p>
+<article>
+<p> Consider the initial phase of the box flip-up task from the <a  href="https://manipulation.csail.mit.edu/force.html#force_flip_up" target="_blank" rel="noopener">example</a> above, when <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>&#x3B8;</mi><mo>&#x2248;</mo><mn>0</mn></math>. Let <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>B</mi></math> be the box, <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>A</mi></math> be the pivot point of the box, and <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>C</mi></math> be the contact point between the finger and box <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>B</mi></math>. We will assume that the forces can still be approximated as axis-aligned, but the ground contact is only being applied at the pivoting point <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>A</mi></math>.</p>
+      <figure><img style="width:70%" src="figures/force-pivot.png" alt=""></figure>
+
+
+      <ol type="a">
+        <li> If we do not push hard enough (i.e. <math xmlns="http://www.w3.org/1998/Math/MathML"><msubsup><mi>f</mi><mrow><mi>f</mi><mi>i</mi><mi>n</mi><mi>g</mi><mi>e</mi><mi>r</mi><mo>,</mo><mi>z</mi></mrow><mrow><mi>C</mi></mrow></msubsup></math> is too
+        small), then we will not be able to create enough friction
+        (<math xmlns="http://www.w3.org/1998/Math/MathML"><msubsup><mi>f</mi><mrow><mi>f</mi><mi>i</mi><mi>n</mi><mi>g</mi><mi>e</mi><mi>r</mi><mo>,</mo><mi>x</mi></mrow><mrow><mi>C</mi></mrow></msubsup></math>) to counteract gravity. By summing the torques
+        around the pivot point <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>A</mi></math> to obtain <math xmlns="http://www.w3.org/1998/Math/MathML"><msubsup><mi>&#x3C4;</mi><mrow><mtext>total</mtext><mo>,</mo><mi>y</mi></mrow><mrow><mi>A</mi></mrow></msubsup></math>,
+        derive a lower bound for the required normal force
+        <math xmlns="http://www.w3.org/1998/Math/MathML"><msubsup><mi>f</mi><mrow><mi>f</mi><mi>i</mi><mi>n</mi><mi>g</mi><mi>e</mi><mi>r</mi><mo>,</mo><mi>z</mi></mrow><mrow><mi>C</mi></mrow></msubsup></math>, as a function of <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>m</mi><mo>,</mo><mi>g</mi><mo>,</mo></math> and <math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mi>&#x3BC;</mi><mi>C</mi></msup></math>. You may
+        assume the box is square and that the moment arm of gravity is half the
+        moment arm on C.
+        </li>
+        <li> If we push too hard (i.e. <math xmlns="http://www.w3.org/1998/Math/MathML"><msubsup><mi>f</mi><mrow><mi>f</mi><mi>i</mi><mi>n</mi><mi>g</mi><mi>e</mi><mi>r</mi><mo>,</mo><mi>z</mi></mrow><mrow><mi>C</mi></mrow></msubsup></math> is too big), then
+        the pivot point will slide to the left. First, balance forces along the 
+        horizontal axis to derive an upper bound for <math xmlns="http://www.w3.org/1998/Math/MathML"><msubsup><mi>f</mi><mrow><mi>f</mi><mi>i</mi><mi>n</mi><mi>g</mi><mi>e</mi><mi>r</mi><mo>,</mo><mi>z</mi></mrow><mrow><mi>C</mi></mrow></msubsup></math>.
+        Then, balance forces along the y-axis to obtain an equation with <math xmlns="http://www.w3.org/1998/Math/MathML"><msubsup><mi>f</mi><mrow><mi>f</mi><mi>i</mi><mi>n</mi><mi>g</mi><mi>e</mi><mi>r</mi><mo>,</mo><mi>z</mi></mrow><mrow><mi>C</mi></mrow></msubsup></math>.
+        Finally, combine the relations found from balancing forces in the 
+        horizontal and vertical directions with  the torque lower bound from part (a) 
+        to finish deriving the upper bound for the required normal force <math xmlns="http://www.w3.org/1998/Math/MathML"><msubsup><mi>f</mi><mrow><mi>f</mi><mi>i</mi><mi>n</mi><mi>g</mi><mi>e</mi><mi>r</mi><mo>,</mo><mi>z</mi></mrow><mrow><mi>C</mi></mrow></msubsup></math> 
+        as a function of <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>m</mi><mo>,</mo><mi>g</mi><mo>,</mo></math> and <math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mi>&#x3BC;</mi><mi>A</mi></msup></math>. (Assume <math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mi>&#x3BC;</mi><mi>A</mi></msup><mo>&lt;</mo><mn>1</mn></math> and that we have achieved 
+        a positive <math xmlns="http://www.w3.org/1998/Math/MathML"><msubsup><mi>&#x3C4;</mi><mrow><mtext>total</mtext><mo>,</mo><mi>y</mi></mrow><mrow><mi>A</mi></mrow></msubsup><mo>.</mo></math>) </li>
+
+        <li> By combining the lower bounds and upper bounds from the previous problems, derive a relation for <math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mi>&#x3BC;</mi><mi>A</mi></msup><mo>,</mo><msup><mi>&#x3BC;</mi><mi>C</mi></msup></math> that must hold in order for this motion to be possible. If <math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mi>&#x3BC;</mi><mi>A</mi></msup><mo>&#x2248;</mo><mn>0.25</mn></math> (wood-metal), how high does <math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mi>&#x3BC;</mi><mi>C</mi></msup></math> have to be in order for the motion to be feasible? What if <math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mi>&#x3BC;</mi><mi>A</mi></msup><mo>=</mo><mn>1</mn></math> (concrete-rubber)?
+        </li>
+      </ol>
+</article>
+</main>
+</body>
+</html>

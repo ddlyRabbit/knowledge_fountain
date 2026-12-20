@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Exercise 5.5: Behavior Trees</title>
+<style>:root{color-scheme:light dark;--ink:#202631;--muted:#5b6472;--bg:#fff;--line:#d7dce3;--accent:#3454b0}
+@media (prefers-color-scheme:dark){:root{--ink:#e8edf5;--muted:#a7b0bd;--bg:#151923;--line:#323a48;--accent:#a9c1ff}}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0 auto;max-width:76ch;padding:clamp(1rem,4vw,28px);background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,sans-serif;overflow-wrap:anywhere}
+h1{font-size:1.35rem;line-height:1.3;margin:0 0 .3rem}.source{color:var(--muted);font-size:.9rem;margin:0 0 1.2rem}
+.notebook{border:1px solid var(--line);border-radius:8px;padding:.6rem .8rem;margin:0 0 1.2rem;font-size:.95rem}
+a{color:var(--accent)}figure{margin:1rem 0;text-align:center}img{max-width:100%!important;height:auto;background:#fff;border-radius:4px}
+math[display=block]{margin:.8rem 0;overflow-x:auto;overflow-y:hidden;max-width:100%}
+pre,table{max-width:100%;overflow-x:auto}code{font-family:ui-monospace,monospace;font-size:.92em}
+ol[type=a]{list-style-type:lower-alpha}</style>
+</head>
+<body>
+<main>
+<h1>Exercise 5.5: Behavior Trees</h1>
+<p class="source">From Russ Tedrake, <a href="https://manipulation.csail.mit.edu/clutter.html#behaviorTrees" target="_blank" rel="noopener"><cite>Robotic Manipulation</cite>, Chapter 5: Bin Picking</a></p>
+<article>
+<p>Let's reintroduce the terminology of behavior trees. Behavior trees
+      provide a structure for switching between different tasks in a way that
+      is both modular and reactive. Behavior trees are a directed rooted tree
+      where the internal nodes manage the control flow and the leaf nodes are
+      actions to be executed or conditions to be evaluated. For example, an
+      action may be to "pick ball". This action can succeed or fail. A
+      condition may be "Is my hand empty?" which can be true (thus the
+      condition succeeds) or can be false (the condition fails). <br/><br/>
+
+      More specifically, each node is periodically checked. In turn it will
+      check its children, and report status as success, failure or running
+      depending on its childrens' statuses. There are different categories
+      of control flow nodes, but we'll consider two categories of control
+      flow nodes:
+
+      <dl>
+        <dt>Sequence Node: (<math xmlns="http://www.w3.org/1998/Math/MathML"><mo stretchy="false">&#x2192;</mo></math>)</dt> <dd>Sequence nodes execute
+        each of the child behaviors left to right. The sequence returns <i>failure 
+        if any of the children fail</i> and <i>running if any of the children are 
+        running</i>. One way to think about this operator is that
+        a sequence node takes an "and" over all of the child behaviors.</dd>
+        <dt>Fallback Node: (?)</dt> <dd>Fallback nodes also execute each of the
+        child behaviors one after another. However, fallback <i>succeeds if any
+        of the children succeed</i>. One way to think about this operator is
+        that the fallback node takes an "or" over all of the children
+        behaviors.</dd>
+      </dl>  
+
+    The symbols are visualized below. Sequence nodes are represented as an
+    arrow in a box, fallback nodes are represented as a question mark in a box,
+    actions are inside boxes and conditions are inside ovals.</p>
+    <figure><img style="width:70%", src="figures/clutter-behaviorTree_symbols.png"/ alt=""></figure>
+
+    <p>Let's apply our understanding of behavior trees in the context of a
+    simple task where a robot's goal is to: find a ball, pick the ball up and
+    place the ball in a bin. We can describe task with the high-level behavior
+    tree:</p>
+    <figure><img style="width:80%", src="figures/clutter-behaviorTree_highLevel.png"/ alt=""></figure>
+
+    <p>Confirm to yourself that this small behavior tree captures the task! We
+    can go one level deeper and expand out our "Pick Ball" behavior:</p>
+    <figure><img style="width:80%", src="figures/clutter-behaviorTree_pick.png"/ alt=""></figure>
+
+    <p>The pick ball behavior can be considered as such: Let's start with the
+    left branch. If the ball is already close, the condition "Ball Close?"
+    returns true. If the ball is not close, we execute an action to "Approach
+    ball", thus making the ball close. Thus either the ball is already close
+    (i.e. the condition "Ball Close?" is true) or we approach the ball (i.e.
+    the action "Approach ball" is successfully executed) to make the ball
+    close. Given that the ball is now close, we consider the right branch of
+    the pick action. If the ball is already grasped, the condition "Ball
+    Grasped?" returns true. if the ball is not grasped, we execute the action,
+    "Grasp Ball".<br/>
+
+    We can expand our our behavior tree even further to give our full
+    behavior:</p>
+    <figure><img style="width:99%", src="figures/clutter-behaviorTree_detail.png" id="behaviorTree"/ alt="">
+            <figcaption>Behavior Tree for Pick-Up Task</figcaption></figure>
+
+    <p>Here we've added the behavior that if the robot cannot complete the
+    task, it can ask a kind human for help. Take a few minutes to walk through
+    the behavior tree and convince yourself it encodes the desired task
+    behavior.</p>
+
+    <ol type="a">
+        <li> We claimed behavior trees enable reactive behavior. Let's explore
+        that. Imagine we have a robot executing our <a
+         href="https://manipulation.csail.mit.edu/clutter.html#behaviorTree" target="_blank" rel="noopener">behavior tree</a>. As the robot is executing the
+        action "Approach Bin", a rude human knocks the ball out of the robot's
+        hand. The ball rolls to a position that the robot can still see, but is
+        quite far away. Following the logic of the behavior tree, what
+        condition fails and what action is executed because of this?</li>
+
+        <li>Another way to mathematically model computation is through finite
+        state machines (FSM). Finite state machines are composed of states,
+        transitions and events. We can encode the behavior of our behavior tree
+        for our pick-up task through a finite state machine, as shown below:
+
+
+    <figure><img style="width:99%",
+    src="figures/clutter-fsm_blanked.png"/ alt=""></figure>
+    We have left a few states and transitions blank. Your task is to fill in
+    those 4 values such that the finite state machine produces the same
+    behavior as the behavior tree. </li>
+    </ol>
+
+    <p>From this simple task we can see that while finite state machines can
+    often be easy to understand and intuitive, they can quickly get quite
+    messy!</p>
+
+    <ol type="a" start=3> 
+        <li> Throughout this chapter and the lectures we've discussed a bin
+        picking task. Our goal is to now capture the behavior of the
+        bin-picking task using a behavior tree. We want to encode the following
+        behavior: while Bin 1 is not empty, we are going to select a feasible
+        grasp within the bin, execute our grasp and transport what's within our
+        grasp to Bin 2. If there are still objects within Bin 1, but we cannot
+        find a feasible grasp, assume we have some action that shakes the bin,
+        hence randomizing the objects and (hopefully) making feasible grasps
+        available.<br/><br/>
+
+        We define the following conditions:
+        <ul>
+          <li>"Bin 1 empty?</li>
+          <li>"Feasible Grasp Exists?"</li>
+          <li>"Grasp selected?"</li>
+          <li>"Grasped Object(s) above Bin 2?"</li>
+          <li>"Object Grasped?"</li>
+          <li>"Object(s) in Bin 2?"</li>
+        </ul><br/>
+        And the following actions:
+
+        <ul>
+          <li>"Drop grasped object(s) into Bin 2"</li>
+          <li>"Grasp Object(s)"</li>
+          <li>"Select Grasp"</li>
+          <li>"Randomize Bin"</li>
+          <li>"Transport grasped object(s) to above Bin 2"</li>
+        </ul><br/>
+
+        Using these conditions, actions and our two control flow nodes
+        (Sequence and Fallback), we want you to draw a behavior tree that
+        captures the behavior of our bin picking task. To get you started, we
+        have included a "rough draft" behavior tree below, but it's broken in a
+        number of places (e.g., some branches might be missing, some control
+        flow nodes/actions/conditions might have the wrong type, etc.):
+
+        <figure><img style="width:80%",
+        src="figures/clutter-behaviorTreeBroken.png"/ alt=""></figure>
+
+        Your job is to identify all of the places where it's broken, and draw
+        your own correct behavior tree with all the broken components fixed. 
+        </li>
+    </ol>
+
+    <p>We claimed behavior trees are modular. Their modularity comes from the
+    fact that we can write reusable snippets of code that define actions and
+    conditions and then compose them using behavior trees. For example, we can
+    imagine that the "Select Grasp" action from part (c) is implemented using
+    the antipodal grasping mechanism we have built up throughout this chapter.
+    And the "Transport grasped object(s) to above Bin 2" action could be
+    implemented using the pick and place tools we developed in Chapter 3.</p>
+
+    <p>Source: The scenario and figures for parts (a) and (b) of this exercise
+    are inspired by material in [<a href="https://manipulation.csail.mit.edu/clutter.html" target="_blank" rel="noopener">Colledanchise18</a>]</p>
+</article>
+</main>
+</body>
+</html>

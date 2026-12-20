@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Exercise 3.3: Spherical linear interpolation (slerp)</title>
+<style>:root{color-scheme:light dark;--ink:#202631;--muted:#5b6472;--bg:#fff;--line:#d7dce3;--accent:#3454b0}
+@media (prefers-color-scheme:dark){:root{--ink:#e8edf5;--muted:#a7b0bd;--bg:#151923;--line:#323a48;--accent:#a9c1ff}}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0 auto;max-width:76ch;padding:clamp(1rem,4vw,28px);background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,sans-serif;overflow-wrap:anywhere}
+h1{font-size:1.35rem;line-height:1.3;margin:0 0 .3rem}.source{color:var(--muted);font-size:.9rem;margin:0 0 1.2rem}
+.notebook{border:1px solid var(--line);border-radius:8px;padding:.6rem .8rem;margin:0 0 1.2rem;font-size:.95rem}
+a{color:var(--accent)}figure{margin:1rem 0;text-align:center}img{max-width:100%!important;height:auto;background:#fff;border-radius:4px}
+math[display=block]{margin:.8rem 0;overflow-x:auto;overflow-y:hidden;max-width:100%}
+pre,table{max-width:100%;overflow-x:auto}code{font-family:ui-monospace,monospace;font-size:.92em}
+ol[type=a]{list-style-type:lower-alpha}</style>
+</head>
+<body>
+<main>
+<h1>Exercise 3.3: Spherical linear interpolation (slerp)</h1>
+<p class="source">From Russ Tedrake, <a href="https://manipulation.csail.mit.edu/pick.html#slerp" target="_blank" rel="noopener"><cite>Robotic Manipulation</cite>, Chapter 3: Basic Pick and Place</a></p>
+<article>
+<p>For positions, we can linearly interpolate between points, i.e. a
+    "first-order hold". When dealing with rotations, we cannot simply linearly
+    interpolate and must instead use spherical linear interpolation (slerp).
+    The goal of this problem is to dig into the details of slerp.</p>
+
+    <p>To do so we will consider the simpler case where our rotations are in
+    <math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mrow><mrow><mi mathvariant="double-struck">R</mi></mrow></mrow><mrow><mn>2</mn></mrow></msup></math> and can be represented with complex numbers.  Here are the rules
+    of the game:  a 2D vector (x,y) will be represented as a complex number <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>z</mi><mo>=</mo><mi>x</mi><mo>+</mo><mi>y</mi><mi>i</mi></math>.  To rotate this vector by <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>&#x3B8;</mi></math>, we will multiply by
+    <math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mi>e</mi><mrow><mi>i</mi><mi>&#x3B8;</mi></mrow></msup><mo>=</mo><mi>cos</mi><mo>&#x2061;</mo><mo stretchy="false">(</mo><mi>&#x3B8;</mi><mo stretchy="false">)</mo><mo>+</mo><mi>i</mi><mi>sin</mi><mo>&#x2061;</mo><mo stretchy="false">(</mo><mi>&#x3B8;</mi><mo stretchy="false">)</mo><mo>.</mo></math>  </p>
+
+    <figure>
+      <img style="width:50%", src="figures/pick-slerp.png"/ alt="">
+    </figure>
+
+    <ol type="a">
+      <li> Let's verify that this works. Take the 2D vector <math xmlns="http://www.w3.org/1998/Math/MathML"><mo stretchy="false">(</mo><mi>x</mi><mo>,</mo><mi>y</mi><mo stretchy="false">)</mo><mo>=</mo><mo stretchy="false">(</mo><mn>1</mn><mo>,</mo><mn>1</mn><mo stretchy="false">)</mo></math>.
+      If you convert this vector into a complex number, multiply by <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>z</mi><mo>=</mo><msup><mi>e</mi><mrow><mi>i</mi><mi>&#x3C0;</mi><mrow><mo>/</mo></mrow><mn>4</mn></mrow></msup></math> using complex multiplication, and convert the result back to
+      a 2D vector, do you get the expected result?  Show your work and explain
+      why this is the expected result. </li>
+    </ol>
+
+    <p>Take a minute to convince yourself that this recipe (going from a 2D
+    vector to a complex number, multiply by <math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mi>e</mi><mrow><mi>i</mi><mi>&#x3B8;</mi></mrow></msup></math>, and converting back
+    to a 2D vector) is mathematically equivalent to multiplying the original
+    number by the 2D rotation matrix: <math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mi>R</mi><mo stretchy="false">(</mo><mi>&#x3B8;</mi><mo stretchy="false">)</mo><mo>=</mo><mrow><mo>[</mo><mtable columnspacing="1em" rowspacing="4pt"><mtr><mtd><mi>cos</mi><mo>&#x2061;</mo><mi>&#x3B8;</mi></mtd><mtd><mo>&#x2212;</mo><mi>sin</mi><mo>&#x2061;</mo><mi>&#x3B8;</mi></mtd></mtr><mtr><mtd><mi>sin</mi><mo>&#x2061;</mo><mi>&#x3B8;</mi></mtd><mtd><mi>cos</mi><mo>&#x2061;</mo><mi>&#x3B8;</mi></mtd></mtr></mtable><mo>]</mo></mrow><mo>.</mo></math></p>     
+
+    <p>A frame <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>F</mi></math> has an orientation. We can represent that orientation using
+    the rotation from the world frame, e.g. <math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mi></mi><mi>W</mi></msup><msup><mi>R</mi><mi>F</mi></msup></math>. We've just verified that
+    you can represent that rotation using a complex number, <math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mi>e</mi><mrow><mi>i</mi><mi>&#x3B8;</mi></mrow></msup></math>. Now
+    assume we want to interpolate between two orientations, represented by
+    frames <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>F</mi></math> and <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>G</mi></math>. How should we smoothly interpolate between the two
+    frames, e.g. using <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>t</mi><mo>&#x2208;</mo><mo stretchy="false">[</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo stretchy="false">]</mo></math>? You'll explore this in parts (b) and (c).
+    </p>
+
+    <ol type="a" start=2>
+      <li> Attempt 1: Consider <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>z</mi><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo><mo>=</mo><mo stretchy="false">(</mo><msub><mi>a</mi><mi>F</mi></msub><mo>&#x2217;</mo><mo stretchy="false">(</mo><mn>1</mn><mo>&#x2212;</mo><mi>t</mi><mo stretchy="false">)</mo><mo>+</mo><msub><mi>a</mi><mi>G</mi></msub><mo>&#x2217;</mo><mi>t</mi><mo stretchy="false">)</mo><mo>+</mo><mi>i</mi><mo stretchy="false">(</mo><msub><mi>b</mi><mi>F</mi></msub><mo>&#x2217;</mo><mo stretchy="false">(</mo><mn>1</mn><mo>&#x2212;</mo><mi>t</mi><mo stretchy="false">)</mo><mo>+</mo><msub><mi>b</mi><mi>G</mi></msub><mo>&#x2217;</mo><mi>t</mi><mo stretchy="false">)</mo></math>.  Take <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>t</mi><mo>=</mo><mn>.5</mn></math>.  What happens if you multiply the 2D vector
+      <math xmlns="http://www.w3.org/1998/Math/MathML"><mo stretchy="false">(</mo><mn>1</mn><mo>,</mo><mn>1</mn><mo stretchy="false">)</mo></math> by <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>z</mi><mo stretchy="false">(</mo><mi>t</mi><mo>=</mo><mn>.5</mn><mo stretchy="false">)</mo></math>? Show your work and explain what goes wrong.
+      </li><br/>
+
+      <li> Attempt 2: Instead we can leverage the other representation: <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>z</mi><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo><mo>=</mo><msup><mi>e</mi><mrow><mi>i</mi><msub><mi>&#x3B8;</mi><mrow><mi>F</mi></mrow></msub><mo>&#x2217;</mo><mo stretchy="false">(</mo><mn>1</mn><mo>&#x2212;</mo><mi>t</mi><mo stretchy="false">)</mo><mo>+</mo><mi>i</mi><msub><mi>&#x3B8;</mi><mrow><mi>G</mi></mrow></msub><mo>&#x2217;</mo><mi>t</mi></mrow></msup></math>.  What happens if we multiply by
+      the 2D vector <math xmlns="http://www.w3.org/1998/Math/MathML"><mo stretchy="false">(</mo><mn>1</mn><mo>,</mo><mn>1</mn><mo stretchy="false">)</mo></math> by <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>z</mi><mo stretchy="false">(</mo><mi>t</mi><mo>=</mo><mn>.5</mn><mo stretchy="false">)</mo></math>? Again, show your work.</li>
+    </ol>
+
+    <p>Quaternions simply are a generalization of this idea to 3D. In 2D, it
+    might seem inefficient to use two numbers and a constraint that <math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mi>a</mi><mn>2</mn></msup><mo>+</mo><msup><mi>b</mi><mn>2</mn></msup><mo>=</mo><mn>1</mn></math> to represent a single rotation (why not just <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>&#x3B8;</mi></math>!?), but we've
+    seen that it works.  In 3D we can use 4 numbers <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi><mo>,</mo><mi>y</mi><mo>,</mo><mi>z</mi><mo>,</mo><mi>w</mi></math> plus the
+    constraint that <math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mi>x</mi><mn>2</mn></msup><mo>+</mo><msup><mi>y</mi><mn>2</mn></msup><mo>+</mo><msup><mi>z</mi><mn>2</mn></msup><mo>+</mo><msup><mi>w</mi><mn>2</mn></msup><mo>=</mo><mn>1</mn></math> to represent a 3D rotation.  In 2D,
+    using just <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>&#x3B8;</mi></math> can work fine, but in 3D using only three numbers leads
+    to problems like the famous <a href="https://en.wikipedia.org/wiki/Gimbal_lock" target="_blank" rel="noopener">gimbal lock</a>.
+    The 4 numbers forming a unit quaternion provides a non-degenerate mapping
+    of all 3D rotations.</p>
+
+    <p>Just like we saw in 2D, one cannot simply linearly interpolate the 4
+    numbers of the quaternion to interpolate orientations.  Instead, we
+    linearly interpolate the angle between two orientations, using the
+    quaternion slerp.  The details involve some quaternion notation, but the
+    concept is the same as in 2D.</p>
+</article>
+</main>
+</body>
+</html>
