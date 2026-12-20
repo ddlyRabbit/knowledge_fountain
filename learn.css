@@ -233,7 +233,7 @@
 
 /* Daily study pages */
 .day-page,.tools-page{--bg2:var(--bg);--code:var(--accent-soft);--code-ink:var(--ink2);--ok:var(--progress)}
-:is(.day-page,.tools-page) .tabs{align-items:center;overflow:visible}
+:is(.day-page,.tools-page) .tabs{align-items:center;overflow:visible;flex-wrap:wrap}
 :is(.day-page,.tools-page) .tabs>a:first-child:before{content:"← "}
 .day-switch,.day-switch label,:is(.day-page,.tools-page) .tabs .day-switch a,.day-switch>span{
   display:flex;align-items:center;justify-content:center
