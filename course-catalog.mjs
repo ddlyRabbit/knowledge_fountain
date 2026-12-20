@@ -113,7 +113,7 @@ function validateValues(value, label, depth = 0, budget = { left: 65000 }) {
 const PLAN_KEYS = ["title","lead","days","legacy_start","booklist","showcase","bank","answers","leadList","leadGroups","books","notes","migration"];
 const DAY_KEYS = ["n","num","theme","week","label","short","kind","concepts","topics","videos","vk","build","depth","refs","problems","done","slots","oldNoteKeys"];
 const CONCEPT_KEYS = ["title","id","read","readTitle","fallback","fallbackTitle","readOptions","watch","watchTitle"];
-function validatePlan(plan, coursePath) {
+function validatePlan(plan, coursePath, maxBooks) {
   keys(plan, PLAN_KEYS);
   validateValues(plan, "plan");
   for (const k of ["title","lead","legacy_start","notes"]) string(plan[k]);
@@ -147,7 +147,7 @@ function validatePlan(plan, coursePath) {
     for (const k of ["items","chips"]) list(g[k], 100, item => string(item));
   });
   const bookIds=new Set();
-  list(plan.booklist, 40, b => {
+  list(plan.booklist, maxBooks, b => {
     keys(b, ["id","title","unit"]);
     check(SCOPE.test(string(b.id))&&!bookIds.has(b.id), "book id"); bookIds.add(b.id);
     plain(b.title); plain(b.unit);
@@ -207,7 +207,7 @@ function validatePlan(plan, coursePath) {
   check(plan.days.length > 0, "empty course");
 }
 
-export function validateHostedCourse(c) {
+export function validateHostedCourse(c, { maxBooks = 40 } = {}) {
   keys(c, ["id","status","mark","eyebrow","title","tagline","stats","topics","code"], ["theme","path","progressKey","plan"]);
   at(".id", () => check(SCOPE.test(string(c.id)), "course id"));
   for (const k of ["mark","eyebrow","title","tagline"]) at(fieldPath(k), () => {
@@ -224,7 +224,7 @@ export function validateHostedCourse(c) {
     at(".path", () => check(PATH.test(string(c.path)), "course path"));
     at(".progressKey", () => check(ID.test(string(c.progressKey)), "progress key"));
     if (c.id === "cpp") check(c.path === "/c++/" && c.progressKey === "cpp-refresh-progress-v1", "C++ identity");
-    at(".plan", () => validatePlan(c.plan, c.path));
+    at(".plan", () => validatePlan(c.plan, c.path, maxBooks));
   } else {
     at(".status", () => check(c.status === "coming-soon" && !("path" in c) && !("progressKey" in c) && !("plan" in c), "placeholder"));
   }

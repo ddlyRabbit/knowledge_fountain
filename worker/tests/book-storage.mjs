@@ -1,6 +1,8 @@
 // No calls to any live service: exercise actual Worker routes and SQLite statements with synthetic accounts.
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
+import published from "../published/course-catalog-v1.json" with {type:"json"};
+import { validateHostedCourse } from "../../course-catalog.mjs";
 import { createWorker } from "../src/index.js";
 import { ACCOUNT_BOOK_BYTES, MAX_BOOK_BYTES, TOTAL_BOOK_BYTES } from "../src/book-storage.js";
 import { sha256Hex } from "../src/s3.js";
@@ -115,7 +117,7 @@ const setBook = (id, book, size, payload="old") => {
 async function request(method, id, suffix="", body, length=body?.length, basePath="/books") {
   const headers = id ? { Authorization:"Bearer "+account(id),Origin:"https://learn.societyofmind.co" } : {};
   if (length !== undefined) headers["Content-Length"] = String(length);
-  return worker.fetch(new Request("https://api.example.test"+basePath+suffix,{method,headers,
+  return worker.fetch(new Request((basePath.startsWith("/courses/private-")?"https://api.societyofmind.co":"https://api.example.test")+basePath+suffix,{method,headers,
     ...(body===undefined ? {} : {body})}),env);
 }
 const get = (id,book) => request("GET",id,"/"+book);
@@ -200,6 +202,41 @@ try {
   assert.equal((await scoped("GET",2,"alpha-sync-test","/tour")).status,404);
   assert.equal(await (await scoped("GET",2,"beta-sync-test","/tour")).text(),"beta");
   assert.equal(await (await get(2,"tour")).text(),"separate");
+  const privateDoc = "private-fixture";
+  const privateBook = "tour";
+  const privateManifest = structuredClone(published.courses.find(c => c.id === "python-robotics"));
+  Object.assign(privateManifest, {
+    id:privateDoc, path:"/"+privateDoc+"/", progressKey:"som-"+privateDoc+"-progress-v1",
+  });
+  privateManifest.plan.booklist.push({id:privateBook,title:"Original",unit:"Page"});
+  for (const day of privateManifest.plan.days) for (const concept of day.concepts) {
+    if (concept.slug) concept.read = concept.read.replace("/python-robotics/", "/"+privateDoc+"/");
+  }
+  validateHostedCourse(privateManifest);
+  for (const uid of [90,91,92]) {
+    sqlite.prepare("INSERT INTO users VALUES (?, ?, NULL, ?, ?)").run(uid, "user"+uid, time, time);
+    sqlite.prepare("INSERT INTO sessions VALUES (?, ?, ?, ?)").run(await sha256Hex(account(uid)), uid, time, time+60000);
+  }
+  sqlite.prepare("INSERT INTO private_courses VALUES (?,?)").run(privateDoc,JSON.stringify(privateManifest));
+  sqlite.prepare("INSERT INTO private_course_enrollment VALUES (?,?)").run(90,privateDoc);
+  sqlite.prepare("INSERT INTO private_course_enrollment VALUES (?,?)").run(91,privateDoc);
+  sqlite.prepare("INSERT INTO private_course_documents VALUES (?,?,?,?,?)").run(privateDoc,privateBook,8,"test.pdf",73);
+  const masterPath = "private-course-masters/" + privateDoc + "/" + privateBook + "/73.pdf";
+  objects.set(masterPath,"original");
+  assert.equal((await scoped("GET",92,privateDoc,"/"+privateBook)).status,404);
+  assert.deepEqual((await (await scoped("GET",90,privateDoc)).json()).books,[{book:privateBook,size:8,name:"test.pdf",updated:73}]);
+  assert.equal(await (await scoped("GET",90,privateDoc,"/"+privateBook)).text(),"original");
+  assert.equal((await scoped("PUT",90,privateDoc,"/"+privateBook+"?base=72","edit bad")).status,409);
+  const firstMark = await scoped("PUT",90,privateDoc,"/"+privateBook+"?base=73","edit yes");
+  assert.equal(firstMark.status,200,await firstMark.clone().text());
+  assert.equal(await (await scoped("GET",90,privateDoc,"/"+privateBook)).text(),"edit yes");
+  assert.equal(await (await scoped("GET",91,privateDoc,"/"+privateBook)).text(),"original");
+  assert.equal((await scoped("PUT",90,privateDoc,"/"+privateBook+"?base=73","bad race")).status,409);
+  assert.equal((await scoped("DELETE",90,privateDoc,"/"+privateBook)).status,200);
+  assert.equal(await (await scoped("GET",90,privateDoc,"/"+privateBook)).text(),"original");
+  assert.equal(objects.get(masterPath),"original");
+  assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM book_cleanup WHERE object_key=?").get(masterPath).n,0);
+  console.log("PASS: shared read-only PDFs fork only on a valid save; another account and the original stay unchanged");
   console.log("PASS: scoped PDF isolation, route allowlist, old aliases and cross-course account quota");
 
   // Existing over-cap accounts can read, replace without growing, shrink, and delete.

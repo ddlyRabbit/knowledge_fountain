@@ -1,4 +1,5 @@
 import {cachedCatalog,refreshCatalog} from "/course-cache.mjs";
+import {nativePrivateAccount,privateCatalog} from "/private-course-client.mjs";
 
 function item(tag,className,text){
   const e=document.createElement(tag);
@@ -18,19 +19,24 @@ function localProgress(key,profile){
   catch(_){return null;}
 }
 let hasSaved=false;
-let renderedCards;
+let renderedCards, publicSnapshot, privateCards=[], privateIdentity=null, privateRequest=null;
 function render(snapshot){
+  if(snapshot)publicSnapshot=snapshot;
+  snapshot=publicSnapshot;
+  const account=nativePrivateAccount();
+  const admitted=account && account.id===privateIdentity?.id && account.token===privateIdentity?.token;
+  const merged=[...(snapshot?.courses||[]), ...(admitted?privateCards:[])];
   if(!snapshot)return;
   const courses=document.querySelector(".courses");
   if(!courses)return;
   const profile=owner();
   // Validation and caching can refresh the lesson plan without changing the cards.
   // Don't replace identical links under an in-flight press when a refresh settles.
-  const key=JSON.stringify([profile,snapshot.courses.map(({plan,...card})=>[
+  const key=JSON.stringify([profile,merged.map(({plan,...card})=>[
     card,card.progressKey&&localProgress(card.progressKey,profile)
   ])]);
   if(renderedCards===key)return;
-  const cards=snapshot.courses.map(c=>{
+  const cards=merged.map(c=>{
     const enabled=c.status==="available";
     const a=item(enabled?"a":"div","course"+(enabled?"":" is-soon")+(c.theme==="py"?" t-py":""));
     let continued=false;
@@ -105,13 +111,30 @@ async function update(){
     if(recheck){recheck=false;void update();}
   }
 }
+async function refreshPrivate() {
+  privateRequest?.abort();
+  const account=nativePrivateAccount();
+  if(!account||account.id!==privateIdentity?.id||account.token!==privateIdentity?.token){
+    privateCards=[];privateIdentity=null;render();
+  }
+  if(!account||navigator.onLine===false)return;
+  const request=privateRequest=new AbortController();
+  try{
+    const cards=await privateCatalog(account,{signal:request.signal});
+    const current=nativePrivateAccount();
+    if(request.signal.aborted||current?.id!==account.id||current?.token!==account.token)return;
+    privateIdentity=account;privateCards=cards;render();
+  } catch(_) { /* Private courses are never written to the public last-good cache. */ }
+}
 function reconnect(){
+  void refreshPrivate();
   retries=0;
   if(running)recheck=true;
   else void update();
 }
 function foreground(){
   if(document.visibilityState==="hidden")return;
+  void refreshPrivate();
   retries=0;
   if(running)recheck=true;
   else void update();
@@ -121,6 +144,8 @@ function showOffline(){
   notify(hasSaved?"Offline · Showing saved courses.":"Connection needed · Courses will download automatically when you reconnect.");
 }
 
+void refreshPrivate();
+window.addEventListener("storage",e=>{if(e.key==="cpp-refresh-account-v1")void refreshPrivate();});
 cachedCatalog().then(render).catch(()=>{}).finally(()=>void update());
 window.addEventListener("online",reconnect);
 window.addEventListener("offline",showOffline);

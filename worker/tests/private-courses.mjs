@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { sha256Hex } from "../src/s3.js";
+import worker from "../src/index.js";
+import published from "../published/course-catalog-v1.json" with { type: "json" };
+import { PRIVATE_CATALOG_PATH } from "../src/private-courses.mjs";
+
+const sqlite = new DatabaseSync(":memory:");
+const DB = {
+  prepare(sql) {
+    function statement(args) {
+      return {
+        bind(...values) { return statement(values); },
+        async first() { return sqlite.prepare(sql).get(...args) || null; },
+        async all() { return { results: sqlite.prepare(sql).all(...args) }; },
+        async run() { return sqlite.prepare(sql).run(...args); },
+      };
+    }
+    return statement([]);
+  },
+  async batch(statements) { return Promise.all(statements.map(s => s.run())); },
+};
+const env = { DB };
+const a = "fixture_user_00000000000001";
+const b = "fixture_user_00000000000002";
+const req = (path, token, host = "api.societyofmind.co", origin = null) => worker.fetch(
+  new Request("https://" + host + path, {
+    headers: { ...(token && {Authorization: "Bearer " + token}), ...(origin && {Origin: origin}) },
+  }), env
+);
+const row = structuredClone(published.courses.find(c => c.id === "python-robotics"));
+Object.assign(row, {id:"private-fixture", path:"/private-fixture/", progressKey:"som-private-fixture-progress-v1",title:"Private fixture title"});
+const oldPath = "https://learn.societyofmind.co/python-robotics/";
+const newPath = "https://learn.societyofmind.co/private-fixture/";
+for (const day of row.plan.days) for (const concept of day.concepts) {
+  if (concept.slug) concept.read = concept.read.replace(oldPath, newPath);
+}
+
+assert.equal((await req(PRIVATE_CATALOG_PATH, null)).status, 401);
+for (const [id, token] of [[1,a],[2,b]]) {
+  sqlite.prepare("INSERT INTO users VALUES (?,?,NULL,?,?)").run(id,"fixture"+id,0,0);
+  sqlite.prepare("INSERT INTO sessions VALUES (?,?,?,?)").run(await sha256Hex(token),id,0,Date.now()+360_000);
+}
+sqlite.prepare("INSERT INTO private_courses VALUES (?,?)").run(row.id,JSON.stringify(row));
+sqlite.prepare("INSERT INTO private_courses VALUES ('private-broken','invalid')").run();
+sqlite.prepare("INSERT INTO private_course_enrollment VALUES (1,?)").run(row.id);
+sqlite.prepare("INSERT INTO private_course_enrollment VALUES (1,'private-broken')").run();
+const enrolled = await req(PRIVATE_CATALOG_PATH, a);
+assert.equal(enrolled.status,200);
+assert.equal(enrolled.headers.get("Cache-Control"),"no-store");
+assert.deepEqual((await enrolled.json()).courses,[row]);
+assert.deepEqual((await (await req(PRIVATE_CATALOG_PATH+"?uid=1",b)).json()).courses,[]);
+assert.equal((await req(PRIVATE_CATALOG_PATH,a,"api.societyofmind.co","https://ddlyrabbit.github.io")).status,403);
+assert.equal((await req(PRIVATE_CATALOG_PATH,a,"learn.societyofmind.co")).status,404);
+assert.equal((await req("/courses/private-fixture/state",a)).status,200);
+assert.equal((await req("/courses/private-fixture/state",b)).status,404);
+assert.equal((await req("/courses/private-fixture/books",b)).status,404);
+assert.doesNotMatch(await (await req("/course-catalog/v1.json",a,"learn.societyofmind.co")).text(),/Private fixture title/);
+sqlite.prepare("DELETE FROM private_course_enrollment WHERE uid=1 AND course=?").run(row.id);
+assert.deepEqual((await (await req(PRIVATE_CATALOG_PATH,a)).json()).courses,[]);
+assert.equal((await req("/courses/private-fixture/state",a)).status,404);
+console.log("PASS: private manifests and sync are enrollment-scoped, revocable and never in the guest catalog");

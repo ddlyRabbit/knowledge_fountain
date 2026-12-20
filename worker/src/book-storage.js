@@ -119,17 +119,23 @@ async function finalize(db, { uid, book, key, length, name, time }) {
 }
 
 export function bookHandlers({ json, err, cors }) {
-  async function listBooks(env, req, user, course = null) {
+  async function listBooks(env, req, user, course = null, masters = []) {
     // Legacy clients must never see course-qualified IDs; quotas still sum all rows.
     const prefix = course ? course + "/" : null;
     const r = prefix
       ? await env.DB.prepare("SELECT SUBSTR(book, ?) AS book,size,name,updated FROM books WHERE uid=? AND SUBSTR(book,1,?)=?")
         .bind(prefix.length + 1, user.id, prefix.length, prefix).all()
       : await env.DB.prepare("SELECT book,size,name,updated FROM books WHERE uid=? AND INSTR(book,'/')=0").bind(user.id).all();
-    return json(env, req, { books: r.results || [] });
+    const rows = r.results || [];
+    const own = new Set(rows.map(row => row.book));
+    // Read through to the identical master until this learner saves a copy.
+    for (const {book,size,name,revision} of masters) {
+      if (!own.has(book)) rows.push({book,size,name,updated:revision});
+    }
+    return json(env, req, { books: rows });
   }
 
-  async function putBook(env, req, user, book, publicBook = book) {
+  async function putBook(env, req, user, book, publicBook = book, master = null) {
     if (env.BOOK_SYNC_WRITES !== "enabled")
       return err(env,req,503,"Cloud book uploads are temporarily paused. Your local copy is safe; try again later.");
     const raw = req.headers.get("Content-Length") || "";
@@ -138,11 +144,21 @@ export function bookHandlers({ json, err, cors }) {
     if (!Number.isSafeInteger(length) || length > MAX_BOOK_BYTES)
       return err(env, req, 413, "That PDF is over 100 MB, so it stays on this device.");
     const bases = new URL(req.url).searchParams.getAll("base");
-    const base = bases.length ? Number(bases[0]) : null;
+    let base = bases.length ? Number(bases[0]) : null;
     if (bases.length > 1 || (base !== null && (!/^(0|[1-9]\d*)$/.test(bases[0]) || !Number.isSafeInteger(base))))
       return err(env, req, 400, "Invalid book revision.");
     const uid = user.id, db = env.DB, time = Date.now();
     const key = "users/" + uid + "/" + book + "/" + crypto.randomUUID() + ".pdf";
+    if (master) {
+      // Map a confirmed edit of the immutable revision into a create-only lease.
+      // Even if another request saves between this check and reserve(), the
+      // atomic revision guard cannot replace the newer personal copy.
+      if (!await currentBook(db, uid, book)) {
+        if (base !== master.revision)
+          return err(env, req, 409, "Course PDF changed. Reopen it before saving.");
+        base = 0;
+      }
+    }
     await expireUploads(db,time);
     if (!await reserve(db,{uid,book,key,length,base,time})) {
       const [status,message] = await rejectedReservation(db,uid,book,base,length,time);
@@ -174,10 +190,10 @@ export function bookHandlers({ json, err, cors }) {
     return json(env,req,{book:publicBook,size:length,name,updated:saved.updated});
   }
 
-  async function getBook(env, req, user, book) {
+  async function getBook(env, req, user, book, master = null) {
     const row = await currentBook(env.DB,user.id,book);
-    if (!row) return err(env,req,404,"Not in your account.");
-    const r = await storage(env,"GET",row.object_key || legacyKey(user.id,book));
+    if (!row && !master) return err(env,req,404,"Not in your account.");
+    const r = await storage(env,"GET",row ? row.object_key || legacyKey(user.id,book) : master.objectKey);
     if (!r.ok) return err(env,req,502,"Storage couldn't send the book ("+r.status+").");
     const h = Object.assign({"Content-Type":"application/pdf","Cache-Control":"private, no-store"},cors(env,req));
     const length = r.headers.get("Content-Length");
