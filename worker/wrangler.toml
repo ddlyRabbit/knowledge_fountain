@@ -25,7 +25,7 @@ database_id = "aa07fa5e-9f46-4d91-bdd9-d54a6c69e80b"
 
 # Expire abandoned uploads and reconcile retired private objects.
 [triggers]
-crons = ["*/15 * * * *"]
+crons = ["*/15 * * * *", "*/3 * * * *"] # Remove the import cron after verified staging.
 
 [build]
 command = "node scripts/pin-preview.mjs"
