@@ -2,6 +2,26 @@
 // routing alone cannot test an offline cold start in a controlled tab.
 const assert=require("node:assert/strict");
 const http=require("node:http");
+function fixture() {
+  const objects=[
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /CropBox [100 150 500 650] /Rotate 90 /Resources << >> /Annots [5 0 R 6 0 R] >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << >> >>',
+    '<< /Type /Annot /Subtype /Ink /Rect [145 245 355 455] /InkList [[150 250 350 450] [200 300 250 350]] /C [0 0 1] /CA 0.5 /BS << /W 3 >> /F 4 >>',
+    '<< /Type /Annot /Subtype /Highlight /Rect [150 250 350 265] /QuadPoints [150 265 350 265 150 250 350 250] /C [1 1 0] /CA 0.4 /F 4 >>'
+  ];
+  let pdf='%PDF-1.4\n', offsets=[0];
+  for(let i=0;i<objects.length;i++) {
+    offsets.push(pdf.length);
+    pdf+=`${i+1} 0 obj\n${objects[i]}\nendobj\n`;
+  }
+  const xref=pdf.length;
+  pdf+=`xref\n0 ${offsets.length}\n0000000000 65535 f \n`;
+  for(const offset of offsets.slice(1)) pdf+=`${String(offset).padStart(10,'0')} 00000 n \n`;
+  pdf+=`trailer\n<< /Size ${offsets.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return pdf;
+}
 module.exports=async function checkPwa(browser,worker){
   let offline=false;
   const server=http.createServer(async (req,res)=>{
@@ -29,10 +49,23 @@ module.exports=async function checkPwa(browser,worker){
     await page.locator(".study-results a").first().waitFor();
     assert.match(await page.locator(".study-results a").first().getAttribute("href"),/^\/c\+\+\/\?item=/);
     await page.waitForFunction(async()=>!!await caches.match("/course-catalog/v1.json?cap=optional-read"));
+    // The synthetic origin differs from the canonical lesson host. Exercise
+    // the same allowlisted download used by a course pack, then cut the network.
+    await context.route("https://learn.societyofmind.co/c++/read/lessons/**",r=>r.fulfill({
+      contentType:"text/html",headers:{"Access-Control-Allow-Origin":"*"},body:"<h1>Offline article fixture</h1><p>Saved lesson.</p>"
+    }));
+    await page.goto(origin+"/c++/");
+    await page.locator(".study-downloads summary").click();
+    await page.getByLabel("Download scope").selectOption({label:"Day 1"});
+    await page.locator(".study-downloads").getByRole("button",{name:"Download",exact:true}).click();
+    await page.waitForFunction(()=>/^[1-9]\d* saved/.test(document.querySelector('.study-downloads [role=status]').textContent));
+    await context.unroute("https://learn.societyofmind.co/c++/read/lessons/**");
     offline=true;
     await context.setOffline(true);
     await page.goto(origin+"/c++/#/day/1");
     await page.locator(".day .checklist").waitFor();
+    await page.getByRole("button",{name:"Read GDB and ASan",exact:true}).click();
+    await page.frameLocator(".hosted-read iframe").getByText("Offline article fixture").waitFor();
     await page.goto(origin+"/python-robotics/");
     await page.locator(".study-downloads").waitFor();
     assert.equal(await page.locator(".lesson").count(),2);
@@ -41,21 +74,20 @@ module.exports=async function checkPwa(browser,worker){
     await page.getByRole("searchbox").fill("compilation");
     await page.locator(".study-results a").first().waitFor();
     const keys=await page.evaluate(async()=>Promise.all((await caches.keys()).map(async name=>(await (await caches.open(name)).keys()).map(k=>k.url))));
-    assert.ok(keys.flat().every(k=>k.startsWith(origin+"/")&&!k.includes("private-course-catalog/")&&!k.includes("web-session?")));
+    assert.ok(keys.flat().every(k=>k.startsWith("https://learn.societyofmind.co/c++/read/lessons/")||(k.startsWith(origin+"/")&&!k.includes("private-course-catalog/")&&!k.includes("web-session?"))));
     await page.goto(origin+"/c++/?course=private-example");
     await page.getByRole("heading",{name:/Private course unavailable|Course unavailable|Course could not open/}).waitFor();
     assert.equal(await page.evaluate(()=>typeof window.PLAN),"undefined");
     await page.goto(origin+"/c++/#/day/1");
     await page.locator(".day .checklist").waitFor();
     async function open(owner){
-      await page.evaluate(async owner=>{
+      await page.evaluate(async ({owner,bytes})=>{
         const {openReader}=await import("/c++/annotate.mjs?v=36");
-        const view={transform:[1,0,0,1,0,0],width:400,height:600,convertToPdfPoint:(x,y)=>[x,y],convertToViewportPoint:(x,y)=>[x,y],scale:1};
-        const doc={numPages:3,fingerprints:["test-generation"],getPermissions:async()=>null,destroy(){},
-          getPage:async()=>({getViewport:()=>view,render:()=>({promise:Promise.resolve(),cancel(){}}),cleanup(){}})};
-        await openReader({getDocument:()=>({promise:Promise.resolve(doc)})},new Blob(["test"]),0,"Test",null,
+        const pdf=await import("/c++/vendor/pdfjs/pdf.min.mjs");
+        pdf.GlobalWorkerOptions.workerSrc=location.origin+"/c++/vendor/pdfjs/pdf.worker.min.mjs";
+        await openReader(pdf,new Blob([bytes],{type:"application/pdf"}),0,"Test.pdf",null,
           {key:owner,revision:()=>1});
-      },owner);
+      },{owner,bytes:fixture()});
       await page.waitForFunction(()=>!document.querySelector(".ink-reader #prev").disabled||!document.querySelector(".ink-reader #next").disabled);
     }
     await open("owner-a");
@@ -68,6 +100,8 @@ module.exports=async function checkPwa(browser,worker){
     await page.getByText("Draft saved on this device.").waitFor();
     page.on("dialog",dialog=>dialog.accept());
     await page.locator(".ink-reader #close").click();
+    await page.reload();
+    await page.locator(".day .checklist").waitFor();
     await open("owner-b");
     assert.ok(await page.locator(".ink-reader #undo").isDisabled());
     await page.locator(".ink-reader #close").click();
