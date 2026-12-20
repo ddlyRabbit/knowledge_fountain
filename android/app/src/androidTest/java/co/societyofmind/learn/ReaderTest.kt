@@ -217,7 +217,21 @@ class ReaderTest {
             waitFor("document.querySelector('#count')?.textContent==='/ 3'")
             waitFor("document.querySelector('.ink-reader input[type=number]').value==='2'")
             SystemClock.sleep(900)
-            fun draw(offset:Float,eraser:Boolean=false,button:Boolean=false,across:Float?=null,step:Float=10f) = scenario.onActivity { activity ->
+            // The reader ignores the pen until existing annotations have loaded,
+            // which can take longer than any fixed delay on a busy emulator.
+            fun waitReady() {
+                repeat(120) {
+                    var ready=false
+                    scenario.onActivity { activity ->
+                        val parent=activity.findViewById<ViewGroup>(android.R.id.content)
+                        ready=(parent.getChildAt(parent.childCount-1) as? Reader)?.ready==true
+                    }
+                    if(ready)return
+                    SystemClock.sleep(150)
+                }
+                fail("Native reader never became ready")
+            }
+            fun draw(offset:Float,eraser:Boolean=false,button:Boolean=false,across:Float?=null,step:Float=10f) = waitReady().let { scenario.onActivity { activity ->
                 val parent = activity.findViewById<ViewGroup>(android.R.id.content)
                 val reader = parent.getChildAt(parent.childCount-1) as Reader
                 assertTrue(reader.width>200 && reader.height>200)
@@ -233,7 +247,7 @@ class ReaderTest {
                     reader.dispatchTouchEvent(event)
                     event.recycle()
                 }
-            }
+            } }
             draw(0f)
             waitFor("!document.querySelector('#save')")
             waitFor("window.verified===1")
