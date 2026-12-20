@@ -1,6 +1,8 @@
+import {study} from "/study.mjs";
 import {cachedCatalog,refreshCatalog} from "/course-cache.mjs";
 import {isPrivateCourseId,nativePrivateAccount,privateCatalog} from "/private-course-client.mjs";
 
+window.learnStudy=study;
 const request=new URL(location.href).searchParams.get("course")||"cpp";
 const full=/^[a-z][a-z0-9-]{0,39}$/;
 const view=document.querySelector("main");
@@ -36,12 +38,26 @@ async function boot(){
     const local=await cachedCatalog();
     const find=s=>s?.courses.find(c=>c.id===request&&c.status==="available");
     const selected=find(local);
-    let timer,remote;
+    let remote;
     const refresh=refreshCatalog().catch(()=>null);
     if(selected) {
-      try{
-        remote=await Promise.race([refresh,new Promise(resolve=>{timer=setTimeout(resolve,1100,null);})]);
-      }finally{clearTimeout(timer);}
+      // Never overwrite the learner's open document or force a reload.
+      const snapshot=JSON.stringify(selected);
+      await launch(selected);
+      refresh.then(result=>{
+        const newer=find(result);
+        if(!newer||JSON.stringify(newer)===snapshot)return;
+        const panel=document.createElement("aside");
+        panel.className="study-refresh";
+        panel.setAttribute("role","status");
+        const button=document.createElement("button");
+        button.className="catalog-refresh-button";
+        button.textContent="View update";
+        button.onclick=()=>location.reload();
+        panel.append("New course content available ",button);
+        view.before(panel);
+      });
+      return;
     } else {
       notice("Opening course","Downloading course content…",false);
       remote=await refresh;

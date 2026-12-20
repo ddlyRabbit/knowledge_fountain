@@ -152,16 +152,36 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         canvas.drawPath(path,paint)
     }
 
+    private val recoveredDeletes = mutableSetOf<String>()
+
+    // Late imports belong to the original document in every undo state.
+    fun appendMarks(imported:JSONArray) {
+        val added = mutableListOf<Mark>()
+        for (i in 0 until imported.length()) {
+            val data = imported.getJSONObject(i)
+            val id = data.getString("id")
+            originals[id] = data
+            if (id !in recoveredDeletes) added.add(Mark(data))
+        }
+        if (added.isEmpty()) return
+        marks.addAll(0, added)
+        for (stack in listOf(history, future)) {
+            for (i in stack.indices) stack[i] = added + stack[i]
+        }
+        paper.invalidate()
+    }
+
     fun loadMarks(imported:JSONArray, recovered:JSONObject?) {
         check(!ready)
-        val removed=mutableSetOf<String>()
-        recovered?.optJSONArray("deleted")?.let{a->for(i in 0 until a.length())removed.add(a.getJSONObject(i).getString("id"))}
-        for(i in 0 until imported.length()){
-            val d=imported.getJSONObject(i)
-            val id=d.getString("id")
-            originals[id]=d
-            if(id !in removed)marks.add(Mark(d))
+        recovered?.optJSONArray("deleted")?.let { a ->
+            for (i in 0 until a.length()) {
+                val deletion = a.getJSONObject(i)
+                val id = deletion.getString("id")
+                recoveredDeletes.add(id)
+                originals[id] = deletion
+            }
         }
+        appendMarks(imported)
         recovered?.optJSONArray("marks")?.let{a->for(i in 0 until a.length())marks.add(Mark(a.getJSONObject(i)))}
         ready=true
         if(recovered!=null){version=1; changed()}
@@ -215,13 +235,13 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
     }
 
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
-        if (frozen || !ready) return true
+        if (frozen) return true
         val index = e.actionIndex
         val action = e.actionMasked
         if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
             scroller.forceFinished(true)
             val type = e.getToolType(index)
-            if (pen < 0 && (type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER)) {
+            if (ready && pen < 0 && (type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER)) {
                 val x = e.getX(index)
                 val y = e.getY(index)
                 val (page,bounds) = paper.pageAt(x,y) ?: return true

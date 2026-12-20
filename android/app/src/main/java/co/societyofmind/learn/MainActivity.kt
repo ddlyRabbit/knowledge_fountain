@@ -62,6 +62,7 @@ class MainActivity : BridgeActivity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        LearnUpdate.schedule(this)
         // Capacitor 8's SystemBars inset workaround is disabled in package-site.mjs.
         // Pad the common WebView/native reader parent exactly once, including IME.
         WindowCompat.setDecorFitsSystemWindows(window, false)

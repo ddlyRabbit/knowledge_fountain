@@ -84,6 +84,9 @@ const server=createServer(async(req,res)=>{
   assert.notEqual(await page.evaluate(()=>window.PLAN?.days[0].concepts[0].title),"Deferred lesson");
   fixture=make("Updated A");
   await page.goto(url+"/c++/index.html?fixture=1#/day/1");
+  await page.getByRole("button",{name:"View update"}).waitFor();
+  assert.equal(await page.evaluate(()=>window.PLAN.days[0].concepts[0].title),"Deferred lesson");
+  await page.getByRole("button",{name:"View update"}).click();
   await page.waitForFunction(()=>window.PLAN?.days[0].concepts[0].title==="Updated A");
   await page.locator(".checklist input").first().check();
   fixture=make("Updated B",true);await page.goto(url+"/");
@@ -156,6 +159,9 @@ const server=createServer(async(req,res)=>{
   assert.deepEqual(change.published,["cpp"]);
   assert.deepEqual(change.catalog.courses[1],base.courses[1]);
   fixture=change.catalog;
+  await warm.reload();
+  await warm.getByRole("button",{name:"View update"}).waitFor();
+  assert.equal(await warm.evaluate(()=>window.PLAN.days[0].concepts[0].title),base.courses[0].plan.days[0].concepts[0].title);
   await warm.reload();
   await warm.waitForFunction(()=>window.PLAN?.days[0].concepts[0].title==="C++ updated despite rejected Python draft");
   assert.equal(await warm.locator(".checklist input").first().isChecked(),true);

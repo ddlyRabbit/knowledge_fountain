@@ -16,23 +16,19 @@ The Android profile stores its pending study snapshot and uses three-way merging
 ## Verification
 - Node regression suites: PDF ink serialization, three-way progress merge, exact conditional SQL.
 - Android instrumentation: native shelf generation, account boundaries, upload rebasing, conflict retention, progress acknowledgments; reader smoke test on Android 16.
-- The integration workflow builds and signs preview APKs with the existing encrypted preview keys. The separate PR workflow checks development branches without signing secrets.
-- Real Samsung S Pen, sign-in on physical hardware, storage limits, and live multi-device synchronization must still be verified before public release.
+- The main workflow builds and signs preview APKs with the existing encrypted preview keys. The separate PR workflow checks development branches without signing secrets.
+- Real Samsung S Pen, sign-in on physical hardware, storage limits, and live multi-device synchronization must still be verified on physical devices.
+
+## Reading and downloads
+
+Use the search box on Courses to find lessons, activities, Depth chapters and quiz questions in courses available to the current profile. Resume learning reopens the last course resource. A regular chapter link opens the mapped page. Resume uses the last stored position and zoom for that book. Embedded websites and videos control their own scroll and playback state.
+
+Open Course downloads on the full plan to save an entire course, week or day. Hosted articles are stored locally and re-sanitized when opened. Download again to refresh them. External sites and videos require a connection. Private catalogs and PDFs still require online enrollment checks. Removal skips unsynced books and open ink journals. A PDF shared by several chapters occupies one slot.
+
+The native reader allows scrolling during import and reads annotations on the visible page first. The local ink journal records edits immediately. PDF saves run after four idle seconds, on pause and on close. Sync continues to use the complete annotated PDF. Run `node android/tests/study.mjs` from the repository root for local cache and routing checks.
 
 ## Preview distribution and updates
 
-The private preview uses application ID `co.societyofmind.learn.preview` and a
-stable repository-managed preview signing key. Main is the active preview channel; the old integration branch is retained for rollback and historical downloads. Each workflow run uses its run number as version
-code and displays version `0.1.<run number>`. The workflow publishes the signed
-APK in a GitHub Actions artifact for 30 days and links it from the run summary.
-Download the archive while signed in to GitHub, extract the APK and install it.
-An installed preview can be upgraded in place using the same signing key.
+A successful signed build on main publishes the tested APK to [GitHub Releases](https://github.com/ddlyRabbit/knowledge_fountain/releases) and keeps the Actions archive for 30 days. The application ID remains `co.societyofmind.learn.preview`. Keep the preview signing key and workflow run numbering stable for in-place updates. The preview version is `0.1.<run number>`.
 
-The app's Settings → App updates shows the installed version and checks public
-GitHub Actions metadata from both main and the legacy codex/android-app branch for signed, newer artifacts. A transition APK must be released and installed before previews move exclusively to main. The same workflow filename, package ID and signing identity must be retained, so globally increasing workflow run numbers remain valid version codes. It offers tested builds first
-and labels unsuccessful runs experimental. Once daily, while online, it checks
-for a newer tested build and provides a dismissible link. Links open in the
-system browser; the app does not download or install packages silently and never
-handles GitHub credentials. Expired and unsigned artifacts are excluded.
-Play Store publishing and a production signing identity are separate from this
-preview workflow.
+Install the first release with the updater manually. The App updates panel then lets you check on demand or allow daily checks. The Android worker downloads stable releases over Wi-Fi by default. Mobile downloads require opting in. Android schedules background work so the exact time can vary. Learn verifies the APK package, version and signing certificates against the installed app. Tap Install update to launch Android's installer. If prompted, grant Learn permission to install apps, return to Learn and tap Install update again.

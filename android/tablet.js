@@ -180,6 +180,11 @@ window.tabletReader = async ({id,blob,page,name,save,pdfjs,editor,stored,loadBlo
   const showError = error => status.textContent = error.message;
   let dirty = false, busy = true, opened = false, current = page || 1, mode = "pen";
   let saveTimer, saving=null, closing=false, sourceBlob, baseReady=false, journalError=null;
+  // Skip the native-to-JS PDF transfer entirely on an index hit until editing.
+  async function source(){
+    if(!sourceBlob)sourceBlob=await loadBlob();
+    return sourceBlob;
+  }
   const listeners = [];
   const bounds = () => {
     const {x,y,width,height} = paper.getBoundingClientRect();
@@ -262,7 +267,7 @@ window.tabletReader = async ({id,blob,page,name,save,pdfjs,editor,stored,loadBlo
   function schedule(){
     clearTimeout(saveTimer);
     if(!baseReady || closing || !save)return;
-    saveTimer=setTimeout(()=>flush().catch(error=>{status.textContent="Auto-save pending. "+error.message;scheduleRetry();}),650);
+    saveTimer=setTimeout(()=>flush().catch(error=>{status.textContent="Auto-save pending. "+error.message;scheduleRetry();}),journalError ? 650 : 4000);
   }
   function scheduleRetry(){
     clearTimeout(saveTimer);
@@ -277,7 +282,7 @@ window.tabletReader = async ({id,blob,page,name,save,pdfjs,editor,stored,loadBlo
     saving=(async()=>{
       const {delta}=await control("snapshot");
       status.textContent="Saving marks automatically…";
-      const file=await editor.writeTabletInk(await pdfjs(),sourceBlob,delta.marks,name,delta.deleted);
+      const file=await editor.writeTabletInk(await pdfjs(),await source(),delta.marks,name,delta.deleted);
       const result=await save(file,current);
       await control("saved",{version:delta.version});
       dirty=(await control("snapshot")).delta.version!==delta.version;
@@ -294,7 +299,7 @@ window.tabletReader = async ({id,blob,page,name,save,pdfjs,editor,stored,loadBlo
     if(!baseReady)return;
     try{
       const {delta}=await control("snapshot");
-      const file=await editor.writeTabletInk(await pdfjs(),sourceBlob,delta.marks,name,delta.deleted);
+      const file=await editor.writeTabletInk(await pdfjs(),await source(),delta.marks,name,delta.deleted);
       await window.tabletDownload(file);
       status.textContent="PDF saved to Downloads.";
     }catch(error){showError(error);}
@@ -311,7 +316,7 @@ window.tabletReader = async ({id,blob,page,name,save,pdfjs,editor,stored,loadBlo
     }));
     listeners.push(await plugin.addListener("edits", event => {
       dirty = event.dirty;
-      if(event.journalError){journalError=event.journalError;status.textContent="Ink not yet durable · "+journalError;}
+      if(event.journalError){journalError=event.journalError;schedule();status.textContent="Ink not yet durable · "+journalError;}
       else if(dirty){status.textContent="Edits retained locally · Auto-save pending";schedule();}
       else if(!busy&&!saving)status.textContent="All marks saved.";
       controls();
@@ -320,6 +325,10 @@ window.tabletReader = async ({id,blob,page,name,save,pdfjs,editor,stored,loadBlo
     const {count,journal} = stored ? await plugin.openStored({...bounds(),owner:stored.owner,book:stored.book,course:stored.course||activeCourse(),generation:stored.generation,key:(activeCourse()==="cpp"?"":activeCourse()+"-")+stored.owner+"-"+id+"-"+name,page}) :
       await transferThen(blob, () => plugin.open({...bounds(),key:(activeCourse()==="cpp"?"":activeCourse()+"-")+id+"-"+name,page}));
     opened=true;
+    input.max = count;
+    $("#count").textContent = "/ " + count;
+    observer.observe(paper);
+    status.textContent = "You can scroll while annotations load…";
     if(journal?.delta){
       const parts=[];
       for(let offset=0;offset<journal.size;offset+=384*1024){
@@ -329,19 +338,22 @@ window.tabletReader = async ({id,blob,page,name,save,pdfjs,editor,stored,loadBlo
         parts.push(bytes);
       }
       sourceBlob=new Blob(parts,{type:"application/pdf"});
-    }else sourceBlob=blob || await loadBlob();
-    const {readStoredMarks}=await import("/annotations.mjs");
-    const imported=await readStoredMarks(await pdfjs(),sourceBlob);
-    baseReady=true;
-    await control("loadMarks",{marks:imported,recovered:journal?.delta||undefined});
-    opened = true;
-    input.max = count;
-    $("#count").textContent = "/ " + count;
-    observer.observe(paper);
-    busy = false;
-    controls();
-    status.textContent = "Write with S Pen · Marks save automatically";
-    if(dirty)schedule();
+    }else sourceBlob=blob;
+    const {importForReading}=await import("/annotations.mjs");
+    await importForReading({
+      source, pdfjs, stored:journal?.delta ? null : stored, current:()=>current,
+      active:()=>opened && !closing,
+      initial:async marks=>{
+        await control("loadMarks",{marks,recovered:journal?.delta||undefined});
+        baseReady=true;
+        busy=false;
+        controls();
+        status.textContent="Write with S Pen · Marks save automatically";
+        if(dirty)schedule();
+      },
+      append:marks=>control("appendMarks",{marks}),
+      warn:()=>{if(opened)status.textContent="Some existing annotations could not be displayed.";}
+    });
   } catch (e) {
     if (opened) await control("close").catch(()=>{});
     cleanup();
@@ -349,71 +361,80 @@ window.tabletReader = async ({id,blob,page,name,save,pdfjs,editor,stored,loadBlo
   }
 };
 
-// Preview updates are user-initiated downloads in the system browser.
-// The native reader does not receive GitHub credentials or install packages.
-const updateVersion=()=>tablet().versionInfo();
-const updateCheck=async(stableOnly)=>{
-  const info=await updateVersion();
-  if(info.packageName!=="co.societyofmind.learn.preview")return null;
-  const {checkPreview}=await import("/updates.mjs");
-  return checkPreview(info.versionCode,{stableOnly});
-};
-const updateLink=(update,label)=>{
-  const link=document.createElement("a");
-  link.className="btn"; link.href=update.url; link.textContent=label;
-  link.addEventListener("click",event=>{
-    event.preventDefault();
-    tablet().openPreviewArtifact({runId:String(update.runId),artifactId:String(update.artifactId)})
-      .catch(error=>alert(error.message));
-  });
-  return link;
-};
+// Only the Android installer can apply a verified release, after a user tap.
+const release=(action,values={})=>tablet().releaseUpdate({action,...values});
+function releaseAction(state,status){
+  const button=document.createElement("button");
+  button.className="btn";
+  button.textContent=state.ready?"Install update":"Download update";
+  button.onclick=async()=>{
+    try{
+      status.textContent=state.ready?"If prompted, allow installs from Learn and tap Install update again.":"Download requested…";
+      await release(state.ready?"install":"download");
+    }catch(e){status.textContent=e.message;}
+  };
+  return button;
+}
 window.tabletUpdates={
   card(){
     const card=document.createElement("section");
     card.className="card tablet-update-card";
-    card.innerHTML='<div class="sec-h"><h3>App updates</h3><small>Check for a newer signed Android preview. Updates are downloaded and installed manually.</small></div><p class="muted" data-installed>Checking installed version…</p><div class="row"><button class="btn" type="button">Check for updates</button></div><p role="status"></p><div data-update-link></div>';
-    const button=card.querySelector("button"), status=card.querySelector("[role=status]"), links=card.querySelector("[data-update-link]");
-    updateVersion().then(info=>{card.querySelector("[data-installed]").textContent="Installed: "+info.versionName;})
-      .catch(()=>{card.querySelector("[data-installed]").textContent="Installed version unavailable.";});
-    button.addEventListener("click",async()=>{
-      button.disabled=true; status.textContent="Checking GitHub…"; links.replaceChildren();
-      try{
-        const update=await updateCheck(true);
-        if(update){
-          status.textContent="Tested preview "+update.versionName+" is available. Sign in to GitHub if prompted; unzip the APK before installing.";
-          links.append(updateLink(update,"Download signed preview"));
-        }else{
-          const candidate=await updateCheck(false);
-          if(candidate){
-            status.textContent="Preview "+candidate.versionName+" is available, but its test run did not pass. Keep your current version unless you need to test this build.";
-            links.append(updateLink(candidate,"Download experimental preview"));
-          }else status.textContent="No newer signed preview found.";
-        }
-      }catch(e){status.textContent=e.message||"Update check unavailable. Try again later.";}
-      finally{button.disabled=false;}
-    });
+    card.innerHTML=`<div class="sec-h"><h3>App updates</h3><small>Stable releases · Android asks before installing</small></div>
+      <p data-installed></p>
+      <label><input type="checkbox" name="check"> Check daily</label>
+      <label><input type="checkbox" name="download"> Download updates automatically on Wi-Fi</label>
+      <label><input type="checkbox" name="mobile"> Allow downloads over mobile data</label>
+      <div class="row"><button class="btn" type="button">Check for updates</button></div>
+      <p role="status"></p><div data-update-link></div><details hidden><summary>What’s new</summary><pre></pre></details>`;
+    const status=card.querySelector("[role=status]"), links=card.querySelector("[data-update-link]");
+    const showError=e=>{status.textContent=e.message};
+    tablet().versionInfo().then(info=>{card.querySelector("[data-installed]").textContent="Installed · "+info.versionName}).catch(showError);
+    const boxes=card.querySelectorAll("input");
+    let last;
+    async function refresh(){
+      const state=await release("state");
+      if(last===JSON.stringify(state))return;
+      last=JSON.stringify(state);
+      boxes.forEach(b=>{b.checked=state[b.name]});
+      status.textContent=(state.version?"Learn 0.1."+state.version+" · ":"")+state.status;
+      links.replaceChildren();
+      if(state.version)links.append(releaseAction(state,status));
+      card.querySelector("details").hidden=!state.notes;
+      card.querySelector("pre").textContent=state.notes;
+    }
+    boxes.forEach(b=>b.onchange=()=>release("configure",{[b.name]:b.checked}).then(refresh).catch(showError));
+    card.querySelector("button").onclick=()=>{
+      last=null;status.textContent="Checking releases…";
+      release("check").catch(showError);
+    };
+    refresh().catch(showError);
+    const timer=setInterval(()=>{
+      if(!card.isConnected)clearInterval(timer);
+      else if(!document.hidden)refresh().catch(showError);
+    },2500);
     return card;
   }
 };
-async function autoPreviewCheck(){
-  if(document.visibilityState!=="visible"||!navigator.onLine)return;
+async function updateBanner(){
+  if(document.hidden||document.querySelector(".ink-reader,.tablet-update-banner,.tablet-update-card"))return;
   try{
-    const key="tablet-preview-update-checked";
-    if(Date.now()-Number(localStorage.getItem(key)||0)<86400000)return;
-    localStorage.setItem(key,String(Date.now()));
-    const update=await updateCheck(true);
-    if(!update||document.querySelector(".tablet-update-banner")||localStorage.getItem("tablet-preview-update-dismissed")===String(update.versionCode))return;
-    const banner=document.createElement("aside"); banner.className="tablet-update-banner"; banner.setAttribute("role","status");
-    const label=document.createElement("span"); label.textContent="Android preview "+update.versionName+" is available.";
-    const close=document.createElement("button");close.type="button";close.className="btn";close.textContent="Dismiss";
-    close.onclick=()=>{localStorage.setItem("tablet-preview-update-dismissed",String(update.versionCode));banner.remove();};
-    banner.append(label,updateLink(update,"Download"),close);
+    const state=await release("state");
+    if(!state.check||!state.version||(!state.ready&&state.download))return;
+    const key=state.version+"-"+state.ready;
+    if(localStorage.getItem("dismiss-update")===key)return;
+    const banner=document.createElement("aside");
+    banner.className="tablet-update-banner";
+    const text=document.createElement("span");
+    text.textContent="Learn 0.1."+state.version+(state.ready?" is ready.":" is available.");
+    const dismiss=document.createElement("button");dismiss.textContent="Later";
+    dismiss.onclick=()=>{localStorage.setItem("dismiss-update",key);banner.remove()};
+    banner.append(text,releaseAction(state,text),dismiss);
     document.body.append(banner);
-  }catch(_){/* offline and rate-limited checks never disrupt study */}
+  }catch{}
 }
-document.addEventListener("DOMContentLoaded",()=>setTimeout(autoPreviewCheck,3500));
-document.addEventListener("visibilitychange",autoPreviewCheck);
+document.addEventListener("DOMContentLoaded",()=>setTimeout(updateBanner,3000));
+document.addEventListener("visibilitychange",updateBanner);
+setInterval(updateBanner,60000);
 
 // The activity owns safe areas. Send only opaque surface colors, never dimensions.
 document.addEventListener("DOMContentLoaded", () => {

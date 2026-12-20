@@ -23,6 +23,26 @@ import com.getcapacitor.annotation.CapacitorPlugin
 @CapacitorPlugin(name = "Tablet")
 class Tablet : Plugin() {
     @PluginMethod
+    fun releaseUpdate(call:PluginCall) {
+        try {
+            when(call.getString("action")){
+                "configure" -> LearnUpdate.configure(context,call.data)
+                "check" -> LearnUpdate.checkNow(context,false)
+                "download" -> LearnUpdate.checkNow(context,true)
+                "install" -> {
+                    val intent=LearnUpdate.installer(context)
+                    activity.runOnUiThread {
+                        try { activity.startActivity(intent);call.resolve() }
+                        catch(e:Exception){call.reject("Unable to open Android installer.",e)}
+                    }
+                    return
+                }
+            }
+            call.resolve(LearnUpdate.state(context))
+        } catch(e:Exception){call.reject("Unable to prepare update.",e)}
+    }
+
+    @PluginMethod
     fun setBarSurfaces(call: PluginCall) {
         val top = call.getInt("top") ?: return call.reject("Missing top color")
         val bottom = call.getInt("bottom") ?: return call.reject("Missing bottom color")
@@ -400,7 +420,7 @@ class Tablet : Plugin() {
             if (view == null) { call.reject("Reader closed"); return@runOnUiThread }
             try {
                 val action = call.getString("action")
-                if (view.busy && action !in setOf("resize","snapshot","saved")) error("Finish the stroke first")
+                if (view.busy && action !in setOf("resize","snapshot","saved","appendMarks")) error("Finish the stroke first")
                 if (view.frozen && action !in setOf("resume", "resize")) error("PDF save is in progress")
                 when (action) {
                     "resize" -> place(view,call)
@@ -409,6 +429,7 @@ class Tablet : Plugin() {
                     "pen" -> view.configure(call.getString("tool")!!,call.getString("color")!!,call.getFloat("size")!!)
                     "undo" -> view.undo()
                     "redo" -> view.redo()
+                    "appendMarks" -> view.appendMarks(call.getArray("marks") ?: org.json.JSONArray())
                     "loadMarks" -> view.loadMarks(call.getArray("marks") ?: org.json.JSONArray(),call.getObject("recovered"))
                     "snapshot" -> { call.resolve(JSObject().put("delta",view.snapshot()));return@runOnUiThread }
                     "saved" -> view.saved((call.data.opt("version") as? Number)?.toLong()?:error("Version required"))
