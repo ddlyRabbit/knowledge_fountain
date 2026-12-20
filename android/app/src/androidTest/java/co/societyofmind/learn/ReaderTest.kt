@@ -217,17 +217,20 @@ class ReaderTest {
             waitFor("document.querySelector('#count')?.textContent==='/ 3'")
             waitFor("document.querySelector('.ink-reader input[type=number]').value==='2'")
             SystemClock.sleep(900)
-            fun draw(offset:Float,eraser:Boolean=false) = scenario.onActivity { activity ->
+            fun draw(offset:Float,eraser:Boolean=false,button:Boolean=false,across:Float?=null) = scenario.onActivity { activity ->
                 val parent = activity.findViewById<ViewGroup>(android.R.id.content)
                 val reader = parent.getChildAt(parent.childCount-1) as Reader
                 assertTrue(reader.width>200 && reader.height>200)
                 val start = SystemClock.uptimeMillis()-60
                 for (i in 0..6) {
                     val properties = MotionEvent.PointerProperties().apply { id = 0; toolType = if(eraser) MotionEvent.TOOL_TYPE_ERASER else MotionEvent.TOOL_TYPE_STYLUS }
-                    val coords = MotionEvent.PointerCoords().apply { x = 80f+i*10; y = 120f+i*3+offset; pressure = .4f+i*.06f }
+                    // Points 60px apart, so a 12dp S Pen eraser cuts one point at any test density.
+                    // `across` draws a short vertical pass through x, crossing the earlier stroke.
+                    val coords = MotionEvent.PointerCoords().apply {
+                        x = across ?: (80f+i*60); y = if (across != null) 105f+i*8 else 120f+i*3+offset; pressure = .4f+i*.06f }
                     val action = when (i) {0->MotionEvent.ACTION_DOWN;6->MotionEvent.ACTION_UP;else->MotionEvent.ACTION_MOVE}
                     val event = MotionEvent.obtain(start,start+i*10L,action,1,arrayOf(properties),arrayOf(coords),
-                        0,0,1f,1f,0,0, InputDevice.SOURCE_STYLUS,0)
+                        0,if(button) MotionEvent.BUTTON_STYLUS_PRIMARY else 0,1f,1f,0,0, InputDevice.SOURCE_STYLUS,0)
                     reader.dispatchTouchEvent(event)
                     event.recycle()
                 }
@@ -275,6 +278,27 @@ class ReaderTest {
                     assertTrue("Reopened blue ink should be drawn by native reader",blue>5)
                 }finally{bitmap.recycle()}
             }
+            // Hover preview follows the S Pen and hides when it leaves.
+            scenario.onActivity { activity ->
+                val parent=activity.findViewById<ViewGroup>(android.R.id.content)
+                val reader=parent.getChildAt(parent.childCount-1) as Reader
+                fun hover(action:Int) {
+                    val properties=MotionEvent.PointerProperties().apply { id=0; toolType=MotionEvent.TOOL_TYPE_STYLUS }
+                    val coords=MotionEvent.PointerCoords().apply { x=200f; y=200f }
+                    val now=SystemClock.uptimeMillis()
+                    val event=MotionEvent.obtain(now,now,action,1,arrayOf(properties),arrayOf(coords),0,0,1f,1f,0,0,InputDevice.SOURCE_STYLUS,0)
+                    reader.dispatchGenericMotionEvent(event); event.recycle()
+                }
+                hover(MotionEvent.ACTION_HOVER_ENTER); hover(MotionEvent.ACTION_HOVER_MOVE)
+                assertTrue("Hover preview should show over the page",reader.hoverShown)
+                hover(MotionEvent.ACTION_HOVER_EXIT)
+                assertTrue("Hover preview should hide when the pen leaves",!reader.hoverShown)
+            }
+            // Holding the S Pen button cuts the saved stroke in two, as one undo step.
+            draw(0f,button=true,across=260f)
+            waitFor("window.verified===2")
+            js("document.querySelector('#undo').click()")
+            waitFor("window.verified===1")
             draw(0f,true)
             waitFor("window.verified===0")
             js("document.querySelector('#close').click()")

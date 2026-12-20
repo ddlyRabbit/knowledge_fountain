@@ -28,7 +28,8 @@ internal class Paper(context: Context, private val pdf: PdfRenderer, val key: St
     private data class Tile(val page: Int, val pixels: Int, val x: Int, val y: Int)
     private val tiles = object : LruCache<Tile, Bitmap>(
         min(64L * 1024 * 1024, Runtime.getRuntime().maxMemory()/6).toInt()) {
-        override fun sizeOf(key: Tile, value: Bitmap) = value.byteCount
+        // GPU bitmaps report their size inconsistently, so count four bytes a pixel.
+        override fun sizeOf(key: Tile, value: Bitmap) = value.width * value.height * 4
     }
     private val pending = mutableSetOf<Tile>()
     @Volatile private var wanted: Set<Tile> = emptySet()
@@ -146,6 +147,10 @@ internal class Paper(context: Context, private val pdf: PdfRenderer, val key: St
                         } else {
                             page.render(this, null, matrix, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
                         }
+                    }.let { rendered ->
+                        // Upload once here, off the UI thread, so a new tile never
+                        // stalls the first frame that draws it.
+                        rendered.copy(Bitmap.Config.HARDWARE, false)?.also { rendered.recycle() } ?: rendered
                     }
                 }
             }.onFailure { main.post { failed.add(tile.page) } }.getOrNull() else null
@@ -188,12 +193,16 @@ internal class Paper(context: Context, private val pdf: PdfRenderer, val key: St
                     val y1 = min(ceil(size.y*(pixels.toFloat()/size.x)).toInt(), ceil((height-bounds.top)/factor).toInt())
                     for (y in y0 until y1 step tileSize) for (x in x0 until x1 step tileSize) {
                         val tile = Tile(page,pixels,x,y)
-                        val bitmap = tiles.get(tile)
+                        val cached = tiles.get(tile)
+                        // Software canvases (tests, screenshots) cannot draw GPU bitmaps.
+                        val bitmap = if (cached != null && !canvas.isHardwareAccelerated &&
+                            cached.config == Bitmap.Config.HARDWARE) cached.copy(Bitmap.Config.ARGB_8888, false) else cached
                         if (bitmap == null) requests.add(tile)
                         else {
                             val l = bounds.left+x*factor
                             val t = bounds.top+y*factor
                             canvas.drawBitmap(bitmap,null, RectF(l,t,l+bitmap.width*factor,t+bitmap.height*factor),paint)
+                            if (bitmap !== cached) bitmap.recycle()
                         }
                     }
                 }
@@ -201,6 +210,22 @@ internal class Paper(context: Context, private val pdf: PdfRenderer, val key: St
                 level(ceil(span/256f).toInt()*256)
                 ink?.invoke(canvas,page,bounds)
                 canvas.restore()
+            }
+        }
+        // Once the visible pages are sharp, prepare the low-resolution pass of the
+        // pages just above and below so they appear immediately when scrolled to.
+        if (requests.isEmpty() && pending.isEmpty()) {
+            var first = -1; var last = -1
+            visible { page, _ -> if (first < 0) first = page; last = page }
+            for (page in listOf(last + 1, first - 1)) {
+                if (first < 0 || page !in 0 until count || page in failed) continue
+                val size = sizes[page]
+                if (size == null) { measurePage(page); continue }
+                val height = ceil(size.y * (480f / size.x)).toInt()
+                for (y in 0 until height step tileSize) for (x in 0 until 480 step tileSize) {
+                    val tile = Tile(page, 480, x, y)
+                    if (tiles.get(tile) == null) requests.add(tile)
+                }
             }
         }
         wanted = requests

@@ -1,5 +1,6 @@
 package co.societyofmind.learn
 
+import android.app.Activity
 import android.content.Context
 import android.graphics.*
 import android.graphics.pdf.PdfRenderer
@@ -10,6 +11,7 @@ import androidx.ink.authoring.*
 import androidx.ink.brush.Brush
 import androidx.ink.brush.StockBrushes
 import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
+import androidx.ink.strokes.MutableStrokeInputBatch
 import androidx.ink.strokes.Stroke
 import androidx.input.motionprediction.MotionEventPredictor
 import org.json.JSONArray
@@ -23,7 +25,31 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
     private val painter = CanvasStrokeRenderer.create()
     private val predictor by lazy { MotionEventPredictor.newInstance(live) }
     private data class Origin(val page: Int, val frame: RectF)
-    private data class Mark(val data: JSONObject, val origin: Origin? = null, val stroke: Stroke? = null)
+    private class Mark(val data: JSONObject, val origin: Origin? = null, val stroke: Stroke? = null) {
+        val page = data.optInt("page")
+        // A saved stroke, converted once into a path in page-width units.
+        var shape: StoredShape? = null
+    }
+    private class StoredShape(val aspect: Float, val path: Path?, val dot: PointF?, val width: Float, val paint: Paint)
+    // Each page's finished ink is recorded once as a GPU display list and replayed
+    // while panning and zooming; it is re-recorded after an edit or a large zoom change.
+    private class PageInk(val node: RenderNode, val width: Float, val version: Long)
+    private val pageInk = object : LinkedHashMap<Int, PageInk>(16, .75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, PageInk>): Boolean =
+            (size > 12).also { if (it) eldest.value.node.discardDisplayList() }
+    }
+    private var inkVersion = 0L
+    private var indexedVersion = -1L
+    private val byPage = HashMap<Int, MutableList<Mark>>()
+    private fun marksOn(page: Int): List<Mark> {
+        if (indexedVersion != inkVersion) {
+            byPage.clear()
+            for (mark in marks) byPage.getOrPut(mark.page) { mutableListOf() }.add(mark)
+            indexedVersion = inkVersion
+        }
+        return byPage[page] ?: emptyList()
+    }
+    private fun inkChanged() { inkVersion++; paper.invalidate() }
     private val pending = mutableMapOf<InProgressStrokeId,Origin>()
     private val marks = mutableListOf<Mark>()
     private val history = ArrayDeque<List<Mark>>()
@@ -37,6 +63,8 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
     private var pen = -1
     private var activeStroke: InProgressStrokeId? = null
     private var erasing = false
+    private var partial = false
+    private var eraseGrouped = false
     private var lastPen = -1000L
     private var tool = "pen"
     private var color = Color.rgb(33,75,203)
@@ -96,16 +124,40 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
             }
         })
         // The in-progress surface and committed strokes use the same viewport.
-        val transform = Matrix()
-        paper.ink = { canvas, page, bounds ->
-            for (mark in marks) if (mark.data.getInt("page")==page+1) {
-                val origin=mark.origin; val stroke=mark.stroke
-                if(origin!=null && stroke!=null) {
-                    transform.setRectToRect(origin.frame,bounds,Matrix.ScaleToFit.FILL)
-                    canvas.save(); canvas.concat(transform); painter.draw(canvas,stroke,transform); canvas.restore()
-                } else drawStored(canvas,bounds,mark.data)
-            }
+        paper.ink = { canvas, page, bounds -> drawPageInk(canvas, page + 1, bounds) }
+    }
+
+    private val transform = Matrix()
+    private fun drawMarks(canvas: Canvas, page: Int, bounds: RectF) {
+        for (mark in marksOn(page)) {
+            val origin=mark.origin; val stroke=mark.stroke
+            if(origin!=null && stroke!=null) {
+                transform.setRectToRect(origin.frame,bounds,Matrix.ScaleToFit.FILL)
+                canvas.save(); canvas.concat(transform); painter.draw(canvas,stroke,transform); canvas.restore()
+            } else drawStored(canvas,bounds,mark)
         }
+    }
+
+    private fun drawPageInk(canvas: Canvas, page: Int, bounds: RectF) {
+        if (marksOn(page).isEmpty()) return
+        val width = bounds.width()
+        if (!canvas.isHardwareAccelerated || width < 1f) { drawMarks(canvas, page, bounds); return }
+        var ink = pageInk[page]
+        if (ink == null || ink.version != inkVersion || width / ink.width !in .67f..1.5f) {
+            val node = ink?.node ?: RenderNode("ink-$page")
+            node.setPosition(0, 0, ceil(width).toInt(), ceil(bounds.height()).toInt())
+            val recording = node.beginRecording()
+            try { drawMarks(recording, page, RectF(0f, 0f, width, bounds.height())) }
+            finally { node.endRecording() }
+            ink = PageInk(node, width, inkVersion)
+            pageInk[page] = ink
+        }
+        val scale = width / ink.width
+        canvas.save()
+        canvas.translate(bounds.left, bounds.top)
+        canvas.scale(scale, scale)
+        canvas.drawRenderNode(ink.node)
+        canvas.restore()
     }
 
     override fun onAttachedToWindow() {
@@ -118,6 +170,10 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         activeStroke = null
         pen = -1
         scroller.forceFinished(true)
+        removeCallbacks(relaxRefresh)
+        setFastRefresh(false)
+        for (ink in pageInk.values) ink.node.discardDisplayList()
+        pageInk.clear()
         super.onDetachedFromWindow()
     }
 
@@ -127,29 +183,45 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         thickness = size.coerceIn(.5f,6f)
     }
 
-    private fun drawStored(canvas:Canvas,bounds:RectF,d:JSONObject) {
+    private fun storedShape(mark: Mark, aspect: Float): StoredShape {
+        mark.shape?.takeIf { it.aspect == aspect }?.let { return it }
+        val d=mark.data
         val rgb=d.getJSONArray("color")
         val marker=d.optString("kind")=="Highlight"
         val alpha=(d.optDouble("opacity",1.0)*255).toInt().coerceIn(0,255)
+        val quad=d.optJSONArray("quad")
+        val points=quad?:d.getJSONArray("points")
         val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color=Color.argb(if(marker) min(alpha,95) else alpha,rgb.getInt(0),rgb.getInt(1),rgb.getInt(2))
             strokeCap=Paint.Cap.ROUND; strokeJoin=Paint.Join.ROUND
-            strokeWidth=(d.getDouble("width")*bounds.width()).toFloat().coerceAtLeast(.5f)
-            style=Paint.Style.STROKE
+            style=if(quad!=null) Paint.Style.FILL else Paint.Style.STROKE
         }
-        val quad=d.optJSONArray("quad")
-        val points=quad?:d.getJSONArray("points")
-        if(points.length()<2)return
-        fun x(i:Int)=bounds.left+points.getDouble(i).toFloat()*bounds.width()
-        fun y(i:Int)=bounds.top+points.getDouble(i).toFloat()*bounds.height()
-        if(points.length()==2){canvas.drawPoint(x(0),y(1),paint);return}
-        val path=Path().apply {
-            moveTo(x(0),y(1))
-            for(i in 2 until points.length() step 2)lineTo(x(i),y(i+1))
-            if(quad!=null)close()
+        // Page width is 1 unit, so the shape scales uniformly with the page.
+        fun x(i:Int)=points.getDouble(i).toFloat()
+        fun y(i:Int)=points.getDouble(i).toFloat()*aspect
+        val shape=when {
+            points.length()<2 -> StoredShape(aspect,null,null,0f,paint)
+            points.length()==2 -> StoredShape(aspect,null,PointF(x(0),y(1)),d.getDouble("width").toFloat(),paint)
+            else -> StoredShape(aspect,Path().apply {
+                moveTo(x(0),y(1))
+                for(i in 2 until points.length() step 2)lineTo(x(i),y(i+1))
+                if(quad!=null)close()
+            },null,d.getDouble("width").toFloat(),paint)
         }
-        if(quad!=null)paint.style=Paint.Style.FILL
-        canvas.drawPath(path,paint)
+        mark.shape=shape
+        return shape
+    }
+
+    private fun drawStored(canvas:Canvas,bounds:RectF,mark:Mark) {
+        val width=bounds.width()
+        if(width<1f)return
+        val shape=storedShape(mark,bounds.height()/width)
+        if(shape.path==null&&shape.dot==null)return
+        shape.paint.strokeWidth=max(shape.width,.5f/width)
+        canvas.save(); canvas.translate(bounds.left,bounds.top); canvas.scale(width,width)
+        shape.dot?.let{canvas.drawPoint(it.x,it.y,shape.paint)}
+        shape.path?.let{canvas.drawPath(it,shape.paint)}
+        canvas.restore()
     }
 
     private val recoveredDeletes = mutableSetOf<String>()
@@ -168,7 +240,7 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         for (stack in listOf(history, future)) {
             for (i in stack.indices) stack[i] = added + stack[i]
         }
-        paper.invalidate()
+        inkChanged()
     }
 
     fun loadMarks(imported:JSONArray, recovered:JSONObject?) {
@@ -185,22 +257,22 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         recovered?.optJSONArray("marks")?.let{a->for(i in 0 until a.length())marks.add(Mark(a.getJSONObject(i)))}
         ready=true
         if(recovered!=null){version=1; changed()}
-        paper.invalidate()
+        inkChanged()
     }
 
     private fun edit(action:()->Unit) {
         history.addLast(marks.toList())
         if(history.size>64)history.removeFirst()
-        future.clear(); action(); version++;paper.invalidate();changed()
+        future.clear(); action(); version++;inkChanged();changed()
     }
 
     fun undo() {
         val previous=history.removeLastOrNull()?:return
-        future.addLast(marks.toList());marks.clear();marks.addAll(previous);version++;paper.invalidate();changed()
+        future.addLast(marks.toList());marks.clear();marks.addAll(previous);version++;inkChanged();changed()
     }
     fun redo() {
         val next=future.removeLastOrNull()?:return
-        history.addLast(marks.toList());marks.clear();marks.addAll(next);version++;paper.invalidate();changed()
+        history.addLast(marks.toList());marks.clear();marks.addAll(next);version++;inkChanged();changed()
     }
     fun saved(revision:Long=version) { savedVersion=revision; changed() }
 
@@ -229,13 +301,157 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         }
     }
 
+    private fun erasable(d: JSONObject): Boolean {
+        val id=d.optString("id")
+        return id.isEmpty()||id.matches(Regex("[0-9]+R([0-9]+)?"))
+    }
+    private val partialRadius get() = 12*resources.displayMetrics.density
+
+    // Holding the S Pen button removes only the ink under the pen. A cut stroke
+    // becomes new strokes; a cut PDF ink annotation is replaced by new marks.
+    private fun erasePart(x: Float, y: Float) {
+        val (page,bounds)=paper.pageAt(x,y)?:return
+        fun distance(ax:Float,ay:Float,bx:Float,by:Float):Float {
+            val dx=bx-ax;val dy=by-ay
+            val t=if(dx*dx+dy*dy==0f)0f else ((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)
+            return hypot(x-(ax+t.coerceIn(0f,1f)*dx),y-(ay+t.coerceIn(0f,1f)*dy))
+        }
+        val result=ArrayList<Mark>(marks.size)
+        val detached=mutableSetOf<String>()
+        var cut=false
+        for(mark in marks){
+            val d=mark.data
+            val points=d.optJSONArray("points")
+            if(mark.page!=page+1||!erasable(d)||d.has("quad")||points==null||points.length()<2){result.add(mark);continue}
+            val n=points.length()/2
+            val radius=partialRadius+(d.getDouble("width")*bounds.width()/2).toFloat()
+            fun px(j:Int)=bounds.left+points.getDouble(2*j).toFloat()*bounds.width()
+            fun py(j:Int)=bounds.top+points.getDouble(2*j+1).toFloat()*bounds.height()
+            val keep=BooleanArray(n){j->hypot(px(j)-x,py(j)-y)>=radius}
+            // A long segment can cross the eraser with both ends outside it.
+            val breakBefore=BooleanArray(n){j->j>0&&keep[j]&&keep[j-1]&&distance(px(j-1),py(j-1),px(j),py(j))<radius}
+            if(keep.all{it}&&breakBefore.none{it}){result.add(mark);continue}
+            cut=true
+            d.optString("id").takeIf{it.isNotEmpty()}?.let{detached.add(it)}
+            val runs=mutableListOf<MutableList<Int>>()
+            for(j in 0 until n){
+                if(!keep[j])continue
+                if(runs.isEmpty()||breakBefore[j]||!keep[j-1])runs.add(mutableListOf())
+                runs.last().add(j)
+            }
+            for(run in runs){
+                if(run.size<2)continue
+                val stroke=mark.stroke;val origin=mark.origin
+                if(stroke!=null&&origin!=null&&stroke.inputs.size==n){
+                    val inputs=MutableStrokeInputBatch()
+                    for(j in run)inputs.add(stroke.inputs[j])
+                    val piece=Stroke(stroke.brush,inputs)
+                    result.add(Mark(record(origin,piece),origin,piece))
+                }else{
+                    val copy=JSONObject(d.toString())
+                    copy.remove("id");copy.remove("popupRef")
+                    val subset=JSONArray()
+                    for(j in run){subset.put(points.getDouble(2*j));subset.put(points.getDouble(2*j+1))}
+                    result.add(Mark(copy.put("points",subset)))
+                }
+            }
+        }
+        if(!cut)return
+        // Other parts of a cut PDF annotation become new marks too, so the
+        // original annotation is removed as a whole on save.
+        val final=result.map{m->
+            val id=m.data.optString("id")
+            if(id.isNotEmpty()&&id in detached){
+                val copy=JSONObject(m.data.toString());copy.remove("id");copy.remove("popupRef")
+                Mark(copy,m.origin,m.stroke)
+            }else m
+        }
+        // One undo step per pen gesture.
+        if(!eraseGrouped){
+            history.addLast(marks.toList());if(history.size>64)history.removeFirst()
+            future.clear();eraseGrouped=true
+        }
+        marks.clear();marks.addAll(final);version++;inkChanged();changed()
+    }
+
+    // Hover preview: the brush size and colour, or the eraser area, under the S Pen tip.
+    private var hoverX = 0f
+    private var hoverY = 0f
+    private var hoverKind = ""
+    internal val hoverShown get() = hoverKind.isNotEmpty()
+    private val cursor = object : View(context) {
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+        override fun onDraw(canvas: Canvas) {
+            if (hoverKind.isEmpty()) return
+            val density = resources.displayMetrics.density
+            val bounds = paper.pageAt(hoverX, hoverY)?.second
+            when (hoverKind) {
+                "pen", "highlight" -> {
+                    val marker = hoverKind == "highlight"
+                    val width = bounds?.let { max(1f, it.width() * (if (marker) 14f else thickness)/612f) } ?: (2*density)
+                    fill.color = if (marker) 0x66ffca00 else ((color and 0x00ffffff) or 0xb0000000.toInt())
+                    canvas.drawCircle(hoverX, hoverY, max(width/2, 1.5f*density), fill)
+                    ring.color = 0x99ffffff.toInt(); ring.strokeWidth = density
+                    canvas.drawCircle(hoverX, hoverY, max(width/2, 1.5f*density) + density/2, ring)
+                }
+                else -> {
+                    val radius = if (hoverKind == "partial") partialRadius else 10*density
+                    ring.strokeWidth = 1.5f*density
+                    ring.color = 0xcc1f2937.toInt(); canvas.drawCircle(hoverX, hoverY, radius, ring)
+                    ring.strokeWidth = density
+                    ring.color = 0xccffffff.toInt(); canvas.drawCircle(hoverX, hoverY, radius + 1.5f*density, ring)
+                }
+            }
+        }
+    }
+    init { addView(cursor) }
+    private fun hideHover() { if (hoverKind.isNotEmpty()) { hoverKind = ""; cursor.invalidate() } }
+
     override fun dispatchHoverEvent(e: MotionEvent): Boolean {
-        if (e.getToolType(0) == MotionEvent.TOOL_TYPE_STYLUS) lastPen = e.eventTime
+        val type = e.getToolType(0)
+        if (type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER) {
+            lastPen = e.eventTime
+            if (e.actionMasked == MotionEvent.ACTION_HOVER_EXIT || frozen || !ready) hideHover() else {
+                hoverX = e.x; hoverY = e.y
+                hoverKind = when {
+                    e.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY != 0 -> "partial"
+                    type == MotionEvent.TOOL_TYPE_ERASER || tool == "erase" -> "erase"
+                    tool == "highlight" -> "highlight"
+                    else -> "pen"
+                }
+                cursor.invalidate()
+                boostRefreshRate()
+            }
+        }
         return super.dispatchHoverEvent(e)
+    }
+
+    // Ask for the display's fastest refresh rate (120 Hz on the S8 Ultra) while
+    // the reader is being used, and drop the request after a short pause.
+    private var fastRefresh = false
+    private val relaxRefresh = Runnable { setFastRefresh(false) }
+    private fun boostRefreshRate() {
+        if (!fastRefresh) setFastRefresh(true)
+        removeCallbacks(relaxRefresh)
+        postDelayed(relaxRefresh, 2500)
+    }
+    private fun setFastRefresh(on: Boolean) {
+        val window = (context as? Activity)?.window ?: return
+        val current = display?.mode ?: return
+        val mode = if (on) display.supportedModes
+            .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+            .maxByOrNull { it.refreshRate } else null
+        val id = mode?.modeId ?: 0
+        if (window.attributes.preferredDisplayModeId != id) {
+            window.attributes = window.attributes.apply { preferredDisplayModeId = id }
+        }
+        fastRefresh = on
     }
 
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
         if (frozen) return true
+        boostRefreshRate()
         val index = e.actionIndex
         val action = e.actionMasked
         if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
@@ -247,10 +463,13 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
                 val (page,bounds) = paper.pageAt(x,y) ?: return true
                 pen = e.getPointerId(index)
                 lastPen = e.eventTime
-                erasing = type == MotionEvent.TOOL_TYPE_ERASER || tool == "erase" ||
+                partial = type == MotionEvent.TOOL_TYPE_STYLUS &&
                     e.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY != 0
+                erasing = partial || type == MotionEvent.TOOL_TYPE_ERASER || tool == "erase"
+                eraseGrouped = false
+                hideHover()
                 requestUnbufferedDispatch(e)
-                if (erasing) erase(x,y) else {
+                if (partial) erasePart(x,y) else if (erasing) erase(x,y) else {
                     val marker = tool == "highlight"
                     val brush = Brush.createWithColorIntArgb(
                         if (marker) StockBrushes.highlighter() else StockBrushes.pressurePen(),
@@ -278,7 +497,11 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
                 pen = -1
                 activeStroke = null
             } else if (action == MotionEvent.ACTION_MOVE) {
-                if (erasing) erase(e.getX(i),e.getY(i)) else {
+                if (partial) {
+                    // Batched samples matter here: fast strokes would otherwise skip ink.
+                    for (h in 0 until e.historySize) erasePart(e.getHistoricalX(i,h),e.getHistoricalY(i,h))
+                    erasePart(e.getX(i),e.getY(i))
+                } else if (erasing) erase(e.getX(i),e.getY(i)) else {
                     val prediction = if (e.pointerCount == 1) {
                         predictor.record(e)
                         predictor.predict()
