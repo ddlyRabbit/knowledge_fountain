@@ -98,3 +98,28 @@ assert.throws(() => sqlite.prepare("UPDATE private_course_master_layout SET layo
 assert.equal((await req("/courses/private-fixture/books",null)).status,401);
 assert.equal((await req("/courses/private-fixture/books",b)).status,404);
 console.log("PASS: opt-in flat private master keys are scoped, stable, and not accessible anonymously");
+
+// Ink sync is account, course, book and document specific. Exercise real D1 SQL.
+const fingerprint="a".repeat(64);
+const pathInk="/books/emc/ink?doc="+fingerprint;
+const mark={inkId:crypto.randomUUID(),created:1,page:1,points:[.1,.2],samples:[0,.7,0,0],
+  brush:"pen",width:.002,color:[0,0,0],opacity:1,outlines:[[.1,.2,.2,.3,.1,.3]]};
+const putInk=(changes,path=pathInk)=>worker.fetch(new Request("https://api.societyofmind.co"+path,
+  {method:"PUT",headers:{Authorization:"Bearer "+a,"Content-Type":"application/json"},body:JSON.stringify(changes)}),env);
+const getInk=async(path,token=a)=>(await (await req(path,token)).json()).changes;
+const change={id:mark.inkId,mark};
+assert.equal((await req(pathInk,null)).status,401);
+assert.equal((await putInk([change],"/courses/private-fixture"+pathInk)).status,404);
+assert.equal((await putInk([change,{id:mark.inkId,mark:{...mark,points:[1]}}])).status,400);
+assert.deepEqual(await getInk(pathInk),[]);
+assert.equal((await putInk([change])).status,200);
+const [firstInk]=await getInk("/courses/cpp"+pathInk);
+assert.deepEqual(firstInk.mark,mark);
+assert.deepEqual(await getInk(pathInk,b),[]);
+assert.deepEqual(await getInk(pathInk.replace("emc","tour")),[]);
+assert.deepEqual(await getInk(pathInk.replace(fingerprint,"b".repeat(64))),[]);
+assert.equal((await putInk([{id:mark.inkId,mark:null}])).status,200);
+const [removedInk]=await getInk(pathInk+"&after="+firstInk.seq);
+assert.equal(removedInk.mark,null);
+assert.ok(removedInk.seq>firstInk.seq);
+console.log("PASS: ink isolation, validation and incremental erasure");

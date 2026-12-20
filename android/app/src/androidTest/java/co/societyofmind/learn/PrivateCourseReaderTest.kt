@@ -177,18 +177,16 @@ class PrivateCourseReaderTest {
                         (async()=>{
                             window.privateInkResult=null;
                             const root=new URL('/c++/',location.href).href;
-                            const lib=await import(root+'vendor/pdfjs/pdf.min.mjs');
-                            lib.GlobalWorkerOptions.workerSrc=root+'vendor/pdfjs/pdf.worker.min.mjs';
-                            for(let i=0;i<60;i++){
+                            const {openLayer,digest}=await import(root+'ink-layer.mjs');
+                            const original=new Blob([Uint8Array.from(atob('$pdf64'),c=>c.charCodeAt(0))]);
+                            const hash=await digest(original);
+                            for(let i=0;i<90;i++){
                                 const entry=await tabletOffline.info('$owner','$book');
-                                if(entry?.generation&&entry.generation!==$baseline){
-                                    const b=await tabletOffline.blob(entry);
-                                    const doc=await lib.getDocument({data:await b.arrayBuffer()}).promise;
-                                    try{
-                                        const marks=(await (await doc.getPage(2)).getAnnotations()).filter(m=>m.subtype==='Ink').length;
-                                        const other=(await (await doc.getPage(1)).getAnnotations()).filter(m=>m.subtype==='Ink').length;
-                                        if(marks===$expected && other===0){window.privateInkResult='$label';window.privateInkGeneration=entry.generation;return;}
-                                    }finally{await doc.destroy();}
+                                if(entry?.generation===$baseline){
+                                    const layer=await openLayer(['$owner','$courseId','$book'],hash);
+                                    if(layer.marks.length===$expected && layer.marks.every(m=>m.page===2 && m.outlines.length)){
+                                        window.privateInkResult='$label';window.privateInkGeneration=entry.generation;return;
+                                    }
                                 }
                                 await new Promise(r=>setTimeout(r,120));
                             }

@@ -138,7 +138,7 @@ window.tabletBack = () => {
   return true;
 };
 
-window.tabletReader = async ({id,blob,page,name,save,pdfjs,editor,stored,loadBlob}) => {
+window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,loadBlob}) => {
   if (document.querySelector(".ink-reader")) return;
   const plugin = tablet();
   const dialog = document.createElement("dialog");
@@ -148,7 +148,7 @@ window.tabletReader = async ({id,blob,page,name,save,pdfjs,editor,stored,loadBlo
     <header>
       <button id="list" aria-pressed="false">Checklist</button>
       <strong></strong>
-      <button id="download">Download</button>
+      <button id="download">Export PDF</button>
       <button id="close" aria-label="Close reader">✕</button>
     </header>
     <div class="ink-tools">
@@ -180,7 +180,18 @@ window.tabletReader = async ({id,blob,page,name,save,pdfjs,editor,stored,loadBlo
   const showError = error => status.textContent = error.message;
   let dirty = false, busy = true, opened = false, current = page || 1, mode = "pen";
   let saveTimer, saving=null, closing=false, sourceBlob, baseReady=false, journalError=null;
-  // Skip the native-to-JS PDF transfer entirely on an index hit until editing.
+  // The native overlay tracks edits relative to its opening snapshot.
+  // Undo can restore an imported mark, or remove one added earlier this session.
+  let layer,previous;
+  const initial=new Map();
+  function visible(delta){
+    const visible=new Map(initial);
+    for(const {id} of delta.deleted)visible.delete(id);
+    for(const mark of delta.marks)if(mark.inkId)visible.set(mark.inkId,mark);
+    return visible;
+  }
+  const reconnect=()=>layer?.sync().then(text=>{if(opened&&!dirty)status.textContent=text;});
+  window.addEventListener("online",reconnect);
   async function source(){
     if(!sourceBlob)sourceBlob=await loadBlob();
     return sourceBlob;
@@ -199,6 +210,7 @@ window.tabletReader = async ({id,blob,page,name,save,pdfjs,editor,stored,loadBlo
   }
   function cleanup() {
     opened = false;
+    window.removeEventListener("online",reconnect);
     clearTimeout(saveTimer);
     document.removeEventListener('visibilitychange',pause);
     observer.disconnect();
@@ -266,7 +278,7 @@ window.tabletReader = async ({id,blob,page,name,save,pdfjs,editor,stored,loadBlo
 
   function schedule(){
     clearTimeout(saveTimer);
-    if(!baseReady || closing || !save)return;
+    if(!baseReady || closing)return;
     saveTimer=setTimeout(()=>flush().catch(error=>{status.textContent="Auto-save pending. "+error.message;scheduleRetry();}),journalError ? 650 : 4000);
   }
   function scheduleRetry(){
@@ -278,15 +290,18 @@ window.tabletReader = async ({id,blob,page,name,save,pdfjs,editor,stored,loadBlo
     if(!baseReady)return;
     if(saving){await saving;if(dirty)return flush();return;}
     if(!dirty)return;
-    if(!save)throw new Error("No local storage available. Download your annotated PDF.");
     saving=(async()=>{
       const {delta}=await control("snapshot");
       status.textContent="Saving marks automatically…";
-      const file=await editor.writeTabletInk(await pdfjs(),await source(),delta.marks,name,delta.deleted);
-      const result=await save(file,current);
+      const next=visible(delta);
+      const added=[...next.values()].filter(m=>!previous.has(m.inkId));
+      const removed=[...previous.keys()].filter(id=>!next.has(id));
+      await layer.edit(added,removed);
+      previous=next;
       await control("saved",{version:delta.version});
       dirty=(await control("snapshot")).delta.version!==delta.version;
-      status.textContent=result || "Saved on this tablet.";
+      status.textContent="Saved on this tablet.";
+      reconnect();
       journalError=null;
     })();
     try{await saving;}finally{saving=null;}
@@ -299,7 +314,7 @@ window.tabletReader = async ({id,blob,page,name,save,pdfjs,editor,stored,loadBlo
     if(!baseReady)return;
     try{
       const {delta}=await control("snapshot");
-      const file=await editor.writeTabletInk(await pdfjs(),await source(),delta.marks,name,delta.deleted);
+      const file=await editor.writeTabletInk(await pdfjs(),await source(),[...visible(delta).values()],name);
       await window.tabletDownload(file);
       status.textContent="PDF saved to Downloads.";
     }catch(error){showError(error);}
@@ -322,6 +337,11 @@ window.tabletReader = async ({id,blob,page,name,save,pdfjs,editor,stored,loadBlo
       controls();
     }));
     listeners.push(await plugin.addListener("inkPause",()=>flush().catch(showError)));
+    const digest=stored ? (await plugin.inkDigest({owner:stored.owner,book:id,course:stored.course||activeCourse(),generation:stored.generation})).digest :
+      await (await import("/c++/ink-layer.mjs")).digest(blob);
+    layer=await openInk(digest);
+    for(const mark of layer.marks)initial.set(mark.inkId,mark);
+    previous=new Map(initial);
     const {count,journal} = stored ? await plugin.openStored({...bounds(),owner:stored.owner,book:stored.book,course:stored.course||activeCourse(),generation:stored.generation,key:(activeCourse()==="cpp"?"":activeCourse()+"-")+stored.owner+"-"+id+"-"+name,page}) :
       await transferThen(blob, () => plugin.open({...bounds(),key:(activeCourse()==="cpp"?"":activeCourse()+"-")+id+"-"+name,page}));
     opened=true;
@@ -329,31 +349,16 @@ window.tabletReader = async ({id,blob,page,name,save,pdfjs,editor,stored,loadBlo
     $("#count").textContent = "/ " + count;
     observer.observe(paper);
     status.textContent = "You can scroll while annotations load…";
-    if(journal?.delta){
-      const parts=[];
-      for(let offset=0;offset<journal.size;offset+=384*1024){
-        const {data}=await plugin.journalPart({owner:stored.owner,book:stored.book,course:stored.course||activeCourse(),offset});
-        const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
-        if(bytes.length!==Math.min(384*1024,journal.size-offset))throw new Error("Incomplete ink recovery");
-        parts.push(bytes);
-      }
-      sourceBlob=new Blob(parts,{type:"application/pdf"});
-    }else sourceBlob=blob;
-    const {importForReading}=await import("/annotations.mjs");
-    await importForReading({
-      source, pdfjs, stored:journal?.delta ? null : stored, current:()=>current,
-      active:()=>opened && !closing,
-      initial:async marks=>{
-        await control("loadMarks",{marks,recovered:journal?.delta||undefined});
-        baseReady=true;
-        busy=false;
-        controls();
-        status.textContent="Write with S Pen · Marks save automatically";
-        if(dirty)schedule();
-      },
-      append:marks=>control("appendMarks",{marks}),
-      warn:()=>{if(opened)status.textContent="Some existing annotations could not be displayed.";}
-    });
+    sourceBlob=blob;
+    const recovered=journal?.delta || undefined;
+    const pending=new Set(recovered?.marks?.map(m=>m.inkId));
+    const marks=layer.marks.filter(m=>!pending.has(m.inkId)).map(m=>({...m,id:m.inkId}));
+    await control("loadMarks",{marks,recovered});
+    baseReady=true;
+    busy=false;
+    controls();
+    status.textContent=layer.message;
+    if(dirty)schedule();
   } catch (e) {
     if (opened) await control("close").catch(()=>{});
     cleanup();

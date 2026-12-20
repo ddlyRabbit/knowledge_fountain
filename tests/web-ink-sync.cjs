@@ -53,11 +53,8 @@ const server = http.createServer((req, res) => {
       window.release = null;
       let revision = 1;
       // A slow account save: each upload waits until the test releases it.
-      const save = async file => {
-        const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
-        const ink = (await (await doc.getPage(1)).getAnnotations()).filter(a => a.subtype === "Ink").length;
-        await doc.destroy();
-        window.uploads.push(ink);
+      const save = async marks => {
+        window.uploads.push(marks.length);
         await new Promise(resolve => { window.release = resolve; });
         revision++;
       };
@@ -77,7 +74,7 @@ const server = http.createServer((req, res) => {
 
     await stroke(0);
     await status.filter({ hasText: "Saved on this device" }).waitFor();
-    // "Save PDF" starts a sync now; the upload is held open by the fake account.
+    // "Save marks" starts a sync now; the upload is held open by the fake account.
     await page.locator(".ink-reader #save").click();
     await page.waitForFunction(() => window.uploads.length === 1 && window.release);
     await status.filter({ hasText: "Syncing to your account" }).waitFor();
@@ -89,10 +86,10 @@ const server = http.createServer((req, res) => {
     await page.locator(".ink-reader #close").click();
     assert.equal(await page.locator(".ink-reader").count(), 0);
     assert.deepEqual(confirms, []);
-    // The held upload finishes; the background sync then uploads both marks.
+    // The held upload finishes; the background sync then uploads only the new mark.
     await page.evaluate(() => { window.release(); window.release = null; });
     await page.waitForFunction(() => window.uploads.length === 2 && window.release);
-    assert.deepEqual(await page.evaluate(() => window.uploads), [1, 2]);
+    assert.deepEqual(await page.evaluate(() => window.uploads), [1, 1]);
     let settled = false;
     const done = page.evaluate(() => window.editor.settled("sync-test")).then(() => { settled = true; });
     await page.waitForTimeout(200);

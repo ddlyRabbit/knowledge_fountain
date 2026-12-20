@@ -275,6 +275,26 @@ class Tablet : Plugin() {
     }
 
     @PluginMethod
+    fun inkDigest(call: PluginCall) {
+        bridge.execute {
+            try {
+                val file=shelf.input(call.getString("owner")!!,call.getString("book")!!,
+                    call.getString("generation")!!,course(call))
+                val hash=java.security.MessageDigest.getInstance("SHA-256")
+                file.inputStream().use { input ->
+                    val buffer=ByteArray(65536)
+                    while(true) {
+                        val n=input.read(buffer)
+                        if(n<0) break
+                        hash.update(buffer,0,n)
+                    }
+                }
+                call.resolve(JSObject().put("digest",hash.digest().joinToString("") { "%02x".format(it) }))
+            } catch(e:Exception){call.reject(e.message,e)}
+        }
+    }
+
+    @PluginMethod
     fun offlinePart(call: PluginCall) {
         try {
             val bytes=shelf.part(call.getString("owner")!!,call.getString("book")!!,

@@ -1695,49 +1695,31 @@
     }
     if (uploading[id]) throw new Error("Wait for the upload to finish first.");
     // A closed web editor may still be syncing this book; start from its result.
-    if (!window.tabletReader) await (await import("./annotate.mjs?v=38")).settled(JSON.stringify([tabletScope,courseId,id]));
+    if (!window.tabletReader) await (await import("./annotate.mjs?v=39")).settled(JSON.stringify([tabletScope,courseId,id]));
     var [source, editor, lib] = await Promise.all([
       readBook(id, !window.tabletReader, tabletMode && !!window.tabletReader, progress),
-      import("./annotate.mjs?v=38"),
+      import("./annotate.mjs?v=39"),
       window.tabletReader ? null : pdfjs()
     ]);
     if (!current()) return;
     if (!source.blob && !source.native) throw new Error("Add the PDF again from Books.");
-    var savePdf = tabletMode ? async function(file,number) {
-      var owner=await tabletSession();
-      if (!source.native || source.native.owner!==owner || acct!==session) throw new Error("Account changed. Download your edits before reopening.");
-      var entry=await window.tabletOffline.put(owner,id,file,name,source.revision,"annotate",source.native.generation);
-      source.native=entry; source.revision=entry.base;
-      if (bookMeta[id]) { bookMeta[id].size=file.size; bookMeta[id].at=new Date().toISOString(); saveBooks(); }
-      dropURL(id);
-      if(refresh) refresh(urls[id]=URL.createObjectURL(file),number);
-      bookPlaceAll();
-      return entry.state==="pending" ? "Saved on this tablet · Account sync queued." :
-        entry.state==="conflict" ? "Saved locally · Resolve the account conflict from Books." :
-        "Saved on this tablet.";
-    } : signedIn() ? async function (file, number) {
-        if (!signedIn() || acct !== session) throw new Error("Sign in again to save.");
-        if (file.size > MAX_UPLOAD) throw new Error("PDF exceeds 100 MB. Download it to keep your edits.");
-        var current = await remoteBook(id);
-        if ((current ? current.updated : 0) !== source.revision)
-          throw new Error("Book changed elsewhere. Download your edits before reopening.");
-        var saved = await putBook(id, file, source.revision);
-        if(acct!==session)throw new Error("Account changed.");
-        source.revision = saved.updated;
-        bookMeta[id].size = file.size;
-        bookMeta[id].at = new Date().toISOString();
-        saveBooks();
-        dropURL(id);
-        if (refresh) refresh(urls[id] = URL.createObjectURL(file), number);
-        try { await cacheBook(id, file, saved.updated); bookPlaceAll(); }
-        catch (e) { return "Saved to your account. Device cache full."; }
-      } : null;
+    const scope=[tabletScope,courseId,id];
+    const ink=await import("./ink-layer.mjs");
+    const request=signedIn() ? (path,opts)=>{
+      if(acct!==session || !signedIn()) throw Error("Account changed.");
+      return api(path,opts);
+    } : null;
+    const openInk=doc=>ink.openLayer(scope,doc,request);
     var name = source.name || bookMeta[id].name;
     if (window.tabletReader) {
-      await window.tabletReader({id: id, blob: source.blob, page: page, name: name, save: savePdf, pdfjs: pdfjs, editor: editor, stored:source.native, loadBlob:source.loadBlob});
+      await window.tabletReader({id: id, blob: source.blob, page: page, name: name, openInk, pdfjs: pdfjs, editor: editor, stored:source.native, loadBlob:source.loadBlob});
     } else {
-      if (current()) await editor.openReader(lib, source.blob, page, name, savePdf,
-        window.learnStudy && {key:JSON.stringify([tabletScope,courseId,id]),revision:()=>source.revision});
+      const doc=await ink.digest(source.blob);
+      const layer=await openInk(doc);
+      if (current()) await editor.openReader(lib, source.blob, page, name, async marks=>{
+        await layer.edit(marks);
+        return layer.sync();
+      }, {key:JSON.stringify(scope),revision:()=>doc,layer});
     }
     if (session === acct) prefetchNext(id).catch(function () {});
   }

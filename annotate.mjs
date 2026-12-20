@@ -1,3 +1,4 @@
+import { outline } from "./ink-layer.mjs";
 // PDF.js 4.10 ink editor serialization. Both the InkList and the appearance
 // stream use PDF points, independent of zoom, page rotation and pixel density.
 function inkRecord(lib, { page, points, color, thickness, opacity }) {
@@ -45,8 +46,8 @@ export async function openReader(lib, blob, start, name, save, resume) {
   dialog.className = "ink-reader";
   dialog.setAttribute("aria-label", "Annotate PDF");
   dialog.innerHTML = `
-    <header><strong></strong><button id="download">Download</button>
-      <button id="save">Save PDF</button><button id="close" aria-label="Close PDF editor">✕</button></header>
+    <header><strong></strong><button id="download">Export PDF</button>
+      <button id="save">Save marks</button><button id="close" aria-label="Close PDF editor">✕</button></header>
     <div class="ink-tools">
       <div><button data-tool="pen" aria-pressed="true">Pen</button>
         <input type="color" aria-label="Pen color" value="#214bcb">
@@ -64,9 +65,9 @@ export async function openReader(lib, blob, start, name, save, resume) {
   const $ = selector => dialog.querySelector(selector);
   const scroll = $(".ink-scroll"), status = $('[role="status"]');
   const input = $("input[type=number]");
-  const strokes = [];
+  const strokes = [...(resume?.layer?.marks || [])];
   let tool = "pen", scale = 1, page = start, pdf, active, observer;
-  let saved = 0, busy = false, pointer, renderedWidth;
+  let saved = strokes.length, busy = false, pointer, renderedWidth;
   let db, draftKey, saveTimer, restore, journalFailed=false;
   // Account sync never blocks the pen: it uploads a snapshot of the strokes
   // while drawing continues, and finishes in the background after closing.
@@ -97,11 +98,15 @@ export async function openReader(lib, blob, start, name, save, resume) {
       };
     }catch{storageError()}
     else storageError();
-    if(save&&pending.length)scheduleSync(30000);
+    if(save&&pending.length)scheduleSync(3000);
   }
   function scheduleSync(delay){
     clearTimeout(saveTimer);
     if(save&&!closed)saveTimer=setTimeout(syncDraft,delay);
+  }
+  function reconnect(){
+    if(resume?.layer)resume.layer.sync().then(say);
+    syncDraft();
   }
   function syncDraft(){
     if(navigator.onLine&&save&&strokes.length>saved&&!(active&&!closed))void sync();
@@ -110,38 +115,29 @@ export async function openReader(lib, blob, start, name, save, resume) {
     if(syncing)return syncing;
     if(!save||!pdf||strokes.length===saved)return;
     clearTimeout(saveTimer);
-    const count=strokes.length, keys=[], oldKey=draftKey;
+    const count=strokes.length, oldKey=draftKey;
     syncCount=count;
     syncing=(async()=>{
       let ok=false;
       try{
         say("Syncing to your account…");
-        // Always write against the initial document. Each upload includes
-        // exactly one copy of each stroke from this editing session.
-        for(let i=0;i<count;i++){
-          keys.push("pdfjs_internal_editor_"+i);
-          pdf.annotationStorage.setValue(keys[i],inkRecord(lib,strokes[i]));
-        }
-        const data=await pdf.saveDocument();
-        keys.forEach(k=>pdf.annotationStorage.remove(k));keys.length=0;
-        const message=await save(new File([data],name,{type:"application/pdf"}),page);
+        const message=await save(strokes.slice(saved,count));
         saved=Math.max(saved,count);ok=true;retries=0;
         if(resume){
           // The draft now belongs to the uploaded revision.
           forget(db,oldKey);
-          draftKey=[resume.key,String(resume.revision()),pdf.fingerprints[0]];
+          draftKey=["ink-v2",resume.key,String(resume.revision()),pdf.fingerprints[0]];
           if(strokes.length>saved)checkpoint();
         }
         say(strokes.length===saved?(message||"Synced to your account."):"Saved on this device · Syncing newer marks soon.");
       }catch(e){
         say("Saved on this device · Account sync will retry. "+e.message);
       }finally{
-        keys.forEach(k=>pdf.annotationStorage.remove(k));
         syncing=null;syncCount=0;
         controls();
       }
       if(!closed&&strokes.length>saved){
-        if(ok)scheduleSync(30000);
+        if(ok)scheduleSync(3000);
         else if(++retries<=5)scheduleSync(60000*retries);
       }
     })();
@@ -169,6 +165,20 @@ export async function openReader(lib, blob, start, name, save, resume) {
     if(document.activeElement!==input)input.value=page;
   }
   function draw(ctx,s){
+    if(s.outlines){
+      ctx.save();
+      ctx.setTransform(ctx.canvas.width,0,0,ctx.canvas.height,0,0);
+      ctx.fillStyle="rgba("+s.color.join(",")+","+s.opacity+")";
+      ctx.beginPath();
+      for(const ring of s.outlines){
+        ctx.moveTo(ring[0],ring[1]);
+        for(let i=2;i<ring.length;i+=2)ctx.lineTo(ring[i],ring[i+1]);
+        ctx.closePath();
+      }
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
     ctx.lineWidth=s.thickness;
     ctx.lineCap=ctx.lineJoin="round";
     ctx.strokeStyle="rgba("+s.color.join(",")+","+s.opacity+")";
@@ -383,7 +393,9 @@ export async function openReader(lib, blob, start, name, save, resume) {
       for(const event of events?.length?events:[e]){
         const x=Math.min(1,Math.max(0,(event.clientX-rect.left)/rect.width));
         const y=Math.min(1,Math.max(0,(event.clientY-rect.top)/rect.height));
-        active.points.push(...view.convertToPdfPoint(x*ink.width,y*ink.height));
+        active.points.push(x,y);
+        active.samples.push(Math.max(0,event.timeStamp-active.start),event.pressure,
+          event.altitudeAngle==null?-1:Math.PI/2-event.altitudeAngle,event.azimuthAngle??-1);
       }
     }
     ink.onpointerdown=e=>{
@@ -392,22 +404,26 @@ export async function openReader(lib, blob, start, name, save, resume) {
       ink.setPointerCapture(pointer=e.pointerId);
       page=slot.n;
       const marker=tool==="highlight";
-      active={page,points:[],thickness:marker?14:1.8,opacity:marker?0.36:1,
+      active={page,points:[],inkId:crypto.randomUUID(),created:Date.now(),samples:[],
+        start:e.timeStamp,tool:e.pointerType,brush:marker?"highlight":"pen",
+        width:(marker?14:1.8)*view.scale/view.width,opacity:marker?0.36:1,
         color:marker?[255,203,0]:$("input[type=color]").value.slice(1).match(/../g).map(v=>parseInt(v,16))};
-      append(e);draw(ctx,active);
+      append(e);preview();
     };
+    function preview(){
+      active.outlines=outline(active,ink.height/ink.width);
+      paint(slot);
+    }
     ink.onpointermove=e=>{
       if(!active||e.pointerId!==pointer)return;
-      const from=active.points.length-2;
       append(e);
-      if(active.opacity===1)draw(ctx,{...active,points:active.points.slice(from)});
-      else paint(slot);
+      preview();
     };
     ink.onpointerup=ink.onlostpointercapture=e=>{
       if(!active||pointer!==e.pointerId)return;
       if(e.type==="pointerup")append(e);
-      const p=active.points;
-      if(p.length===2||(p.length===4&&p[0]===p[2]&&p[1]===p[3]))p.push(p[0]+0.01,p[1]);
+      delete active.start;
+      preview();
       strokes.push(active);active=null;
       status.textContent="Unsaved marks · "+hint;
       checkpoint();controls();
@@ -429,17 +445,8 @@ export async function openReader(lib, blob, start, name, save, resume) {
     busy = true;
     controls();
     status.textContent = download ? "Preparing download…" : "Saving PDF to your account…";
-    const keys = [];
     try {
-      // Always write against the initial document. Repeated saves include
-      // exactly one copy of each stroke from this editing session.
-      strokes.forEach((s, i) => {
-        const key = "pdfjs_internal_editor_" + i;
-        keys.push(key);
-        pdf.annotationStorage.setValue(key, inkRecord(lib, s));
-      });
-      const data = strokes.length ? await pdf.saveDocument() : blob;
-      const file = new File([data], name, {type: "application/pdf"});
+      const file=await writeTabletInk(lib,blob,strokes,name);
       if (download) {
         const link = document.createElement("a");
         link.href = URL.createObjectURL(file);
@@ -451,7 +458,6 @@ export async function openReader(lib, blob, start, name, save, resume) {
     } catch (e) {
       status.textContent = "Couldn’t download. " + e.message;
     } finally {
-      keys.forEach(k => pdf.annotationStorage.remove(k));
       busy = false;
       controls();
       if (renderedWidth !== scroll.clientWidth) relayout(scale,continuous);
@@ -480,7 +486,7 @@ export async function openReader(lib, blob, start, name, save, resume) {
     dispose();
     dialog.close();
     dialog.remove();
-    const finish=()=>{ window.removeEventListener("online",syncDraft); db?.close(); pdf?.destroy(); };
+    const finish=()=>{ window.removeEventListener("online",reconnect); db?.close(); pdf?.destroy(); };
     if(save&&pdf&&(syncing||strokes.length>saved)){
       const key=resume?.key;
       const done=(syncing||Promise.resolve()).then(()=>strokes.length>saved&&navigator.onLine?sync():null)
@@ -503,14 +509,14 @@ export async function openReader(lib, blob, start, name, save, resume) {
       throw new Error("This document restricts annotations.");
     input.max = pdf.numPages;
     $("#total").textContent = " / " + pdf.numPages;
-    status.textContent = hint;
+    status.textContent = resume?.layer?.message || hint;
     if(resume){
       if(!start)try{
         restore=JSON.parse(localStorage.getItem(positionKey));
         if(restore)scale=Math.max(ZOOMS[0],Math.min(ZOOMS[ZOOMS.length-1],Number(restore.scale)||1));
       }catch{}
-      draftKey=[resume.key,String(resume.revision()),pdf.fingerprints[0]];
-      window.addEventListener("online",syncDraft);
+      draftKey=["ink-v2",resume.key,String(resume.revision()),pdf.fingerprints[0]];
+      window.addEventListener("online",reconnect);
     }
     navigate(restore?.page||start||1);
     if(resume)try{
@@ -522,7 +528,8 @@ export async function openReader(lib, blob, start, name, save, resume) {
         request.onerror=()=>reject(request.error);
       });
       if(dialog.open && draft?.length){
-        strokes.unshift(...draft);
+        const existing=new Set(strokes.map(m=>m.inkId));
+        strokes.push(...draft.filter(m=>m.inkId&&!existing.has(m.inkId)));
         for(const slot of live)paint(slot);
         status.textContent=save?"Recovered local marks · Syncing to your account.":"Recovered local marks · Save PDF or download to keep a copy.";
         controls();
@@ -545,6 +552,7 @@ export async function writeTabletInk(lib, blob, marks, name, deleted=[]) {
     const permissions = await pdf.getPermissions();
     if (permissions && !permissions.includes(lib.PermissionFlag.MODIFY_ANNOTATIONS))
       throw new Error("This document restricts annotations.");
+    if(!deleted.length && marks.every(m=>m.outlines?.length))return await exportLayer(pdf,blob,marks,name);
     const views = new Map();
     for (const [i, mark] of deleted.entries()) {
       if(!/^\d+R\d*$/.test(mark.id))throw new Error("Cannot erase a non-linked annotation");
@@ -565,4 +573,45 @@ export async function writeTabletInk(lib, blob, marks, name, deleted=[]) {
     }
     return new File([await pdf.saveDocument()], name, {type:"application/pdf"});
   } finally { await pdf.destroy(); }
+}
+
+// Export a standard Ink annotation with a custom appearance. InkList keeps
+// the centerline editable, while AP/N paints the exact pressure silhouette.
+async function exportLayer(pdf,blob,marks,name){
+  const {PDFDocument}=await import("./vendor/pdf-lib.mjs");
+  const output=await PDFDocument.load(await blob.arrayBuffer(),{updateMetadata:false});
+  const context=output.context;
+  const views=new Map();
+  for(const mark of marks){
+    if(!views.has(mark.page))views.set(mark.page,(await pdf.getPage(mark.page)).getViewport({scale:1}));
+    const view=views.get(mark.page);
+    const convert=(p,i)=>view.convertToPdfPoint(p[i]*view.width,p[i+1]*view.height);
+    const line=[];
+    for(let i=0;i<mark.points.length;i+=2)line.push(...convert(mark.points,i));
+    if(line.length===2)line.push(line[0]+0.01,line[1]);
+    const color=mark.color.map(channel=>channel/255);
+    let left=Infinity,bottom=Infinity,right=-Infinity,top=-Infinity;
+    const commands=["/Alpha gs",color.map(n=>n.toFixed(6)).join(" ")+" rg"];
+    for(const ring of mark.outlines){
+      for(let i=0;i<ring.length;i+=2){
+        const [x,y]=convert(ring,i);
+        left=Math.min(left,x);bottom=Math.min(bottom,y);
+        right=Math.max(right,x);top=Math.max(top,y);
+        commands.push(x.toFixed(5)+" "+y.toFixed(5)+(i===0?" m":" l"));
+      }
+      commands.push("h");
+    }
+    commands.push("f");
+    const rect=[left,bottom,right,top];
+    const appearance=context.flateStream(commands.join("\n"),{
+      Type:"XObject",Subtype:"Form",BBox:rect,
+      Resources:{ExtGState:{Alpha:{Type:"ExtGState",ca:mark.opacity}}}
+    });
+    const annotation=context.obj({
+      Type:"Annot",Subtype:"Ink",Rect:rect,InkList:[line],C:color,CA:mark.opacity,F:4,
+      BS:{W:mark.width*view.width/view.scale},AP:{N:context.register(appearance)}
+    });
+    output.getPage(mark.page-1).node.addAnnot(context.register(annotation));
+  }
+  return new File([await output.save()],name,{type:"application/pdf"});
 }

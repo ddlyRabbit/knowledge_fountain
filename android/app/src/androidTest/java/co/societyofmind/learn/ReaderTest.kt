@@ -205,13 +205,21 @@ class ReaderTest {
                   const lib = await import(new URL('./vendor/pdfjs/pdf.min.mjs',location.href).href);
                   lib.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs',location.href).href;
                   const blob = new Blob([Uint8Array.from(atob('$data'), c=>c.charCodeAt(0))],{type:'application/pdf'});
-                  await tabletReader({id:'test',blob,page:2,name:'test.pdf',editor,pdfjs:async()=>lib,
-                    save:async file=>{
-                      const doc=await lib.getDocument({data:await file.arrayBuffer()}).promise;
-                      const annotations=await (await doc.getPage(2)).getAnnotations();
-                      window.verified=(annotations.filter(a=>a.subtype==='Ink')).length; window.savedFixture=file;
-                      await doc.destroy();
-                    }});
+                  window.savedFixture=blob;
+                  const {openLayer}=await import('/c++/ink-layer.mjs');
+                  const key=['test','cpp',crypto.randomUUID()];
+                  window.fixtureLayer=async digest=>{
+                    const layer=await openLayer(key,digest);
+                    const edit=layer.edit;
+                    layer.edit=async(add,remove)=>{
+                      await edit(add,remove);
+                      const saved=await openLayer(key,digest);
+                      if(saved.marks.some(m=>!m.outlines.length||!m.samples.length||!m.native))throw Error('Incomplete ink');
+                      window.verified=saved.marks.length;
+                    };
+                    return layer;
+                  };
+                  await tabletReader({id:'test',blob,page:2,name:'test.pdf',editor,pdfjs:async()=>lib,openInk:window.fixtureLayer});
                 })().catch(e=>window.problem=String(e));true
             """)
             waitFor("document.querySelector('#count')?.textContent==='/ 3'")
@@ -260,18 +268,13 @@ class ReaderTest {
             waitFor("window.verified===1")
             js("document.querySelector('#close').click()")
             waitFor("!document.querySelector('.ink-reader')")
-            // The previous saved standard annotation must be visible in the
-            // reopened Android native overlay and erasable as a PDF object.
+            // The saved layer stroke must be visible in the
+            // reopened Android native overlay and erasable as a stroke.
             js("""
                 (async()=>{
                   const editor=await import(new URL('./annotate.mjs',location.href).href);
                   const lib=await import(new URL('./vendor/pdfjs/pdf.min.mjs',location.href).href);
-                  await tabletReader({id:'test',blob:window.savedFixture,page:2,name:'test.pdf',editor,pdfjs:async()=>lib,
-                    save:async file=>{
-                      const doc=await lib.getDocument({data:await file.arrayBuffer()}).promise;
-                      window.verified=(await (await doc.getPage(2)).getAnnotations()).filter(a=>a.subtype==='Ink').length;
-                      await doc.destroy();
-                    }});
+                  await tabletReader({id:'test',blob:window.savedFixture,page:2,name:'test.pdf',editor,pdfjs:async()=>lib,openInk:window.fixtureLayer});
                 })().catch(e=>window.problem=String(e));true
             """)
             waitFor("document.querySelector('#count')?.textContent==='/ 3' && document.querySelector('#close:enabled')")

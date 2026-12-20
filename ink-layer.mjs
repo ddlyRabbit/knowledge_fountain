@@ -1,0 +1,127 @@
+// Immutable, page-relative stroke geometry. Each sample stores elapsed ms,
+// pressure, tilt and orientation (radians); points use the displayed page axes.
+let database;
+function store(){
+  return database ||= new Promise((resolve,reject)=>{
+    const request=indexedDB.open("learn-ink-layers",1);
+    request.onupgradeneeded=()=>{
+      const rows=request.result.createObjectStore("strokes",{keyPath:["key","id"]});
+      rows.createIndex("document","key");
+      rows.createIndex("outbox",["key","pending"]);
+      request.result.createObjectStore("cursors");
+    };
+    request.onsuccess=()=>resolve(request.result);
+    request.onerror=()=>reject(request.error);
+  });
+}
+async function transaction(write,action){
+  const db=await store();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction(["strokes","cursors"],write?"readwrite":"readonly");
+    tx.onabort=()=>reject(tx.error);
+    const result=action(tx.objectStore("strokes"),tx.objectStore("cursors"));
+    tx.oncomplete=()=>resolve(result?.result);
+  });
+}
+export async function digest(blob){
+  const hash=await crypto.subtle.digest("SHA-256",await blob.arrayBuffer());
+  return Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,"0")).join("");
+}
+const jobs=new Map();
+export async function openLayer(scope,doc,request){
+  const key=JSON.stringify([...scope,doc]);
+  const endpoint="/books/"+scope[2]+"/ink?doc="+doc;
+  async function send(url,options={}){
+    const response=await request(url,{cache:"no-store",signal:AbortSignal.timeout(10000),...options});
+    if(!response.ok)throw Error("Ink sync failed ("+response.status+")");
+    return response.json();
+  }
+  async function exchange(){
+    // Acknowledge exactly the versions sent, even if another tab kept editing.
+    for(;;){
+      const rows=await transaction(false,s=>s.index("outbox").getAll([key,1],64));
+      if(!rows.length)break;
+      const batch=[];
+      let bytes=2;
+      for(const {id,mark} of rows){
+        const size=new TextEncoder().encode(JSON.stringify({id,mark})).length+1;
+        if(bytes+size>1500000)break;
+        batch.push({id,mark});bytes+=size;
+      }
+      if(!batch.length)throw Error("Stroke exceeds sync limit");
+      const ack=await send(endpoint,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(batch)});
+      if(ack.saved!==batch.length)throw Error("Missing sync receipt");
+      await transaction(true,s=>{
+        for(const row of rows.slice(0,batch.length)){
+          const read=s.get([key,row.id]);
+          read.onsuccess=()=>{
+            if(read.result?.version===row.version)s.put({...row,pending:0});
+          };
+        }
+      });
+    }
+    let after=await transaction(false,(_,c)=>c.get(key))||0;
+    for(;;){
+      const {changes,more}=await send(endpoint+"&after="+after);
+      if(!Array.isArray(changes))throw Error("Invalid sync response");
+      if(!changes.length)break;
+      const cursor=changes.at(-1).seq;
+      if(!(cursor>after))throw Error("Invalid ink cursor");
+      await transaction(true,(s,c)=>{
+        for(const {id,mark,seq} of changes){
+          const read=s.get([key,id]);
+          read.onsuccess=()=>{
+            if(!read.result?.pending && (read.result?.seq||0)<seq)s.put({key,id,mark,seq});
+          };
+        }
+        c.put(cursor,key);
+      });
+      after=cursor;
+      if(!more)break;
+    }
+  }
+  function sync(){
+    if(!request)return Promise.resolve("Saved on this device.");
+    const job=(jobs.get(key)||Promise.resolve()).then(exchange)
+      .then(()=>"Synced to your account.",error=>"Saved on this device · Sync pending. "+error.message)
+      .finally(()=>{if(jobs.get(key)===job)jobs.delete(key);});
+    jobs.set(key,job);
+    return job;
+  }
+  const message=await sync();
+  const marks=(await transaction(false,s=>s.index("document").getAll(key)))
+    .map(row=>row.mark).filter(Boolean).sort((a,b)=>a.created-b.created||a.inkId.localeCompare(b.inkId));
+  async function edit(add,remove=[]){
+    await transaction(true,s=>{
+      for(const id of remove)s.put({key,id,mark:null,pending:1,version:crypto.randomUUID()});
+      for(const mark of add)s.put({key,id:mark.inkId,mark,pending:1,version:crypto.randomUUID()});
+    });
+  }
+  return {marks,edit,sync,message};
+}
+
+// Generate the final web nib as a union of pressure-sized round caps and
+// tangent strips. Both clients fill this exact nonzero-winding compound path.
+export function outline(stroke,aspect){
+  const rings=[],p=stroke.points;
+  let last;
+  for(let i=0;i<p.length;i+=2){
+    const x=p[i], y=p[i+1]*aspect;
+    const pressure=stroke.samples[2*i+1];
+    const r=stroke.width/2*(stroke.brush==="pen"&&stroke.tool==="pen"?0.4+1.2*pressure:1);
+    const cap=[];
+    for(let j=0;j<12;j++){
+      const angle=j*Math.PI/6;
+      cap.push(x+r*Math.cos(angle),(y+r*Math.sin(angle))/aspect);
+    }
+    rings.push(cap);
+    if(last){
+      const angle=Math.atan2(y-last.y,x-last.x);
+      const dx=Math.sin(angle),dy=-Math.cos(angle);
+      rings.push([last.x+last.r*dx,(last.y+last.r*dy)/aspect,x+r*dx,(y+r*dy)/aspect,
+        x-r*dx,(y-r*dy)/aspect,last.x-last.r*dx,(last.y-last.r*dy)/aspect]);
+    }
+    last={x,y,r};
+  }
+  return rings;
+}
