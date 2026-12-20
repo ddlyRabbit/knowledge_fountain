@@ -1,5 +1,6 @@
-import { MAX_CATALOG_BYTES, validateHostedCourseCatalog } from "../../course-catalog.mjs";
+import { MAX_CATALOG_BYTES, compatibleHostedCourseCatalog, validateHostedCourseCatalog } from "../../course-catalog.mjs";
 import published from "../published/course-catalog-v1.json" with { type: "json" };
+import previousLegacyCourses from "../published/legacy-public-courses.json" with { type: "json" };
 
 // This is the reviewed publication artifact, never a live read of editable source.
 export const publishedRuntimeCourses = Object.freeze(published.courses.map(course => Object.freeze({
@@ -11,8 +12,8 @@ const JSON_HEADERS = {
   "X-Content-Type-Options": "nosniff",
 };
 
-export function createHostedCourseCatalogResponse(snapshot) {
-  validateHostedCourseCatalog(snapshot);
+export function createHostedCourseCatalogResponse(snapshot, {requireRead=true}={}) {
+  validateHostedCourseCatalog(snapshot, {requireRead});
   const json = JSON.stringify(snapshot);
   if (new TextEncoder().encode(json).byteLength > MAX_CATALOG_BYTES) throw new TypeError("Published course catalog exceeds v1 size limit");
   return function hostedCourseCatalogResponse(req) {
@@ -26,4 +27,7 @@ export function createHostedCourseCatalogResponse(snapshot) {
     });
   };
 }
-export const hostedCourseCatalogResponse = createHostedCourseCatalogResponse(published);
+const legacy = createHostedCourseCatalogResponse(compatibleHostedCourseCatalog(published,previousLegacyCourses));
+const capable = createHostedCourseCatalogResponse(published,{requireRead:false});
+export const hostedCourseCatalogResponse = req => new URL(req.url).searchParams.get("cap")==="optional-read"
+  ? capable(req) : legacy(req);

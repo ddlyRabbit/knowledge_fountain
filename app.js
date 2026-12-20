@@ -656,7 +656,7 @@
         var txt = el("div", { "class": "txt" }, step.html);
         if(step.concept){
           var concept = step.concept, routes = el("div", { "class": "concept-routes" });
-          var read = [{ url: concept.read, title: concept.readTitle }];
+          var read = concept.read ? [{ url: concept.read, title: concept.readTitle }] : [];
           var readUrls = new Set([concept.read]);
           (concept.readOptions || []).forEach(function (entry) {
             if (!readUrls.has(entry.url)) { readUrls.add(entry.url); read.push(entry); }
@@ -685,7 +685,7 @@
           sourceButtons("Watch", watch);
           txt.appendChild(routes);
           var source = el("small", { "class": "muted" });
-          source.textContent = (read.length === 1 ? "Read: " + concept.readTitle : "") +
+          source.textContent = (read.length === 1 ? "Read: " + read[0].title : "") +
             (read.length === 1 && watch.length === 1 ? " · " : "") +
             (watch.length === 1 ? "Watch: " + (concept.watchTitle || watch[0].title) : "");
           if (source.textContent) txt.appendChild(source);
@@ -744,7 +744,7 @@
     }
     function show(href) {
       var step=steps[cur], concept=step.concept;
-      if(concept && !href)href=concept.read;
+      if(concept && !href)href=concept.read || concept.readOptions?.[0]?.url || concept.watchSteps?.[0]?.url || concept.watch;
       var managed = privateDocument(href);
       if (managed) {
         setFullscreenRead(true);
@@ -1435,6 +1435,28 @@
     if (location.hash === "#/books") render();
   }
   function books(v) {
+    if (privateOwner) {
+      // Provisioned course documents are already on the learner's shelf,
+      // including those linked only from Read or Build. Fetch lazily on open.
+      toolHeader(v, "books", "Course PDFs", "Open a PDF to read and annotate your copy.",
+        PLAN.booklist.length + " course PDFs");
+      for (var doc of PLAN.booklist) {
+        var shelfCard = el("section", {"class":"card book"});
+        var shelfHead = el("div", {"class":"sec-h"}, "<h3>" + esc(doc.title) + "</h3>");
+        shelfHead.prepend(el("span", {"class":"book-spine","aria-hidden":"true"}));
+        var shelfRow = el("div", {"class":"row"});
+        var shelfOpen = inkButton(doc.id, 1);
+        shelfOpen.textContent = "Read & annotate";
+        shelfOpen.setAttribute("aria-label", "Read and annotate " + doc.title);
+        shelfRow.appendChild(shelfOpen);
+        var shelfWhere = el("span", {"class":"where muted","data-place":doc.id}, "Opens online the first time");
+        shelfRow.appendChild(shelfWhere);
+        if (cloudBooks[doc.id] || bookMeta[doc.id]) bookPlace(doc.id,shelfWhere,shelfRow);
+        shelfCard.append(shelfHead,shelfRow);
+        v.appendChild(shelfCard);
+      }
+      return;
+    }
     var available = PLAN.booklist.filter(function (book) { return bookRefs(book.id).length; });
     var added = available.filter(function (book) { return bookMeta[book.id]; }).length;
     toolHeader(v, "books", "Books for depth", "Add your PDFs to open the right chapter from each day’s Depth section.", added + " of " + available.length + " books added");

@@ -16,6 +16,10 @@ Object.assign(course, { id: "private-fixture", path: "/private-fixture/", title:
   progressKey: "som-private-fixture-progress-v1" });
 for (const day of course.plan.days) for (const concept of day.concepts)
   if (concept.slug) concept.read = concept.read.replace("/python-robotics/", course.path);
+const unslided = course.plan.days[0].concepts[0];
+Object.assign(unslided,{title:"Video-only lecture",readOptions:[],watch:"https://www.youtube.com/watch?v=NrfIikpUVXQ",watchTitle:"Full recording"});
+for (const key of ["slug","read","readTitle","watchSteps"]) delete unslided[key];
+
 
 (async () => {
   const { homePage } = await import("../worker/src/home.js");
@@ -76,6 +80,17 @@ for (const day of course.plan.days) for (const concept of day.concepts)
     await page.waitForFunction(() => /fixture-owner/i.test(document.body.innerText));
     assert.ok(requests.some(([p,id]) => p === "/private-course-catalog/v1.json" && id === "42"));
     assert.ok(requests.every(([, , bearer]) => !bearer));
+    await page.evaluate(() => location.hash = "#/books");
+    await page.getByRole("heading",{name:"Course PDFs",exact:true}).waitFor();
+    assert.equal(await page.getByRole("button",{name:/^Read and annotate /}).count(),course.plan.booklist.length);
+    assert.equal(await page.locator('input[type="file"]').count(),0);
+    await page.evaluate(() => location.hash = "#/day/1");
+    const watch = page.getByRole("button", {name:"Watch Video-only lecture",exact:true});
+    await watch.waitFor();
+    assert.equal(await watch.locator("xpath=ancestor::li[1]").locator('[data-source-kind="read"]').count(),0);
+    await watch.click();
+    assert.match(await page.locator(".p-body iframe").getAttribute("src"),/NrfIikpUVXQ/);
+
 
     who = null;
     await page.reload();

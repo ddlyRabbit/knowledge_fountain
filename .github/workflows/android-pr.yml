@@ -198,6 +198,12 @@ jobs:
             # from existing reader/layout tests and the upgrade seed/verify.
             package=co.societyofmind.learn.preview
             runner="$package.test/androidx.test.runner.AndroidJUnitRunner"
+            if [ "$SUITE" = reader ]; then
+              # connectedDebugAndroidTest uninstalls both APKs at the end.
+              # Full already installed the current pair in the upgrade test.
+              timeout -k 5s 90s adb install -r app/build/outputs/apk/debug/app-debug.apk
+              timeout -k 5s 90s adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            fi
             device shell am force-stop "$package"
             timeout -k 10s 4m adb shell am instrument -w -e class co.societyofmind.learn.PrivateCourseReaderTest "$runner" | tee "$RUNNER_TEMP/layout/private-reader.txt"
             grep -Eq 'OK \(1 test\)' "$RUNNER_TEMP/layout/private-reader.txt"

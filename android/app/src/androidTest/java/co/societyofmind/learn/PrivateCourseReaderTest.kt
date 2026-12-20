@@ -175,8 +175,9 @@ class PrivateCourseReaderTest {
                     js("""
                         (async()=>{
                             window.privateInkResult=null;
-                            const lib=await import('/c++/vendor/pdfjs/pdf.min.mjs');
-                            lib.GlobalWorkerOptions.workerSrc='/c++/vendor/pdfjs/pdf.worker.min.mjs';
+                            const root=new URL('/c++/',location.href).href;
+                            const lib=await import(root+'vendor/pdfjs/pdf.min.mjs');
+                            lib.GlobalWorkerOptions.workerSrc=root+'vendor/pdfjs/pdf.worker.min.mjs';
                             for(let i=0;i<60;i++){
                                 const entry=await tabletOffline.info('$owner','$book');
                                 if(entry?.generation&&entry.generation!==$baseline){
