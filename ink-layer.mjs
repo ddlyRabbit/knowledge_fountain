@@ -175,22 +175,30 @@ export function extendOutline(stroke,aspect){
   }
 }
 
+// Use the CPU canvas for the transparent overlay. A GPU multisample
+// canvas quantizes coverage on thin edges differently from Skia paths.
+export function inkContext(canvas){
+  return canvas.getContext("2d",{willReadFrequently:true});
+}
+
 const paths=new WeakMap();
 export function drawMark(ctx,stroke){
+  const aspect=Math.fround(ctx.canvas.height/ctx.canvas.width);
+  const y=value=>Math.fround(value)*aspect;
   let cached=paths.get(stroke);
-  if(!cached){
-    cached={path:new Path2D(),count:0};
+  if(!cached||cached.aspect!==aspect){
+    cached={path:new Path2D(),count:0,aspect};
     paths.set(stroke,cached);
   }
   const {path}=cached;
   while(cached.count<stroke.outlines.length){
     const ring=stroke.outlines[cached.count++];
-    path.moveTo(ring[0],ring[1]);
-    for(let i=2;i<ring.length;i+=2)path.lineTo(ring[i],ring[i+1]);
+    path.moveTo(ring[0],y(ring[1]));
+    for(let i=2;i<ring.length;i+=2)path.lineTo(ring[i],y(ring[i+1]));
     path.closePath();
   }
   ctx.save();
-  ctx.setTransform(ctx.canvas.width,0,0,ctx.canvas.height,0,0);
+  ctx.setTransform(ctx.canvas.width,0,0,ctx.canvas.width,0,0);
   ctx.fillStyle="rgba("+stroke.color.join(",")+","+stroke.opacity+")";
   ctx.fill(path);
   ctx.restore();

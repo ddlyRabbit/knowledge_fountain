@@ -1,4 +1,4 @@
-import { extendOutline, drawMark } from "./ink-layer.mjs";
+import { extendOutline, drawMark, inkContext } from "./ink-layer.mjs";
 // PDF.js 4.10 ink editor serialization. Both the InkList and the appearance
 // stream use PDF points, independent of zoom, page rotation and pixel density.
 function inkRecord(lib, { page, points, color, thickness, opacity }) {
@@ -230,7 +230,7 @@ export async function openReader(lib, blob, start, name, save, resume) {
       if(!valid())return;
       slot.view=view;
       slot.ink=ink;
-      slot.ctx=ink.getContext("2d");
+      slot.ctx=inkContext(ink);
       ink.classList.toggle("move",tool==="move");
       bindInk(slot);
       paint(slot);

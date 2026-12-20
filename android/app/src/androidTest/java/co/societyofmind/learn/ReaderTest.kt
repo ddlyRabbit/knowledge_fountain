@@ -37,10 +37,14 @@ class ReaderTest {
                 }
                 fail("Missing packaged viewer state: $expr")
             }
+            // Wait for this navigation, not the initial library that the
+            // Activity can still be displaying as we request the fixture.
+            val query="?readerTest="+SystemClock.uptimeMillis()
             scenario.onActivity {
                 it.bridge.webView.setNetworkAvailable(true)
-                it.bridge.webView.loadUrl("https://learn.societyofmind.co/index.html")
+                it.bridge.webView.loadUrl("https://learn.societyofmind.co/index.html$query")
             }
+            waitFor("location.search==='$query' && document.readyState==='complete'")
             val cppCard="document.querySelector('.course[data-key=\"cpp-refresh-progress-v1\"]')"
             waitFor("$cppCard && document.querySelector('.catalog-update-status')?.dataset.refreshing === 'false'")
             js("$cppCard.click()")
@@ -157,10 +161,14 @@ class ReaderTest {
                 }
                 fail("Missing $expr. Page: "+js("document.body?.innerText?.slice(-260)")+" Error: "+js("window.problem"))
             }
+            // Wait for this navigation, not the initial library that the
+            // Activity can still be displaying as we request the fixture.
+            val query="?readerTest="+SystemClock.uptimeMillis()
             scenario.onActivity {
                 it.bridge.webView.setNetworkAvailable(true)
-                it.bridge.webView.loadUrl("https://learn.societyofmind.co/index.html")
+                it.bridge.webView.loadUrl("https://learn.societyofmind.co/index.html$query")
             }
+            waitFor("location.search==='$query' && document.readyState==='complete'")
             val cppCard="document.querySelector('.course[data-key=\"cpp-refresh-progress-v1\"]')"
             waitFor("$cppCard && document.querySelector('.catalog-update-status')?.dataset.refreshing === 'false'")
             js("$cppCard.click()")
@@ -206,7 +214,7 @@ class ReaderTest {
                   lib.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs',location.href).href;
                   const blob = new Blob([Uint8Array.from(atob('$data'), c=>c.charCodeAt(0))],{type:'application/pdf'});
                   window.savedFixture=blob;
-                  const {openLayer,drawMark}=await import(new URL('/c++/ink-layer.mjs',location.href).href);
+                  const {openLayer,drawMark,inkContext}=await import(new URL('/c++/ink-layer.mjs',location.href).href);
                   const key=['test','cpp',crypto.randomUUID()];
                   window.fixtureLayer=async digest=>{
                     const layer=await openLayer(key,digest);
@@ -218,7 +226,7 @@ class ReaderTest {
                       if(saved.marks.length===1 && !window.webInk){
                         const canvas=document.createElement('canvas');
                         canvas.width=1224;canvas.height=1584;
-                        drawMark(canvas.getContext('2d'),saved.marks[0]);
+                        drawMark(inkContext(canvas),saved.marks[0]);
                         window.webInk=canvas.toDataURL().split(',')[1];
                       }
                       window.verified=saved.marks.length;
@@ -281,6 +289,7 @@ class ReaderTest {
             val web=android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.size)
             var ink=0L
             var difference=0L
+            var webInk=0L
             val row=IntArray(committed.width)
             val other=IntArray(committed.width)
             for(y in 0 until committed.height){
@@ -289,9 +298,11 @@ class ReaderTest {
                 for(i in row.indices){
                     val alpha=row[i] ushr 24
                     ink+=alpha
+                    webInk+=other[i] ushr 24
                     difference+=kotlin.math.abs(alpha-(other[i] ushr 24))
                 }
             }
+            android.util.Log.i("LayoutRegression","Ink coverage native=$ink web=$webInk absolute difference=$difference")
             web.recycle()
             assertTrue("Web and native ink differ by $difference of $ink",ink>0 && difference<ink*0.10)
             waitFor("document.querySelector('#close:enabled')")
