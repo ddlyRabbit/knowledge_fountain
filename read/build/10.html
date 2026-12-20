@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'">
+  <title>Make a checked occupancy grid · Day 10 · C++ refresh</title>
+  <link rel="stylesheet" href="../lesson.css">
+  <link rel="stylesheet" href="brief.css">
+</head>
+<body>
+<main>
+  <header>
+    <p>Day 10 · Waypoint</p>
+    <h1>Make a checked occupancy grid</h1>
+  </header>
+  <p>Extend the Day 8 room loader and Day 9 Cell convention in Waypoint. Use the known floor plan throughout the demo.</p>
+  <h2>What to deliver</h2>
+  <p>Deliver a checked Grid and a paper ray trace. Keep dimensions and occupancy in the grid. Distinguish free floor, occupied walls and unknown space in your explanation. The supplied room description resolves every in-bounds cell. No sensor mapping is required.</p>
+  <h2>Suggested structure</h2>
+  <p>Convert a validated Room once. Keep bounds checks and index conversion together so a caller cannot wrap from the right edge into the next row. Traverse the example ray by hand using the grid lesson.</p>
+  <h2>Interface contracts</h2>
+  <dl>
+    <dt><code>explicit Grid(const Room&amp; room)</code></dt>
+    <dd>Own a row-major copy independent of the room’s lifetime.</dd>
+    <dt><code>bool Grid::contains(Cell c) const</code></dt>
+    <dd>Report whether both coordinates are in range. free(Cell c) returns true only for an in-bounds dot.</dd>
+    <dt><code>int Grid::index(Cell c) const</code></dt>
+    <dd>Return a zero-based row-major offset. Cell cell(int offset) const reverses the mapping. Both throw std::out_of_range on invalid input.</dd>
+  </dl>
+  <h2>Check by hand</h2>
+  <ol>
+    <li>Load the normal room. Expect (0,0) free, (1,0) occupied, (2,1) at offset 8 and offset 23 at (5,3).</li>
+    <li>Ask whether (−1,0) and (6,0) are free. Both answers are false. Indexing either or converting offset 24 must throw.</li>
+    <li>Trace a horizontal ray from the centre of (0,2) toward increasing x. Visit free cells 0, 1 and 2 in that row, then stop at wall 3. In the blocked room stop at column 1. Cells beyond the hit are unseen by this ray.</li>
+  </ol>
+</main>
+</body>
+</html>

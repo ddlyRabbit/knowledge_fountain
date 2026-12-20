@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'">
+  <title>Shut down a bounded queue · Day 12 · C++ refresh</title>
+  <link rel="stylesheet" href="../lesson.css">
+  <link rel="stylesheet" href="brief.css">
+</head>
+<body>
+<main>
+  <header>
+    <p>Day 12 · Waypoint</p>
+    <h1>Shut down a bounded queue</h1>
+  </header>
+  <p>Extend Day 11’s Waypoint Tick and recorded scripts. Exercise the queue separately before changing the simulator.</p>
+  <h2>What to deliver</h2>
+  <p>Deliver a bounded FIFO with blocking push and pop, cancellation and permanent close. Reject zero capacity. A full queue makes producers wait. An empty open queue makes consumers wait. A cancelled wait must finish without inserting or consuming an item.</p>
+  <h2>Suggested structure</h2>
+  <p>Let the queue own synchronization, capacity and closed state. Keep producer and consumer lifetimes in the caller. Protect shared state, allow spurious wakeups and join both workers before destroying the queue. Coordinate the checks explicitly so results do not depend on sleep duration.</p>
+  <h2>Interface contracts</h2>
+  <dl>
+    <dt><code>bool TickQueue::push(Tick value, std::stop_token stop)</code></dt>
+    <dd>Return true only after insertion. Fail on cancellation or close.</dd>
+    <dt><code>std::optional&lt;Tick&gt; TickQueue::pop(std::stop_token stop)</code></dt>
+    <dd>Return the oldest item, or no value on cancellation or when closed and drained.</dd>
+    <dt><code>void TickQueue::close()</code></dt>
+    <dd>Wake all waiters, reject new writes and let queued records drain. Repeated close is harmless.</dd>
+  </dl>
+  <h2>Check by hand</h2>
+  <ol>
+    <li>With capacity one, push tick 1 and start a second push of tick 2. It waits. Pop 1. The writer succeeds and the next pop yields 2.</li>
+    <li>Cancel a consumer waiting on an empty queue. It returns empty. Fill the queue with tick 3 and cancel a waiting writer of tick 4. The next pop still returns 3.</li>
+    <li>Close twice with tick 5 queued and a writer waiting. The writer fails. Read 5 then end of stream. Repeat with a waiting consumer on an empty queue. It wakes and both threads can join.</li>
+  </ol>
+</main>
+</body>
+</html>

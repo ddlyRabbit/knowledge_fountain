@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'">
+  <title>Record portable telemetry · Day 14 · C++ refresh</title>
+  <link rel="stylesheet" href="../lesson.css">
+  <link rel="stylesheet" href="brief.css">
+</head>
+<body>
+<main>
+  <header>
+    <p>Day 14 · Waypoint</p>
+    <h1>Record portable telemetry</h1>
+  </header>
+  <p>Extend Day 11’s Tick and 100 ms clock in Waypoint. Use the transport chosen on Day 13 for queued delivery if needed. Keep file encoding independent of threads.</p>
+  <h2>What to deliver</h2>
+  <p>Deliver a deadline report and a binary record codec. Each record is eight bytes in order. Version 1 occupies one byte, tick 1–65535 occupies two little-endian bytes, then x, y, dx, dy and accepted each occupy one byte. Coordinates are 0–63, deltas use signed two’s complement from −1 to 1, and accepted is 0 or 1. Reject unrepresentable attempts instead of narrowing. Never dump struct storage.</p>
+  <h2>Suggested structure</h2>
+  <p>Keep simulation time deterministic. Measure runtime separately with a steady clock. Give the recorder its own codec. In a separate allocation check, bound a PMR arena with a fixed backing buffer and a null upstream resource.</p>
+  <h2>Interface contracts</h2>
+  <dl>
+    <dt><code>bool missed(std::chrono::milliseconds elapsed)</code></dt>
+    <dd>Report a miss only above 100 ms.</dd>
+    <dt><code>std::array&lt;std::byte, 8&gt; encode(const Tick&amp; tick)</code></dt>
+    <dd>Return one record or reject out-of-range fields with std::invalid_argument.</dd>
+    <dt><code>std::optional&lt;Tick&gt; decode(std::span&lt;const std::byte&gt; bytes)</code></dt>
+    <dd>Require exactly one record. Return no value for bad length, version or field bounds.</dd>
+  </dl>
+  <h2>Check by hand</h2>
+  <ol>
+    <li>Measure intervals of 99, 100 and 101 ms. Only the last misses. Request 128 bytes from a fresh 64-byte bounded arena. Expect std::bad_alloc and no heap fallback.</li>
+    <li>Encode the first successful downward tick from (0,0). Expect hex 01 01 00 00 01 00 01 01. Round-trip it. Tick 258 should place 02 01 in the tick field. A delta of −1 uses FF.</li>
+    <li>Drop the last byte, change the version to 2, or set the flag to 3. Each decode must fail. A requested jump of two cells from Day 11 is outside the wire range and must fail encoding.</li>
+  </ol>
+</main>
+</body>
+</html>

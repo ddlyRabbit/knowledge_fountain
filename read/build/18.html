@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'">
+  <title>Follow waypoints under a guard · Day 18 · C++ refresh</title>
+  <link rel="stylesheet" href="../lesson.css">
+  <link rel="stylesheet" href="brief.css">
+</head>
+<body>
+<main>
+  <header>
+    <p>Day 18 · Waypoint</p>
+    <h1>Follow waypoints under a guard</h1>
+  </header>
+  <p>Join Day 17’s route, Day 16’s two sensor scenarios and Day 11’s simulator. Keep the original scripted run available for comparison.</p>
+  <h2>What to deliver</h2>
+  <p>Deliver a one-cell follower. Start at the first route cell. Select the next command using the estimate rounded to the nearest cell, with halfway values rounded away from zero. Accept only a cardinal unit command that takes the actual rover to that exact free waypoint. Stop on disagreement before changing pose, target index or estimator.</p>
+  <h2>Suggested structure</h2>
+  <p>Separate the follower’s proposal from the simulator’s truth check. Advance the cursor and update the estimator only after a successful step. Distinguish arrival, missing path and guard stop. Keep RRT and pure pursuit as comparisons with the discrete model.</p>
+  <h2>Interface contracts</h2>
+  <dl>
+    <dt><code>Cell propose(const Estimate&amp; estimate, Cell target)</code></dt>
+    <dd>Return the requested displacement from the rounded estimate to the next target.</dd>
+    <dt><code>bool Simulator::can_reach(Cell delta, Cell target) const</code></dt>
+    <dd>Validate the proposed step against the actual pose, intended waypoint and grid without moving.</dd>
+    <dt><code>Result follow(const std::vector&lt;Cell&gt;&amp; path, Scenario scenario)</code></dt>
+    <dd>Coordinate the run using the simulator and estimator held by the runner. Report reached, no_route or stopped.</dd>
+  </dl>
+  <h2>Check by hand</h2>
+  <ol>
+    <li>Run nominal and missing-fixes from (0,0) to (5,0). Both reach the goal in nine accepted moves. An empty route emits no moves. A one-cell route at the start succeeds immediately.</li>
+    <li>At actual (0,0) with target (0,1), supply an estimate of (0,1). The zero command must stop the run at (0,0).</li>
+    <li>At actual (0,2) with target (1,2), supply estimate (1,1). The proposed downward step is free but misses the target. Expect a guard stop with no extra accepted tick.</li>
+  </ol>
+</main>
+</body>
+</html>

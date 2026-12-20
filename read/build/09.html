@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'">
+  <title>Fix the coordinate convention · Day 9 · C++ refresh</title>
+  <link rel="stylesheet" href="../lesson.css">
+  <link rel="stylesheet" href="brief.css">
+</head>
+<body>
+<main>
+  <header>
+    <p>Day 9 · Waypoint</p>
+    <h1>Fix the coordinate convention</h1>
+  </header>
+  <p>Extend Day 8’s Waypoint Room and both classroom variants. Add a geometry module that knows dimensions but ignores walls.</p>
+  <h2>What to deliver</h2>
+  <p>Deliver conversions and a labelled sketch of the six-by-four room. Cell holds integer column x and row y. Point holds double coordinates in metres. Use one metre per cell, origin at the top left, x right and y down. Include top and left edges and exclude bottom and right edges.</p>
+  <h2>Suggested structure</h2>
+  <p>Keep conversion and rotation independent of the app. Draw a basis arrow to check the sign of rotation against the graphics lesson. Treat positive quarter turns as clockwise on this drawing. Keep continuous coordinates until you select a cell.</p>
+  <h2>Interface contracts</h2>
+  <dl>
+    <dt><code>std::optional&lt;Cell&gt; world_to_cell(const Room&amp; room, Point p)</code></dt>
+    <dd>Return the containing cell, or no cell for non-finite or outside points.</dd>
+    <dt><code>Point cell_center(const Room&amp; room, Cell c)</code></dt>
+    <dd>Return the centre in metres. Throw std::out_of_range for invalid indices.</dd>
+    <dt><code>Point quarter_turn(Point vector)</code></dt>
+    <dd>Rotate a displacement clockwise by 90 degrees about the origin.</dd>
+  </dl>
+  <h2>Check by hand</h2>
+  <ol>
+    <li>Round-trip (5,0) through its centre (5.5,0.5). Verify every cell returns to itself, including the wall at (1,0).</li>
+    <li>Try points (0,0), (1,0.5) and (5.99,3.99). Expect cells (0,0), (1,0) and (5,3). Reject (6,0), (0,4), (−0.01,1) and a NaN coordinate.</li>
+    <li>Rotate the rightward unit arrow (1,0) once. It points down at (0,1). Four turns must restore the original arrow.</li>
+  </ol>
+</main>
+</body>
+</html>

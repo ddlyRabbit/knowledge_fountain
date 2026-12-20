@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'">
+  <title>Turn a fault into evidence · Day 20 · C++ refresh</title>
+  <link rel="stylesheet" href="../lesson.css">
+  <link rel="stylesheet" href="brief.css">
+</head>
+<body>
+<main>
+  <header>
+    <p>Day 20 · Waypoint</p>
+    <h1>Turn a fault into evidence</h1>
+  </header>
+  <p>Extend Day 19’s executable, input logs and result traces. Preserve the Day 18 guard and Day 16 dropout rules.</p>
+  <h2>What to deliver</h2>
+  <p>Deliver one small repair with a failing input, before-and-after trace and a regression check you wrote. Pick an observed defect. If none appears, deliberately omit one validation in a local copy, identify the fault as injected and restore the validation after reproducing it.</p>
+  <h2>Suggested structure</h2>
+  <p>Minimize the input until it isolates a single boundary. Capture the first divergence in a debugger or diagnostic log. Review who owns the grid and stream objects, where borrowed references expire and whether any polymorphic object can be sliced. Keep the existing public interfaces.</p>
+  <h2>Interface contracts</h2>
+  <dl>
+    <dt><code>Result replay(std::istream&amp; inputs, std::ostream&amp; trace)</code></dt>
+    <dd>Preserve Day 19’s validation and deterministic outcomes. Report the first invalid record without reporting arrival.</dd>
+    <dt><code>bool Simulator::can_reach(Cell delta, Cell target) const</code></dt>
+    <dd>Preserve the Day 18 guard. A failed check must leave pose and follower state unchanged.</dd>
+  </dl>
+  <h2>Check by hand</h2>
+  <ol>
+    <li>For a concrete regression, duplicate tick 2 in a nominal replay. Expect rejection at the duplicate, before accepting another move. If you chose another defect, record its exact input and expected result in the same way.</li>
+    <li>Compare the failing revision with the repair on your minimized case. Show the incorrect result first, then the expected result. Rerun your own regression check on the repaired version.</li>
+    <li>Rebuild cleanly and repeat all three runs and replays. Expect two nine-move arrivals, with the missing readings only in missing-fixes, and NO ROUTE with zero moves for blocked. Compare with the saved valid traces.</li>
+  </ol>
+</main>
+</body>
+</html>

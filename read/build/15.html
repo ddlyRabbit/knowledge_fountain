@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'">
+  <title>Estimate position from noisy motion · Day 15 · C++ refresh</title>
+  <link rel="stylesheet" href="../lesson.css">
+  <link rel="stylesheet" href="brief.css">
+</head>
+<body>
+<main>
+  <header>
+    <p>Day 15 · Waypoint</p>
+    <h1>Estimate position from noisy motion</h1>
+  </header>
+  <p>Extend Day 11’s nine-step Waypoint script and actual Tick positions. Use Day 14’s recorder for motion records and keep estimator output in a separate, readable trace.</p>
+  <h2>What to deliver</h2>
+  <p>Deliver a deterministic odometry-only baseline and a linear predict/correct estimate. Work in cell coordinates, starting both at (0,0). For each accepted move, add 0.06 to x displacement and subtract 0.06 from y on odd ticks. Reverse those signs on even ticks. On even ticks supply a position fix at actual x minus 0.03 and actual y plus 0.03.</p>
+  <h2>Suggested structure</h2>
+  <p>Let a sensor module produce a Sample with measured displacement and an optional fix. Keep truth out of the estimator. Use independent scalar Kalman updates per axis, initial variance 0.25, process variance 0.08 per step and measurement variance 0.12. Predict before correcting. Report each estimate, its error against truth and the filter variance.</p>
+  <h2>Interface contracts</h2>
+  <dl>
+    <dt><code>Sample measure(const Tick&amp; tick)</code></dt>
+    <dd>Return the scripted readings for one accepted tick.</dd>
+    <dt><code>void Axis::predict(double displacement)</code></dt>
+    <dd>Advance the position estimate and its uncertainty.</dd>
+    <dt><code>void Axis::observe(double position)</code></dt>
+    <dd>Correct the prediction and variance using one position measurement.</dd>
+    <dt><code>Estimate Estimator::update(const Sample&amp; sample)</code></dt>
+    <dd>Update both axes once and return their positions and variances. A missing fix means prediction only.</dd>
+  </dl>
+  <h2>Check by hand</h2>
+  <ol>
+    <li>Run the first step down. Truth is (0,1). Both estimates read (0.060,0.940), variance per filter axis is 0.330 and no correction occurs.</li>
+    <li>Run the second step down. Odometry reaches (0,2). The corrected estimate rounds to (−0.023,2.023) with variance 0.093. Explain why a biased fix can increase actual error even as uncertainty falls.</li>
+    <li>Repeat the full nine moves from a fresh estimator. Both traces must repeat exactly. At tick 9 the corrected position rounds to (5.030,−0.030).</li>
+  </ol>
+</main>
+</body>
+</html>

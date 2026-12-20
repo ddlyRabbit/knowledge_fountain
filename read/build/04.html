@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'">
+  <title>Choose the owner · Day 4 · C++ refresh</title>
+  <link rel="stylesheet" href="../lesson.css">
+  <link rel="stylesheet" href="brief.css">
+</head>
+<body>
+<main>
+  <header>
+    <p>Day 4 · C++20</p>
+    <h1>Choose the owner</h1>
+  </header>
+  <p>Standalone C++20 exercise. Start with an isolated lifetime demonstration and keep it separate from later Waypoint work.</p>
+  <h2>What to deliver</h2>
+  <p>Deliver a list of integer samples, a before-and-after diagnostic and a drawing that labels every owning and observing edge. Use a leak checker where available or count live objects. Leave no intentional leak in the final program.</p>
+  <h2>Suggested structure</h2>
+  <p>First isolate a lost allocation, then transfer responsibility to a unique owner. Use a vector for a contiguous group of samples. In the list, each node owns its successor. For the separate shared pair, let the parent retain the child and the child observe the parent weakly.</p>
+  <h2>Interface contracts</h2>
+  <dl>
+    <dt><code>void List::push_front(int value)</code></dt>
+    <dd>Insert a new head and retain the previous chain.</dd>
+    <dt><code>std::optional&lt;int&gt; List::pop_front()</code></dt>
+    <dd>Release the old head and return its value, or no value for an empty list.</dd>
+    <dt><code>std::shared_ptr&lt;Node&gt; Node::parent() const</code></dt>
+    <dd>In the shared pair, return a temporary owner if the observed parent still exists. Otherwise return an empty pointer.</dd>
+  </dl>
+  <h2>Check by hand</h2>
+  <ol>
+    <li>Lose one allocation in the isolated run. Expect a leak report or one outstanding object. Repeat after each ownership repair. Expect zero outstanding objects at scope exit.</li>
+    <li>Insert 2 then 3. Removing three times yields 3, 2 and no value. Destroy a nonempty list as well. Every node should be released once.</li>
+    <li>Draw the two strong links that would form a cycle. With the weak back link in place, retain the child and release the parent. The child’s parent lookup now fails. Release the child and verify both destructors ran.</li>
+  </ol>
+</main>
+</body>
+</html>

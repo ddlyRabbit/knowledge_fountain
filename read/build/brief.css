@@ -1,0 +1,10 @@
+/* Keep the reading palette and let signatures wrap in the split viewer. */
+body { padding: clamp(1rem, 4vw, 2rem); }
+header p { color: var(--accent); font-size: .85rem; font-weight: 650; margin: 0 0 .35rem; }
+h1 { font-size: clamp(1.55rem, 4vw, 2rem); margin-bottom: .75rem; }
+h2 { font-size: 1.18rem; margin-top: 1.65rem; }
+dl { border-inline-start: 3px solid var(--rule); padding-inline-start: .9rem; }
+dd { margin: .2rem 0 1rem; }
+ol { padding-inline-start: 1.5rem; }
+li { margin-bottom: .85rem; padding-inline-start: .2rem; }
+li::marker { color: var(--accent); font-weight: 650; }

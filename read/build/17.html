@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'">
+  <title>Find the shortest classroom route · Day 17 · C++ refresh</title>
+  <link rel="stylesheet" href="../lesson.css">
+  <link rel="stylesheet" href="brief.css">
+</head>
+<body>
+<main>
+  <header>
+    <p>Day 17 · Waypoint</p>
+    <h1>Find the shortest classroom route</h1>
+  </header>
+  <p>Extend Day 10’s Grid, Day 9’s Cell and both Day 8 room variants in Waypoint. Planning uses the known map and endpoints. No estimator is required to find a route.</p>
+  <h2>What to deliver</h2>
+  <p>Deliver a breadth-first planner for unit-cost moves. Include both endpoints, forbid diagonals and use right, down, left, up as the neighbour order for ties. Return an empty path for an invalid or unreachable endpoint. A valid start equal to the goal produces one cell.</p>
+  <h2>Suggested structure</h2>
+  <p>Keep search and route reconstruction inside the planner. Let the caller report path length in moves. Explain why unit costs suffice for BFS. If you compare A* on the same map, use the same movement and endpoint rules.</p>
+  <h2>Interface contracts</h2>
+  <dl>
+    <dt><code>std::vector&lt;Cell&gt; route(const Grid&amp; grid, Cell start, Cell goal)</code></dt>
+    <dd>Return a shortest ordered path without changing the grid. Every consecutive pair must share a free edge.</dd>
+  </dl>
+  <h2>Check by hand</h2>
+  <ol>
+    <li>Plan from (0,0) to (5,0) in the normal room. Expect ten cells and nine moves, passing through (1,2). Verify every pair is adjacent and free.</li>
+    <li>Use the blocked variant with the same endpoints. Expect an empty path. Repeat with the wall (1,0) as either endpoint and with an outside goal (6,0). All fail without a bounds exception.</li>
+    <li>Plan from (2,2) to itself. Expect just (2,2) and zero moves. Starting and ending on the same wall still fails.</li>
+  </ol>
+</main>
+</body>
+</html>

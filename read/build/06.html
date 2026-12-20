@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'">
+  <title>Generalize the buffer · Day 6 · C++ refresh</title>
+  <link rel="stylesheet" href="../lesson.css">
+  <link rel="stylesheet" href="brief.css">
+</head>
+<body>
+<main>
+  <header>
+    <p>Day 6 · C++20</p>
+    <h1>Generalize the buffer</h1>
+  </header>
+  <p>Extend Day 3’s Buffer and its ownership checks. Preserve the old integer cases for comparison. Start the generic version alongside the concrete one.</p>
+  <h2>What to deliver</h2>
+  <p>Deliver Buffer&lt;T&gt; with an explicit capacity and a separate live size that starts at zero. Construct elements on demand, accept move-only values and allow deep copying only for copyable elements. Compare construction, moves and bounds with std::vector.</p>
+  <h2>Suggested structure</h2>
+  <p>Keep template definitions visible to callers. Separate storage reservation from live element management. Track exactly which objects need destruction. Explain how deduction and reference collapsing preserve a caller’s value category.</p>
+  <h2>Interface contracts</h2>
+  <dl>
+    <dt><code>explicit Buffer(std::size_t capacity)</code></dt>
+    <dd>Reserve room without default-constructing T.</dd>
+    <dt><code>T&amp; emplace_back(Args&amp;&amp;... args)</code></dt>
+    <dd>Use a variadic member template. Forward constructor arguments. Return the new element. Throw std::length_error when full. A failed construction leaves size and existing values intact.</dd>
+    <dt><code>T&amp; at(std::size_t i)</code></dt>
+    <dd>Access only live elements. A reserved but unused index throws std::out_of_range.</dd>
+    <dt><code>Buffer(Buffer&amp;&amp; other) noexcept</code></dt>
+    <dd>Transfer ownership. The source has zero live elements. Apply the same rule on move assignment between distinct objects.</dd>
+  </dl>
+  <h2>Check by hand</h2>
+  <ol>
+    <li>Reserve two integers. Index 0 initially throws. Insert 5 and 8. A third insertion fails and the two values remain. Copy and modify one copy to check independence.</li>
+    <li>Insert a moved unique owner of 7. The caller’s pointer becomes empty and the stored owner still holds 7. An attempted copy of this buffer must fail to compile.</li>
+    <li>Use an element whose second construction throws. After catching it, size is one and the first element is readable. On scope exit the live count returns to zero.</li>
+  </ol>
+</main>
+</body>
+</html>

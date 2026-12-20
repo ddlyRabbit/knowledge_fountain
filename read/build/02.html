@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'">
+  <title>Watch object lifetimes · Day 2 · C++ refresh</title>
+  <link rel="stylesheet" href="../lesson.css">
+  <link rel="stylesheet" href="brief.css">
+</head>
+<body>
+<main>
+  <header>
+    <p>Day 2 · C++20</p>
+    <h1>Watch object lifetimes</h1>
+  </header>
+  <p>Standalone C++20 exercise. Start with an empty source file. No earlier classes are required.</p>
+  <h2>What to deliver</h2>
+  <p>Deliver a small demonstration of last-in, first-out order and automatic cleanup. Reject zero capacity. Keep the stack between zero and its fixed limit, even after an operation fails.</p>
+  <h2>Suggested structure</h2>
+  <p>Let Stack own a vector and its limit. Use ordinary value semantics. A named Noisy object logs construction and destruction. A separate ScopeTimer measures elapsed time with a steady clock and reports once on scope exit. Keep logging out of stack operations.</p>
+  <h2>Interface contracts</h2>
+  <dl>
+    <dt><code>explicit Stack(std::size_t limit)</code></dt>
+    <dd>Throw std::invalid_argument for zero.</dd>
+    <dt><code>bool Stack::push(int value)</code></dt>
+    <dd>Return false without mutation at capacity.</dd>
+    <dt><code>std::optional&lt;int&gt; Stack::pop()</code></dt>
+    <dd>Remove and return the top or return no value when empty.</dd>
+    <dt><code>explicit Noisy(std::string name)</code></dt>
+    <dd>Own the label until destruction.</dd>
+    <dt><code>ScopeTimer(std::string label)</code></dt>
+    <dd>Start immediately. Report a nonnegative elapsed duration on destruction, including during unwinding.</dd>
+  </dl>
+  <h2>Check by hand</h2>
+  <ol>
+    <li>Create a stack of capacity two. Push 4, 7, then 9. Only the first two succeed. Three pops yield 7, 4 and no value.</li>
+    <li>Construct with limit zero. Catch the invalid argument before any stack can be used.</li>
+    <li>Construct an outer tracer, a timer and an inner tracer in that order. Leave early, then repeat with a caught exception. In both runs the inner destruction precedes one timer report and then the outer destruction.</li>
+  </ol>
+</main>
+</body>
+</html>
