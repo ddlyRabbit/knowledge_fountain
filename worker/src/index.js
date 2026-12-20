@@ -256,7 +256,8 @@ function courseEntryHTML(html, preview) {
   return html
     .replace(/<script src="data\.js[^"]*"><\/script>\s*/i, "")
     .replace(/((?:src|href)=")((?:style\.css|learn\.css|layers\.svg|books\.js|learn-web-session\.js)(?:\?[^"]*)?)"/gi, '$1/c++/$2"')
-    .replace(entry, '<script type="module" src="/c++/course-web.mjs?v=3&amp;app=$1"></script>');
+    .replace(/learn-web-session\.js\?v=1/g, "learn-web-session.js?v=2")
+    .replace(entry, '<script type="module" src="/c++/course-web.mjs?v=4&amp;app=$1"></script>');
 }
 
 async function serveSite(req, env, url, courses) {

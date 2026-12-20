@@ -230,6 +230,29 @@ try {
   const firstMark = await scoped("PUT",90,privateDoc,"/"+privateBook+"?base=73","edit yes");
   assert.equal(firstMark.status,200,await firstMark.clone().text());
   assert.equal(await (await scoped("GET",90,privateDoc,"/"+privateBook)).text(),"edit yes");
+  // The browser session and native token are two independent credentials for
+  // the same enrolled account. Verify each reads the other's exact PDF revision.
+  env.LEARN_WEB_COOKIE = "1";
+  const cookieToken = "C".repeat(43);
+  sqlite.prepare("INSERT INTO web_sessions VALUES (?,?,?)").run(await sha256Hex(cookieToken),90,time+60_000);
+  function browserCopy(method, suffix, payload, uid=90) {
+    const headers = { Origin:"https://learn.societyofmind.co", Cookie:"__Host-learn-session="+cookieToken,
+      "X-Learn-Account":String(uid) };
+    if(payload !== undefined) headers["Content-Length"] = String(payload.length);
+    return worker.fetch(new Request("https://api.societyofmind.co/courses/"+privateDoc+"/books/"+privateBook+suffix,
+      { method, headers, body:payload }), env);
+  }
+  const webCopy = await browserCopy("GET", "");
+  assert.equal(webCopy.status,200);
+  assert.equal(webCopy.headers.get("Access-Control-Allow-Credentials"),"true");
+  assert.equal(await webCopy.text(),"edit yes");
+  assert.equal((await browserCopy("GET","",undefined,91)).status,401);
+  const markRevision = (await firstMark.json()).updated;
+  // Distinguish an erase save (a revised PDF) from deleting a personal copy.
+  const erase = await browserCopy("PUT","?base="+markRevision,"ink erased");
+  assert.equal(erase.status,200,await erase.clone().text());
+  assert.equal(await (await scoped("GET",90,privateDoc,"/"+privateBook)).text(),"ink erased");
+  assert.equal((await browserCopy("PUT","?base="+markRevision,"old edit")).status,409);
   assert.equal(await (await scoped("GET",91,privateDoc,"/"+privateBook)).text(),"original");
   assert.equal((await scoped("PUT",90,privateDoc,"/"+privateBook+"?base=73","bad race")).status,409);
   assert.equal((await scoped("DELETE",90,privateDoc,"/"+privateBook)).status,200);

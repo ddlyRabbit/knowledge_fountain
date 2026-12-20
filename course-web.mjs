@@ -1,9 +1,13 @@
 import { COURSE_CATALOG_PATH, validateHostedCourseCatalog } from "./course-catalog.mjs";
+import { isPrivateCourseId, privateCatalog, storedAccount } from "./private-course-client.mjs";
 
 const view = document.getElementById("view");
 const root = new URL(".", import.meta.url);
 const scriptUrl = new URL(import.meta.url);
 const appVersion = scriptUrl.searchParams.get("app");
+const locator = new URL(location.href).searchParams.getAll("course");
+const privateID = coursePath(location.pathname) === "/c++/" &&
+  locator.length === 1 && isPrivateCourseId(locator[0]) ? locator[0] : null;
 let opening = false;
 let opened = false;
 
@@ -33,6 +37,20 @@ function notice(title, message, retry) {
   }
 }
 
+async function openPrivate(signal) {
+  const web = window.learnWebSession;
+  if (!web?.canonical() || document.body.hasAttribute("data-learn-preview")) return null;
+  const session = await web.probe({ signal });
+  const owner = String(session?.user?.id ?? "");
+  if (!/^[0-9]{1,20}$/.test(owner) || session.enabled !== true || signal.aborted) return null;
+  const course = (await privateCatalog({ id: owner }, { signal })).find(item => item.id === privateID);
+  if (!course || signal.aborted) return null;
+  // Seed the existing owner-keyed C++/Learn identity before the shared renderer
+  // initializes, using only the verified HttpOnly cookie response.
+  localStorage.setItem("cpp-refresh-account-v1", JSON.stringify(web.account(session, storedAccount())));
+  return { ...course, privateOwner: owner };
+}
+
 async function openCourse() {
   if (opening || opened) return;
   opening = true;
@@ -40,15 +58,22 @@ async function openCourse() {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 8000);
   try {
-    const response = await fetch(COURSE_CATALOG_PATH, {
-      signal: controller.signal, credentials: "omit", redirect: "error",
-    });
-    if (!response.ok || !/^application\/json\b/i.test(response.headers.get("content-type") || "")) throw Error("Missing course catalog");
-    const catalog = validateHostedCourseCatalog(await response.json());
-    const path = coursePath(location.pathname);
-    const course = catalog.courses.find(item => item.status === "available" && item.path === path);
+    let course;
+    if (privateID) {
+      course = await openPrivate(controller.signal);
+    } else {
+      const response = await fetch(COURSE_CATALOG_PATH, {
+        signal: controller.signal, credentials: "omit", redirect: "error",
+      });
+      if (!response.ok || !/^application\/json\b/i.test(response.headers.get("content-type") || "")) throw Error("Missing course catalog");
+      const catalog = validateHostedCourseCatalog(await response.json());
+      const path = coursePath(location.pathname);
+      course = catalog.courses.find(item => item.status === "available" && item.path === path);
+    }
     if (!course) {
-      notice("Course unavailable", "Choose an available course from the library.", false);
+      notice("Course unavailable", privateID
+        ? "Open Courses and sign in with the enrolled account."
+        : "Choose an available course from the library.", false);
       return;
     }
     window.PLAN = document.body.hasAttribute("data-learn-preview")
@@ -67,6 +92,7 @@ async function openCourse() {
     window.hostedCourse = Object.freeze({
       id: course.id, title: course.title, mark: course.mark, path: course.path, assetBase: root.href,
       progressKey: course.progressKey,
+      ...(course.privateOwner && { privateOwner: course.privateOwner }),
     });
     document.title = course.title + " · Learn";
     const renderer = new URL("app.js", root);
@@ -97,3 +123,12 @@ new MutationObserver(() => {
 
 void openCourse();
 window.addEventListener("online", openCourse);
+
+if (privateID) {
+  window.addEventListener("pagehide", event => {
+    if (event.persisted) document.body.hidden = true;
+  });
+  window.addEventListener("pageshow", event => {
+    if (event.persisted) location.reload();
+  });
+}

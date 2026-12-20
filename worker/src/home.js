@@ -65,7 +65,7 @@ ${catalog.length ? `<style>
   </section>
 ${catalog.length ? '' : '  <p class="blog-nudge">More from Society of Mind: <a href="https://societyofmind.co/" target="_blank" rel="noopener noreferrer">visit the blog</a>.</p>\n'}</main>
 ${catalog.length ? '<footer class="wrap home-footer"><span>Progress saves in this browser. Sign in with GitHub to sync across devices.</span><a class="home-privacy" href="/privacy/">Privacy</a></footer>' : '<footer class="wrap">Progress saves in this browser. Sign in with GitHub to sync across devices.</footer>'}
-<script src="/c++/learn-web-session.js?v=1"></script>
+<script src="/c++/learn-web-session.js?v=2"></script>
 <script>
 (function () {
   var API = "https://api.societyofmind.co", AKEY = "cpp-refresh-account-v1";
@@ -88,6 +88,31 @@ ${catalog.length ? '<footer class="wrap home-footer"><span>Progress saves in thi
   function store(value) {
     try { localStorage.setItem(AKEY, JSON.stringify(value)); } catch (error) {}
     paint(value);
+  }
+  async function showPrivateCourses(owner) {
+    try {
+      const { privateCatalog } = await import("/c++/private-course-client.mjs");
+      const courses = await privateCatalog({ id: String(owner) });
+      if (!courses.length || String(get().user?.id) !== String(owner)) return;
+      const section = document.createElement("section");
+      section.className = "private-courses";
+      section.setAttribute("aria-label", "Your private courses");
+      const heading = document.createElement("h2");
+      heading.textContent = "Your private courses";
+      const list = document.createElement("ul");
+      for (const course of courses) {
+        const li = document.createElement("li"), link = document.createElement("a");
+        link.textContent = course.title;
+        link.href = "/c++/?course=" + encodeURIComponent(course.id);
+        li.append(link);
+        list.append(li);
+      }
+      section.append(heading, list);
+      document.querySelector("main").append(section);
+      window.addEventListener("storage", event => {
+        if (event.key === AKEY && String(get().user?.id) !== String(owner)) section.remove();
+      });
+    } catch (_) { /* Private discovery never blocks the public catalog. */ }
   }
   function legacyStart() {
     if (m) {
@@ -113,6 +138,7 @@ ${catalog.length ? '<footer class="wrap home-footer"><span>Progress saves in thi
       const current = web.account(result, prior);
       if (current.user && m) { current.first = true; current.dirty = true; }
       store(current);
+      if (result.enabled && current.user && current.cookie) void showPrivateCourses(current.user.id);
     }).catch(function(error) { if (m) msg("Sign-in didn't finish: " + error.message); });
   } else if (window.tabletOffline || location.origin !== "https://learn.societyofmind.co") {
     legacyStart();

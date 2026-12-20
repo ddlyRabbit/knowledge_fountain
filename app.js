@@ -43,7 +43,7 @@
         });
       }
     } catch(e) {}
-  } else if (!tabletMode) {
+  } else if (!tabletMode && !privateOwner) {
     // Web's legacy owner marker and IDB namespaces are unchanged.
     try {
       var marker="cpp-web-v2-legacy-owner";

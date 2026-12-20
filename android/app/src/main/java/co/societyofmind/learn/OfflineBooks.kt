@@ -438,7 +438,7 @@ internal class OfflineBooks(context: Context) {
     }
 
     fun schedule() {
-        if (session().token==null) return
+        if (CourseCatalogFixture.suppressSync(app) || session().token==null) return
         val request=OneTimeWorkRequestBuilder<BookSyncWorker>()
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL,30,TimeUnit.SECONDS).build()
@@ -456,6 +456,7 @@ class BookSyncWorker(context: Context, params: WorkerParameters): Worker(context
             setRequestProperty("Authorization","Bearer $token")
         }
     override fun doWork(): Result {
+        if (CourseCatalogFixture.suppressSync(applicationContext)) return Result.success()
         val session=shelf.session()
         val token=session.token ?: return Result.success()
         if (shelf.pending(session.owner).isEmpty() && shelf.pendingProgress(session.owner).isEmpty()) return Result.success()

@@ -13,7 +13,7 @@
     }
     return result;
   }
-  function probe() { return request(); }
+  function probe(init) { return request({ signal: init?.signal }); }
   function signIn(code, oldBearer) {
     const headers = { "Content-Type": "application/json" };
     if (oldBearer) headers.Authorization = "Bearer " + oldBearer;

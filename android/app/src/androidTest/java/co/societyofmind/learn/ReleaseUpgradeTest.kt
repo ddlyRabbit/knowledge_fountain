@@ -17,7 +17,7 @@ import java.util.concurrent.TimeUnit
 /** Runs against both the previous and current debug APK, with an adb install -r between phases. */
 @RunWith(AndroidJUnit4::class)
 class ReleaseUpgradeTest {
-    @Test fun preservesOriginalCppProgressAndPdfInk() {
+    @Test fun preservesExistingCourseProgressAndPdfInk() {
         val phase=InstrumentationRegistry.getArguments().getString("upgradePhase")
         assumeTrue(phase == "seed" || phase == "verify")
         val context=InstrumentationRegistry.getInstrumentation().targetContext
@@ -44,39 +44,43 @@ class ReleaseUpgradeTest {
                     }
                     fail("Upgrade state not reached: "+js("window.upgradeError || location.href"))
                 }
-                scenario.onActivity { activity->activity.bridge.webView.loadUrl("https://learn.societyofmind.co/c++/index.html#/day/1") }
-                waitFor("window.PLAN?.days.length===21 && document.querySelector('.checklist input')")
-                if(phase=="seed"){
-                    js("(()=>{const c=document.querySelector('.checklist input');if(!c.checked)c.click();const n=document.querySelector('textarea[aria-label=\"Notes and gaps\"]');n.value='upgrade sentinel note';n.dispatchEvent(new Event('input'));})()")
-                    js("""
-                      (async()=>{
-                        const root=new URL('/c++/',location.href).href, lib=await import(root+'vendor/pdfjs/pdf.min.mjs');
-                        lib.GlobalWorkerOptions.workerSrc=root+'vendor/pdfjs/pdf.worker.min.mjs';
-                        const {writeTabletInk}=await import(root+'annotate.mjs');
-                        const pdf=new Blob([Uint8Array.from(atob('$encoded'),c=>c.charCodeAt(0))],{type:'application/pdf'});
-                        const file=await writeTabletInk(lib,pdf,[{page:1,points:[.2,.2,.4,.4],width:.004,color:[33,75,203],opacity:1}],'upgrade-cpp.pdf');
-                        const owner=await tabletOffline.session(null);
-                        await tabletOffline.put(owner,'emc',file,file.name,0,'local',null);
-                        window.upgradeDone=true;
-                      })().catch(e=>window.upgradeError=String(e)); true
-                    """)
-                }else{
-                    waitFor("document.querySelector('.checklist input').checked && document.querySelector('textarea[aria-label=\"Notes and gaps\"]').value==='upgrade sentinel note'")
-                    js("""
-                      (async()=>{
-                        const root=new URL('/c++/',location.href).href, lib=await import(root+'vendor/pdfjs/pdf.min.mjs');
-                        lib.GlobalWorkerOptions.workerSrc=root+'vendor/pdfjs/pdf.worker.min.mjs';
-                        const owner=await tabletOffline.session(null), entry=await tabletOffline.info(owner,'emc');
-                        if(!entry||entry.name!=='upgrade-cpp.pdf')throw Error('Legacy PDF is missing');
-                        const reader=await lib.getDocument({data:await (await tabletOffline.blob(entry)).arrayBuffer()}).promise;
-                        const marks=await (await reader.getPage(1)).getAnnotations();
-                        window.upgradeDone=marks.filter(mark=>mark.subtype==='Ink').length===1;
-                        await reader.destroy();
-                      })().catch(e=>window.upgradeError=String(e)); true
-                    """)
+                for ((course,book,days) in listOf(Triple("cpp","emc",21),Triple("python-robotics","think-python",2))) {
+                    val query = if(course=="cpp") "" else "?course=$course"
+                    scenario.onActivity { activity->activity.bridge.webView.loadUrl("https://learn.societyofmind.co/c++/index.html"+query+"#/day/1") }
+                    waitFor("window.hostedCourse?.id==='$course' && window.PLAN?.days.length===$days && document.querySelector('.checklist input')")
+                    js("window.upgradeDone=false;window.upgradeError=null;true")
+                    if(phase=="seed"){
+                        js("(()=>{const c=document.querySelector('.checklist input');if(!c.checked)c.click();const n=document.querySelector('textarea[aria-label=\"Notes and gaps\"]');n.value='upgrade sentinel $course';n.dispatchEvent(new Event('input'));})()")
+                        js("""
+                          (async()=>{
+                            const root=new URL('/c++/',location.href).href, lib=await import(root+'vendor/pdfjs/pdf.min.mjs');
+                            lib.GlobalWorkerOptions.workerSrc=root+'vendor/pdfjs/pdf.worker.min.mjs';
+                            const {writeTabletInk}=await import(root+'annotate.mjs');
+                            const pdf=new Blob([Uint8Array.from(atob('$encoded'),c=>c.charCodeAt(0))],{type:'application/pdf'});
+                            const file=await writeTabletInk(lib,pdf,[{page:1,points:[.2,.2,.4,.4],width:.004,color:[33,75,203],opacity:1}],'upgrade-$course.pdf');
+                            const owner=await tabletOffline.session(null);
+                            await tabletOffline.put(owner,'$book',file,file.name,0,'local',null);
+                            window.upgradeDone=true;
+                          })().catch(e=>window.upgradeError=String(e)); true
+                        """)
+                    }else{
+                        waitFor("document.querySelector('.checklist input').checked && document.querySelector('textarea[aria-label=\"Notes and gaps\"]').value==='upgrade sentinel $course'")
+                        js("""
+                          (async()=>{
+                            const root=new URL('/c++/',location.href).href, lib=await import(root+'vendor/pdfjs/pdf.min.mjs');
+                            lib.GlobalWorkerOptions.workerSrc=root+'vendor/pdfjs/pdf.worker.min.mjs';
+                            const owner=await tabletOffline.session(null), entry=await tabletOffline.info(owner,'$book');
+                            if(!entry||entry.name!=='upgrade-$course.pdf')throw Error('Existing $course PDF is missing');
+                            const reader=await lib.getDocument({data:await (await tabletOffline.blob(entry)).arrayBuffer()}).promise;
+                            const marks=await (await reader.getPage(1)).getAnnotations();
+                            window.upgradeDone=marks.filter(mark=>mark.subtype==='Ink').length===1;
+                            await reader.destroy();
+                          })().catch(e=>window.upgradeError=String(e)); true
+                        """)
+                    }
+                    waitFor("window.upgradeDone")
+                    assertEquals("null",js("window.upgradeError"))
                 }
-                waitFor("window.upgradeDone")
-                assertEquals("null",js("window.upgradeError"))
             }
         }finally{CourseCatalogFixture.setForTest(context,null)}
     }

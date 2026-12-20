@@ -6,6 +6,14 @@ import android.content.pm.ApplicationInfo
 /** Process-local instrumentation fixture; excluded from release builds. */
 object CourseCatalogFixture {
     @Volatile private var json: String? = null
+    @Volatile private var suppressSync: Boolean = false
+
+    fun setSuppressSyncForTest(context: Context, suppressed: Boolean) {
+        check(debuggable(context)) { "Sync suppression requires a debuggable target" }
+        suppressSync = suppressed
+    }
+
+    internal fun suppressSync(context: Context): Boolean = debuggable(context) && suppressSync
 
     fun setForTest(context: Context, value: String?) {
         check(debuggable(context)) { "Catalog fixtures require a debuggable target" }
