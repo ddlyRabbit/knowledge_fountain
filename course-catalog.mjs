@@ -1,5 +1,6 @@
 export const COURSE_CATALOG_PATH = "/course-catalog/v1.json";
 export const COURSE_CATALOG_VERSION = 1;
+export const OPTIONAL_READ_CATALOG_PATH = COURSE_CATALOG_PATH + "?cap=optional-read";
 export const MAX_CATALOG_BYTES = 2 * 1024 * 1024;
 const BAD_KEY = /^(?:__proto__|prototype|constructor)$/;
 const ID = /^[a-z0-9][a-z0-9-]{0,79}$/;
@@ -112,8 +113,8 @@ function validateValues(value, label, depth = 0, budget = { left: 65000 }) {
 
 const PLAN_KEYS = ["title","lead","days","legacy_start","booklist","showcase","bank","answers","leadList","leadGroups","books","notes","migration"];
 const DAY_KEYS = ["n","num","theme","week","label","short","kind","concepts","topics","videos","vk","build","depth","refs","problems","done","slots","oldNoteKeys"];
-const CONCEPT_KEYS = ["title","id","read","readTitle","fallback","fallbackTitle","readOptions","watch","watchTitle"];
-function validatePlan(plan, coursePath) {
+const CONCEPT_KEYS = ["title","id","fallback","fallbackTitle","readOptions","watch","watchTitle"];
+function validatePlan(plan, coursePath, maxBooks, requireRead) {
   keys(plan, PLAN_KEYS);
   validateValues(plan, "plan");
   for (const k of ["title","lead","legacy_start","notes"]) string(plan[k]);
@@ -147,7 +148,7 @@ function validatePlan(plan, coursePath) {
     for (const k of ["items","chips"]) list(g[k], 100, item => string(item));
   });
   const bookIds=new Set();
-  list(plan.booklist, 40, b => {
+  list(plan.booklist, maxBooks, b => {
     keys(b, ["id","title","unit"]);
     check(SCOPE.test(string(b.id))&&!bookIds.has(b.id), "book id"); bookIds.add(b.id);
     plain(b.title); plain(b.unit);
@@ -177,11 +178,15 @@ function validatePlan(plan, coursePath) {
       values.forEach((_,i)=>distinct("d"+day.n+"-"+section+"-"+(slots?.[i]??i)));
     }
     list(day.concepts, 200, (c, ci) => at(".concepts[" + ci + "]", () => {
-      keys(c, CONCEPT_KEYS, ["watchStatus","watchEvidence","slug","legacy","watchSteps"]);
+      keys(c, CONCEPT_KEYS, ["read","readTitle","watchStatus","watchEvidence","slug","legacy","watchSteps"]);
       check(ID.test(string(c.id)), "concept id");
       distinct(c.id);
-      for (const k of ["title","readTitle","watchTitle"]) string(c[k]);
-      at(".read", () => safeUrl(c.read));
+      for (const k of ["title","watchTitle"]) string(c[k]);
+      if (Object.hasOwn(c,"readTitle")) string(c.readTitle);
+      at(".read", () => {
+        if (requireRead || c.read) { safeUrl(c.read); string(c.readTitle); }
+        else if (Object.hasOwn(c,"read")) string(c.read,"optional Read");
+      });
       at(".watch", () => c.watch ? safeUrl(c.watch) : string(c.watch));
       if (c.fallback !== null) at(".fallback", () => safeUrl(c.fallback));
       if (c.fallbackTitle !== null) string(c.fallbackTitle);
@@ -196,6 +201,7 @@ function validatePlan(plan, coursePath) {
       list(c.readOptions, 100, (option, oi) => at(".readOptions[" + oi + "]", () => {
         keys(option, ["title","url"]); string(option.title); at(".url", () => safeUrl(option.url));
       }));
+      check(c.read || c.readOptions.length || c.watch || c.watchSteps?.length,"concept has no available resource");
       if (c.watchSteps) list(c.watchSteps, 100, part => {
         keys(part, ["title","url"], ["range","start","end"]); string(part.title); safeUrl(part.url);
         if (["range","start","end"].some(key => Object.hasOwn(part,key))) {
@@ -207,7 +213,7 @@ function validatePlan(plan, coursePath) {
   check(plan.days.length > 0, "empty course");
 }
 
-export function validateHostedCourse(c) {
+export function validateHostedCourse(c, { maxBooks = 40, requireRead = false } = {}) {
   keys(c, ["id","status","mark","eyebrow","title","tagline","stats","topics","code"], ["theme","path","progressKey","plan"]);
   at(".id", () => check(SCOPE.test(string(c.id)), "course id"));
   for (const k of ["mark","eyebrow","title","tagline"]) at(fieldPath(k), () => {
@@ -224,19 +230,19 @@ export function validateHostedCourse(c) {
     at(".path", () => check(PATH.test(string(c.path)), "course path"));
     at(".progressKey", () => check(ID.test(string(c.progressKey)), "progress key"));
     if (c.id === "cpp") check(c.path === "/c++/" && c.progressKey === "cpp-refresh-progress-v1", "C++ identity");
-    at(".plan", () => validatePlan(c.plan, c.path));
+    at(".plan", () => validatePlan(c.plan, c.path, maxBooks, requireRead));
   } else {
     at(".status", () => check(c.status === "coming-soon" && !("path" in c) && !("progressKey" in c) && !("plan" in c), "placeholder"));
   }
   return c;
 }
 
-export function validateHostedCourseCatalog(catalog) {
+export function validateHostedCourseCatalog(catalog, options) {
   keys(catalog, ["schemaVersion","courses"]);
   check(catalog.schemaVersion === COURSE_CATALOG_VERSION, "version");
   const ids = new Set(), paths = new Set(), progress = new Set();
   list(catalog.courses, 30, (course, index) => at(".courses[" + index + "]", () => {
-    const c = validateHostedCourse(course);
+    const c = validateHostedCourse(course, options);
     check(!ids.has(c.id), "duplicate course id"); ids.add(c.id);
     if (c.status === "available") {
       check(!paths.has(c.path), "duplicate course path"); paths.add(c.path);
@@ -245,4 +251,21 @@ export function validateHostedCourseCatalog(catalog) {
   }));
   check(catalog.courses.some(c=>c.id==="cpp"&&c.status==="available"), "C++ missing");
   return catalog;
+}
+
+// Legacy v1 readers require a nonempty Read per concept. Retain each
+// previously compatible course independently, without a second authoring path.
+export function supportsLegacyRead(course) {
+  return course.status !== "available" ||
+    course.plan.days.every(day => day.concepts.every(row => Boolean(row.read && typeof row.readTitle === "string")));
+}
+export function compatibleHostedCourseCatalog(current, previousCourses=[]) {
+  const previous = new Map(previousCourses.map(c => [c.id,c]));
+  const courses = current.courses.flatMap(course => {
+    if (supportsLegacyRead(course)) return [course];
+    const old = previous.get(course.id);
+    return old && old.status === course.status && old.path === course.path &&
+      old.progressKey === course.progressKey ? [old] : [];
+  });
+  return validateHostedCourseCatalog({schemaVersion:current.schemaVersion,courses},{requireRead:true});
 }

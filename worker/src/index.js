@@ -4,6 +4,7 @@
 import { sha256Hex } from "./s3.js";
 import { BOOK_STORAGE_SCHEMA, bookHandlers, sweepBookStorage } from "./book-storage.js";
 import { COURSE_PROGRESS_SCHEMA, courseSync } from "./course-sync.js";
+import { enrolledCourses, isPrivateCourseId, courseMasters, PRIVATE_CATALOG_PATH, PRIVATE_COURSE_SCHEMA } from "./private-courses.mjs";
 import { homePage } from "./home.js";
 import { privacyPage } from "./privacy.js";
 import { COURSE_CATALOG_PATH } from "../../course-catalog.mjs";
@@ -30,7 +31,8 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS user_state (uid INTEGER PRIMARY KEY, data TEXT NOT NULL, updated INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS books (uid INTEGER NOT NULL, book TEXT NOT NULL, size INTEGER NOT NULL, name TEXT, updated INTEGER NOT NULL, PRIMARY KEY (uid, book))",
   ...BOOK_STORAGE_SCHEMA,
-  COURSE_PROGRESS_SCHEMA
+  COURSE_PROGRESS_SCHEMA,
+  ...PRIVATE_COURSE_SCHEMA
 ];
 let schemaReady = null;
 function ensureSchema(env) {
@@ -254,7 +256,8 @@ function courseEntryHTML(html, preview) {
   return html
     .replace(/<script src="data\.js[^"]*"><\/script>\s*/i, "")
     .replace(/((?:src|href)=")((?:style\.css|learn\.css|layers\.svg|books\.js|learn-web-session\.js)(?:\?[^"]*)?)"/gi, '$1/c++/$2"')
-    .replace(entry, '<script type="module" src="/c++/course-web.mjs?v=3&amp;app=$1"></script>');
+    .replace(/learn-web-session\.js\?v=1/g, "learn-web-session.js?v=2")
+    .replace(entry, '<script type="module" src="/c++/course-web.mjs?v=4&amp;app=$1"></script>');
 }
 
 async function serveSite(req, env, url, courses) {
@@ -334,6 +337,25 @@ async function handle(req, env, courses) {
   const user = await browserAccount(env, req) || await currentUser(env, req);
   if (!user) return err(env, req, 401, "Not signed in.");
   if (p === "/me" && req.method === "GET") return json(env, req, { user });
+  if (p === PRIVATE_CATALOG_PATH) {
+    // No private manifest is emitted through site or guest routes. Existing
+    // client sign-in rules still permit only the course site's allowed origin.
+    if (req.method !== "GET") return err(env, req, 405, "Method not allowed.");
+    if (req.headers.has("Origin") && !webOrigin(req)) return err(env, req, 403, "Origin not allowed.");
+    return json(env, req, { schemaVersion: 1, courses: await enrolledCourses(env, user) });
+  }
+  const requestedCourse = /^\/courses\/([^/]+)\//.exec(p)?.[1];
+  if (isPrivateCourseId(requestedCourse)) {
+    if (req.headers.has("Origin") && !webOrigin(req)) return err(env, req, 403, "Origin not allowed.");
+    const [privateCourse] = await enrolledCourses(env, user, requestedCourse);
+    if (!privateCourse) return err(env, req, 404, "Unknown course.");
+    const allowed = {
+      id: privateCourse.id, status: "available", syncBooks: privateCourse.plan.booklist.map(book => book.id),
+      masters: p.includes("/books") ? await courseMasters(env, privateCourse) : [],
+    };
+    const response = await handleCourseSync(env, req, user, p, [allowed]);
+    return response ?? err(env, req, 404, "Not found.");
+  }
   const syncResponse = await handleCourseSync(env, req, user, p, courses);
   if (syncResponse) return syncResponse;
   return err(env, req, 404, "Not found.");

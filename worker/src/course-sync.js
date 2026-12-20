@@ -73,15 +73,16 @@ export function courseSync({json,err,books,getState,putState}) {
     }
     if (path==="/state" && req.method==="GET") return getState(env,req,user);
     if (path==="/state" && req.method==="PUT") return putState(env,req,user);
-    if (path==="/books" && req.method==="GET") return books.listBooks(env,req,user,scope?.id);
+    if (path==="/books" && req.method==="GET") return books.listBooks(env,req,user,scope?.id,scope?.masters);
     const m = path.match(bookPath);
     if (!m) return null;
     const book = m[1], ids = scope ? scope.syncBooks : LEGACY_BOOK_IDS;
     if (!Array.isArray(ids) || !ids.includes(book)) return err(env,req,404,"Unknown book.");
     // The separator cannot appear in either ID. Reuse the same atomic quota and lease logic.
     const storageBook = scope ? scope.id+"/"+book : book;
-    if (req.method==="PUT") return books.putBook(env,req,user,storageBook,book);
-    if (req.method==="GET") return books.getBook(env,req,user,storageBook);
+    const master = scope?.masters?.find(doc => doc.book === book);
+    if (req.method==="PUT") return books.putBook(env,req,user,storageBook,book,master);
+    if (req.method==="GET") return books.getBook(env,req,user,storageBook,master);
     if (req.method==="DELETE") return books.deleteBook(env,req,user,storageBook);
     return null;
   };

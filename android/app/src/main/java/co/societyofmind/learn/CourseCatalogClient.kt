@@ -10,7 +10,7 @@ import okhttp3.Response
 
 /** Anonymous JSON transport for the one approved catalog URL; no WebView credentials. */
 internal object CourseCatalogClient {
-    internal const val URL = "https://learn.societyofmind.co/course-catalog/v1.json"
+    internal const val URL = "https://learn.societyofmind.co/course-catalog/v1.json?cap=optional-read"
     internal const val MAX_BYTES = 2 * 1024 * 1024
     private val client by lazy { ReadLessonClient.newClient() }
     private val slots = Semaphore(2)

@@ -15,6 +15,8 @@ on:
       - 'index.html'
       - 'learn-web-session.js'
       - 'tests/web-session.cjs'
+      - 'tests/private-course-web.cjs'
+      - 'private-course-client.mjs'
   push:
     branches: [main]
     paths:
@@ -28,6 +30,8 @@ on:
       - 'index.html'
       - 'learn-web-session.js'
       - 'tests/web-session.cjs'
+      - 'tests/private-course-web.cjs'
+      - 'private-course-client.mjs'
 
 permissions:
   contents: read
@@ -44,4 +48,4 @@ jobs:
           node-version: 24
       - run: node --check app.js && node worker/tests/web-session.mjs && node worker/tests/progress-cas.mjs && node --test worker/tests/preview-site.mjs
       - run: npm install --no-save --package-lock=false playwright && npx playwright install --with-deps chromium
-      - run: node tests/web-session.cjs
+      - run: node tests/web-session.cjs && node tests/private-course-web.cjs

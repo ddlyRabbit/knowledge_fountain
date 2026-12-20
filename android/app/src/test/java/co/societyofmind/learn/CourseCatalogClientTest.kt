@@ -20,7 +20,7 @@ class CourseCatalogClientTest {
     @Test fun usesOneAnonymousPinnedGetWithDedicatedNetworkPolicy() {
         val request = CourseCatalogClient.request()
         assertEquals("GET", request.method)
-        assertEquals("https://learn.societyofmind.co/course-catalog/v1.json", request.url.toString())
+        assertEquals("https://learn.societyofmind.co/course-catalog/v1.json?cap=optional-read", request.url.toString())
         assertEquals("application/json", request.header("Accept"))
         assertEquals("no-cache", request.header("Cache-Control"))
         for (header in listOf("Authorization", "Cookie", "Proxy-Authorization", "Referer")) {

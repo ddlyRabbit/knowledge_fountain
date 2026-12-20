@@ -28,7 +28,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14.3'
-      - run: npm ci --ignore-scripts && node --check tablet.js && node --check ../app.js && node tests/pdf-ink.mjs && node tests/annotation-import.mjs && node tests/offline-progress.mjs && node tests/progress-cas.mjs && node tests/updates.mjs && node tests/release-catalog.mjs && node ../worker/tests/progress-cas.mjs && node --test ../worker/tests/course-catalog.mjs
+      - run: npm ci --ignore-scripts && node --check tablet.js && node --check ../app.js && node tests/pdf-ink.mjs && node tests/annotation-import.mjs && node tests/offline-progress.mjs && node tests/progress-cas.mjs && node tests/updates.mjs && node tests/release-catalog.mjs && node ../worker/tests/progress-cas.mjs && node ../worker/tests/private-courses.mjs && node --test ../worker/tests/course-catalog.mjs
       - run: gradle --console=plain :app:assembleRelease :app:assembleDebugAndroidTest :app:testDebugUnitTest
       - run: gradle --console=plain :app:assembleDebug
         if: github.head_ref == 'android/hosted-course-catalog' && github.event.pull_request.head.repo.full_name == github.repository
@@ -161,7 +161,7 @@ jobs:
           device shell input keyevent 82
           args=()
           case "$SUITE" in
-            full) ;;
+            full) args+=(-Pandroid.testInstrumentationRunnerArguments.notClass=co.societyofmind.learn.PrivateCourseReaderTest) ;;
             reader) args+=(-Pandroid.testInstrumentationRunnerArguments.class=co.societyofmind.learn.ScreenLayoutTest,co.societyofmind.learn.ReaderTest,co.societyofmind.learn.HostedCatalogTest) ;;
             layout) args+=(-Pandroid.testInstrumentationRunnerArguments.class=co.societyofmind.learn.ScreenLayoutTest) ;;
             *) exit 2 ;;
@@ -172,14 +172,14 @@ jobs:
           if [ "$SUITE" = full ]; then
             # Real in-place upgrade, exercised only on this fresh synthetic emulator device.
             current="$GITHUB_WORKSPACE/android"
-            previous="$RUNNER_TEMP/release-27"
-            sha=5b30ebaf976fbb2335287fa558844aedae890867
+            previous="$RUNNER_TEMP/release-35"
+            sha=d86fcf154c2888cb6be0f20e9a07537102dbe42e
             git fetch --no-tags origin "$sha"
             git worktree add --detach "$previous" "$sha"
             qa=app/src/androidTest/java/co/societyofmind/learn/ReleaseUpgradeTest.kt
             cp "$current/$qa" "$previous/android/$qa"
-            (cd "$previous/android" && npm ci --ignore-scripts && GITHUB_RUN_NUMBER=27 gradle --console=plain :app:assembleDebug :app:assembleDebugAndroidTest)
-            GITHUB_RUN_NUMBER=28 gradle --console=plain :app:assembleDebug :app:assembleDebugAndroidTest
+            (cd "$previous/android" && npm ci --ignore-scripts && GITHUB_RUN_NUMBER=35 gradle --console=plain :app:assembleDebug :app:assembleDebugAndroidTest)
+            GITHUB_RUN_NUMBER=37 gradle --console=plain :app:assembleDebug :app:assembleDebugAndroidTest
             package=co.societyofmind.learn.preview
             runner="$package.test/androidx.test.runner.AndroidJUnitRunner"
             adb uninstall "$package" || true
@@ -192,6 +192,21 @@ jobs:
             adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             adb shell am instrument -w -e class co.societyofmind.learn.ReleaseUpgradeTest -e upgradePhase verify "$runner" | tee "$RUNNER_TEMP/layout/upgrade-verify.txt"
             grep -Eq 'OK \(1 test\)' "$RUNNER_TEMP/layout/upgrade-verify.txt"
+          fi
+          if [ "$SUITE" = full ] || [ "$SUITE" = reader ]; then
+            # Run the synthetic private course in a clean process, separately
+            # from existing reader/layout tests and the upgrade seed/verify.
+            package=co.societyofmind.learn.preview
+            runner="$package.test/androidx.test.runner.AndroidJUnitRunner"
+            if [ "$SUITE" = reader ]; then
+              # connectedDebugAndroidTest uninstalls both APKs at the end.
+              # Full already installed the current pair in the upgrade test.
+              timeout -k 5s 90s adb install -r app/build/outputs/apk/debug/app-debug.apk
+              timeout -k 5s 90s adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            fi
+            device shell am force-stop "$package"
+            timeout -k 10s 4m adb shell am instrument -w -e class co.societyofmind.learn.PrivateCourseReaderTest "$runner" | tee "$RUNNER_TEMP/layout/private-reader.txt"
+            grep -Eq 'OK \(1 test\)' "$RUNNER_TEMP/layout/private-reader.txt"
           fi
       - uses: actions/upload-artifact@v4
         if: always()

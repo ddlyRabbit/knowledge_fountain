@@ -1,4 +1,5 @@
 import {cachedCatalog,refreshCatalog} from "/course-cache.mjs";
+import {isPrivateCourseId,nativePrivateAccount,privateCatalog} from "/private-course-client.mjs";
 
 const request=new URL(location.href).searchParams.get("course")||"cpp";
 const full=/^[a-z][a-z0-9-]{0,39}$/;
@@ -21,6 +22,17 @@ async function boot(){
   running=true;
   notice("Opening course","Checking for saved course content…",false);
   try{
+    if(isPrivateCourseId(request)) {
+      const account=nativePrivateAccount();
+      if(!account){notice("Private course unavailable","Sign in from Courses and try again.",false);return;}
+      const match=(await privateCatalog(account)).find(c=>c.id===request);
+      const current=nativePrivateAccount();
+      if(!match||current?.id!==account.id||current?.token!==account.token) {
+        notice("Private course unavailable","This account does not have access to that course.",false);return;
+      }
+      await launch(match,account.id);
+      return;
+    }
     const local=await cachedCatalog();
     const find=s=>s?.courses.find(c=>c.id===request&&c.status==="available");
     const selected=find(local);
@@ -41,15 +53,19 @@ async function boot(){
       else notice("Connection needed","Connect to the internet and tap Retry to download this course. Existing progress and PDFs are kept.",true);
       return;
     }
-    window.PLAN=course.plan;
-    window.hostedCourse=Object.freeze({id:course.id,title:course.title,mark:course.mark,path:course.path,progressKey:course.progressKey});
-    document.title=course.title+" · Learn";
-    await import("/c++/app.js");
-    opened=true;
+    await launch(course);
   }catch(error){
     notice("Course could not open","Your progress and PDFs are kept. Tap Retry to try again.",true);
     console.warn("Local course bootstrap failed",error?.message);
   }finally{running=false;}
+}
+async function launch(course, privateOwner=null) {
+  window.PLAN=course.plan;
+  window.hostedCourse=Object.freeze({id:course.id,title:course.title,mark:course.mark,path:course.path,
+    progressKey:course.progressKey,...(privateOwner && {privateOwner})});
+  document.title=course.title+" · Learn";
+  await import("/c++/app.js");
+  opened=true;
 }
 void boot();
 window.addEventListener("online",boot);

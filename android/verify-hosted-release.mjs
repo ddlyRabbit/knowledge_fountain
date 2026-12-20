@@ -4,9 +4,9 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
-import { COURSE_CATALOG_PATH, MAX_CATALOG_BYTES, validateHostedCourseCatalog } from "../course-catalog.mjs";
+import { OPTIONAL_READ_CATALOG_PATH, MAX_CATALOG_BYTES, validateHostedCourseCatalog } from "../course-catalog.mjs";
 
-export const PUBLIC_CATALOG = "https://learn.societyofmind.co" + COURSE_CATALOG_PATH;
+export const PUBLIC_CATALOG = "https://learn.societyofmind.co" + OPTIONAL_READ_CATALOG_PATH;
 const hash = (value) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
 export async function verifyReleaseCatalog(expected, fetchResource = fetch) {

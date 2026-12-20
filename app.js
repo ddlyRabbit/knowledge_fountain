@@ -9,6 +9,7 @@
   var tabletMode = !!window.tabletOffline, tabletScope = ownerFor(parseLocal(AKEY, {}));
   var course = window.hostedCourse || { id: "cpp", title: PLAN.title, path: "/c++/" };
   var courseId = course.id;
+  var privateOwner = course.privateOwner || null;
   var assetBase = course.assetBase || new URL(".", location.href).href;
   var localCourse = courseId !== "cpp";
   if (localCourse) {
@@ -42,7 +43,7 @@
         });
       }
     } catch(e) {}
-  } else if (!tabletMode) {
+  } else if (!tabletMode && !privateOwner) {
     // Web's legacy owner marker and IDB namespaces are unchanged.
     try {
       var marker="cpp-web-v2-legacy-owner";
@@ -655,7 +656,7 @@
         var txt = el("div", { "class": "txt" }, step.html);
         if(step.concept){
           var concept = step.concept, routes = el("div", { "class": "concept-routes" });
-          var read = [{ url: concept.read, title: concept.readTitle }];
+          var read = concept.read ? [{ url: concept.read, title: concept.readTitle }] : [];
           var readUrls = new Set([concept.read]);
           (concept.readOptions || []).forEach(function (entry) {
             if (!readUrls.has(entry.url)) { readUrls.add(entry.url); read.push(entry); }
@@ -684,7 +685,7 @@
           sourceButtons("Watch", watch);
           txt.appendChild(routes);
           var source = el("small", { "class": "muted" });
-          source.textContent = (read.length === 1 ? "Read: " + concept.readTitle : "") +
+          source.textContent = (read.length === 1 ? "Read: " + read[0].title : "") +
             (read.length === 1 && watch.length === 1 ? " · " : "") +
             (watch.length === 1 ? "Watch: " + (concept.watchTitle || watch[0].title) : "");
           if (source.textContent) txt.appendChild(source);
@@ -743,7 +744,24 @@
     }
     function show(href) {
       var step=steps[cur], concept=step.concept;
-      if(concept && !href)href=concept.read;
+      if(concept && !href)href=concept.read || concept.readOptions?.[0]?.url || concept.watchSteps?.[0]?.url || concept.watch;
+      var managed = privateDocument(href);
+      if (managed) {
+        setFullscreenRead(true);
+        pHead.replaceChildren(el("div", {"class":"p-title"}, esc(step.concept?.title || step.label)));
+        var pdfTools = el("div", {"class":"p-tools"});
+        var pdfClose = el("button", {"class":"btn","aria-label":"Close viewer"}, "✕");
+        pdfClose.addEventListener("click", close);
+        pdfTools.appendChild(pdfClose); pHead.appendChild(pdfTools);
+        var launchPdf = inkButton(managed.id, managed.page);
+        var pdfPrompt = el("div",{"class":"p-card"},"Open your private annotatable copy.");
+        pdfPrompt.appendChild(launchPdf);
+        pBody.replaceChildren(pdfPrompt);
+        pBody.className = "p-body text";
+        paneFoot();
+        launchPdf.click();
+        return;
+      }
       var parts=concept?(concept.watchSteps||[]):[];
       var clip=parts.find(function(part){return part.url===href;});
       var r = href ? resource(href,clip) : null;
@@ -942,6 +960,12 @@
     function open(k, href) {
       if (k < 0 || k >= steps.length) return;
       var epoch = ++openEpoch, step = steps[k], ref = step.ref;
+      if (ref && privateOwner) {
+        if (layout.classList.contains("open")) close();
+        var known = pageOf(ref.b,ref.k + ":" + ref.x);
+        inkButton(ref.b, known?.p || 1).click();
+        return;
+      }
       if (ref) {
         var key = ref.k + ":" + ref.x;
         if (!pageOf(ref.b,key)) { location.hash = "#/books"; return; }
@@ -1038,7 +1062,7 @@
       if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
       if (a.closest(".depth-note") || a.closest(".p-tools") || a.closest(".pager") || a.closest(".concept-citations") || a.getAttribute("href").charAt(0) === "#") return;
       var r = resource(a.href);
-      if (!r || r.kind === "external") return;
+      if (!privateDocument(a.href) && (!r || r.kind === "external")) return;
       e.preventDefault();
       var li = a.closest("li[data-k]");
       open(li ? parseInt(li.getAttribute("data-k"), 10) : cur, a.href);
@@ -1279,6 +1303,35 @@
   }
   async function getBlob(id) { return (await readBook(id, false)).blob; }
 
+  function privateDocument(href) {
+    if (!privateOwner || !href) return null;
+    try {
+      var url = new URL(href);
+      var match = /^\/courses\/([^/]+)\/books\/([a-z][a-z0-9-]{0,39})$/.exec(url.pathname);
+      var page = /^#page=([1-9][0-9]{0,4})$/.exec(url.hash);
+      if (url.origin === "https://api.societyofmind.co" && !url.username && !url.password &&
+          !url.search && match?.[1] === courseId && (!url.hash || page) && bookInfo(match[2])) {
+        return {id: match[2], page: Number(page?.[1] || 1)};
+      }
+    } catch (_) {}
+    return null;
+  }
+  function recognizePrivateBook(row) {
+    if (!row || !bookInfo(row.book) || !Number.isSafeInteger(row.size) ||
+        row.size < 1 || typeof row.name !== "string") return;
+    if (!bookMeta[row.book]) {
+      bookMeta[row.book] = {name:row.name,size:row.size,pages:{},at:Date.now()};
+      try {localStorage.setItem(BKEY,JSON.stringify(bookMeta));} catch (_) {}
+    }
+  }
+  async function authorizePrivateBook(id) {
+    if (!privateOwner) return;
+    if (ownerFor(acct) !== privateOwner) throw Error("Sign in with the enrolled account.");
+    var remote = await remoteBook(id, AbortSignal.timeout(8000));
+    if (!remote || ownerFor(acct) !== privateOwner) throw Error("This PDF is unavailable for your account.");
+    recognizePrivateBook(remote);
+  }
+
   function inkButton(id, page, refresh) {
     var button = el("button", { "class": "btn ink-launch" }, "Annotate");
     button.onclick = async function () {
@@ -1286,6 +1339,7 @@
       var session = acct;
       try {
         if (uploading[id]) throw new Error("Wait for the upload to finish first.");
+        if (privateOwner) await authorizePrivateBook(id);
         var source = await readBook(id, !window.tabletReader, tabletMode && !!window.tabletReader);
         if (!source.blob && !source.native) throw new Error("Add the PDF again from Books.");
         var editor = await import("./annotate.mjs?v=35");
@@ -1356,6 +1410,7 @@
   // Open a book reference in a new tab (or hand it to the day pane through show).
   function openRef(b, key, show, active) {
     var f = pageOf(b, key);
+    if (privateOwner) { inkButton(b, f?.p || 1).click(); return; }
     if (!bookMeta[b] || !f) { location.hash = "#/books"; return; }
     if (window.tabletReader) { inkButton(b, f.p).click(); return; }
     bookURL(b).then(function (u) {
@@ -1380,6 +1435,28 @@
     if (location.hash === "#/books") render();
   }
   function books(v) {
+    if (privateOwner) {
+      // Provisioned course documents are already on the learner's shelf,
+      // including those linked only from Read or Build. Fetch lazily on open.
+      toolHeader(v, "books", "Course PDFs", "Open a PDF to read and annotate your copy.",
+        PLAN.booklist.length + " course PDFs");
+      for (var doc of PLAN.booklist) {
+        var shelfCard = el("section", {"class":"card book"});
+        var shelfHead = el("div", {"class":"sec-h"}, "<h3>" + esc(doc.title) + "</h3>");
+        shelfHead.prepend(el("span", {"class":"book-spine","aria-hidden":"true"}));
+        var shelfRow = el("div", {"class":"row"});
+        var shelfOpen = inkButton(doc.id, 1);
+        shelfOpen.textContent = "Read & annotate";
+        shelfOpen.setAttribute("aria-label", "Read and annotate " + doc.title);
+        shelfRow.appendChild(shelfOpen);
+        var shelfWhere = el("span", {"class":"where muted","data-place":doc.id}, "Opens online the first time");
+        shelfRow.appendChild(shelfWhere);
+        if (cloudBooks[doc.id] || bookMeta[doc.id]) bookPlace(doc.id,shelfWhere,shelfRow);
+        shelfCard.append(shelfHead,shelfRow);
+        v.appendChild(shelfCard);
+      }
+      return;
+    }
     var available = PLAN.booklist.filter(function (book) { return bookRefs(book.id).length; });
     var added = available.filter(function (book) { return bookMeta[book.id]; }).length;
     toolHeader(v, "books", "Books for depth", "Add your PDFs to open the right chapter from each day’s Depth section.", added + " of " + available.length + " books added");
@@ -2100,6 +2177,11 @@
   var planPosition = null, pageTitle = document.title;
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   function render() {
+    if (privateOwner && ownerFor(acct) !== privateOwner) {
+      document.getElementById("view").replaceChildren();
+      location.replace("/");
+      return;
+    }
     var route = location.hash || "#/";
     var v = document.getElementById("view");
     if (v.querySelector(".phase")) {

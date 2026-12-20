@@ -42,6 +42,10 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
     if(url.pathname==='/web-session')return route.fulfill({status:200,headers,json:{enabled:true,user}});
     assert.equal(req.headers()['x-learn-account'],'42');
+    if(url.pathname==='/private-course-catalog/v1.json'){
+     assert.equal(req.method(),'GET');
+     return route.fulfill({status:200,headers,json:{schemaVersion:1,courses:[]}});
+    }
     if(url.pathname.endsWith('/books'))return route.fulfill({status:200,headers,json:{books:[]}});
     assert.ok(['/state','/courses/python-robotics/state'].includes(url.pathname));
     const current=states.get(url.pathname)||{updated:0,data:null,conditional:true};
