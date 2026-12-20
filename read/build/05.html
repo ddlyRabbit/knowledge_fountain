@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'">
+  <title>Count and deduplicate words · Day 5 · C++ refresh</title>
+  <link rel="stylesheet" href="../lesson.css">
+  <link rel="stylesheet" href="brief.css">
+</head>
+<body>
+<main>
+  <header>
+    <p>Day 5 · C++20</p>
+    <h1>Count and deduplicate words</h1>
+  </header>
+  <p>Standalone C++20 exercise. Save a written hash-table design for Day 7. No custom table is needed today.</p>
+  <h2>What to deliver</h2>
+  <p>Deliver a text utility that reads whitespace-separated, case-sensitive ASCII words. Print counts from largest to smallest, breaking ties in ascending byte order. Produce the same distinct sequence with a linear scan and with a hash-based membership check.</p>
+  <h2>Suggested structure</h2>
+  <p>Separate input, counting, ranking and deduplication. Use a comparison lambda for ranking. Compare time and extra storage for both deduplication strategies, including poor hashing. Explain when inserts can invalidate your iterators.</p>
+  <h2>Interface contracts</h2>
+  <dl>
+    <dt><code>Counts count_words(const std::vector&lt;std::string&gt;&amp; words)</code></dt>
+    <dd>Map each word to its occurrence count.</dd>
+    <dt><code>Ranking rank_words(const Counts&amp; counts)</code></dt>
+    <dd>Return ordered word and count pairs, independently of hash iteration order.</dd>
+    <dt><code>Words unique_scan(const Words&amp; words)</code></dt>
+    <dd>Return first occurrences in input order. Give unique_hash the same contract. Words is a vector of strings.</dd>
+  </dl>
+  <h2>Check by hand</h2>
+  <ol>
+    <li>Read pear plum pear apple plum. Expect pear 2, plum 2, apple 1 in that order. Both distinct sequences must be pear, plum, apple.</li>
+    <li>Read A a A. Expect two keys with counts 2 and 1. Empty input gives two empty outputs.</li>
+    <li>Sketch linear probing in four slots with two keys hashing to slot 3. The second must wrap to 0. Cross out the first key. Explain why lookup must pass its tombstone and how to bound a failed search. Record when to grow and which entries to reinsert.</li>
+  </ol>
+</main>
+</body>
+</html>

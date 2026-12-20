@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'">
+  <title>Give a buffer value semantics · Day 3 · C++ refresh</title>
+  <link rel="stylesheet" href="../lesson.css">
+  <link rel="stylesheet" href="brief.css">
+</head>
+<body>
+<main>
+  <header>
+    <p>Day 3 · C++20</p>
+    <h1>Give a buffer value semantics</h1>
+  </header>
+  <p>Standalone C++20 exercise. Keep this concrete Buffer and your checks for Day 6.</p>
+  <h2>What to deliver</h2>
+  <p>Deliver a dynamic array with a fixed size after construction. Value-initialize every integer. Support deep copy and ownership transfer, including assignment. Failed copy assignment must leave both objects unchanged. Compare with an equivalent vector-backed Rule of Zero design.</p>
+  <h2>Suggested structure</h2>
+  <p>Keep storage and length private. Decide how the five special members for destruction, copying and moving preserve ownership. Justify each noexcept guarantee. Keep any deliberate allocation failure local to your own checks.</p>
+  <h2>Interface contracts</h2>
+  <dl>
+    <dt><code>explicit Buffer(std::size_t n)</code></dt>
+    <dd>Accept zero. size() reports the current length.</dd>
+    <dt><code>int&amp; Buffer::at(std::size_t i)</code></dt>
+    <dd>Return a writable reference or throw std::out_of_range. Offer a const overload for reading.</dd>
+    <dt><code>Buffer(const Buffer&amp; other)</code></dt>
+    <dd>Copy values into independent storage. Copy assignment returns Buffer&amp; and tolerates self-assignment.</dd>
+    <dt><code>Buffer(Buffer&amp;&amp; other) noexcept</code></dt>
+    <dd>Transfer storage without allocation. Move assignment returns Buffer&amp;. Leave a distinct source empty and self-move unchanged.</dd>
+  </dl>
+  <h2>Check by hand</h2>
+  <ol>
+    <li>Create two slots. The initial values are zero. Set slot 0 to 5, copy, then change the copy to 8. The original still reads 5. Index 2 throws.</li>
+    <li>Move the original. Its size is now zero and at(0) throws. Reassign it and try self-copy and self-move. The values must survive.</li>
+    <li>Force a copy allocation to fail while assigning a two-element source over a one-element destination containing 9. Catch the failure. The destination still holds 9, the source is intact and no storage leaked.</li>
+  </ol>
+</main>
+</body>
+</html>

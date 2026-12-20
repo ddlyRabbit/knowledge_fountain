@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'">
+  <title>Draw the recorded run · Day 21 · C++ refresh</title>
+  <link rel="stylesheet" href="../lesson.css">
+  <link rel="stylesheet" href="brief.css">
+</head>
+<body>
+<main>
+  <header>
+    <p>Day 21 · Waypoint</p>
+    <h1>Draw the recorded run</h1>
+  </header>
+  <p>Finish the Day 20 Waypoint project. Use Day 8’s normal room and start and goal, Day 10’s grid and Day 19’s successful CSV result trace. The binary telemetry and replay inputs serve different purposes.</p>
+  <h2>What to deliver</h2>
+  <p>Deliver a tagged C++20 project with your checks, three scenario traces, replay instructions and waypoint.svg. Draw walls, labelled start and goal and a connected path through actual cell centres. The first row records the first completed move. Prepend (0,0) once. Keep x right and y down. No chart, animation or simulator change is required.</p>
+  <h2>Suggested structure</h2>
+  <p>Separate trace parsing, validation and SVG writing. Read x,y in tick order, ignoring estimate columns. Check the header, consecutive ticks, free adjacent cells, terminal status and endpoint before writing a file. Document clean build and run commands, two design decisions and the limitations of a known map and scripted sensors.</p>
+  <h2>Interface contracts</h2>
+  <dl>
+    <dt><code>std::vector&lt;Cell&gt; read_positions(std::istream&amp; trace)</code></dt>
+    <dd>Parse actual post-move positions from a successful result. Reject malformed rows, broken tick order and missing or unsuccessful status.</dd>
+    <dt><code>void write_svg(std::ostream&amp; out, const Grid&amp; grid, Cell start, Cell goal, const std::vector&lt;Cell&gt;&amp; positions)</code></dt>
+    <dd>Validate the route including the first step. Emit standalone SVG using the same scale for walls and centres. Reject inconsistent input before emitting a path.</dd>
+  </dl>
+  <h2>Check by hand</h2>
+  <ol>
+    <li>Build from a clean checkout using only the documented steps. Expect nine moves and GOAL REACHED for nominal and missing-fixes. Expect NO ROUTE and zero moves for blocked.</li>
+    <li>Open the nominal SVG in a browser. Count ten points and nine segments. The path starts at (0,0), runs down to (0,2), across to (2,2), up to (2,0) and right to (5,0). Check each centre against the trace and confirm no segment crosses a wall.</li>
+    <li>Change only estimate_x in one row. The path must stay put. Try the blocked trace, a skipped tick or a first position of (1,0). Each should report an error and produce no misleading route image.</li>
+  </ol>
+</main>
+</body>
+</html>

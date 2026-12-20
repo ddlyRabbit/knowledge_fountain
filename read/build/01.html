@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'">
+  <title>Diagnose a broken build · Day 1 · C++ refresh</title>
+  <link rel="stylesheet" href="../lesson.css">
+  <link rel="stylesheet" href="brief.css">
+</head>
+<body>
+<main>
+  <header>
+    <p>Day 1 · C++20</p>
+    <h1>Diagnose a broken build</h1>
+  </header>
+  <p>Standalone. Start with an empty directory, a C++20 compiler and CMake. Write your own checks today and throughout the course.</p>
+  <h2>What to deliver</h2>
+  <p>Deliver a command-line tool that reads two integer positions on a line and prints their distance in metres. Accept exactly two arguments in the range −10,000 to 10,000. On bad input, print usage and exit with a nonzero status.</p>
+  <h2>Suggested structure</h2>
+  <p>Put the calculation in a library with a public header. Give the command and your CTest check separate executable targets, each with one entry point. Add Debug and sanitizer presets where supported. Keep a short record of the diagnostic and repair at each stage.</p>
+  <h2>Interface contracts</h2>
+  <dl>
+    <dt><code>int distance_m(int a, int b)</code></dt>
+    <dd>Return the nonnegative separation of two valid positions. Leave parsing and formatting to the command.</dd>
+  </dl>
+  <h2>Check by hand</h2>
+  <ol>
+    <li>Run with -3 4, then 4 -3. Both print 7. Equal positions 8 8 print 0. A missing second argument or 10001 0 must produce no distance.</li>
+    <li>Misspell the function at a call site, then repair it. Next omit the library from the link. Identify the compiler diagnostic in the first case and the unresolved symbol in the second.</li>
+    <li>Introduce a wrong result for equal positions. Your own check should fail at runtime. Inspect that call in the debugger, repair it, then configure from scratch. CTest should pass and a supported sanitizer run should be clean.</li>
+  </ol>
+</main>
+</body>
+</html>

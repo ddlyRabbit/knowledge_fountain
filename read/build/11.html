@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'">
+  <title>Move one cell per tick · Day 11 · C++ refresh</title>
+  <link rel="stylesheet" href="../lesson.css">
+  <link rel="stylesheet" href="brief.css">
+</head>
+<body>
+<main>
+  <header>
+    <p>Day 11 · Waypoint</p>
+    <h1>Move one cell per tick</h1>
+  </header>
+  <p>Extend Day 10’s Grid and Day 9’s Cell in Waypoint. Start at (0,0) in the normal Day 8 room.</p>
+  <h2>What to deliver</h2>
+  <p>Deliver a deterministic simulator and a short command trace. One attempt advances simulated time by 100 ms. Accept exactly one horizontal or vertical step to a free cell. Reject diagonals, zero displacement, jumps, walls and exits. A rejected attempt consumes its tick.</p>
+  <h2>Suggested structure</h2>
+  <p>Separate the command script, motion guard and recorder. Keep a positive tick number, requested signed delta, accepted flag and actual post-attempt cell in each Tick. Compare a fixed clock with using elapsed wall time in a short note. The demo needs no continuous controller.</p>
+  <h2>Interface contracts</h2>
+  <dl>
+    <dt><code>Simulator(const Grid&amp; grid, Cell start)</code></dt>
+    <dd>Borrow a grid that outlives the simulation. Reject a blocked or outside start.</dd>
+    <dt><code>Tick Simulator::step(Cell delta)</code></dt>
+    <dd>Apply one attempt and return its record. Number attempts from 1.</dd>
+    <dt><code>Cell Simulator::position() const</code></dt>
+    <dd>Report the actual cell without advancing time.</dd>
+  </dl>
+  <h2>Check by hand</h2>
+  <ol>
+    <li>From the start, request right then down twice then right. Expect a rejection at (0,0), then (0,1), (0,2), (1,2). The fourth record corresponds to 400 ms.</li>
+    <li>Restart. Try left, (1,1), (0,0) and (0,2). All four attempts are rejected at the start. Construction at (1,0) fails.</li>
+    <li>Save a second script for later days. Down twice, right twice, up twice and right three times should reach (5,0) in nine accepted ticks. Pause between commands and repeat. Simulated times and poses must match.</li>
+  </ol>
+</main>
+</body>
+</html>

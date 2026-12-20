@@ -139,11 +139,13 @@ const server=createServer(async(req,res)=>{
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth===innerWidth),true);
   const {promoteCourses}=await import("../course-catalog-build.mjs");
   const warmContext=await appContext(), warm=await warmContext.newPage();
-  fixture=base;
+  fixture=structuredClone(base);
+  fixture.courses[0].plan.days[0].build="<p>Previous inline Build</p>";
   await warm.goto(url+"/c++/index.html#/day/1");
   await warm.waitForSelector(".day .checklist");
   assert.equal(await warm.evaluate(()=>window.PLAN.days[0].concepts[0].title),base.courses[0].plan.days[0].concepts[0].title);
   await warm.locator(".checklist input").first().check();
+  await warm.locator(".sec-build input").check();
   const change=await promoteCourses(base,["python-robotics","cpp"],file=>{
     const plan=structuredClone(base.courses[file==="data.js"?0:1].plan);
     if (file==="data.js") plan.days[0].concepts[0].title="C++ updated despite rejected Python draft";
@@ -156,12 +158,27 @@ const server=createServer(async(req,res)=>{
   await warm.reload();
   await warm.waitForFunction(()=>window.PLAN?.days[0].concepts[0].title==="C++ updated despite rejected Python draft");
   assert.equal(await warm.locator(".checklist input").first().isChecked(),true);
+  assert.equal(await warm.locator(".sec-build input").isChecked(),true);
+  assert.match(await warm.locator(".sec-build a").getAttribute("href"),/read\/build\/01\.html$/);
   const freshContext=await appContext(), fresh=await freshContext.newPage();
   await fresh.goto(url+"/");
   await fresh.getByRole("link",{name:/Python for robotics/}).waitFor();
   await fresh.getByRole("link",{name:/C\+\+ refresh/}).click();
   await fresh.waitForSelector(".plan-action");
   assert.equal(await fresh.evaluate(()=>window.PLAN.days[0].concepts[0].title),"C++ updated despite rejected Python draft");
+  fixture=base;
+  const pages="https://ddlyrabbit.github.io/knowledge_fountain/read/";
+  await fresh.route(pages+"**",route=>{
+    const file=route.request().url().slice(pages.length);
+    if(!/^(?:lesson\.css|build\/(?:brief\.css|\d{2}\.html))$/.test(file))return route.abort();
+    return route.fulfill({path:resolve(__dirname,"../read",file)});
+  });
+  for(const width of [360,1440]){
+    await fresh.setViewportSize({width,height:800});
+    await fresh.goto(url+"/");
+    await fresh.locator('.course[data-key="cpp-refresh-progress-v1"]').click();
+    await require("./build-briefs.cjs")(fresh,pages+"build/","guest");
+  }
   await fresh.goto(url+"/");
   await fresh.getByRole("link",{name:/Python for robotics/}).click();
   await fresh.waitForSelector(".plan-action");

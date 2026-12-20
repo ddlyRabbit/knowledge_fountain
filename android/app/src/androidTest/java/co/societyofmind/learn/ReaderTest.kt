@@ -23,7 +23,7 @@ class ReaderTest {
     @Before fun installCatalog()=CatalogTestData.install()
     @After fun resetCatalog()=CatalogTestData.install(null)
 
-    @Test fun selectedWatchClipsOpenInPackagedCourse() {
+    @Test fun selectedResourcesOpenInPackagedCourse() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             fun js(expr: String): String {
                 val result = ArrayBlockingQueue<String>(1)
@@ -35,7 +35,7 @@ class ReaderTest {
                     if (js("Boolean($expr)") == "true") return
                     SystemClock.sleep(150)
                 }
-                fail("Missing packaged Watch state: $expr")
+                fail("Missing packaged viewer state: $expr")
             }
             scenario.onActivity {
                 it.bridge.webView.setNetworkAvailable(true)
@@ -53,7 +53,8 @@ class ReaderTest {
                     if (this.tagName==='IFRAME' && name==='src' && (value.startsWith('https://www.youtube.com/embed/') || value.startsWith('https://player.vimeo.com/video/'))) {
                       set.call(this,'data-watch-test-src',value);
                       value='about:blank';
-                    } else if (this.tagName==='IFRAME' && name==='src' && typeof value==='string' && value.startsWith('https://www.learncpp.com/')) {
+                    } else if (this.tagName==='IFRAME' && name==='src' && typeof value==='string' && (value.startsWith('https://www.learncpp.com/') ||
+                        value.startsWith('https://ddlyrabbit.github.io/knowledge_fountain/read/build/'))) {
                       set.call(this,'data-read-test-src',value);
                       value='about:blank';
                     }
@@ -88,6 +89,19 @@ class ReaderTest {
 
             val readCompilation = """document.querySelector('[aria-label="Read Compilation and linking"]')"""
             waitFor(readCompilation)
+            // The static pages themselves are exercised in hosted-android.cjs.
+            // Check native WebView navigation and geometry without a live Pages deployment.
+            js("document.querySelector('.sec-build .txt a').click()")
+            waitFor("""(() => {
+                const frame=document.querySelector('.p-body iframe');
+                const pane=document.querySelector('.pane').getBoundingClientRect();
+                return frame?.dataset.readTestSrc==='https://ddlyrabbit.github.io/knowledge_fountain/read/build/01.html' &&
+                    document.querySelectorAll('.sec-build input[type=checkbox]').length===1 &&
+                    !document.querySelector('.sec-build [data-source-kind],.pane [data-source-kind]') &&
+                    (innerWidth>900 ? document.querySelector('.checklist').getBoundingClientRect().right<=pane.left :
+                        Math.abs(pane.width-innerWidth)<=2 && Math.abs(pane.height-innerHeight)<=2);
+            })()""")
+            js("""document.querySelector('[aria-label="Close viewer"]').click()""")
             js("$readCompilation.click()")
             waitFor("document.querySelector('iframe[data-read-test-src]')")
             waitFor("""(() => {

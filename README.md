@@ -23,7 +23,8 @@ The 21 days use 12-hour study windows including two hours of breaks. There are 5
 
 - **Read / Watch:** two routes for one concept, with one shared completion check.
 - **Depth:** independent chapter checks and direct navigation into your own book.
-- **Build / Problems:** separate projects and judged coding practice. Each day has one or two LeetCode problems that reinforce a transferable skill. Build is where you practise things the judge does not measure, such as C++ memory ordering, estimator behavior, and Waypoint output.
+- **Build** shows the problem on the card. Open it while online for the brief, interface contracts and manual acceptance cases. Write the program and your own checks from scratch. The checkbox records completion independently of opening the brief.
+- **Problems** provides one or two LeetCode problems per day for separate coding practice.
 - **Concept Quiz:** recall prompts with revealable answers and their own completion count.
 
 ### Watch coverage and known discrepancies
@@ -92,6 +93,8 @@ Keep the shared [design styles](learn.css), test light and dark modes and narrow
 1. Edit the course source and add any new Read files. Keep existing progress keys, lesson IDs, and Read URLs stable. If a lesson needs an incompatible rewrite, give it a new slug and keep the previous file until old snapshots no longer use it.
 2. On Node.js 24, run `node scripts/publish-course.mjs cpp` or `node scripts/publish-course.mjs python-robotics`. You can name more than one course. Valid courses are promoted individually; if one fails validation, the command reports its location, leaves that course untouched, and exits nonzero. A failed new course stays unpublished.
 3. Review and commit the source and generated snapshot together. The publication workflow verifies changed entries are reproducible from their sources and checks that referenced Read files exist. Merge, then wait for the Learn Worker deployment. No APK installation is needed.
+
+C++ Build cards use one v1 link whose text is the problem statement. Keep the [brief pages](read/build/) static and script-free. The installed Android shell opens the GitHub Pages URL in its existing page viewer because its Learn origin serves bundled assets. The web shell resolves these links on its own origin so PR previews use the branch files. Check both the links and the published catalog when changing a brief.
 
 Simple `<br>`, `<br/>`, and `<br />` in plain Build, Depth, Done, and Problems copy become paragraphs. If the passage already uses markup, use balanced `<p>` blocks directly. Unknown learner fields and unsupported markup still fail validation; editorial `curriculumEvidence` stays out of the published snapshot.
 

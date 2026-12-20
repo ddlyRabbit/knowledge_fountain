@@ -118,7 +118,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Compile a small C++20 program, deliberately fix compile/link/runtime failures, then configure CMake targets, a test and Debug/sanitizer presets. Never combine two files containing main.</p>",
+   "build": "<a href=\"https://ddlyrabbit.github.io/knowledge_fountain/read/build/01.html\" target=\"_blank\" rel=\"noopener\">Build and debug a C++20 tool that measures distance between two positions.</a>",
    "depth": "Assigned original book sections.",
    "refs": [
     {
@@ -227,7 +227,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Noisy lifetime tracer, invariant-bearing vector-backed Stack and scope timer; test empty/invalid states. Use standard RAII.</p>",
+   "build": "<a href=\"https://ddlyrabbit.github.io/knowledge_fountain/read/build/02.html\" target=\"_blank\" rel=\"noopener\">Build a bounded stack and trace object lifetimes on normal and early exits.</a>",
    "depth": "Assigned original book sections.",
    "refs": [
     {
@@ -340,7 +340,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Implement and test a concrete owning buffer, then compare with a Rule-of-Zero vector-backed design; test moved-from, self-assignment and failure paths.</p>",
+   "build": "<a href=\"https://ddlyrabbit.github.io/knowledge_fountain/read/build/03.html\" target=\"_blank\" rel=\"noopener\">Give an integer buffer independent copies and safe ownership transfers.</a>",
    "depth": "Assigned original book sections.",
    "refs": [
     {
@@ -472,7 +472,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Detect an isolated leak on supported tooling, fix with unique_ptr then vector where appropriate; implement a singly owned list, draw an ownership graph and break a shared cycle with weak_ptr.</p>",
+   "build": "<a href=\"https://ddlyrabbit.github.io/knowledge_fountain/read/build/04.html\" target=\"_blank\" rel=\"noopener\">Fix a memory leak, build a singly owned list and break an ownership cycle.</a>",
    "depth": "Assigned original book sections.",
    "refs": [
     {
@@ -644,7 +644,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Word counter with deterministic tie-break, two dedup strategies and complexity comparison. Write a hash-table invariant sketch for Day 7.</p>",
+   "build": "<a href=\"https://ddlyrabbit.github.io/knowledge_fountain/read/build/05.html\" target=\"_blank\" rel=\"noopener\">Rank words by count and remove duplicates in first-seen order.</a>",
    "depth": "Assigned original book sections.",
    "refs": [
     {
@@ -811,7 +811,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Generalize the tested concrete Buffer to Buffer&lt;T&gt;; forward constructor arguments; test move-only and throwing types. Compare handwritten behavior to standard containers.</p>",
+   "build": "<a href=\"https://ddlyrabbit.github.io/knowledge_fountain/read/build/06.html\" target=\"_blank\" rel=\"noopener\">Make a generic buffer that handles move-only values and failed construction.</a>",
    "depth": "Assigned original book sections.",
    "refs": [
     {
@@ -967,7 +967,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Build a bounded StaticVector&lt;T,N&gt; with explicitly tested element lifetime. Continue the educational open-addressing HashMap from Day 5 invariants (probe, tombstone, rehash); milestone first correct basic implementation, then advance. CRTP contrast only where it teaches an actual trade-off.</p>",
+   "build": "<a href=\"https://ddlyrabbit.github.io/knowledge_fountain/read/build/07.html\" target=\"_blank\" rel=\"noopener\">Build a fixed-capacity vector and a hash map that survives key deletion.</a>",
    "depth": "Assigned original book sections.",
    "refs": [
     {
@@ -1105,7 +1105,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Refactor a data utility to use tested views with explicit lifetimes. Start Waypoint in one repository: add an app target, a test target, a small classroom floor-plan fixture, and module interfaces. Use the <a href=\"https://github.com/ddlyRabbit/knowledge_fountain/tree/main/projects/waypoint\" target=\"_blank\" rel=\"noopener\">Waypoint lab and runnable reference</a> as your project map.</p>",
+   "build": "<a href=\"https://ddlyrabbit.github.io/knowledge_fountain/read/build/08.html\" target=\"_blank\" rel=\"noopener\">Load a classroom map for a rover and reject malformed floor plans.</a>",
    "depth": "Assigned original book sections.",
    "refs": [
     {
@@ -1208,7 +1208,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Define world-to-cell and cell-to-world conventions for the classroom map; use the graphics exercise to check axis and rotation conventions. Write round-trip and edge tests before drawing the map.</p>",
+   "build": "<a href=\"https://ddlyrabbit.github.io/knowledge_fountain/read/build/09.html\" target=\"_blank\" rel=\"noopener\">Convert between classroom coordinates in metres and rover grid cells.</a>",
    "depth": "Assigned original book sections.",
    "refs": [
     {
@@ -1306,7 +1306,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Build an occupancy grid from the room fixture and expose checked row-major access. Use the first-party grid lesson to trace a sample ray on paper and explain free, occupied, and unknown cells. The required demo uses a known map; sensor-based mapping is an extension.</p>",
+   "build": "<a href=\"https://ddlyrabbit.github.io/knowledge_fountain/read/build/10.html\" target=\"_blank\" rel=\"noopener\">Build a checked occupancy grid and trace a ray to its first wall.</a>",
    "depth": "Application and source review; no duplicate book checklist.",
    "refs": [],
    "problems": [
@@ -1421,7 +1421,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Add a fixed-step simulator with one legal adjacent cell per tick. Feed it a short scripted move sequence and record accepted moves and blocked moves. Compare fixed versus variable time steps and document why the beginner demo uses a discrete model.</p>",
+   "build": "<a href=\"https://ddlyrabbit.github.io/knowledge_fountain/read/build/11.html\" target=\"_blank\" rel=\"noopener\">Move a rover one cell per tick and record accepted and blocked commands.</a>",
    "depth": "Assigned original book sections.",
    "refs": [
     {
@@ -1553,7 +1553,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Build a typed bounded queue for simulator tick records. Make overflow and cancellation policies explicit; test waiting producers and consumers and a clean shutdown before wiring it to telemetry.</p>",
+   "build": "<a href=\"https://ddlyrabbit.github.io/knowledge_fountain/read/build/12.html\" target=\"_blank\" rel=\"noopener\">Pass rover ticks through a bounded queue that can shut down safely.</a>",
    "depth": "Assigned original book sections.",
    "refs": [
     {
@@ -1696,7 +1696,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Implement an SPSC queue for the same tick records. Check wrap-around, full and empty cases, and object lifetime. Benchmark it against Day 12 on the same workload; keep the simpler transport if the added complexity does not pay off.</p>",
+   "build": "<a href=\"https://ddlyrabbit.github.io/knowledge_fountain/read/build/13.html\" target=\"_blank\" rel=\"noopener\">Compare a single-producer ring with a blocking queue for rover ticks.</a>",
    "depth": "Assigned original book sections.",
    "refs": [
     {
@@ -1858,7 +1858,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Add a timing and telemetry module for Waypoint. Record missed deadlines; test a bounded PMR pool as a separate exercise. Encode tick records with an explicit version, byte order, and field bounds. Do not write raw struct bytes as a file format.</p>",
+   "build": "<a href=\"https://ddlyrabbit.github.io/knowledge_fountain/read/build/14.html\" target=\"_blank\" rel=\"noopener\">Measure late rover ticks and encode motion records in a portable format.</a>",
    "depth": "Application and source review; no duplicate book checklist.",
    "refs": [],
    "problems": [
@@ -1941,7 +1941,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Use deterministic noisy odometry to estimate the rover’s cell-space position. Add position observations and compare odometry-only with a simple predict/correct update against simulator ground truth.</p>",
+   "build": "<a href=\"https://ddlyrabbit.github.io/knowledge_fountain/read/build/15.html\" target=\"_blank\" rel=\"noopener\">Estimate rover position using noisy motion readings and occasional fixes.</a>",
    "depth": "Assigned original book sections.",
    "refs": [
     {
@@ -2040,7 +2040,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Withhold two scheduled position observations, then resume them. Record uncertainty during the gap and after correction. Separately compare the linear rover model with the nonlinear estimator example in Read; do not make that extension a dependency of the rover.</p>",
+   "build": "<a href=\"https://ddlyrabbit.github.io/knowledge_fountain/read/build/16.html\" target=\"_blank\" rel=\"noopener\">Measure rover uncertainty when two position fixes go missing and then resume.</a>",
    "depth": "Assigned original book sections.",
    "refs": [
     {
@@ -2137,7 +2137,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Build shortest-path search on the same occupancy grid. Start with BFS on unit-cost moves; compare A* on the same fixture as an extension. Test blocked endpoints, unreachable goals and an already-complete route.</p>",
+   "build": "<a href=\"https://ddlyrabbit.github.io/knowledge_fountain/read/build/17.html\" target=\"_blank\" rel=\"noopener\">Find the shortest route across a classroom or report that none exists.</a>",
    "depth": "Assigned original book sections.",
    "refs": [
     {
@@ -2265,7 +2265,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Join the simulator and planner with a one-cell waypoint follower. Advance only after a legal tick and stop clearly if an estimated move and the simulation guard disagree. Contrast other planning and tracking approaches in Read/Watch without depending on them for the demo.</p>",
+   "build": "<a href=\"https://ddlyrabbit.github.io/knowledge_fountain/read/build/18.html\" target=\"_blank\" rel=\"noopener\">Follow a grid route and stop if the rover’s estimate suggests an unsafe move.</a>",
    "depth": "Assigned original book sections.",
    "refs": [
     {
@@ -2399,7 +2399,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Integrate simulator, estimator, route planner, and recorder behind explicit interfaces. Extend the reference with input replay: feed recorded versioned tick inputs into a fresh run and compare outputs. Do the ROS 2 publisher/subscriber lab separately so the main demo builds with only C++20.</p>",
+   "build": "<a href=\"https://ddlyrabbit.github.io/knowledge_fountain/read/build/19.html\" target=\"_blank\" rel=\"noopener\">Replay recorded rover inputs and compare the route, poses and outcome.</a>",
    "depth": "Assigned original book sections.",
    "refs": [
     {
@@ -2558,7 +2558,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Find a reproducible fault in Waypoint. Capture a failing trace, write a regression test, then fix it and rerun the nominal, missing-observation, and blocked-room scenarios. Review lifetime and design assumptions.</p>",
+   "build": "<a href=\"https://ddlyrabbit.github.io/knowledge_fountain/read/build/20.html\" target=\"_blank\" rel=\"noopener\">Reproduce and fix a Waypoint defect, then verify all three rover scenarios.</a>",
    "depth": "Assigned original book sections.",
    "refs": [
     {
@@ -2655,7 +2655,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Package the Waypoint robotics portfolio: one runnable indoor-rover demo, tests, and traces for normal motion, missing observations, and a blocked route. For the portfolio visual, write a small C++ SVG exporter that reads the existing map and one successful run trace. Draw the walls, start, goal, and the actual path from the recorded positions (include the start before the first tick). Open the SVG in a browser and check that the nine moves match the trace. No chart or animation is required. Document reproducible commands, two design decisions, and simulation limitations.</p>",
+   "build": "<a href=\"https://ddlyrabbit.github.io/knowledge_fountain/read/build/21.html\" target=\"_blank\" rel=\"noopener\">Package Waypoint and draw the recorded rover path as an SVG using C++.</a>",
    "depth": "Application and source review; no duplicate book checklist.",
    "refs": [],
    "problems": [

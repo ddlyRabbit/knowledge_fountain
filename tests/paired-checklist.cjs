@@ -203,10 +203,12 @@ const server=http.createServer((req,res)=>{
    assert.match(await showcase.getByRole('link',{name:'Open Day 19',exact:true}).innerText(),/Integration and replay/);
    await showcase.getByRole('link',{name:'Open Day 19',exact:true}).click();
    assert.match(page.url(),/#\/day\/19$/);
-   assert.match(await page.locator('.sec-build').innerText(),/input replay/);
+   assert.match(await page.locator('.sec-build a').innerText(),/Replay recorded rover inputs/);
    await page.goto(local+'/#/day/8');
-   assert.equal(await page.getByRole('link',{name:'Waypoint lab and runnable reference'}).getAttribute('href'),
-     'https://github.com/ddlyRabbit/knowledge_fountain/tree/main/projects/waypoint');
+   const build=page.locator('.sec-build a');
+   assert.match(await build.innerText(),/classroom map/);
+   assert.equal(await build.getAttribute('href'),'https://ddlyrabbit.github.io/knowledge_fountain/read/build/08.html');
+   assert.equal(await page.locator('.sec-build a[href*="projects/waypoint"]').count(),0);
    await page.close();
   }
  }finally{await browser.close();server.close();}

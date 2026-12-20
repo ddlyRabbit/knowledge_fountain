@@ -54,6 +54,16 @@ async function openCourse() {
     window.PLAN = document.body.hasAttribute("data-learn-preview")
       ? JSON.parse(JSON.stringify(course.plan).replace(/https:\/\/learn\.societyofmind\.co(?=\/[a-z0-9+_-]+\/read\/lessons\/)/gi, location.origin))
       : course.plan;
+    // The Android shell serves its own origin locally, so v1 links use the
+    // public Pages host. Web and PR previews serve these same files via Learn.
+    if (course.id === "cpp") {
+      for (const day of window.PLAN.days) {
+        day.build = day.build.replace(
+          /https:\/\/ddlyrabbit\.github\.io\/knowledge_fountain\/read\/build\/(\d{2}\.html)(?=")/,
+          root.href + "read/build/$1"
+        );
+      }
+    }
     window.hostedCourse = Object.freeze({
       id: course.id, title: course.title, mark: course.mark, path: course.path, assetBase: root.href,
       progressKey: course.progressKey,

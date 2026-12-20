@@ -89,10 +89,13 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    assert.equal(await page.locator('.sec-problems input').count(),1);
    assert.equal(await page.locator('.sec-problems input').isChecked(),false);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-   await page.goto(ORIGIN+'/c++/#/');
+   assert.equal(await page.locator('.sec-build a[href*="/read/build/"]').count(),0);
+   await page.goto(ORIGIN+'/');
+   await page.locator('.course[data-key="cpp-refresh-progress-v1"]').click();
    await page.getByRole('heading',{name:'C++ refresh',exact:true}).waitFor();
    assert.equal(await page.locator('.plan-hero h1 + p').innerText(),'Modern C++ with Robotics Problems');
    assert.equal(await page.locator('.lesson').count(),21);
+   if(width!==800)await require('./build-briefs.cjs')(page,ORIGIN+'/c++/read/build/','42');
    await page.goto(ORIGIN+'/c++/#/books');
    const privacy=page.getByRole('link',{name:'Learn privacy notice',exact:true});
    await privacy.waitFor();
