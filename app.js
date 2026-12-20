@@ -747,19 +747,7 @@
       if(concept && !href)href=concept.read || concept.readOptions?.[0]?.url || concept.watchSteps?.[0]?.url || concept.watch;
       var managed = privateDocument(href);
       if (managed) {
-        setFullscreenRead(true);
-        pHead.replaceChildren(el("div", {"class":"p-title"}, esc(step.concept?.title || step.label)));
-        var pdfTools = el("div", {"class":"p-tools"});
-        var pdfClose = el("button", {"class":"btn","aria-label":"Close viewer"}, "✕");
-        pdfClose.addEventListener("click", close);
-        pdfTools.appendChild(pdfClose); pHead.appendChild(pdfTools);
-        var launchPdf = inkButton(managed.id, managed.page);
-        var pdfPrompt = el("div",{"class":"p-card"},"Open your private annotatable copy.");
-        pdfPrompt.appendChild(launchPdf);
-        pBody.replaceChildren(pdfPrompt);
-        pBody.className = "p-body text";
-        paneFoot();
-        launchPdf.click();
+        showManagedPdf(managed, href, step);
         return;
       }
       var parts=concept?(concept.watchSteps||[]):[];
@@ -817,6 +805,45 @@
       }
       pBody.scrollTop = 0;
       paneFoot();
+    }
+    function showManagedPdf(managed, href, step) {
+      var epoch = openEpoch;
+      var active = function () { return epoch === openEpoch && layout.isConnected; };
+      setFullscreenRead(true);
+      pHead.replaceChildren(el("div", {"class":"p-title"}, esc(step.concept?.title || step.label)));
+      var tools = el("div", {"class":"p-tools"});
+      var dismiss = el("button", {type:"button","class":"btn","aria-label":"Close viewer"}, "✕");
+      dismiss.onclick = close;
+      tools.appendChild(dismiss); pHead.appendChild(tools);
+      pBody.className = "p-body text";
+      var panel = el("div", {"class":"p-card","data-opening-course-pdf":""});
+      var status = el("p", {role:"status"}, "Opening PDF…");
+      panel.appendChild(status);
+      pBody.replaceChildren(panel);
+      pFoot.replaceChildren();
+      (step.sourceButtons || []).forEach(function (source) {
+        source.button.setAttribute("aria-pressed", String(source.url === href));
+      });
+      var restoreFocus = function () {
+        if (!layout.isConnected || cur !== -1) return;
+        var source = (step.sourceButtons || []).find(function (entry) { return entry.url === href; });
+        (source?.button || lis[step.id].querySelector(".open, .concept-routes button"))?.focus({preventScroll:true});
+      };
+      openAnnotatedPdf(managed.id, managed.page, null, active).then(function () {
+        if (!active()) return;
+        // The reader is already open. Closing it returns to the lesson's card,
+        // not to a second "open PDF" screen.
+        var reader = document.querySelector(".ink-reader[open]");
+        if (reader) reader.addEventListener("close", restoreFocus, {once:true});
+        close(false);
+        if (!reader) restoreFocus();
+      }).catch(function (error) {
+        if (!active()) return;
+        status.textContent = "Couldn’t open PDF. " + error.message;
+        var retry = el("button", {type:"button","class":"btn"}, "Retry");
+        retry.onclick = function () { open(cur, href); };
+        panel.appendChild(retry);
+      });
     }
     async function showHostedArticle(concept){
       var token=openEpoch, slug=concept.slug;
@@ -1016,7 +1043,7 @@
       if (cur >= 0) paneFoot(); else pFoot.innerHTML = "";
       focusViewer();
     }
-    function close() {
+    function close(restore) {
       openEpoch++;
       var active = cur >= 0 && lis[steps[cur].id];
       layout.classList.remove("open", "collapsed");
@@ -1029,7 +1056,7 @@
       setFullscreenRead(false);
       Object.keys(lis).forEach(function (id) { lis[id].classList.remove("current"); });
       cur = -1;
-      if (active) {
+      if (active && restore !== false) {
         active.scrollIntoView({ block: "nearest" });
         active.querySelector(".open, .concept-routes button")?.focus({ preventScroll: true });
       }
@@ -1327,58 +1354,74 @@
   async function authorizePrivateBook(id) {
     if (!privateOwner) return;
     if (ownerFor(acct) !== privateOwner) throw Error("Sign in with the enrolled account.");
-    var remote = await remoteBook(id, AbortSignal.timeout(8000));
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 8000);
+    var remote;
+    try { remote = await remoteBook(id, controller.signal); }
+    finally { clearTimeout(timer); }
     if (!remote || ownerFor(acct) !== privateOwner) throw Error("This PDF is unavailable for your account.");
     recognizePrivateBook(remote);
+  }
+
+  async function openAnnotatedPdf(id, page, refresh, active) {
+    var session = acct;
+    function current() {
+      if (active && !active()) return false;
+      if (acct !== session) throw Error("Account changed. Reopen the PDF.");
+      return true;
+    }
+    if (uploading[id]) throw new Error("Wait for the upload to finish first.");
+    if (privateOwner) await authorizePrivateBook(id);
+    if (!current()) return;
+    var source = await readBook(id, !window.tabletReader, tabletMode && !!window.tabletReader);
+    if (!source.blob && !source.native) throw new Error("Add the PDF again from Books.");
+    if (!current()) return;
+    var editor = await import("./annotate.mjs?v=35");
+    if (!current()) return;
+    var savePdf = tabletMode ? async function(file,number) {
+      var owner=await tabletSession();
+      if (!source.native || source.native.owner!==owner || acct!==session) throw new Error("Account changed. Download your edits before reopening.");
+      var entry=await window.tabletOffline.put(owner,id,file,name,source.revision,"annotate",source.native.generation);
+      source.native=entry; source.revision=entry.base;
+      if (bookMeta[id]) { bookMeta[id].size=file.size; bookMeta[id].at=new Date().toISOString(); saveBooks(); }
+      dropURL(id);
+      if(refresh) refresh(urls[id]=URL.createObjectURL(file),number);
+      bookPlaceAll();
+      return entry.state==="pending" ? "Saved on this tablet · Account sync queued." :
+        entry.state==="conflict" ? "Saved locally · Resolve the account conflict from Books." :
+        "Saved on this tablet.";
+    } : signedIn() ? async function (file, number) {
+        if (!signedIn() || acct !== session) throw new Error("Sign in again to save.");
+        if (file.size > MAX_UPLOAD) throw new Error("PDF exceeds 100 MB. Download it to keep your edits.");
+        var current = await remoteBook(id);
+        if ((current ? current.updated : 0) !== source.revision)
+          throw new Error("Book changed elsewhere. Download your edits before reopening.");
+        var saved = await putBook(id, file, source.revision);
+        if(acct!==session)throw new Error("Account changed.");
+        source.revision = saved.updated;
+        bookMeta[id].size = file.size;
+        bookMeta[id].at = new Date().toISOString();
+        saveBooks();
+        dropURL(id);
+        if (refresh) refresh(urls[id] = URL.createObjectURL(file), number);
+        try { await cacheBook(id, file, saved.updated); bookPlaceAll(); }
+        catch (e) { return "Saved to your account. Device cache full."; }
+      } : null;
+    var name = source.name || bookMeta[id].name;
+    if (window.tabletReader) {
+      await window.tabletReader({id: id, blob: source.blob, page: page, name: name, save: savePdf, pdfjs: pdfjs, editor: editor, stored:source.native, loadBlob:source.loadBlob});
+    } else {
+      var lib = await pdfjs();
+      if (current()) await editor.openReader(lib, source.blob, page, name, savePdf);
+    }
   }
 
   function inkButton(id, page, refresh) {
     var button = el("button", { "class": "btn ink-launch" }, "Annotate");
     button.onclick = async function () {
       button.disabled = true;
-      var session = acct;
-      try {
-        if (uploading[id]) throw new Error("Wait for the upload to finish first.");
-        if (privateOwner) await authorizePrivateBook(id);
-        var source = await readBook(id, !window.tabletReader, tabletMode && !!window.tabletReader);
-        if (!source.blob && !source.native) throw new Error("Add the PDF again from Books.");
-        var editor = await import("./annotate.mjs?v=35");
-        var savePdf = tabletMode ? async function(file,number) {
-          var owner=await tabletSession();
-          if (!source.native || source.native.owner!==owner || acct!==session) throw new Error("Account changed. Download your edits before reopening.");
-          var entry=await window.tabletOffline.put(owner,id,file,name,source.revision,"annotate",source.native.generation);
-          source.native=entry; source.revision=entry.base;
-          if (bookMeta[id]) { bookMeta[id].size=file.size; bookMeta[id].at=new Date().toISOString(); saveBooks(); }
-          dropURL(id);
-          if(refresh) refresh(urls[id]=URL.createObjectURL(file),number);
-          bookPlaceAll();
-          return entry.state==="pending" ? "Saved on this tablet · Account sync queued." :
-            entry.state==="conflict" ? "Saved locally · Resolve the account conflict from Books." :
-            "Saved on this tablet.";
-        } : signedIn() ? async function (file, number) {
-            if (!signedIn() || acct !== session) throw new Error("Sign in again to save.");
-            if (file.size > MAX_UPLOAD) throw new Error("PDF exceeds 100 MB. Download it to keep your edits.");
-            var current = await remoteBook(id);
-            if ((current ? current.updated : 0) !== source.revision)
-              throw new Error("Book changed elsewhere. Download your edits before reopening.");
-            var saved = await putBook(id, file, source.revision);
-            if(acct!==session)throw new Error("Account changed.");
-            source.revision = saved.updated;
-            bookMeta[id].size = file.size;
-            bookMeta[id].at = new Date().toISOString();
-            saveBooks();
-            dropURL(id);
-            if (refresh) refresh(urls[id] = URL.createObjectURL(file), number);
-            try { await cacheBook(id, file, saved.updated); bookPlaceAll(); }
-            catch (e) { return "Saved to your account. Device cache full."; }
-          } : null;
-        var name = source.name || bookMeta[id].name;
-        if (window.tabletReader) {
-          await window.tabletReader({id: id, blob: source.blob, page: page, name: name, save: savePdf, pdfjs: pdfjs, editor: editor, stored:source.native, loadBlob:source.loadBlob});
-        } else {
-          await editor.openReader(await pdfjs(), source.blob, page, name, savePdf);
-        }
-      } catch (error) { toast("Couldn’t open PDF. " + error.message, 6500); }
+      try { await openAnnotatedPdf(id, page, refresh); }
+      catch (error) { toast("Couldn’t open PDF. " + error.message, 6500); }
       finally { button.disabled = false; }
     };
     return button;
@@ -1882,7 +1925,9 @@
   function push(){return progressSync();}
   function pull(){return progressSync();}
   function redraw() {
-    if (document.querySelector(".ink-reader")) return;
+    // An authorized PDF is still opening before the native reader exists.
+    // Replacing its day pane during progress sync would cancel that open.
+    if (document.querySelector(".ink-reader, .day.open [data-opening-course-pdf]")) return;
     // Leave a page alone while someone is typing in it.
     var a = document.activeElement;
     if (a && (a.tagName === "TEXTAREA" || a.tagName === "INPUT")) return;

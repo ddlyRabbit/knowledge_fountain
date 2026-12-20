@@ -142,7 +142,8 @@ class PrivateCourseReaderTest {
                 }
                 fun checkPageTwo() {
                     waitFor("document.querySelector('.ink-reader input[type=number]')?.value==='2' && document.querySelector('#count')?.textContent==='/ 3'")
-                    waitFor("document.querySelector('#close:enabled')")
+                    waitFor("document.querySelector('#close:enabled') && !document.querySelector('.day.open')")
+                    assertEquals("false",js("Boolean(document.querySelector('.day .ink-launch'))"))
                     scenario.onActivity { activity ->
                         val parent=activity.findViewById<ViewGroup>(android.R.id.content)
                         assertTrue("Read opens a native reader, not an iframe",parent.getChildAt(parent.childCount-1) is Reader)
@@ -152,7 +153,7 @@ class PrivateCourseReaderTest {
                 fun closeReader() {
                     waitFor("document.querySelector('#close:enabled')")
                     js("document.querySelector('#close').click()")
-                    waitFor("!document.querySelector('.ink-reader')")
+                    waitFor("!document.querySelector('.ink-reader, .day.open')")
                 }
                 fun stylus(eraser:Boolean=false) = scenario.onActivity { activity ->
                     val parent=activity.findViewById<ViewGroup>(android.R.id.content)
@@ -235,7 +236,8 @@ class PrivateCourseReaderTest {
                     // The file is already cached but access is checked again on every Read.
                     js("window.privateFixtureRevoked=true")
                     clickRead()
-                    waitFor("document.body.innerText.includes('Not enrolled')")
+                    waitFor("document.querySelector('.p-body [role=status]')?.textContent.includes('Not enrolled')")
+                    assertEquals("\"Retry\"",js("document.querySelector('.p-body button').textContent"))
                     assertEquals("false",js("Boolean(document.querySelector('.ink-reader'))"))
                 } finally {
                     js("""
