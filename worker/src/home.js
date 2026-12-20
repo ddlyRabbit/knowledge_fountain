@@ -41,6 +41,7 @@ ${catalog.length ? `<style>
 .library header .home-nav{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:16px}
 .library .home-nav .brand{justify-self:start}
 .library .home-nav .acct{justify-self:end}
+.library .home-nav [role="status"]{justify-self:end;color:var(--mute);font-size:13px;text-align:right}
 .library .home-nav .home-blog,.library .home-footer .home-privacy{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:.2em}
 .library .home-nav .home-blog{justify-self:end;white-space:nowrap}
 .library footer.home-footer{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:0 24px}
@@ -48,6 +49,7 @@ ${catalog.length ? `<style>
   .library header .home-nav{grid-template-columns:minmax(0,1fr) auto;column-gap:8px;row-gap:0;padding-bottom:4px}
   .library .home-nav .home-blog{grid-column:1/-1;justify-self:start}
   .library .home-nav .brand{white-space:nowrap}
+  .library .home-nav [role="status"]{max-width:112px}
 }
 </style>` : ''}
 </head>
