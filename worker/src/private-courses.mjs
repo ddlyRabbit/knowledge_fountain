@@ -12,6 +12,10 @@ export const PRIVATE_COURSE_SCHEMA = [
   )`,
   // One explicit operator grant per course; existing private courses default to member-only.
   `CREATE TABLE IF NOT EXISTS private_course_signed_in_access (course TEXT PRIMARY KEY)`,
+  // Opt-in layout for operator bulk uploads; all existing course keys stay unchanged.
+  `CREATE TABLE IF NOT EXISTS private_course_master_layout (
+    course TEXT PRIMARY KEY, layout TEXT NOT NULL CHECK(layout IN ('flat-v1'))
+  )`,
   `CREATE TABLE IF NOT EXISTS private_course_enrollment (
     uid INTEGER NOT NULL, course TEXT NOT NULL, PRIMARY KEY (uid, course)
   )`,
@@ -60,14 +64,16 @@ export async function courseMasters(env, course) {
   if (!isPrivateCourseId(course?.id)) return [];
   const ids = new Set(course.plan.booklist.map(book => book.id));
   const rows = await env.DB.prepare(
-    "SELECT book,size,name,revision FROM private_course_documents WHERE course=? ORDER BY book"
+    "SELECT d.book,d.size,d.name,d.revision,l.layout FROM private_course_documents d " +
+    "LEFT JOIN private_course_master_layout l ON l.course=d.course WHERE d.course=? ORDER BY d.book"
   ).bind(course.id).all();
   return (rows.results || []).filter(row =>
     ids.has(row.book) && /^[a-z][a-z0-9-]{0,39}$/.test(row.book) &&
     Number.isSafeInteger(row.size) && row.size > 0 && row.size <= 100 * 1024 * 1024 &&
     Number.isSafeInteger(row.revision) && row.revision > 0 &&
     typeof row.name === "string" && row.name.length <= 200
-  ).map(row => ({
-    ...row, objectKey: "private-course-masters/" + course.id + "/" + row.book + "/" + row.revision + ".pdf",
+  ).map(({layout,...row}) => ({
+    ...row, objectKey: "private-course-masters/" + course.id + "/" + row.book +
+      (layout === "flat-v1" ? "--" : "/") + row.revision + ".pdf",
   }));
 }

@@ -82,3 +82,19 @@ assert.doesNotMatch(await (await req("/course-catalog/v1.json",null,"learn.socie
 sqlite.prepare("DELETE FROM private_course_signed_in_access WHERE course=?").run(row.id);
 assert.equal((await req("/courses/private-fixture/state",a)).status,404);
 console.log("PASS: sign-in grants this course immediately to any authenticated account and no guests");
+
+// Operator uploads may use one private folder while old immutable keys
+// and book IDs/revisions are unchanged for every existing course.
+const {courseMasters} = await import("../src/private-courses.mjs");
+const shape = row.plan.booklist[0];
+sqlite.prepare("INSERT INTO private_course_documents VALUES (?,?,?,?,?)")
+  .run(row.id, shape.id, 100, "Fixture.pdf", 1024);
+const original = await courseMasters(env, row);
+assert.equal(original[0].objectKey, "private-course-masters/"+row.id+"/"+shape.id+"/1024.pdf");
+sqlite.prepare("INSERT INTO private_course_master_layout VALUES (?,'flat-v1')").run(row.id);
+const flat = await courseMasters(env, row);
+assert.deepEqual(flat, [{...original[0],objectKey:"private-course-masters/"+row.id+"/"+shape.id+"--1024.pdf"}]);
+assert.throws(() => sqlite.prepare("UPDATE private_course_master_layout SET layout='arbitrary' WHERE course=?").run(row.id));
+assert.equal((await req("/courses/private-fixture/books",null)).status,401);
+assert.equal((await req("/courses/private-fixture/books",b)).status,404);
+console.log("PASS: opt-in flat private master keys are scoped, stable, and not accessible anonymously");
