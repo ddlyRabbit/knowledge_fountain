@@ -656,7 +656,7 @@
         var txt = el("div", { "class": "txt" }, step.html);
         if(step.concept){
           var concept = step.concept, routes = el("div", { "class": "concept-routes" });
-          var read = [{ url: concept.read, title: concept.readTitle }];
+          var read = concept.read ? [{ url: concept.read, title: concept.readTitle }] : [];
           var readUrls = new Set([concept.read]);
           (concept.readOptions || []).forEach(function (entry) {
             if (!readUrls.has(entry.url)) { readUrls.add(entry.url); read.push(entry); }
@@ -685,7 +685,7 @@
           sourceButtons("Watch", watch);
           txt.appendChild(routes);
           var source = el("small", { "class": "muted" });
-          source.textContent = (read.length === 1 ? "Read: " + concept.readTitle : "") +
+          source.textContent = (read.length === 1 ? "Read: " + read[0].title : "") +
             (read.length === 1 && watch.length === 1 ? " · " : "") +
             (watch.length === 1 ? "Watch: " + (concept.watchTitle || watch[0].title) : "");
           if (source.textContent) txt.appendChild(source);
@@ -744,7 +744,7 @@
     }
     function show(href) {
       var step=steps[cur], concept=step.concept;
-      if(concept && !href)href=concept.read;
+      if(concept && !href)href=concept.read || concept.readOptions?.[0]?.url || concept.watchSteps?.[0]?.url || concept.watch;
       var managed = privateDocument(href);
       if (managed) {
         setFullscreenRead(true);

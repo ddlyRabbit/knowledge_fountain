@@ -2,6 +2,7 @@
 import { COURSES } from "./courses.mjs";
 import {
   COURSE_CATALOG_VERSION, MAX_CATALOG_BYTES, validateHostedCourseCatalog, validateHostedCourse,
+  supportsLegacyRead, compatibleHostedCourseCatalog,
 } from "./course-catalog.mjs";
 
 function check(value, label) {
@@ -91,4 +92,12 @@ export async function promoteCourses(previous, ids, readSource, registry = COURS
     }
   }
   return { catalog, published, rejected };
+}
+
+export function retainLegacyCourses(previous, current, lastLegacy=[]) {
+  const prior = new Map(lastLegacy.map(c=>[c.id,c]));
+  for (const course of previous.courses) if (supportsLegacyRead(course)) prior.set(course.id,course);
+  const kept = current.courses.flatMap(c=> !supportsLegacyRead(c) && prior.has(c.id) ? [prior.get(c.id)] : []);
+  compatibleHostedCourseCatalog(current,kept);
+  return kept;
 }

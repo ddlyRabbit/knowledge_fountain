@@ -1,4 +1,4 @@
-import { COURSE_CATALOG_PATH, validateHostedCourseCatalog } from "./course-catalog.mjs";
+import { OPTIONAL_READ_CATALOG_PATH, validateHostedCourseCatalog } from "./course-catalog.mjs";
 import { isPrivateCourseId, privateCatalog, storedAccount } from "./private-course-client.mjs";
 
 const view = document.getElementById("view");
@@ -62,7 +62,7 @@ async function openCourse() {
     if (privateID) {
       course = await openPrivate(controller.signal);
     } else {
-      const response = await fetch(COURSE_CATALOG_PATH, {
+      const response = await fetch(OPTIONAL_READ_CATALOG_PATH, {
         signal: controller.signal, credentials: "omit", redirect: "error",
       });
       if (!response.ok || !/^application\/json\b/i.test(response.headers.get("content-type") || "")) throw Error("Missing course catalog");

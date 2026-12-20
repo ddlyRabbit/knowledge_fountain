@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { validateHostedCourseCatalog, COURSE_CATALOG_PATH, MAX_CATALOG_BYTES } from "../../course-catalog.mjs";
-import { promoteCourses } from "../../course-catalog-build.mjs";
+import { compatibleHostedCourseCatalog, validateHostedCourseCatalog, COURSE_CATALOG_PATH, OPTIONAL_READ_CATALOG_PATH, MAX_CATALOG_BYTES } from "../../course-catalog.mjs";
+import { promoteCourses, retainLegacyCourses } from "../../course-catalog-build.mjs";
 import { COURSES } from "../../courses.mjs";
 import { createHostedCourseCatalogResponse, publishedRuntimeCourses } from "../src/course-catalog.js";
 import worker from "../src/index.js";
@@ -33,6 +33,27 @@ test("shared web and offline snapshot loads C++ and the real two-day Python cour
   assert.match(html, /Python for robotics/);
   assert.match(html, /href="\/python-robotics\/"/);
   assert.equal(validateHostedCourseCatalog(catalog), catalog);
+});
+
+test("Watch-only concepts use the common schema; legacy public v1 stays compatible", async () => {
+  const edited = structuredClone(catalog);
+  const concept = edited.courses[1].plan.days[0].concepts[0];
+  delete concept.read; delete concept.readTitle; delete concept.slug;
+  concept.readOptions = [];
+  concept.watch = "https://www.youtube.com/watch?v=NrfIikpUVXQ";
+  assert.equal(validateHostedCourseCatalog(edited), edited);
+  assert.throws(() => createHostedCourseCatalogResponse(edited), /Invalid course catalog/);
+  const fallback = retainLegacyCourses(catalog, edited);
+  assert.deepEqual(fallback,[catalog.courses[1]]);
+  assert.deepEqual(compatibleHostedCourseCatalog(edited,fallback), catalog);
+  assert.equal(compatibleHostedCourseCatalog(edited,[]).courses.length,1);
+  assert.throws(()=>compatibleHostedCourseCatalog({...edited,courses:[{...edited.courses[1],id:"cpp",path:"/c++/",progressKey:"cpp-refresh-progress-v1"}]}),/C\+\+ missing/);
+  assert.equal(createHostedCourseCatalogResponse(edited,{requireRead:false})(request("GET")).status,200);
+  const capable = await worker.fetch(new Request("https://learn.societyofmind.co"+OPTIONAL_READ_CATALOG_PATH),{});
+  assert.equal(capable.status,200);
+  assert.deepEqual(await capable.json(),catalog);
+  concept.watch = ""; delete concept.watchSteps;
+  assert.throws(() => validateHostedCourseCatalog(edited), /concept has no available resource/);
 });
 
 test("rejects malformed schema, invalid URLs and unsupported markup", () => {
