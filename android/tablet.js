@@ -414,3 +414,51 @@ async function autoPreviewCheck(){
 }
 document.addEventListener("DOMContentLoaded",()=>setTimeout(autoPreviewCheck,3500));
 document.addEventListener("visibilitychange",autoPreviewCheck);
+
+// The activity owns safe areas. Send only opaque surface colors, never dimensions.
+document.addEventListener("DOMContentLoaded", () => {
+  const compact = matchMedia("(max-width:900px)");
+  const dark = matchMedia("(prefers-color-scheme:dark)");
+  let previous, frame, pending;
+  function refresh() {
+    pending = false;
+    const pdf = document.querySelector(".tablet-reader[open]");
+    const pane = document.querySelector(".day.open .pane");
+    const full = pane && (compact.matches || document.body.classList.contains("reading-fullscreen"));
+    const article = compact.matches && !pdf && pane?.querySelector(".p-body.page iframe");
+    if (article !== frame) {
+      pane?.classList.remove("article-scrolled");
+      frame = article;
+    }
+    const theme = getComputedStyle(document.body);
+    const card = theme.getPropertyValue("--card").trim();
+    const bg = theme.getPropertyValue("--bg").trim();
+    const top = full && !pdf ? bg : card;
+    const bottom = pdf ? card : bg;
+    const key = top + "/" + bottom;
+    if (key === previous || !window.Capacitor?.Plugins?.Tablet) return;
+    function rgb(value) {
+      const hex = value.slice(1);
+      return parseInt(hex.length === 3 ? hex.replace(/./g, "$&$&") : hex, 16);
+    }
+    if (![top,bottom].every(c => /^#([a-f\d]{3}|[a-f\d]{6})$/i.test(c))) return;
+    previous = key;
+    tablet().setBarSurfaces({top:rgb(top), bottom:rgb(bottom)}).catch(() => { previous = null; });
+  }
+  function schedule() {
+    if (!pending) { pending = true; requestAnimationFrame(refresh); }
+  }
+  new MutationObserver(schedule).observe(document.body, {
+    attributes:true, attributeFilter:["class","open"], childList:true, subtree:true
+  });
+  compact.addEventListener("change", schedule);
+  dark.addEventListener("change", schedule);
+  window.addEventListener("pageshow", () => { previous = null; schedule(); });
+  refresh();
+
+  window.tabletArticleSwipe = (x, y, hide) => {
+    if (!frame || !frame.isConnected || !compact.matches) return;
+    if (document.elementFromPoint(x * innerWidth, y * innerHeight) !== frame) return;
+    frame.closest(".pane").classList.toggle("article-scrolled", hide);
+  };
+});

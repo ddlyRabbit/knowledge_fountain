@@ -16,6 +16,36 @@ const server=http.createServer((req,res)=>{
  const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),headless:true,args:['--no-sandbox']});
  const hostile=`<html><body><h1>Hosted article</h1><pre><code>int x = 1;</code></pre><script>window.parent.compromised=true</script><img src="https://invalid.example/test" onerror="window.parent.compromised=true"><a href="javascript:alert(1)" onclick="window.parent.compromised=true">bad</a><a href="https://example.com/reference">ref</a><a href="https://sourceware.org/gdb/current/onlinedocs/gdb.html/Sample-Session.html">GDB duplicate</a><a href="https://clang.llvm.org/docs/AddressSanitizer.html">ASan duplicate</a><p>${'Reading material. '.repeat(800)}</p></body></html>`;
  try{
+  // Exercise the bundled Android shell with a sandboxed third-party article.
+  const phone=await browser.newPage({viewport:{width:320,height:700},colorScheme:'dark'});
+  await phone.addInitScript(()=>{
+    window.barColors=[];
+    window.Capacitor={Plugins:{Tablet:{offlineSession:async()=>{},offlineRetry:async()=>{},setBarSurfaces:async colors=>window.barColors.push(colors)}}};
+  });
+  await phone.route('http://127.0.0.1:'+server.address().port+'/',route=>route.fulfill({
+    contentType:'text/html',body:fs.readFileSync(path.join(root,'index.html'),'utf8').replace('</head>',
+      '<link rel="stylesheet" href="/android/tablet.css"><script src="/android/tablet.js"></script></head>')
+  }));
+  await phone.route('https://www.learncpp.com/**',route=>route.fulfill({contentType:'text/html',body:'<p>Reading</p>'}));
+  await phone.goto('http://127.0.0.1:'+server.address().port+'/#/day/1');
+  await phone.getByRole('button',{name:'Read Compilation and linking',exact:true}).first().click();
+  await phone.waitForFunction(()=>barColors.at(-1)?.top===0x131620);
+  for(const viewport of [{width:320,height:700},{width:780,height:360}]){
+    await phone.setViewportSize(viewport);
+    const header=phone.locator('.p-head');
+    assert.ok(await header.evaluate(el=>el.offsetHeight<=60 && el.scrollWidth<=el.clientWidth));
+    const article=phone.locator('.p-body iframe');
+    await article.evaluate(el=>{window.originalFrame=el;window.tabletArticleSwipe(.5,.5,true)});
+    await header.waitFor({state:'hidden'});
+    await phone.evaluate(()=>window.tabletArticleSwipe(.5,.5,false));
+    await header.waitFor({state:'visible'});
+    assert.ok(await article.evaluate(el=>el===window.originalFrame));
+  }
+  await phone.emulateMedia({colorScheme:'light'});
+  await phone.waitForFunction(()=>barColors.at(-1)?.top===0xf1f3f8);
+  await phone.getByRole('button',{name:'Close viewer',exact:true}).click();
+  await phone.waitForFunction(()=>barColors.at(-1)?.top===0xffffff);
+  await phone.close();
   for(const [mode,width] of [['desktop',1440],['small phone',320],['phone',390],['tablet',1100]]){
    const page=await browser.newPage({viewport:{width,height:width===320?568:width===390?844:900}});
    if(mode==='tablet')await page.addInitScript(html=>{
