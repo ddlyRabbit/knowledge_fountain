@@ -3,7 +3,9 @@ package co.societyofmind.learn
 import android.app.Instrumentation
 import android.content.Intent
 import android.os.SystemClock
+import android.view.InputDevice
 import android.view.MotionEvent
+import android.webkit.WebView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -11,6 +13,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 // New-window links, from the shell and from sandboxed viewer frames (exercise
@@ -42,19 +45,35 @@ class LinkHandoffTest {
                     fail("Missing $expression")
                 }
                 fun tapCenter() {
-                    val point = IntArray(2)
-                    var width = 0; var height = 0
-                    scenario.onActivity { a -> a.bridge.webView.getLocationOnScreen(point); width = a.bridge.webView.width; height = a.bridge.webView.height }
-                    val x = point[0] + width / 2f; val y = point[1] + height / 2f
-                    val time = SystemClock.uptimeMillis()
-                    instrumentation.sendPointerSync(MotionEvent.obtain(time, time, MotionEvent.ACTION_DOWN, x, y, 0))
-                    instrumentation.sendPointerSync(MotionEvent.obtain(time, time + 50, MotionEvent.ACTION_UP, x, y, 0))
+                    // Exercise WebView's real touch/gesture handling without racing
+                    // emulator window focus or translating to screen coordinates.
+                    scenario.onActivity { activity ->
+                        val web = activity.bridge.webView
+                        assertTrue("WebView must be visible and laid out", web.isShown && web.width > 0 && web.height > 0)
+                        val down = SystemClock.uptimeMillis()
+                        for (action in intArrayOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                            val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, web.width / 2f, web.height / 2f, 0)
+                            try {
+                                event.source = InputDevice.SOURCE_TOUCHSCREEN
+                                assertTrue("WebView rejected touch $action", web.dispatchTouchEvent(event))
+                            } finally {
+                                event.recycle()
+                            }
+                        }
+                    }
                 }
                 fun page(html: String) {
                     // A fresh inert document, so the course library cannot redraw over it.
                     js("document.open();document.write(" + org.json.JSONObject.quote("<!doctype html><body style=margin:0>" + html) + ");document.close()")
-                    waitFor("document.querySelector('#target')")
-                    SystemClock.sleep(500)
+                    // Wait for the srcdoc frame too, then for WebView to render the new document.
+                    waitFor("document.readyState==='complete' && document.elementFromPoint(innerWidth/2, innerHeight/2)?.id==='target'")
+                    val ready = CountDownLatch(1)
+                    scenario.onActivity { activity ->
+                        activity.bridge.webView.postVisualStateCallback(0L, object : WebView.VisualStateCallback() {
+                            override fun onComplete(requestId: Long) = ready.countDown()
+                        })
+                    }
+                    assertTrue("Timed out rendering link target", ready.await(5, TimeUnit.SECONDS))
                 }
                 waitFor("document.readyState==='complete'&&document.body")
                 val big = "display:block;position:fixed;inset:0;font-size:40px"

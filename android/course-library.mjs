@@ -1,6 +1,6 @@
 import {libraryTools} from "/study.mjs";
 import {cachedCatalog,refreshCatalog} from "/course-cache.mjs";
-import {nativePrivateAccount,privateCatalog} from "/private-course-client.mjs";
+import {nativePrivateAccount,privateCatalog,cachedPrivate,forgetPrivate} from "/private-course-client.mjs";
 
 function item(tag,className,text){
   const e=document.createElement(tag);
@@ -115,17 +115,24 @@ async function update(){
 async function refreshPrivate() {
   privateRequest?.abort();
   const account=nativePrivateAccount();
-  if(!account||account.id!==privateIdentity?.id||account.token!==privateIdentity?.token){
-    privateCards=[];privateIdentity=null;render();
+  if(!account){
+    // Signed out: nothing private stays on the device.
+    forgetPrivate();
+    if(privateIdentity||privateCards.length){privateCards=[];privateIdentity=null;render();}
+    return;
   }
-  if(!account||navigator.onLine===false)return;
+  if(account.id!==privateIdentity?.id||account.token!==privateIdentity?.token){
+    // This account's saved cards show at once; the server's answer replaces them.
+    privateIdentity=account;privateCards=cachedPrivate(account.id);render();
+  }
+  if(navigator.onLine===false)return;
   const request=privateRequest=new AbortController();
   try{
     const cards=await privateCatalog(account,{signal:request.signal});
     const current=nativePrivateAccount();
     if(request.signal.aborted||current?.id!==account.id||current?.token!==account.token)return;
     privateIdentity=account;privateCards=cards;render();
-  } catch(_) { /* Private courses are never written to the public last-good cache. */ }
+  } catch(_) { /* Offline or unavailable: keep the saved cards; only a refusal removes them. */ }
 }
 function reconnect(){
   void refreshPrivate();

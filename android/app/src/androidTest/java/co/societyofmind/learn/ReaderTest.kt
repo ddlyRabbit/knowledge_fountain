@@ -217,24 +217,37 @@ class ReaderTest {
             waitFor("document.querySelector('#count')?.textContent==='/ 3'")
             waitFor("document.querySelector('.ink-reader input[type=number]').value==='2'")
             SystemClock.sleep(900)
-            fun draw(offset:Float,eraser:Boolean=false,button:Boolean=false,across:Float?=null) = scenario.onActivity { activity ->
+            // The reader ignores the pen until existing annotations have loaded,
+            // which can take longer than any fixed delay on a busy emulator.
+            fun waitReady() {
+                repeat(120) {
+                    var ready=false
+                    scenario.onActivity { activity ->
+                        val parent=activity.findViewById<ViewGroup>(android.R.id.content)
+                        ready=(parent.getChildAt(parent.childCount-1) as? Reader)?.ready==true
+                    }
+                    if(ready)return
+                    SystemClock.sleep(150)
+                }
+                fail("Native reader never became ready")
+            }
+            fun draw(offset:Float,eraser:Boolean=false,button:Boolean=false,across:Float?=null,step:Float=10f) = waitReady().let { scenario.onActivity { activity ->
                 val parent = activity.findViewById<ViewGroup>(android.R.id.content)
                 val reader = parent.getChildAt(parent.childCount-1) as Reader
                 assertTrue(reader.width>200 && reader.height>200)
                 val start = SystemClock.uptimeMillis()-60
                 for (i in 0..6) {
                     val properties = MotionEvent.PointerProperties().apply { id = 0; toolType = if(eraser) MotionEvent.TOOL_TYPE_ERASER else MotionEvent.TOOL_TYPE_STYLUS }
-                    // Points 60px apart, so a 12dp S Pen eraser cuts one point at any test density.
-                    // `across` draws a short vertical pass through x, crossing the earlier stroke.
+                    // `across` draws a short vertical pass through x, crossing a stroke drawn at `offset`.
                     val coords = MotionEvent.PointerCoords().apply {
-                        x = across ?: (80f+i*60); y = if (across != null) 105f+i*8 else 120f+i*3+offset; pressure = .4f+i*.06f }
+                        x = across ?: (80f+i*step); y = if (across != null) 105f+offset+i*8 else 120f+i*3+offset; pressure = .4f+i*.06f }
                     val action = when (i) {0->MotionEvent.ACTION_DOWN;6->MotionEvent.ACTION_UP;else->MotionEvent.ACTION_MOVE}
                     val event = MotionEvent.obtain(start,start+i*10L,action,1,arrayOf(properties),arrayOf(coords),
                         0,if(button) MotionEvent.BUTTON_STYLUS_PRIMARY else 0,1f,1f,0,0, InputDevice.SOURCE_STYLUS,0)
                     reader.dispatchTouchEvent(event)
                     event.recycle()
                 }
-            }
+            } }
             draw(0f)
             waitFor("!document.querySelector('#save')")
             waitFor("window.verified===1")
@@ -294,13 +307,18 @@ class ReaderTest {
                 hover(MotionEvent.ACTION_HOVER_EXIT)
                 assertTrue("Hover preview should hide when the pen leaves",!reader.hoverShown)
             }
-            // Holding the S Pen button cuts the saved stroke in two, as one undo step.
-            draw(0f,button=true,across=260f)
+            // A long stroke with points 60px apart, so a 12dp S Pen eraser cuts
+            // exactly one point at any test density.
+            draw(300f,step=60f)
             waitFor("window.verified===2")
+            // Holding the S Pen button cuts it in two, as one undo step.
+            draw(300f,button=true,across=260f)
+            waitFor("window.verified===3")
             js("document.querySelector('#undo').click()")
-            waitFor("window.verified===1")
+            waitFor("window.verified===2")
+            // The eraser tip still removes the reopened stroke whole.
             draw(0f,true)
-            waitFor("window.verified===0")
+            waitFor("window.verified===1")
             js("document.querySelector('#close').click()")
             waitFor("!document.querySelector('.ink-reader')")
         }

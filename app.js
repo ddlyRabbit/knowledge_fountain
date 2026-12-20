@@ -859,6 +859,54 @@
       }
       syncViewerFocus();
     }
+    // Zoom for web pages in the viewer, remembered per website. Pages from other
+    // sites cannot be zoomed from inside, so the frame is scaled instead.
+    var PANE_ZOOM_KEY = "learn-pane-zoom-v1", PANE_ZOOMS = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+    function paneZoomOf(site) {
+      try { var z = JSON.parse(localStorage.getItem(PANE_ZOOM_KEY) || "{}")[site]; return PANE_ZOOMS.indexOf(z) >= 0 ? z : 1; }
+      catch (e) { return 1; }
+    }
+    function savePaneZoom(site, z) {
+      try {
+        var all = JSON.parse(localStorage.getItem(PANE_ZOOM_KEY) || "{}");
+        if (z === 1) delete all[site]; else all[site] = z;
+        localStorage.setItem(PANE_ZOOM_KEY, JSON.stringify(all));
+      } catch (e) {}
+    }
+    function applyPaneZoom(frame, z) {
+      var keys = ["position", "left", "top", "width", "height", "transform", "transform-origin", "flex", "min-height"];
+      keys.forEach(function (k) { frame.style.removeProperty(k); });
+      pBody.style.removeProperty("position");
+      pBody.style.removeProperty("overflow");
+      if (z === 1) return;
+      pBody.style.position = "relative";
+      pBody.style.overflow = "hidden";
+      Object.assign(frame.style, { position: "absolute", left: "0", top: "0", width: (100 / z) + "%", height: (100 / z) + "%",
+        transform: "scale(" + z + ")", transformOrigin: "0 0", flex: "none", minHeight: "0" });
+    }
+    function paneZoom(site, frame) {
+      var tools = pHead.querySelector(".p-tools");
+      if (!tools || !site) return;
+      var z = paneZoomOf(site), index = function () { return PANE_ZOOMS.indexOf(z); };
+      var group = el("span", { "class": "pane-zoom", role: "group", "aria-label": "Page zoom" });
+      var less = el("button", { type: "button", "class": "btn", "aria-label": "Zoom out", title: "Zoom out" }, "−");
+      var label = el("button", { type: "button", "class": "btn", "aria-label": "Reset zoom", title: "Reset zoom" });
+      var more = el("button", { type: "button", "class": "btn", "aria-label": "Zoom in", title: "Zoom in" }, "+");
+      function set(next, remember) {
+        z = next;
+        if (remember) savePaneZoom(site, z);
+        applyPaneZoom(frame, z);
+        label.textContent = Math.round(z * 100) + "%";
+        less.disabled = index() <= 0;
+        more.disabled = index() >= PANE_ZOOMS.length - 1;
+      }
+      less.onclick = function () { set(PANE_ZOOMS[Math.max(0, index() - 1)], true); };
+      more.onclick = function () { set(PANE_ZOOMS[Math.min(PANE_ZOOMS.length - 1, index() + 1)], true); };
+      label.onclick = function () { set(1, true); };
+      group.append(less, label, more);
+      tools.insertBefore(group, tools.firstChild);
+      set(z, false);
+    }
     function show(href) {
       var step=steps[cur], concept=step.concept;
       if(concept && !href)href=concept.read || concept.readOptions?.[0]?.url || concept.watchSteps?.[0]?.url || concept.watch;
@@ -877,7 +925,7 @@
           source.button.setAttribute("aria-pressed", String(item === step && source.url === href));
         });
       });
-      pBody.innerHTML = "";
+      pBody.innerHTML = ""; pBody.style.removeProperty("position"); pBody.style.removeProperty("overflow");
       var title = concept ? concept.title : href ? plain(step.html).replace(/^Start here:\s*/, "").split(":")[0] : step.label;
       pHead.innerHTML = '<div class="p-crumb">' + esc(step.label) + " · item " + (step.i + 1) + " of " + list(d, step.sec).length +
         '</div><div class="p-title">' + esc(title) + "</div>";
@@ -909,8 +957,10 @@
         } else {
           attrs.sandbox = concept || (tabletMode && window.hostedCourse) ? "allow-scripts allow-popups allow-popups-to-escape-sandbox" : "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms";
         }
-        pBody.appendChild(el("iframe", attrs));
+        var pageFrame = el("iframe", attrs);
+        pBody.appendChild(pageFrame);
         pBody.className = "p-body " + r.kind + (isRead ? " read-frame" : "");
+        if (r.kind === "page") try { paneZoom(new URL(r.src).host, pageFrame); } catch (e) {}
       } else {
         pBody.className = "p-body text";
         var c = el("div", { "class": "p-card txt" }, step.html);
@@ -1008,10 +1058,11 @@
         if(token!==openEpoch||!layout.isConnected)return;
         var sanitized=sanitizeReadLesson(html);
         if(!sanitized.markup.trim())throw Error("No readable article");
-        pBody.innerHTML="";pBody.className="p-body page hosted-read";
+        pBody.innerHTML=""; pBody.style.removeProperty("position"); pBody.style.removeProperty("overflow");pBody.className="p-body page hosted-read";
         var frame=el("iframe",{sandbox:"",title:concept.title,referrerpolicy:"no-referrer"});
         frame.srcdoc=sanitized.document;
         pBody.appendChild(frame);
+        try { paneZoom(new URL(concept.read).host, frame); } catch (e) {}
         var card = lis[steps[cur].id].querySelector(".concept-routes");
         var previous = card.querySelector(".concept-citations");
         if (previous) previous.remove();
@@ -1171,7 +1222,7 @@
         pBody.querySelector("iframe").src = next;
       }));
       pHead.appendChild(tools);
-      pBody.innerHTML = ""; pBody.className = "p-body page";
+      pBody.innerHTML = ""; pBody.style.removeProperty("position"); pBody.style.removeProperty("overflow"); pBody.className = "p-body page";
       pBody.appendChild(el("iframe", { src: href, title: label }));
       if (cur >= 0) paneFoot(); else pFoot.innerHTML = "";
       focusViewer();
@@ -1180,7 +1231,7 @@
       openEpoch++;
       var active = cur >= 0 && lis[steps[cur].id];
       layout.classList.remove("open", "collapsed");
-      pBody.innerHTML = "";
+      pBody.innerHTML = ""; pBody.style.removeProperty("position"); pBody.style.removeProperty("overflow");
       document.body.classList.remove("viewing");
       readSplit = true;
       steps.forEach(function (item) {
@@ -1227,8 +1278,12 @@
       if (a.closest(".depth-note") || a.closest(".p-tools") || a.closest(".pager") || a.closest(".concept-citations") || a.getAttribute("href").charAt(0) === "#") return;
       var r = resource(a.href);
       if (!privateDocument(a.href) && (!r || r.kind === "external")) return;
-      e.preventDefault();
       var li = a.closest("li[data-k]");
+      // A link outside any checklist item (such as papers in a Depth note) has
+      // no item to show it under, so it opens normally in a new tab. Links in
+      // the open viewer still open there.
+      if (!li && (cur < 0 || !a.closest(".pane"))) return;
+      e.preventDefault();
       open(li ? parseInt(li.getAttribute("data-k"), 10) : cur, a.href);
     });
     document.addEventListener("keydown", escClose);
@@ -1639,9 +1694,11 @@
       return true;
     }
     if (uploading[id]) throw new Error("Wait for the upload to finish first.");
+    // A closed web editor may still be syncing this book; start from its result.
+    if (!window.tabletReader) await (await import("./annotate.mjs?v=38")).settled(JSON.stringify([tabletScope,courseId,id]));
     var [source, editor, lib] = await Promise.all([
       readBook(id, !window.tabletReader, tabletMode && !!window.tabletReader, progress),
-      import("./annotate.mjs?v=36"),
+      import("./annotate.mjs?v=38"),
       window.tabletReader ? null : pdfjs()
     ]);
     if (!current()) return;
@@ -2080,6 +2137,8 @@
     switchTabletScope({}); if (tabletMode) { window.tabletOffline.session({}).catch(function(){}); }
     clearTimeout(pushTimer); syncing=false; syncAccount=null; pushInFlight=null; pushAccount=null; dirtyVersion++;
     acct = {}; cloudBooks = {}; saveAcct(true); acctMsg = msg || ""; paintAcct();
+    // Signing out removes the saved private course list (see private-course-client.mjs).
+    try { localStorage.removeItem("learn-private-courses-v1"); } catch (e) {}
     if(!document.querySelector(".ink-reader"))render();
   }
   function bundle() { return { progress: state, books: bookMeta }; }
