@@ -2082,6 +2082,8 @@
     switchTabletScope({}); if (tabletMode) { window.tabletOffline.session({}).catch(function(){}); }
     clearTimeout(pushTimer); syncing=false; syncAccount=null; pushInFlight=null; pushAccount=null; dirtyVersion++;
     acct = {}; cloudBooks = {}; saveAcct(true); acctMsg = msg || ""; paintAcct();
+    // Signing out removes the saved private course list (see private-course-client.mjs).
+    try { localStorage.removeItem("learn-private-courses-v1"); } catch (e) {}
     if(!document.querySelector(".ink-reader"))render();
   }
   function bundle() { return { progress: state, books: bookMeta }; }

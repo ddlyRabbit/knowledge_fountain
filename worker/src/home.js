@@ -153,31 +153,54 @@ ${catalog.length ? '<footer class="wrap home-footer"><span>Progress saves in thi
     paintProgress(link, owner);
     return link;
   }
+  function showAdmitted(courses, owner) {
+    const signature = JSON.stringify(courses.map(({plan, ...metadata}) => metadata));
+    if (admittedOwner !== owner || signature !== admittedSignature) {
+      clearAdmitted();
+      admittedNodes = courses.map(course => enrolledCard(course, owner));
+      grid.append(...admittedNodes);
+      admittedOwner = owner; admittedSignature = signature;
+    } else admittedNodes.forEach(link => paintProgress(link, owner));
+    updateTools(courses);
+  }
+  const privateClient = cardTemplate ? import("/c++/private-course-client.mjs") : null;
+  // Saved cards for the signed-in account appear at once, before any request.
+  function showSaved() {
+    const account = get(), owner = localOwner(account);
+    if (!privateClient || owner === "guest" || account.cookie !== true) return;
+    privateClient.then(client => {
+      const current = get();
+      if (admittedOwner === null && current.cookie === true && localOwner(current) === owner) {
+        const saved = client.cachedPrivate(owner);
+        if (saved.length) showAdmitted(saved, owner);
+      }
+    }).catch(() => {});
+  }
+  // The course list can be requested together with the browser sign-in check.
+  let early = null;
   async function refreshAdmitted() {
     if (!cardTemplate || !sessionReady) return;
     catalogRequest?.abort();
     const account = get(), owner = localOwner(account);
     publicLinks.forEach(link => paintProgress(link, owner));
     if (owner !== admittedOwner || account.cookie !== true) clearAdmitted();
-    if (owner === "guest" || account.cookie !== true) return;
+    if (owner === "guest" || account.cookie !== true) {
+      privateClient?.then(client => client.forgetPrivate()).catch(() => {});
+      return;
+    }
+    showSaved();
     const request = catalogRequest = new AbortController();
     try {
-      const { privateCatalog } = await import("/c++/private-course-client.mjs");
+      const client = await privateClient;
       if (request.signal.aborted) return;
-      const courses = await privateCatalog({ id: owner }, { signal: request.signal });
+      const pending = early && early.owner === owner ? early.courses : client.privateCatalog({ id: owner }, { signal: request.signal });
+      early = null;
+      const courses = await pending;
       const current = get();
       if (request.signal.aborted || current.cookie !== true || localOwner(current) !== owner) return;
-      const signature = JSON.stringify(courses.map(({plan, ...metadata}) => metadata));
-      if (admittedOwner !== owner || signature !== admittedSignature) {
-        clearAdmitted();
-        admittedNodes = courses.map(course => enrolledCard(course, owner));
-        grid.append(...admittedNodes);
-        admittedOwner = owner; admittedSignature = signature;
-      } else admittedNodes.forEach(link => paintProgress(link, owner));
-      updateTools(courses);
+      showAdmitted(courses, owner);
     } catch (_) {
-      // No private cards from an unconfirmed request; public courses are unaffected.
-      if (!request.signal.aborted) clearAdmitted();
+      // Offline or unavailable: keep the saved cards; only a refusal removes them.
     }
   }
   if (cardTemplate) {
@@ -204,6 +227,12 @@ ${catalog.length ? '<footer class="wrap home-footer"><span>Progress saves in thi
   }
   if (web && web.canonical()) {
     const prior = get();
+    showSaved();
+    if (privateClient && !m && prior.cookie === true && localOwner(prior) !== "guest") {
+      const owner = localOwner(prior);
+      early = { owner, courses: privateClient.then(client => client.privateCatalog({ id: owner })) };
+      early.courses.catch(() => {});
+    }
     web.probe().then(async function (result) {
       if (result.enabled === false) {
         if (!web.hasCookie(prior)) legacyStart();
