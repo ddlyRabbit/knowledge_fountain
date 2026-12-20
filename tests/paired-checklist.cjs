@@ -29,7 +29,7 @@ const server=http.createServer((req,res)=>{
   await phone.route('https://www.learncpp.com/**',route=>route.fulfill({contentType:'text/html',body:'<p>Reading</p>'}));
   await phone.goto('http://127.0.0.1:'+server.address().port+'/#/day/1');
   await phone.getByRole('button',{name:'Read Compilation and linking',exact:true}).first().click();
-  await phone.waitForFunction(()=>barColors.at(-1)?.top===0x18141f);
+  await phone.waitForFunction(()=>barColors.at(-1)?.top===0x131419);
   for(const viewport of [{width:320,height:700},{width:780,height:360}]){
     await phone.setViewportSize(viewport);
     const header=phone.locator('.p-head');
@@ -42,9 +42,9 @@ const server=http.createServer((req,res)=>{
     assert.ok(await article.evaluate(el=>el===window.originalFrame));
   }
   await phone.emulateMedia({colorScheme:'light'});
-  await phone.waitForFunction(()=>barColors.at(-1)?.top===0xf4f2f7);
+  await phone.waitForFunction(()=>barColors.at(-1)?.top===0xf1dac3);
   await phone.getByRole('button',{name:'Close viewer',exact:true}).click();
-  await phone.waitForFunction(()=>barColors.at(-1)?.top===0xffffff);
+  await phone.waitForFunction(()=>barColors.at(-1)?.top===0xffe5c8);
   await phone.evaluate(async()=>{
     const {study}=await import('/android/study.mjs');
     window.learnStudy=study;

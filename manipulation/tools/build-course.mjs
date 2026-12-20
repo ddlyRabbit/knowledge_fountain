@@ -203,8 +203,8 @@ async function exerciseHTML(chapter, body, anchors, used, notebooks) {
   return renderMath(html);
 }
 
-const PAGE_CSS = `:root{color-scheme:light dark;--ink:#27232f;--muted:#656070;--bg:#fff;--line:#dcdae2;--accent:#6b42a3}
-@media (prefers-color-scheme:dark){:root{--ink:#eeebf4;--muted:#b1acbb;--bg:#1b1722;--line:#3c3746;--accent:#cbb6f6}}
+const PAGE_CSS = `:root{color-scheme:light dark;--ink:#1C1E2A;--muted:#58585F;--bg:#fff;--line:#DFCBB9;--accent:#4D418D}
+@media (prefers-color-scheme:dark){:root{--ink:#EDD7C3;--muted:#ABA39F;--bg:#1C1E26;--line:#34353F;--accent:#B29FC8}}
 *,*::before,*::after{box-sizing:border-box}
 body{margin:0 auto;max-width:76ch;padding:clamp(1rem,4vw,28px);background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,sans-serif;overflow-wrap:anywhere}
 h1{font-size:1.35rem;line-height:1.3;margin:0 0 .3rem}.source{color:var(--muted);font-size:.9rem;margin:0 0 1.2rem}

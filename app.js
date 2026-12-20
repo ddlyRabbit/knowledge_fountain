@@ -417,11 +417,11 @@
     var dark=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;
     var css="*,*::before,*::after{box-sizing:border-box}"+
       "body{margin:0;padding:clamp(1rem,4vw,24px);max-width:76ch;margin-inline:auto;background:"+
-      (dark?"#1b1722":"#fff")+";color:"+(dark?"#eeebf4":"#27232f")+";font:16px/1.65 system-ui;overflow-wrap:anywhere}"+
+      (dark?"#1C1E26":"#FFE5C8")+";color:"+(dark?"#EDD7C3":"#1C1E2A")+";font:16px/1.65 system-ui;overflow-wrap:anywhere}"+
       "pre,table{max-inline-size:100%;overflow-x:auto}"+
-      "pre{background:"+(dark?"#2e2938":"#f4f3f7")+";padding:12px;white-space:pre-wrap}"+
+      "pre{background:"+(dark?"#262833":"#EAD0B8")+";padding:12px;white-space:pre-wrap}"+
       "code{font-family:monospace}table{display:block;width:100%;border-collapse:collapse}"+
-      "td,th{border:1px solid #888;padding:6px}a{color:"+(dark?"#cbb6f6":"#6b42a3")+"}";
+      "td,th{border:1px solid #888;padding:6px}a{color:"+(dark?"#B29FC8":"#4D418D")+"}";
     var markup=out.innerHTML;
     return {markup:markup,links:links,document:"<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'\"><style>"+css+"</style></head><body>"+markup+"</body></html>"};
   }
