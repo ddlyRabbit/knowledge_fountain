@@ -410,6 +410,9 @@
     if(showcaseButton)showcaseButton.onclick = function () { document.getElementById("showcase").scrollIntoView(); };
     v.appendChild(hero);
 
+    window.learnStudy?.downloads(v,course,PLAN.days,privateDocument,readBook,
+      async id=>window.tabletOffline.info(await tabletSession(),id),
+      id=>cloudBooks[id]?.size||bookMeta[id]?.size);
     var guide = el("details", { "class": "guide" }, '<summary>How the course works</summary><div class="lead-groups">' +
       PLAN.leadGroups.map(function (g) {
         return '<section class="lg"><h3>' + g.title + '</h3><ul class="lead-list">' +
@@ -866,7 +869,8 @@
         if(tabletMode){
           var bridge=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.Tablet;
           if(!bridge||!bridge.fetchReadLesson)throw Error("Hosted article requires the updated app bridge.");
-          var result=await bridge.fetchReadLesson({slug:slug,coursePath:course.path});html=result&&result.html;
+          if(window.learnStudy)html=await window.learnStudy.article(course,concept);
+          else {var result=await bridge.fetchReadLesson({slug:slug,coursePath:course.path});html=result&&result.html;}
         }else{
           controller=new AbortController();
           var timer=setTimeout(function(){controller.abort();},15000);
@@ -987,22 +991,26 @@
         if (cur >= 0) lis[steps[cur].id].scrollIntoView({ block: "nearest" });
       }
     }
-    function open(k, href) {
+    function open(k, href, resume) {
       if (k < 0 || k >= steps.length) return;
       var epoch = ++openEpoch, step = steps[k], ref = step.ref;
       var chapter = ref && pageOf(ref.b, ref.k + ":" + ref.x);
       if (ref && !privateOwner && !chapter) { location.hash = "#/books"; return; }
+      window.learnStudy?.remember(tabletScope,courseId,d,step,href||step.concept?.read,steps[nextOpen(k+1)]||steps[nextOpen(0)]);
       cur = k;
       Object.keys(lis).forEach(function (id) { lis[id].classList.remove("current"); });
       var li = lis[steps[k].id];
       li.classList.add("current");
       revealViewer();
       if (ref && (privateOwner || window.tabletReader)) {
-        showManagedPdf({id:ref.b, page:chapter?.p || 1}, null, step);
+        showManagedPdf({id:ref.b, page:resume ? 0 : chapter?.p || 1}, null, step);
         focusViewer();
         return;
       }
-      show(href || (step.concept?step.concept.read:step.href));
+      var resourceUrl=href || (step.concept?step.concept.read:step.href);
+      var savedPdf=resume && privateDocument(resourceUrl);
+      if(savedPdf)showManagedPdf({id:savedPdf.id,page:0},resourceUrl,step);
+      else show(resourceUrl);
       focusViewer();
       if (ref) {
         var active = function () { return epoch === openEpoch && layout.isConnected; };
@@ -1110,6 +1118,10 @@
       if (e.key === "Escape" && !document.querySelector(".ink-reader") && layout.classList.contains("open")) close();
     }
     refresh();
+    var target=window.learnStudy?.target(tabletScope,courseId,d,steps);
+    if(target)requestAnimationFrame(function(){
+      if(layout.isConnected)open(target.k,target.href,target.resume);
+    });
   }
 
   function toolHeader(v, page, title, description, meta) {
@@ -1167,6 +1179,7 @@
     });
     refreshPractice();
     layout.appendChild(index); layout.appendChild(list); v.appendChild(layout);
+    window.learnStudy?.quiz(list);
   }
 
   // ---------- books: each visitor's own PDFs, kept in this browser ----------

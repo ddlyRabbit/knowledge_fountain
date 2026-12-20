@@ -10,6 +10,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
+    outputs:
+      signed: ${{ steps.sign.outputs.signed }}
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -30,7 +32,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14.3'
-      - run: npm ci --ignore-scripts && node --check tablet.js && node --check ../app.js && node tests/pdf-ink.mjs && node tests/annotation-import.mjs && node tests/offline-progress.mjs && node tests/progress-cas.mjs && node tests/updates.mjs
+      - run: npm ci --ignore-scripts && node --check tablet.js && node --check ../app.js && node tests/pdf-ink.mjs && node tests/annotation-import.mjs && node tests/offline-progress.mjs && node tests/progress-cas.mjs && node tests/updates.mjs && node tests/study.mjs
       - run: gradle --console=plain :app:assembleRelease :app:assembleDebugAndroidTest
       - name: Gate APK distribution on the anonymous hosted catalog
         timeout-minutes: 6
@@ -147,3 +149,23 @@ jobs:
           APK_URL: ${{ steps.upload_signed.outputs.artifact-url }}
         run: |
           printf '### Android preview 0.1.%s\n\n[Download signed APK archive](%s)\n\nEmulator test status is shown below.\n' "$GITHUB_RUN_NUMBER" "$APK_URL" >> "$GITHUB_STEP_SUMMARY"
+  release:
+    needs: build
+    if: needs.build.outputs.signed == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-preview-apk
+      - name: Publish the tested APK and release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          version="0.1.$GITHUB_RUN_NUMBER"
+          mv app-release-signed.apk "Learn-$version.apk"
+          gh release create "learn-android-$version" "Learn-$version.apk" \
+            --target "$GITHUB_SHA" --title "Learn $version" --generate-notes --latest

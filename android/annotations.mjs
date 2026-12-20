@@ -68,3 +68,51 @@ export async function readStoredMarks(lib,blob) {
     return marks;
   } finally {await pdf.destroy();}
 }
+
+// Only complete imports from the exact immutable generation can be reused.
+// A recovered journal can refer to an older base, so the caller bypasses cache.
+export async function importForReading({sourceBlob,pdfjs,stored,current,active,initial,append,warn}) {
+  const key=stored?.generation && "/__ink/v1/"+[stored.owner,stored.course||"cpp",stored.book].map(encodeURIComponent).join("/");
+  let cache, hit;
+  if(key)try {
+    cache=await caches.open("learn-ink-v1");
+    const response=await cache.match(key);
+    if(response?.headers.get("generation")===stored.generation)hit=await response.json();
+  } catch { /* optional local index */ }
+  if(Array.isArray(hit))return initial(hit);
+  const lib=await pdfjs();
+  const pdf=await lib.getDocument({data:new Uint8Array(await sourceBlob.arrayBuffer())}).promise;
+  const remaining=new Set(Array.from({length:pdf.numPages},(_,i)=>i+1));
+  async function readNext(){
+    const visible=current();
+    const n=[visible,visible+1,visible-1].find(n=>remaining.has(n))||remaining.values().next().value;
+    remaining.delete(n);
+    return readPageMarks(pdf,n);
+  }
+  let all;
+  try {
+    all=await readNext();
+    await initial(all);
+  } catch(error) {
+    await pdf.destroy();
+    throw error;
+  }
+  async function background(){
+    try {
+      while(remaining.size && active()){
+        const batch=await readNext();
+        if(!active())return;
+        if(batch.length){
+          await append(batch);
+          all=all.concat(batch);
+        }
+        if(remaining.size%8===0)await new Promise(resolve=>setTimeout(resolve,0));
+      }
+      if(cache && !remaining.size && active()){
+        const body=JSON.stringify(all);
+        if(body.length<2000000)await cache.put(key,new Response(body,{headers:{generation:stored.generation}})).catch(()=>{});
+      }
+    } finally { await pdf.destroy(); }
+  }
+  void background().catch(warn);
+}

@@ -1,3 +1,4 @@
+import {libraryTools} from "/study.mjs";
 import {cachedCatalog,refreshCatalog} from "/course-cache.mjs";
 import {nativePrivateAccount,privateCatalog} from "/private-course-client.mjs";
 
@@ -35,6 +36,7 @@ function render(snapshot){
   const key=JSON.stringify([profile,merged.map(({plan,...card})=>[
     card,card.progressKey&&localProgress(card.progressKey,profile)
   ])]);
+  libraryTools(courses,merged,profile);
   if(renderedCards===key)return;
   const cards=merged.map(c=>{
     const enabled=c.status==="available";

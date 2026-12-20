@@ -1,3 +1,5 @@
+import {study} from "/study.mjs";
+window.learnStudy=study;
 import {cachedCatalog,refreshCatalog} from "/course-cache.mjs";
 import {isPrivateCourseId,nativePrivateAccount,privateCatalog} from "/private-course-client.mjs";
 
@@ -36,12 +38,12 @@ async function boot(){
     const local=await cachedCatalog();
     const find=s=>s?.courses.find(c=>c.id===request&&c.status==="available");
     const selected=find(local);
-    let timer,remote;
+    let remote;
     const refresh=refreshCatalog().catch(()=>null);
     if(selected) {
-      try{
-        remote=await Promise.race([refresh,new Promise(resolve=>{timer=setTimeout(resolve,1100,null);})]);
-      }finally{clearTimeout(timer);}
+      // The validated snapshot is already durable. Refresh only for the next visit.
+      await launch(selected);
+      return;
     } else {
       notice("Opening course","Downloading course content…",false);
       remote=await refresh;
