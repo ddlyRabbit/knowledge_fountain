@@ -12,6 +12,21 @@ const origin = "https://learn.societyofmind.co";
 const api = "https://api.societyofmind.co";
 const course = structuredClone(published.courses.find(c => c.id === "python-robotics"));
 const privateTitle = "Fixture private course";
+function blankPdf() {
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>",
+    ...Array(2).fill("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 250 350] /Resources <<>> >>")
+  ];
+  let body = "%PDF-1.4\n";
+  const offsets = objects.map((obj, i) => {
+    const at = body.length;
+    body += `${i + 1} 0 obj\n${obj}\nendobj\n`;
+    return at;
+  });
+  return Buffer.from(body + `xref\n0 5\n0000000000 65535 f \n${offsets.map(i => String(i).padStart(10,"0") + " 00000 n \n").join("")}trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n${body.length}\n%%EOF\n`);
+}
+const pdf = blankPdf();
 Object.assign(course, { id: "private-fixture", path: "/private-fixture/", title: privateTitle,
   progressKey: "som-private-fixture-progress-v1" });
 for (const day of course.plan.days) for (const concept of day.concepts)
@@ -19,6 +34,11 @@ for (const day of course.plan.days) for (const concept of day.concepts)
 const unslided = course.plan.days[0].concepts[0];
 Object.assign(unslided,{title:"Video-only lecture",readOptions:[],watch:"https://www.youtube.com/watch?v=NrfIikpUVXQ",watchTitle:"Full recording"});
 for (const key of ["slug","read","readTitle","watchSteps"]) delete unslided[key];
+const pdfLesson = course.plan.days[0].concepts[1];
+const pdfBook = course.plan.booklist[0].id;
+delete pdfLesson.slug;
+Object.assign(pdfLesson, {title:"Annotatable slides",readOptions:[],readTitle:"Slides",
+  read:api + "/courses/" + course.id + "/books/" + pdfBook + "#page=2"});
 
 
 (async () => {
@@ -30,8 +50,8 @@ for (const key of ["slug","read","readTitle","watchSteps"]) delete unslided[key]
   const browser = await chromium.launch({ ...(process.env.CHROMIUM_PATH && { executablePath: process.env.CHROMIUM_PATH }),
     args: ["--no-sandbox"] });
   try {
-    const context = await browser.newContext();
-    let who = null, requests = [];
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    let who = null, requests = [], unavailable = true, holdPdf, awaitingPdf;
     await context.route("**/*", async route => {
       const req = route.request(), url = new URL(req.url());
       if (url.origin === origin) {
@@ -54,6 +74,13 @@ for (const key of ["slug","read","readTitle","watchSteps"]) delete unslided[key]
         return route.fulfill({ status: 401, headers, json: {} });
       if (url.pathname === "/private-course-catalog/v1.json")
         return route.fulfill({ headers, json: { schemaVersion: 1, courses: who === owner ? [course] : [] } });
+      if (url.pathname === "/courses/" + course.id + "/books")
+        return route.fulfill({ headers, json: { books: [{ book: pdfBook, size: pdf.length, name:"Course slides.pdf", updated:1 }] } });
+      if (url.pathname === "/courses/" + course.id + "/books/" + pdfBook) {
+        if (holdPdf) { awaitingPdf(); await holdPdf; }
+        return unavailable ? route.fulfill({ status:503, headers, json:{ error:"Slides temporarily unavailable." } })
+          : route.fulfill({ headers, contentType:"application/pdf", body:pdf });
+      }
       return route.fulfill({ headers, json: url.pathname.endsWith("/state") ? { data: null, updated: 0 } : { books: [] } });
     });
     const page = await context.newPage();
@@ -90,6 +117,43 @@ for (const key of ["slug","read","readTitle","watchSteps"]) delete unslided[key]
     assert.equal(await watch.locator("xpath=ancestor::li[1]").locator('[data-source-kind="read"]').count(),0);
     await watch.click();
     assert.match(await page.locator(".p-body iframe").getAttribute("src"),/NrfIikpUVXQ/);
+
+    await page.evaluate(() => { AbortSignal.timeout = undefined; });
+    await page.getByRole("button",{name:"Close viewer",exact:true}).click();
+    const slide = page.getByRole("button",{name:"Read Annotatable slides",exact:true});
+    const reader = page.getByRole("dialog",{name:"Annotate PDF"});
+    await slide.click();
+    await page.getByText("Couldn’t open PDF. Slides temporarily unavailable.",{exact:true}).waitFor();
+    assert.equal(await page.getByRole("button",{name:"Annotate",exact:true}).count(),0);
+    unavailable = false;
+    let releasePdf;
+    const seen = new Promise(resolve => { awaitingPdf = resolve; });
+    holdPdf = new Promise(resolve => { releasePdf = resolve; });
+    await page.getByRole("button",{name:"Retry",exact:true}).click();
+    await seen;
+    await page.getByText("Opening PDF…",{exact:true}).waitFor();
+    await page.getByRole("button",{name:"Close viewer",exact:true}).click();
+    const finishedPdf = page.waitForResponse(r => r.url().endsWith("/books/" + pdfBook) && r.status() === 200);
+    releasePdf();
+    await finishedPdf;
+    holdPdf = null;
+
+    await slide.click();
+    await reader.waitFor();
+    await page.waitForFunction(() => !document.querySelector(".day.open") &&
+      document.querySelector(".ink-reader input[type=number]")?.value === "2" &&
+      !document.querySelector(".ink-reader [data-tool=pen]")?.disabled);
+    assert.equal(await reader.getByRole("button",{name:"Pen",exact:true}).isEnabled(),true);
+    assert.equal(await page.getByText("Open your private annotatable copy.",{exact:true}).count(),0);
+    await reader.getByRole("button",{name:"Close PDF editor",exact:true}).click();
+    await reader.waitFor({state:"detached"});
+    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Read Annotatable slides");
+    assert.equal(await page.locator(".day.open").count(),0);
+    const check = slide.locator("xpath=ancestor::li[1]").getByRole("checkbox");
+    assert.equal(await check.isChecked(),false);
+    await check.check();
+    assert.equal(await check.isChecked(),true);
+
 
 
     who = null;
