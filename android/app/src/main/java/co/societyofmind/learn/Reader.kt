@@ -2,6 +2,7 @@ package co.societyofmind.learn
 
 import android.app.Activity
 import android.content.Context
+import android.os.Build
 import android.graphics.*
 import android.graphics.pdf.PdfRenderer
 import android.view.*
@@ -163,6 +164,7 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         live.eagerInit()
+        if (Build.VERSION.SDK_INT >= 35) setFastRefresh(true)
     }
 
     override fun onDetachedFromWindow() {
@@ -427,16 +429,25 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         return super.dispatchHoverEvent(e)
     }
 
-    // Ask for the display's fastest refresh rate (120 Hz on the S8 Ultra) while
-    // the reader is being used, and drop the request after a short pause.
+    // Ask for the display's fastest refresh rate (120 Hz on the S8 Ultra) while the
+    // reader is in use. Android 15+ takes a per-view vote that applies only while
+    // the view is drawing; older versions request the window's fastest mode and
+    // drop the request after a short pause.
     private var fastRefresh = false
     private val relaxRefresh = Runnable { setFastRefresh(false) }
     private fun boostRefreshRate() {
+        if (Build.VERSION.SDK_INT >= 35) return
         if (!fastRefresh) setFastRefresh(true)
         removeCallbacks(relaxRefresh)
         postDelayed(relaxRefresh, 2500)
     }
     private fun setFastRefresh(on: Boolean) {
+        if (Build.VERSION.SDK_INT >= 35) {
+            val rate = if (on) View.REQUESTED_FRAME_RATE_CATEGORY_HIGH else View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT
+            paper.requestedFrameRate = rate; live.requestedFrameRate = rate; cursor.requestedFrameRate = rate
+            fastRefresh = on
+            return
+        }
         val window = (context as? Activity)?.window ?: return
         val current = display?.mode ?: return
         val mode = if (on) display.supportedModes
