@@ -1,0 +1,72 @@
+import assert from "node:assert/strict";
+import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { preparePrivateCourse } from "../scripts/prepare-private-course.mjs";
+import { PRIVATE_COURSE_SCHEMA } from "../src/private-courses.mjs";
+import publicCatalog from "../published/course-catalog-v1.json" with {type:"json"};
+
+const staging = await mkdtemp(join(tmpdir(),"private-course-publish-"));
+try {
+  const bundle = join(staging,"input"), pdfs=join(bundle,"pdfs");
+  await mkdir(pdfs,{recursive:true});
+  const course = structuredClone(publicCatalog.courses.find(c => c.id==="python-robotics"));
+  Object.assign(course,{id:"private-fixture",path:"/private-fixture/",progressKey:"som-private-fixture-progress-v1"});
+  for (const day of course.plan.days) for (const row of day.concepts) {
+    if (row.slug) row.read=row.read.replace("/python-robotics/",course.path);
+  }
+  course.plan.days[0].concepts[0].read =
+    "https://api.societyofmind.co/courses/private-fixture/books/"+course.plan.booklist[0].id+"#page=2";
+  delete course.plan.days[0].concepts[0].slug;
+  const pdf=Buffer.from("%PDF-1.7\nfixture");
+  const docs=course.plan.booklist.map(b=>({book:b.id,name:"Writer's handout.pdf",size:pdf.length,pages:3}));
+  for (const d of docs) await writeFile(join(pdfs,d.book+".pdf"),pdf);
+  const manifest=join(bundle,"manifest.json"), inventory=join(bundle,"documents.json");
+  await writeFile(manifest,JSON.stringify(course));
+  await writeFile(inventory,JSON.stringify(docs));
+  const out=join(staging,"approved");
+  const report=await preparePrivateCourse(bundle,out,"41","verified-owner");
+  assert.equal(report.count,docs.length);
+  const masters=JSON.parse(await readFile(join(out,"masters.json"),"utf8"));
+  assert.match(masters.documents[0].objectKey,/^private-course-masters\/private-fixture\/[a-z-]+\/\d+\.pdf$/);
+  assert.match(masters.documents[0].sha256,/^[0-9a-f]{64}$/);
+  const statements=await readFile(join(out,"initial-import.sql"),"utf8");
+  const enroll=await readFile(join(out,"enroll-one-account.sql"),"utf8");
+  const signed = join(staging,"signed-in");
+  await preparePrivateCourse(bundle,signed,"--all-signed-in");
+  const grant = await readFile(join(signed,"grant-all-signed-in.sql"),"utf8");
+  await assert.rejects(readFile(join(signed,"enroll-one-account.sql")),/ENOENT/);
+  const db=new DatabaseSync(":memory:");
+  try {
+    db.exec("CREATE TABLE users(id INTEGER PRIMARY KEY,login TEXT NOT NULL); INSERT INTO users VALUES(41,'wrong-user'),(42,'verified-owner');");
+    for(const sql of PRIVATE_COURSE_SCHEMA) db.exec(sql);
+    db.exec(enroll);
+    assert.deepEqual(db.prepare("SELECT * FROM private_course_enrollment").all(),[]);
+    db.exec(grant);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM private_course_signed_in_access").get().n,0);
+    db.exec(statements);
+    db.exec(enroll);
+    assert.deepEqual(db.prepare("SELECT * FROM private_course_enrollment").all(),[]);
+    db.exec("UPDATE users SET login='Verified-Owner' WHERE id=41;");
+    db.exec(enroll);
+    db.exec(enroll); // duplicate consent does not duplicate access or documents
+    const owners=db.prepare("SELECT uid FROM private_course_enrollment").all();
+    assert.deepEqual(owners.map(row=>row.uid),[41]);
+    assert.equal(db.prepare("SELECT name FROM private_course_documents LIMIT 1").get().name,"Writer's handout.pdf");
+    db.exec(grant);
+    db.exec(grant);
+    assert.deepEqual(db.prepare("SELECT course FROM private_course_signed_in_access").all().map(r=>r.course),[course.id]);
+    db.prepare("DELETE FROM private_course_signed_in_access WHERE course=?").run(course.id);
+    db.prepare("DELETE FROM private_course_documents WHERE course=?").run(course.id);
+    db.exec(grant);
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM private_course_signed_in_access").get().n,0);
+    assert.throws(()=>db.exec(statements),/UNIQUE/);
+  } finally { db.close(); }
+  await assert.rejects(preparePrivateCourse(bundle,out,"41","verified-owner"),/EEXIST/);
+  await writeFile(inventory,JSON.stringify(docs.map(d=>({...d,sha256:"0".repeat(64)}))));
+  await assert.rejects(preparePrivateCourse(bundle,join(staging,"bad-digest"),"41","verified-owner"),/digest mismatch/);
+  await writeFile(inventory,JSON.stringify(docs.map(d=>({...d,pages:1}))));
+  await assert.rejects(preparePrivateCourse(bundle,join(staging,"bad-page"),"41","verified-owner"),/Invalid private Read route/);
+  console.log("PASS: offline PDF packaging, private paths, page range, checksum, and single-account enrollment");
+} finally { await rm(staging,{recursive:true,force:true}); }

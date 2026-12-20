@@ -10,6 +10,8 @@ export const PRIVATE_COURSE_SCHEMA = [
     course TEXT NOT NULL, book TEXT NOT NULL, size INTEGER NOT NULL,
     name TEXT NOT NULL, revision INTEGER NOT NULL, PRIMARY KEY (course, book)
   )`,
+  // One explicit operator grant per course; existing private courses default to member-only.
+  `CREATE TABLE IF NOT EXISTS private_course_signed_in_access (course TEXT PRIMARY KEY)`,
   `CREATE TABLE IF NOT EXISTS private_course_enrollment (
     uid INTEGER NOT NULL, course TEXT NOT NULL, PRIMARY KEY (uid, course)
   )`,
@@ -24,11 +26,12 @@ const LIMIT = 1024 * 1024;
 export async function enrolledCourses(env, user, id = null) {
   if (!user || !Number.isSafeInteger(Number(user.id)) || Number(user.id) < 1) return [];
   if (id !== null && !isPrivateCourseId(id)) return [];
-  const where = id === null ? "" : " AND e.course=?";
+  const where = id === null ? "" : " AND c.id=?";
   const values = id === null ? [user.id] : [user.id, id];
   const rows = await env.DB.prepare(
-    "SELECT c.id, c.manifest FROM private_course_enrollment e " +
-    "JOIN private_courses c ON c.id=e.course WHERE e.uid=?" + where +
+    "SELECT c.id, c.manifest FROM private_courses c WHERE " +
+    "(EXISTS (SELECT 1 FROM private_course_enrollment e WHERE e.course=c.id AND e.uid=?) " +
+    "OR EXISTS (SELECT 1 FROM private_course_signed_in_access a WHERE a.course=c.id))" + where +
     " ORDER BY c.id LIMIT 12"
   ).bind(...values).all();
   const courses = [];

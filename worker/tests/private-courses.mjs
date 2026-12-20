@@ -60,3 +60,25 @@ sqlite.prepare("DELETE FROM private_course_enrollment WHERE uid=1 AND course=?")
 assert.deepEqual((await (await req(PRIVATE_CATALOG_PATH,a)).json()).courses,[]);
 assert.equal((await req("/courses/private-fixture/state",a)).status,404);
 console.log("PASS: private manifests and sync are enrollment-scoped, revocable and never in the guest catalog");
+
+// One ID-scoped policy opens the exact same authenticated catalog and routes
+// to existing and future accounts, without adding enrollment records.
+sqlite.prepare("INSERT INTO private_course_signed_in_access VALUES (?)").run(row.id);
+for (const token of [a,b]) {
+  assert.deepEqual((await (await req(PRIVATE_CATALOG_PATH,token)).json()).courses,[row]);
+  assert.equal((await req("/courses/private-fixture/state",token)).status,200);
+  assert.equal((await req("/courses/private-fixture/books",token)).status,200);
+  assert.equal((await req("/courses/private-broken/state",token)).status,404);
+}
+assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM private_course_enrollment WHERE course=?").get(row.id).n,0);
+const newToken = "fixture_user_00000000000003";
+sqlite.prepare("INSERT INTO users VALUES (3,'fixture3',NULL,0,0)").run();
+sqlite.prepare("INSERT INTO sessions VALUES (?,?,0,?)").run(await sha256Hex(newToken),3,Date.now()+360_000);
+assert.deepEqual((await (await req(PRIVATE_CATALOG_PATH,newToken)).json()).courses,[row]);
+assert.equal((await req(PRIVATE_CATALOG_PATH,null)).status,401);
+assert.equal((await req("/courses/private-fixture/books",null)).status,401);
+assert.equal((await req("/courses/private-fixture/books",a,"api.societyofmind.co","https://ddlyrabbit.github.io")).status,403);
+assert.doesNotMatch(await (await req("/course-catalog/v1.json",null,"learn.societyofmind.co")).text(),/Private fixture title/);
+sqlite.prepare("DELETE FROM private_course_signed_in_access WHERE course=?").run(row.id);
+assert.equal((await req("/courses/private-fixture/state",a)).status,404);
+console.log("PASS: sign-in grants this course immediately to any authenticated account and no guests");
