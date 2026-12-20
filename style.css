@@ -1,6 +1,6 @@
 /* C++ refresh: design v2 */
 :root{
-  --bg:#F1DAC3;--bg2:#E9D0B8;--card:#FFE5C8;--ink:#1C1E2A;--ink2:#45474F;--mute:#58585F;--line:#DFCBB9;--line2:#CBBCAF;
+  --bg:#F1E7DE;--bg2:#E9D0B8;--card:#FFF2E4;--on-color:#FFF2E4;--ink:#1C1E2A;--ink2:#45474F;--mute:#58585F;--line:#DFCBB9;--line2:#CBBCAF;
   --accent:#4D418D;--accent-ink:#3E3475;--accent-soft:#EED6C5;--accent-glow:rgba(77,65,141,.18);--btn:#4E418E;
   --ok:#086d31;--ok-soft:#e7f6ec;--warn:#9c4707;--warn-soft:#fdf3e4;--code:#EAD0B8;--code-ink:#6a4a3c;
   --c-topics:#4769a3;--c-videos:#b2525f;--c-depth:#665296;--c-build:#a87628;--c-problems:#38818a;--c-done:#4d8559;
@@ -11,7 +11,7 @@
   --mono:ui-monospace,"SF Mono","Cascadia Code","JetBrains Mono",Menlo,Consolas,monospace;
 }
 @media (prefers-color-scheme:dark){:root{
-  --bg:#131419;--bg2:#18191F;--card:#1C1E26;--ink:#EDD7C3;--ink2:#CCBDB0;--mute:#ABA39F;--line:#34353F;--line2:#474953;
+  --bg:#131419;--bg2:#18191F;--card:#1C1E26;--on-color:var(--on-color,#FFE5C8);--ink:#EDD7C3;--ink2:#CCBDB0;--mute:#ABA39F;--line:#34353F;--line2:#474953;
   --accent:#B29FC8;--accent-ink:#C6B7D8;--accent-soft:#2C2B3F;--accent-glow:rgba(178,159,200,.22);--btn:#514491;
   --ok:#4ade80;--ok-soft:#13291c;--warn:#f0a94b;--warn-soft:#2a2013;--code:#262833;--code-ink:#e6c9ad;
   --c-topics:#86a6d8;--c-videos:#dc8f99;--c-depth:#ab98d6;--c-build:#d3ad6b;--c-problems:#7fbcc2;--c-done:#8cc096;

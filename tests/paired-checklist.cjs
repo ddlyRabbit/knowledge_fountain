@@ -44,7 +44,7 @@ const server=http.createServer((req,res)=>{
   await phone.emulateMedia({colorScheme:'light'});
   await phone.waitForFunction(()=>barColors.at(-1)?.top===0xf1dac3);
   await phone.getByRole('button',{name:'Close viewer',exact:true}).click();
-  await phone.waitForFunction(()=>barColors.at(-1)?.top===0xffe5c8);
+  await phone.waitForFunction(()=>barColors.at(-1)?.top===0xfff2e4);
   await phone.evaluate(async()=>{
     const {study}=await import('/android/study.mjs');
     window.learnStudy=study;
