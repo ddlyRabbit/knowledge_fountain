@@ -34,8 +34,8 @@ export function homePage(catalog=[], { preview = false } = {}) {
 ${catalog.length && !preview ? '<link rel="manifest" href="/c++/learn.webmanifest"><link rel="apple-touch-icon" href="/c++/learn-192.png"><link rel="stylesheet" href="/c++/study.css">' : ''}
 <title>Learn · Society of Mind</title>
 <meta name="description" content="Hands-on courses you work through day by day, with videos, builds and problems.">
-<meta name="theme-color" content="#f6f5f1" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#131117" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F1DAC3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#131419" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/c++/layers.svg">
 <link rel="stylesheet" href="/c++/learn.css?v=38">
 ${catalog.length ? `<style>
