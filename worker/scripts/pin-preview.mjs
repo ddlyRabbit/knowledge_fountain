@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib";
 import { execFileSync } from "node:child_process";
 import { readFileSync, lstatSync, writeFileSync } from "node:fs";
 import { isPublicPreviewFile } from "../src/preview-site.js";
@@ -19,10 +20,11 @@ if (branch && branch !== "main") {
   for (const file of git("ls-files", "-z").split("\0").filter(isPublicPreviewFile)) {
     const url = new URL(file, root);
     if (!lstatSync(url).isFile()) throw Error("Preview asset must be a regular file: " + file);
-    const bytes = readFileSync(url);
+    const compress = file.startsWith("vendor/") && file.endsWith(".mjs");
+    const bytes = compress ? gzipSync(readFileSync(url)) : readFileSync(url);
     size += bytes.length;
     if (size > 3 * 1024 * 1024) throw Error("Preview assets exceed the 3 MiB raw budget");
-    files[file] = bytes.toString("base64");
+    files[file] = (compress ? "gzip:" : "") + bytes.toString("base64");
   }
   if (!files["index.html"] || !files["course-web.mjs"] || !files["data.js"]) throw Error("Preview asset bundle is incomplete");
 } else {

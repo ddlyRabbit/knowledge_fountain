@@ -32,7 +32,7 @@ export async function openLayer(scope,doc,request){
   const key=JSON.stringify([...scope,doc]);
   const endpoint="/books/"+scope[2]+"/ink?doc="+doc;
   async function send(url,options={}){
-    const response=await request(url,{cache:"no-store",signal:AbortSignal.timeout(10000),...options});
+    const response=await request(url,{cache:"no-store",signal:AbortSignal.timeout?.(10000),...options});
     if(!response.ok)throw Error("Ink sync failed ("+response.status+")");
     return response.json();
   }
@@ -102,13 +102,17 @@ export async function openLayer(scope,doc,request){
 
 // Generate the final web nib as a union of pressure-sized round caps and
 // tangent strips. Both clients fill this exact nonzero-winding compound path.
-export function outline(stroke,aspect){
-  const rings=[],p=stroke.points;
-  let last;
-  for(let i=0;i<p.length;i+=2){
-    const x=p[i], y=p[i+1]*aspect;
+export function extendOutline(stroke,aspect){
+  const rings=stroke.outlines,p=stroke.points;
+  const start=rings.length?rings.length+1:0;
+  function nib(i){
     const pressure=stroke.samples[2*i+1];
     const r=stroke.width/2*(stroke.brush==="pen"&&stroke.tool==="pen"?0.4+1.2*pressure:1);
+    return {x:p[i],y:p[i+1]*aspect,r};
+  }
+  let last=start?nib(start-2):null;
+  for(let i=start;i<p.length;i+=2){
+    const {x,y,r}=nib(i);
     const cap=[];
     for(let j=0;j<12;j++){
       const angle=j*Math.PI/6;
@@ -123,5 +127,25 @@ export function outline(stroke,aspect){
     }
     last={x,y,r};
   }
-  return rings;
+}
+
+const paths=new WeakMap();
+export function drawMark(ctx,stroke){
+  let cached=paths.get(stroke);
+  if(!cached){
+    cached={path:new Path2D(),count:0};
+    paths.set(stroke,cached);
+  }
+  const {path}=cached;
+  while(cached.count<stroke.outlines.length){
+    const ring=stroke.outlines[cached.count++];
+    path.moveTo(ring[0],ring[1]);
+    for(let i=2;i<ring.length;i+=2)path.lineTo(ring[i],ring[i+1]);
+    path.closePath();
+  }
+  ctx.save();
+  ctx.setTransform(ctx.canvas.width,0,0,ctx.canvas.height,0,0);
+  ctx.fillStyle="rgba("+stroke.color.join(",")+","+stroke.opacity+")";
+  ctx.fill(path);
+  ctx.restore();
 }

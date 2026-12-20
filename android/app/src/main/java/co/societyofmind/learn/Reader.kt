@@ -130,7 +130,7 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
 
     // Use the same filled contours on commit, reload and web. Only the
     // transient, in-progress surface needs a live Jetpack renderer.
-    private fun drawMarks(canvas: Canvas, page: Int, bounds: RectF) {
+    internal fun drawMarks(canvas: Canvas, page: Int, bounds: RectF) {
         for (mark in marksOn(page)) drawStored(canvas,bounds,mark)
     }
 

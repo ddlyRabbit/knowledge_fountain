@@ -206,7 +206,7 @@ class ReaderTest {
                   lib.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs',location.href).href;
                   const blob = new Blob([Uint8Array.from(atob('$data'), c=>c.charCodeAt(0))],{type:'application/pdf'});
                   window.savedFixture=blob;
-                  const {openLayer}=await import('/c++/ink-layer.mjs');
+                  const {openLayer,drawMark}=await import('/c++/ink-layer.mjs');
                   const key=['test','cpp',crypto.randomUUID()];
                   window.fixtureLayer=async digest=>{
                     const layer=await openLayer(key,digest);
@@ -215,6 +215,12 @@ class ReaderTest {
                       await edit(add,remove);
                       const saved=await openLayer(key,digest);
                       if(saved.marks.some(m=>!m.outlines.length||!m.samples.length||!m.native))throw Error('Incomplete ink');
+                      if(saved.marks.length===1 && !window.webInk){
+                        const canvas=document.createElement('canvas');
+                        canvas.width=1224;canvas.height=1584;
+                        drawMark(canvas.getContext('2d'),saved.marks[0]);
+                        window.webInk=canvas.toDataURL().split(',')[1];
+                      }
                       window.verified=saved.marks.length;
                     };
                     return layer;
@@ -256,9 +262,38 @@ class ReaderTest {
                     event.recycle()
                 }
             } }
+            fun raster():android.graphics.Bitmap {
+                val image=android.graphics.Bitmap.createBitmap(1224,1584,android.graphics.Bitmap.Config.ARGB_8888)
+                scenario.onActivity { activity ->
+                    val parent=activity.findViewById<ViewGroup>(android.R.id.content)
+                    val reader=parent.getChildAt(parent.childCount-1) as Reader
+                    reader.drawMarks(android.graphics.Canvas(image),2,android.graphics.RectF(0f,0f,1224f,1584f))
+                }
+                return image
+            }
             draw(0f)
             waitFor("!document.querySelector('#save')")
             waitFor("window.verified===1")
+            val committed=raster()
+            // The production web painter and native renderer receive the same
+            // varying-pressure stroke. Allow only edge antialiasing differences.
+            val bytes=Base64.decode(js("window.webInk").trim('"'),Base64.DEFAULT)
+            val web=android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.size)
+            var ink=0L
+            var difference=0L
+            val row=IntArray(committed.width)
+            val other=IntArray(committed.width)
+            for(y in 0 until committed.height){
+                committed.getPixels(row,0,row.size,0,y,row.size,1)
+                web.getPixels(other,0,row.size,0,y,row.size,1)
+                for(i in row.indices){
+                    val alpha=row[i] ushr 24
+                    ink+=alpha
+                    difference+=kotlin.math.abs(alpha-(other[i] ushr 24))
+                }
+            }
+            web.recycle()
+            assertTrue("Web and native ink differ by $difference of $ink",ink>0 && difference<ink*0.10)
             waitFor("document.querySelector('#close:enabled')")
             draw(60f)
             waitFor("!document.querySelector('#save')")
@@ -278,7 +313,11 @@ class ReaderTest {
                 })().catch(e=>window.problem=String(e));true
             """)
             waitFor("document.querySelector('#count')?.textContent==='/ 3' && document.querySelector('#close:enabled')")
-            SystemClock.sleep(400)
+            waitReady()
+            val reopened=raster()
+            assertTrue("Native ink changed after reopening",committed.sameAs(reopened))
+            committed.recycle()
+            reopened.recycle()
             scenario.onActivity { activity ->
                 val parent=activity.findViewById<ViewGroup>(android.R.id.content)
                 val reader=parent.getChildAt(parent.childCount-1) as Reader

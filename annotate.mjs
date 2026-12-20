@@ -1,4 +1,4 @@
-import { outline } from "./ink-layer.mjs";
+import { extendOutline, drawMark } from "./ink-layer.mjs";
 // PDF.js 4.10 ink editor serialization. Both the InkList and the appearance
 // stream use PDF points, independent of zoom, page rotation and pixel density.
 function inkRecord(lib, { page, points, color, thickness, opacity }) {
@@ -164,39 +164,14 @@ export async function openReader(lib, blob, start, name, save, resume) {
     $("#spread").setAttribute("aria-pressed",String(spread));
     if(document.activeElement!==input)input.value=page;
   }
-  function draw(ctx,s){
-    if(s.outlines){
-      ctx.save();
-      ctx.setTransform(ctx.canvas.width,0,0,ctx.canvas.height,0,0);
-      ctx.fillStyle="rgba("+s.color.join(",")+","+s.opacity+")";
-      ctx.beginPath();
-      for(const ring of s.outlines){
-        ctx.moveTo(ring[0],ring[1]);
-        for(let i=2;i<ring.length;i+=2)ctx.lineTo(ring[i],ring[i+1]);
-        ctx.closePath();
-      }
-      ctx.fill();
-      ctx.restore();
-      return;
-    }
-    ctx.lineWidth=s.thickness;
-    ctx.lineCap=ctx.lineJoin="round";
-    ctx.strokeStyle="rgba("+s.color.join(",")+","+s.opacity+")";
-    ctx.beginPath();
-    const p=s.points;
-    ctx.moveTo(p[0],p[1]);
-    for(let i=2;i<p.length;i+=2)ctx.lineTo(p[i],p[i+1]);
-    if(p.length===2)ctx.lineTo(p[0]+0.01,p[1]);
-    ctx.stroke();
-  }
   function paint(slot){
     if(!slot?.view)return;
     const {ctx,ink,view,n}=slot;
     ctx.resetTransform();
     ctx.clearRect(0,0,ink.width,ink.height);
     ctx.setTransform(...view.transform);
-    for(const s of strokes)if(s.page===n)draw(ctx,s);
-    if(active?.page===n)draw(ctx,active);
+    for(const s of strokes)if(s.page===n)drawMark(ctx,s);
+    if(active?.page===n)drawMark(ctx,active);
   }
   const ratios=new Map(), live=new Set();
   let slots=[],continuous=false,spread=false,frame,epoch=0;
@@ -404,14 +379,14 @@ export async function openReader(lib, blob, start, name, save, resume) {
       ink.setPointerCapture(pointer=e.pointerId);
       page=slot.n;
       const marker=tool==="highlight";
-      active={page,points:[],inkId:crypto.randomUUID(),created:Date.now(),samples:[],
+      active={page,points:[],outlines:[],inkId:crypto.randomUUID(),created:Date.now(),samples:[],
         start:e.timeStamp,tool:e.pointerType,brush:marker?"highlight":"pen",
         width:(marker?14:1.8)*view.scale/view.width,opacity:marker?0.36:1,
         color:marker?[255,203,0]:$("input[type=color]").value.slice(1).match(/../g).map(v=>parseInt(v,16))};
       append(e);preview();
     };
     function preview(){
-      active.outlines=outline(active,ink.height/ink.width);
+      extendOutline(active,ink.height/ink.width);
       paint(slot);
     }
     ink.onpointermove=e=>{

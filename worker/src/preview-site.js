@@ -19,12 +19,15 @@ export function previewAsset(file, options = {}, files = previewFiles, revision 
   if (!isPublicPreviewFile(file) || !Object.hasOwn(files, file)) return new Response("Not found", { status: 404 });
   let body = null;
   if (options.method !== "HEAD") {
-    if (typeof Uint8Array.fromBase64 === "function") body = Uint8Array.fromBase64(files[file]);
+    const compressed = files[file].startsWith("gzip:");
+    const encoded = compressed ? files[file].slice(5) : files[file];
+    if (typeof Uint8Array.fromBase64 === "function") body = Uint8Array.fromBase64(encoded);
     else {
-      const decoded = atob(files[file]);
+      const decoded = atob(encoded);
       body = new Uint8Array(decoded.length);
       for (let i = 0; i < decoded.length; i++) body[i] = decoded.charCodeAt(i);
     }
+    if (compressed) body = new Response(body).body.pipeThrough(new DecompressionStream("gzip"));
   }
   return new Response(body, {
     headers: {
