@@ -816,7 +816,7 @@
       dismiss.onclick = close;
       tools.appendChild(dismiss); pHead.appendChild(tools);
       pBody.className = "p-body text";
-      var panel = el("div", {"class":"p-card"});
+      var panel = el("div", {"class":"p-card","data-opening-course-pdf":""});
       var status = el("p", {role:"status"}, "Opening PDF…");
       panel.appendChild(status);
       pBody.replaceChildren(panel);
@@ -1925,7 +1925,9 @@
   function push(){return progressSync();}
   function pull(){return progressSync();}
   function redraw() {
-    if (document.querySelector(".ink-reader")) return;
+    // An authorized PDF is still opening before the native reader exists.
+    // Replacing its day pane during progress sync would cancel that open.
+    if (document.querySelector(".ink-reader, .day.open [data-opening-course-pdf]")) return;
     // Leave a page alone while someone is typing in it.
     var a = document.activeElement;
     if (a && (a.tagName === "TEXTAREA" || a.tagName === "INPUT")) return;
