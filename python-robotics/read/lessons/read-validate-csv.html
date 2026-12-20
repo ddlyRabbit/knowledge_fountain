@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Read and validate CSV telemetry | Python for robotics</title>
-<style>body{font:1rem/1.55 system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem;color:#1a2030;background:#f7f8fc}pre{overflow:auto;padding:1rem;background:#e9edf5;border-radius:.5rem}a{color:#453294}@media(prefers-color-scheme:dark){body{color:#e8edfa;background:#161b29}pre{background:#242c3e}a{color:#c6b8ff}}</style></head>
+<style>body{font:1rem/1.55 system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem;color:#231d2e;background:#f9f7fb}pre{overflow:auto;padding:1rem;background:#eeebf4;border-radius:.5rem}a{color:#562b8c}@media(prefers-color-scheme:dark){body{color:#efebf8;background:#1e1927}pre{background:#2f283b}a{color:#ceb5fb}}</style></head>
 <body><main><article><h1>Read and validate CSV telemetry</h1><p>Day 1 used trusted, in-memory sample pairs. Today the file is an input boundary: CSV fields enter as strings. Check the header, convert the numeric field once, and keep the aggregation code independent of file I/O.</p>
 <h2>Read by column name</h2><pre><code>import csv
 from io import StringIO

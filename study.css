@@ -1,10 +1,10 @@
 .study-tools,.study-downloads{margin:14px 0 20px;color:var(--ink);min-width:0}
 .study-tools input,.study-downloads select{width:100%;min-height:46px;padding:10px 14px;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line2);border-radius:12px}
 .study-tools a{display:block;text-decoration:none;overflow-wrap:anywhere}
-.study-tools .study-resume{display:grid;gap:4px;color:#fff;padding:16px 18px;background:linear-gradient(110deg,#343068,#5149be);border-radius:16px;margin-bottom:10px}
+.study-tools .study-resume{display:grid;gap:4px;color:#fff;padding:16px 18px;background:linear-gradient(110deg,#412b62,#703db1);border-radius:16px;margin-bottom:10px}
 .study-resume small{font-weight:700;letter-spacing:.04em}
 .study-resume strong{font-size:1.16em}
-.study-resume span{font-size:.9em;color:#e5e3ff}
+.study-resume span{font-size:.9em;color:#eae1fd}
 .study-next,.study-results a{padding:10px 4px;color:var(--accent);font-size:15px}
 .study-results a{border-bottom:1px solid var(--line)}
 .study-results small{display:block;padding-top:10px}

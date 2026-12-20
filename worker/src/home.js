@@ -35,7 +35,7 @@ ${catalog.length && !preview ? '<link rel="manifest" href="/c++/learn.webmanifes
 <title>Learn · Society of Mind</title>
 <meta name="description" content="Hands-on courses you work through day by day, with videos, builds and problems.">
 <meta name="theme-color" content="#f6f5f1" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0f1218" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#131117" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/c++/layers.svg">
 <link rel="stylesheet" href="/c++/learn.css?v=38">
 ${catalog.length ? `<style>
