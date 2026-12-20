@@ -61,6 +61,7 @@ export async function preparePrivateCourse(bundle, output, uid, login) {
   }
   for (const day of course.plan.days) {
     for (const concept of day.concepts) {
+      if (!concept.read) continue;
       const url = new URL(concept.read.replaceAll("&amp;","&"));
       if (url.origin !== "https://api.societyofmind.co" || !url.pathname.startsWith("/courses/")) continue;
       const match = /^\/courses\/([^/]+)\/books\/([a-z][a-z0-9-]{0,39})$/.exec(url.pathname);
