@@ -1,5 +1,6 @@
 const {chromium}=require("playwright");
 const assert=require("node:assert/strict");
+const {fixtures,assertGrid,accountKey}=require("./enrolled-course-fixture.cjs");
 const {readFileSync}=require("node:fs");
 const {createServer}=require("node:http");
 const {resolve,extname}=require("node:path");
@@ -184,6 +185,32 @@ const server=createServer(async(req,res)=>{
   await fresh.waitForSelector(".plan-action");
   assert.equal(await fresh.evaluate(()=>window.PLAN.days[0].theme),base.courses[1].plan.days[0].theme);
   console.log("PASS: fresh and cached clients receive new C++ and last-good Python after rejected Python authoring.");
+  const admitted=fixtures(base.courses.find(c=>c.id==="python-robotics"));
+  fixture=base;
+  const enrolledContext=await appContext();
+  await enrolledContext.route("https://api.societyofmind.co/private-course-catalog/v1.json", async route=>{
+    const headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"Authorization","Access-Control-Allow-Methods":"GET,OPTIONS"};
+    if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers});
+    const bearer=route.request().headers().authorization;
+    assert.ok(bearer==="Bearer "+"A".repeat(43)||bearer==="Bearer "+"B".repeat(43));
+    await route.fulfill({headers,json:{schemaVersion:1,courses:bearer.endsWith("A")?admitted:admitted.slice(0,1)}});
+  });
+  const enrolledPage=await enrolledContext.newPage();
+  await enrolledPage.goto(url+"/");
+  await enrolledPage.waitForFunction(()=>document.querySelectorAll(".courses>.course").length===2);
+  await assertGrid(enrolledPage,[],true);
+  const setter=await enrolledContext.newPage();
+  await setter.goto(url+"/test");
+  for(const [owner,letter,count] of [[42,"A",2],[7,"B",1]]){
+    await setter.evaluate(({accountKey,owner,letter})=>localStorage.setItem(accountKey,JSON.stringify({token:letter.repeat(43),user:{id:owner}})),{accountKey,owner,letter});
+    await enrolledPage.waitForFunction(count=>document.querySelectorAll(".courses>.course").length===2+count,count);
+    await assertGrid(enrolledPage,admitted.slice(0,count),true);
+  }
+  await setter.evaluate(key=>localStorage.removeItem(key),accountKey);
+  await enrolledPage.waitForFunction(()=>document.querySelectorAll(".courses>.course").length===2);
+  await assertGrid(enrolledPage,[],true);
+  await enrolledContext.close();
+  console.log("PASS: enrolled courses use the existing Android grid and refresh without exposing another account's cards.");
   console.log("PASS: bundled course A→B, second course, automatic reconnect and foreground refresh, racing stale response, offline snapshots, isolated progress and tablet width.");
  }finally{releaseFirst();release();await browser.close();server.close();}
 })().catch(error=>{console.error(error);server.close();process.exitCode=1;});
