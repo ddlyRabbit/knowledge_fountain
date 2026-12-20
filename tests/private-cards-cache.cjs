@@ -101,9 +101,14 @@ for (const day of course.plan.days) for (const concept of day.concepts)
     await page.reload();
     await card.waitFor();
     assert.ok(await saved());
+    // A list request that started before the sign-out answer arrives late; it must not save cards again.
     who = null;
+    hold = new Promise(r => { release = r; });
     await page.reload();
     await page.waitForFunction(() => localStorage.getItem("learn-private-courses-v1") === null);
+    release(); hold = null;
+    await page.waitForTimeout(500);
+    assert.equal(await page.evaluate(() => localStorage.getItem("learn-private-courses-v1")), null, "a late list request saved cards after sign-out");
     assert.equal(await card.count(), 0);
     console.log("PASS: saved private cards show at once, survive outages, follow refusals and accounts, and clear on sign-out.");
   } finally {

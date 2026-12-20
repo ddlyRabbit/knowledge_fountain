@@ -54,7 +54,8 @@ export async function privateCatalog(account, options = {}) {
   const response = await fetch(endpoint, { cache: "no-store", credentials: account.token ? "omit" : "include",
     redirect: "error", signal, headers });
   // An explicit refusal removes the saved cards; a network failure keeps them.
-  if ([401,403,404].includes(response.status)) { rememberPrivate(account.id, []); return []; }
+  // A request cancelled meanwhile (for example by sign-out) must not save anything.
+  if ([401,403,404].includes(response.status)) { signal.throwIfAborted(); rememberPrivate(account.id, []); return []; }
   if (!response.ok || !/^application\/json\b/i.test(response.headers.get("Content-Type") || "")) throw Error("Private catalog unavailable");
   const reader = response.body?.getReader();
   if (!reader) throw Error("Private catalog unavailable");
@@ -73,6 +74,7 @@ export async function privateCatalog(account, options = {}) {
   const data = JSON.parse(text);
   if (data?.schemaVersion !== 1 || !Array.isArray(data.courses) || data.courses.length > 12) throw Error("Invalid private catalog");
   const accepted = accept(data.courses);
+  signal.throwIfAborted();
   rememberPrivate(account.id, accepted);
   return accepted;
 }
