@@ -586,3 +586,8 @@ body:has(.ink-reader[open]){overflow:hidden}
 
 /* One concept, two route actions, one tick. */
 .concept-routes{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:7px}.concept-routes .btn{min-height:32px;font-size:.83rem;padding:6px 10px}.concept-routes button:disabled{opacity:.58;cursor:not-allowed}.library .blog-nudge{margin:1.2rem 0 .5rem;color:var(--mute);font-size:.9rem}.library .blog-nudge a{color:inherit;text-decoration:underline;text-underline-offset:3px}
+
+/* The reader owns scroll anchoring as PDF.js learns each page's dimensions. */
+.ink-reader .ink-scroll{position:relative;overflow-anchor:none;min-height:0}
+.ink-reader .ink-scroll:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.ink-reader .ink-paper canvas{height:100%}

@@ -59,8 +59,24 @@ async function openCourse() {
   const timeout = setTimeout(() => controller.abort(), 8000);
   try {
     let course;
+    const preview=document.body.hasAttribute("data-learn-preview");
+    const tools=preview?null:await import("./web-study.mjs").catch(()=>null);
+    if(tools)window.learnStudy=tools.study;
     if (privateID) {
       course = await openPrivate(controller.signal);
+    } else if(tools) {
+      const path=coursePath(location.pathname);
+      const find=catalog=>catalog?.courses.find(item=>item.status==="available"&&item.path===path);
+      const local=find(await tools.savedCatalog());
+      const refresh=tools.refreshPublic();
+      if(local){
+        const previous=JSON.stringify(local);
+        course=local;
+        refresh.then(snapshot=>{
+          const latest=find(snapshot);
+          if(latest&&JSON.stringify(latest)!==previous)tools.offerRefresh("New course content available.");
+        }).catch(()=>{});
+      }else course=find(await refresh);
     } else {
       const response = await fetch(OPTIONAL_READ_CATALOG_PATH, {
         signal: controller.signal, credentials: "omit", redirect: "error",

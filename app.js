@@ -5,7 +5,7 @@
   var AKEY = "cpp-refresh-account-v1";
   var previewMode = document.body.hasAttribute("data-learn-preview");
   var webSession = window.learnWebSession, canonicalWeb = location.origin === "https://learn.societyofmind.co" && !window.tabletOffline;
-  var webSessionReady = !canonicalWeb;
+  var webSessionReady = !canonicalWeb, firstSession;
   var tabletMode = !!window.tabletOffline, tabletScope = ownerFor(parseLocal(AKEY, {}));
   var course = window.hostedCourse || { id: "cpp", title: PLAN.title, path: "/c++/" };
   var courseId = course.id;
@@ -411,8 +411,8 @@
     v.appendChild(hero);
 
     window.learnStudy?.downloads(v,course,PLAN.days,privateDocument,readBook,
-      async id=>window.tabletOffline.info(await tabletSession(),id),
-      id=>cloudBooks[id]?.size||bookMeta[id]?.size);
+      tabletMode ? async id=>window.tabletOffline.info(await tabletSession(),id) : webDownloadInfo,
+      id=>cloudBooks[id]?.size||bookMeta[id]?.size,tabletMode ? null : removeWebDownload);
     var guide = el("details", { "class": "guide" }, '<summary>How the course works</summary><div class="lead-groups">' +
       PLAN.leadGroups.map(function (g) {
         return '<section class="lg"><h3>' + g.title + '</h3><ul class="lead-list">' +
@@ -866,11 +866,11 @@
         if(!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)||slug.length>96||
            concept.read!==(previewMode ? location.origin : "https://learn.societyofmind.co")+course.path+"read/lessons/"+slug+".html")throw Error("Invalid lesson");
         var html, controller;
-        if(tabletMode){
+        if(window.learnStudy) html=await window.learnStudy.article(course,concept);
+        else if(tabletMode){
           var bridge=window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.Tablet;
           if(!bridge||!bridge.fetchReadLesson)throw Error("Hosted article requires the updated app bridge.");
-          if(window.learnStudy)html=await window.learnStudy.article(course,concept);
-          else {var result=await bridge.fetchReadLesson({slug:slug,coursePath:course.path});html=result&&result.html;}
+          var result=await bridge.fetchReadLesson({slug:slug,coursePath:course.path});html=result&&result.html;
         }else{
           controller=new AbortController();
           var timer=setTimeout(function(){controller.abort();},15000);
@@ -1002,6 +1002,11 @@
       var li = lis[steps[k].id];
       li.classList.add("current");
       revealViewer();
+      if (ref && window.learnStudy && !privateOwner && !window.tabletReader) {
+        showManagedPdf({id:ref.b,page:resume ? 0 : chapter.p},null,step);
+        focusViewer();
+        return;
+      }
       if (ref && (privateOwner || window.tabletReader)) {
         showManagedPdf({id:ref.b, page:resume ? 0 : chapter?.p || 1}, null, step);
         focusViewer();
@@ -1118,9 +1123,10 @@
       if (e.key === "Escape" && !document.querySelector(".ink-reader") && layout.classList.contains("open")) close();
     }
     refresh();
-    var target=window.learnStudy?.target(tabletScope,courseId,d,steps);
-    if(target)requestAnimationFrame(function(){
-      if(layout.isConnected)open(target.k,target.href,target.resume);
+    if(window.learnStudy)Promise.resolve(firstSession).then(function(){
+      if(!layout.isConnected||cur!==-1)return;
+      var target=window.learnStudy.target(tabletScope,courseId,d,steps);
+      if(target) open(target.k,target.href,target.resume);
     });
   }
 
@@ -1253,7 +1259,7 @@
       return new Promise(function (res, rej) {
         var tx = x.transaction("pdfs", mode), rq = fn(tx.objectStore("pdfs"));
         tx.oncomplete = function () { if(scope!==tabletScope)rej(new Error("Account changed."));else res(rq && rq.result); };
-        tx.onerror = function () { rej(tx.error); };
+        tx.onabort = tx.onerror = function () { rej(tx.error || Error("Storage changed.")); };
       });
     });
   }
@@ -1446,6 +1452,25 @@
     return {owner:owner,record:record,present:!!record,revision:record?.base,
       dirty:!!record && (record.state !== "clean" || !!record.inkJournal)};
   }
+  async function webDownloadInfo(id) {
+    var owner=tabletScope, row=await localWebBook(id);
+    if(!row.present)return null;
+    return {id,owner,size:row.blob.size,revision:row.revision,
+      state:Number.isSafeInteger(row.revision)&&row.revision>0&&!uploading[id]?"clean":"local"};
+  }
+  async function removeWebDownload(entry){
+    if(entry.owner!==tabletScope||entry.state!=="clean"||uploading[entry.id])throw Error("Protected file");
+    await idb("readwrite",function(store){
+      var revision=store.get("rev:"+entry.id);
+      revision.onsuccess=function(){
+        if(entry.owner!==tabletScope||revision.result!==entry.revision||uploading[entry.id]){
+          store.transaction.abort();return;
+        }
+        store.delete(entry.id);store.delete("rev:"+entry.id);
+      };
+    });
+    dropURL(entry.id);
+  }
   async function localWebBook(id) {
     var rev;
     var blob = await idb("readonly", function (st) {
@@ -1496,7 +1521,7 @@
     if (uploading[id]) throw new Error("Wait for the upload to finish first.");
     var [source, editor, lib] = await Promise.all([
       readBook(id, !window.tabletReader, tabletMode && !!window.tabletReader, progress),
-      import("./annotate.mjs?v=35"),
+      import("./annotate.mjs?v=36"),
       window.tabletReader ? null : pdfjs()
     ]);
     if (!current()) return;
@@ -1534,7 +1559,8 @@
     if (window.tabletReader) {
       await window.tabletReader({id: id, blob: source.blob, page: page, name: name, save: savePdf, pdfjs: pdfjs, editor: editor, stored:source.native, loadBlob:source.loadBlob});
     } else {
-      if (current()) await editor.openReader(lib, source.blob, page, name, savePdf);
+      if (current()) await editor.openReader(lib, source.blob, page, name, savePdf,
+        window.learnStudy && {key:JSON.stringify([tabletScope,courseId,id]),revision:()=>source.revision});
     }
     if (session === acct) prefetchNext(id).catch(function () {});
   }
@@ -1705,7 +1731,7 @@
             if (signedIn() && cloudBooks[b.id]) cloudDeleteBook(b.id);
           });
         });
-        var read = inkButton(b.id, window.tabletReader ? 0 : 1);
+        var read = inkButton(b.id, window.tabletReader || window.learnStudy ? 0 : 1);
         if (window.tabletReader) read.textContent = "Read & annotate";
         row.appendChild(read); row.appendChild(again); row.appendChild(rm);
         var nf = refs.filter(function (r) { return m.pages[r.key]; }).length;
@@ -2059,7 +2085,7 @@
   function redraw() {
     // An authorized PDF is still opening before the native reader exists.
     // Replacing its day pane during progress sync would cancel that open.
-    if (document.querySelector(".ink-reader, .day.open [data-opening-course-pdf]")) return;
+    if (document.querySelector(".ink-reader, .day.open [data-opening-course-pdf]") || (window.learnStudy && document.querySelector(".day.open"))) return;
     // Leave a page alone while someone is typing in it.
     var a = document.activeElement;
     if (a && (a.tagName === "TEXTAREA" || a.tagName === "INPUT")) return;
@@ -2328,7 +2354,7 @@
       });
     }
     if (previewMode) return;
-    if (canonicalWeb && webSession) startBrowser(); else if (!canonicalWeb) legacyStart();
+    if (canonicalWeb && webSession) firstSession=startBrowser(); else if (!canonicalWeb) legacyStart();
     window.addEventListener("online",function(){ if(canonicalWeb&&webSession&&!webSessionReady) startBrowser(); else if(signedIn()) pull(); if(tabletMode) window.tabletOffline.retry().catch(function(){}); });
     document.addEventListener("visibilitychange", function () {
       if (document.visibilityState === "visible" && signedIn() && Date.now() - lastPull > 30000) pull();

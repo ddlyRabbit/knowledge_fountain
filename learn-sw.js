@@ -1,0 +1,66 @@
+// Only the public shell is handled here. Course data is validated by the
+// renderer. Auth, user PDFs, API requests and third-party content bypass us.
+const prefix="learn-public-shell-";
+const version=prefix+"1";
+const root="/c++/";
+const assets=new Set([
+  "learn.webmanifest","layers.svg","learn-192.png","learn-512.png",
+  "learn-web-session.js","books.js","course-web.mjs","app.js","learn.css","style.css",
+  "study.css","study.mjs","web-study.mjs","course-catalog.mjs","private-course-client.mjs",
+  "annotate.mjs","progress-sync.mjs","vendor/pdfjs/pdf.min.mjs","vendor/pdfjs/pdf.worker.min.mjs",
+  "alpine.webp","observatory.webp"
+].map(x=>root+x));
+function shellKey(url,mode) {
+  if(url.origin!==self.location.origin)return;
+  const path=url.pathname;
+  if(assets.has(path))return path;
+  if(mode!=="navigate")return;
+  if(path==="/"||path==="/index.html")return "/";
+  if(path==="/privacy/")return path;
+  // Public and enrolled courses share a generic entry HTML. Never store
+  // a navigation response containing account parameters or course content.
+  if(/^\/[a-z0-9][a-z0-9+_-]*\/(?:index\.html)?$/.test(path))return root;
+}
+async function fresh(path){
+  const response=await fetch(path,{credentials:"omit",redirect:"error",cache:"no-cache"});
+  const mime=response.headers.get("content-type")||"";
+  if(!response.ok || response.redirected || /no-store|private/i.test(response.headers.get("cache-control")||"") ||
+    (path.endsWith("/") ? !mime.includes("text/html") : mime.includes("text/html")))throw Error("Unavailable shell asset "+path);
+  return response;
+}
+self.addEventListener("install",event=>event.waitUntil((async()=>{
+  const cache=await caches.open(version);
+  await Promise.all(["/",root,"/privacy/",...assets].map(async path=>{
+    await cache.put(path,await fresh(path));
+  }));
+})()));
+self.addEventListener("activate",event=>event.waitUntil((async()=>{
+  for(const key of await caches.keys())if(key.startsWith(prefix)&&key!==version)await caches.delete(key);
+  await self.clients.claim();
+})()));
+self.addEventListener("message",event=>{
+  if(event.data==="activate-learn")event.waitUntil(self.skipWaiting());
+});
+self.addEventListener("fetch",event=>{
+  const request=event.request;
+  if(request.method!=="GET"||request.headers.has("authorization")||request.headers.has("range"))return;
+  const url=new URL(request.url);
+  const key=shellKey(url,request.mode);
+  if(!key)return;
+  // Only serve the generic course shell for known public paths.
+  const cache=caches.open(version);
+  const lookup=(async()=>{
+    if(key===root && ![root,root+"index.html"].includes(url.pathname)){
+      const saved=await (await caches.open("learn-web-catalog-v1")).match("/course-catalog/v1.json?cap=optional-read");
+      if(!saved||!(await saved.json()).courses.some(c=>c.status==="available"&&c.path===url.pathname.replace(/index\.html$/,"")))return;
+    }
+    return (await cache).match(key);
+  })().catch(()=>null);
+  const update=lookup.then(async hit=>{
+    if(!hit)return fetch(request);
+    const response=await fresh(key);
+    await (await cache).put(key,response);
+  });
+  event.waitUntil(update.catch(()=>{}));
+  event.respondWith(lookup.then(hit=>hit||update));
+});

@@ -1,0 +1,32 @@
+.study-tools,.study-downloads{margin:14px 0 20px;color:var(--ink);min-width:0}
+.study-tools input,.study-downloads select{width:100%;min-height:46px;padding:10px 14px;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line2);border-radius:12px}
+.study-tools a{display:block;text-decoration:none;overflow-wrap:anywhere}
+.study-tools .study-resume{display:grid;gap:4px;color:#fff;padding:16px 18px;background:linear-gradient(110deg,#343068,#5149be);border-radius:16px;margin-bottom:10px}
+.study-resume small{font-weight:700;letter-spacing:.04em}
+.study-resume strong{font-size:1.16em}
+.study-resume span{font-size:.9em;color:#e5e3ff}
+.study-next,.study-results a{padding:10px 4px;color:var(--accent);font-size:15px}
+.study-results a{border-bottom:1px solid var(--line)}
+.study-results small{display:block;padding-top:10px}
+.study-downloads{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+.study-downloads summary{cursor:pointer;font-weight:650;padding-block:4px}
+.study-downloads select{margin-top:12px}
+.study-downloads p{font-size:14px;color:var(--mute)}
+.study-downloads button{margin:4px 6px 4px 0;min-height:44px}
+.study-downloads [hidden]{display:none}
+.study-tools{margin:0 0 24px}
+.study-tools input{box-sizing:border-box;min-height:50px;padding-inline:16px;box-shadow:var(--shadow)}
+.study-tools input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.study-results{max-height:52vh;overflow:auto}
+.study-results a:hover,.study-results a:focus-visible{background:var(--card)}
+.web-install,.web-refresh{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;font:600 14px/1.45 var(--sans);color:var(--ink2)}
+.web-install span:not(:empty),.web-install button:not([hidden]){margin:0 0 12px}
+.web-install button,.web-refresh button{font:inherit;background:var(--action);color:#fff;border:0;padding:10px 16px;min-height:44px;border-radius:12px;cursor:pointer}
+.web-install button[hidden]{display:none}
+.web-refresh,body:not(.library) .web-install span:not(:empty){padding:8px 4%;background:var(--card)}
+.study-downloads select{box-sizing:border-box}
+@media(min-width:760px){
+  .study-tools .study-resume{grid-template-columns:1fr auto;align-items:center;gap:5px 24px;padding:22px 26px}
+  .study-resume small{grid-column:2;grid-row:1/3;font-size:15px}
+  .study-resume strong,.study-resume span{grid-column:1}
+}

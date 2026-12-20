@@ -255,6 +255,7 @@ function courseEntryHTML(html, preview) {
       .replace(/<a[^>]*id="acct-btn"[^>]*>[^<]*<\/a>/, "")
       .replace('</head>', '<style>a[href^="https://api.societyofmind.co/"]{display:none!important}</style></head>');
   }
+  if (!preview) html=html.replace("</head>", '<link rel="manifest" href="/c++/learn.webmanifest"><link rel="apple-touch-icon" href="/c++/learn-192.png"><link rel="stylesheet" href="/c++/study.css"></head>');
   return html
     .replace(/<script src="data\.js[^"]*"><\/script>\s*/i, "")
     .replace(/((?:src|href)=")((?:style\.css|learn\.css|layers\.svg|books\.js|learn-web-session\.js)(?:\?[^"]*)?)"/gi, '$1/c++/$2"')
@@ -293,6 +294,12 @@ async function serveSite(req, env, url, courses) {
     ? await previewAsset(suffix.endsWith("/") || !suffix ? suffix + "index.html" : suffix, { method: req.method })
     : await fetch(upstream, { method: req.method, redirect: "manual", cf: { cacheTtl: 300 } });
   const headers = new Headers(response.headers);
+  if (!preview && p === "/c++/learn-sw.js" && response.ok) {
+    headers.set("Service-Worker-Allowed", "/");
+    headers.set("Cache-Control", "no-cache");
+    headers.set("Content-Type", "application/javascript; charset=utf-8");
+  }
+  if (p === "/c++/learn.webmanifest") headers.set("Content-Type", "application/manifest+json");
   const target = headers.get("Location");
   if (target) {
     const root = new URL(pages);

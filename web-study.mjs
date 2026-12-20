@@ -1,0 +1,110 @@
+import {OPTIONAL_READ_CATALOG_PATH as path,validateHostedCourseCatalog} from "./course-catalog.mjs";
+import {study,libraryTools} from "./study.mjs";
+export {study};
+const storage="learn-web-catalog-v1";
+export async function savedCatalog(){
+  try{
+    const response=await (await caches.open(storage)).match(path);
+    if(response)return validateHostedCourseCatalog(await response.json());
+  }catch{}
+  return null;
+}
+let pending;
+export function refreshPublic(){
+  if(pending)return pending;
+  const run=async()=>{
+    const response=await fetch(path,{credentials:"omit",cache:"no-cache",redirect:"error",signal:AbortSignal.timeout(8000)});
+    if(!response.ok||!/^application\/json\b/i.test(response.headers.get("content-type")||""))throw Error("Missing course catalog");
+    const result=validateHostedCourseCatalog(await response.json());
+    try{
+      await (await caches.open(storage)).put(path,Response.json(result));
+    }catch{ /* Storage may be restricted or full. Reading online still works. */ }
+    return result;
+  };
+  pending=(navigator.locks?navigator.locks.request("learn-public-catalog",run):run()).finally(()=>{pending=null});
+  return pending;
+}
+export function offerRefresh(message,apply=()=>location.reload()){
+  if(document.querySelector(".web-refresh"))return;
+  const panel=document.createElement("aside"),button=document.createElement("button");
+  panel.className="web-refresh";
+  button.textContent="View update";
+  button.onclick=apply;
+  panel.append(message+" ",button);
+  document.querySelector("main")?.before(panel);
+}
+export function homeTools(grid){
+  let courses=[], privateCourses=[], owner="guest";
+  const paint=()=>libraryTools(grid,[...courses,...privateCourses],owner);
+  async function load(){
+    if(!courses.length){
+      courses=(await savedCatalog())?.courses||[];
+      paint();
+    }
+    try{
+      const latest=await refreshPublic();
+      courses=latest.courses;
+      paint();
+    }catch{}
+  }
+  void load();
+  addEventListener("online",load);
+  addEventListener("pageshow",e=>{if(e.persisted)paint()});
+  return (profile,admitted=[])=>{
+    owner=profile;
+    privateCourses=admitted;
+    paint();
+  };
+}
+
+function startPwa(){
+  if(!("serviceWorker" in navigator)||window.top!==window.self)return;
+  const area=document.createElement("div");
+  area.className="web-install";
+  const status=document.createElement("span"),install=document.createElement("button");
+  status.setAttribute("role","status");
+  install.type="button";install.textContent="Install Learn";install.hidden=true;
+  area.append(status,install);
+  const home=document.querySelector(".courses");
+  if(home)home.before(area);
+  else document.querySelector("main")?.before(area);
+  let prompt,ready=false;
+  function connectivity(){
+    status.textContent=navigator.onLine?"":ready?"Offline · Using saved content":"Offline · Some content may be unavailable";
+  }
+  addEventListener("online",connectivity);
+  addEventListener("offline",connectivity);
+  connectivity();
+  if(home){
+    addEventListener("beforeinstallprompt",e=>{
+      e.preventDefault();prompt=e;install.hidden=false;
+    });
+    install.onclick=async()=>{
+      if(!prompt)return;
+      install.hidden=true;
+      await prompt.prompt();
+      prompt=null;
+    };
+    addEventListener("appinstalled",()=>{install.hidden=true;prompt=null});
+  }
+  navigator.serviceWorker.register("/c++/learn-sw.js",{scope:"/",updateViaCache:"none"}).then(reg=>{
+    function available(){
+      if(!reg.waiting||!navigator.serviceWorker.controller)return;
+      offerRefresh("A new version of Learn is available.",()=>{
+        if(!reg.waiting){location.reload();return;}
+        navigator.serviceWorker.addEventListener("controllerchange",()=>location.reload(),{once:true});
+        reg.waiting.postMessage("activate-learn");
+      });
+    }
+    available();
+    reg.addEventListener("updatefound",()=>{
+      const worker=reg.installing;
+      worker?.addEventListener("statechange",()=>{if(worker.state==="installed")available()});
+    });
+    navigator.serviceWorker.ready.then(()=>{ready=true;connectivity()});
+    document.addEventListener("visibilitychange",()=>{
+      if(!document.hidden&&navigator.onLine)reg.update().catch(()=>{});
+    });
+  }).catch(()=>{if(home)status.textContent="Offline startup unavailable in this browser."});
+}
+if(!window.tabletOffline&&!document.body.hasAttribute("data-learn-preview"))startPwa();

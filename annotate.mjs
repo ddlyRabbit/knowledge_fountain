@@ -20,7 +20,17 @@ function inkRecord(lib, { page, points, color, thickness, opacity }) {
   };
 }
 
-export async function openReader(lib, blob, start, name, save) {
+// One journal per profile, course, book and PDF revision. Never apply a
+// draft to a replacement document or pass stroke data to the service worker.
+function inkStore(){
+  return new Promise((resolve,reject)=>{
+    const request=indexedDB.open("learn-reader-v1",1);
+    request.onupgradeneeded=()=>request.result.createObjectStore("drafts");
+    request.onerror=()=>reject(request.error);
+    request.onsuccess=()=>resolve(request.result);
+  });
+}
+export async function openReader(lib, blob, start, name, save, resume) {
   const dialog = document.createElement("dialog");
   dialog.className = "ink-reader";
   dialog.setAttribute("aria-label", "Annotate PDF");
@@ -36,144 +46,305 @@ export async function openReader(lib, blob, start, name, save) {
       <div><button id="prev" aria-label="Previous page">‹</button>
         <input aria-label="Page number" type="number" min="1"><span id="total"></span>
         <button id="next" aria-label="Next page">›</button></div>
-      <div><button id="less" aria-label="Zoom out">−</button><button id="fit">Fit</button>
+      <div><button id="continuous" aria-pressed="false" title="Toggle continuous scrolling">Continuous</button><button id="less" aria-label="Zoom out">−</button><button id="fit">Fit</button>
         <button id="more" aria-label="Zoom in">+</button></div>
     </div>
-    <div class="ink-scroll"><div class="ink-paper"><canvas></canvas><canvas></canvas></div></div>
+    <div class="ink-scroll" tabindex="0" role="region" aria-label="PDF pages. Up and down scroll. Left and right change pages."></div>
     <div role="status">Opening PDF…</div>`;
   const $ = selector => dialog.querySelector(selector);
-  const scroll = $(".ink-scroll"), paper = $(".ink-paper"), status = $('[role="status"]');
-  const [sheet, ink] = dialog.querySelectorAll("canvas");
-  const ctx = ink.getContext("2d"), input = $("input[type=number]");
+  const scroll = $(".ink-scroll"), status = $('[role="status"]');
+  const input = $("input[type=number]");
   const strokes = [];
-  let tool = "pen", scale = 1, page = start, viewport, pdf, active, rendering, observer;
+  let tool = "pen", scale = 1, page = start, pdf, active, observer;
   let saved = 0, busy = false, pointer, renderedWidth;
+  let db, draftKey, saveTimer, restore, journalFailed=false;
+  const positionKey=resume && "learn-position:"+resume.key;
+  function position(){
+    if(!positionKey||!currentSlot()?.view||restore||!dialog.open)return;
+    try{localStorage.setItem(positionKey,JSON.stringify({page,scale,x:scroll.scrollLeft,y:scroll.scrollTop-topOf(currentSlot())}))}catch{}
+  }
+  function storageError(){
+    journalFailed=true;
+    status.textContent="Local draft unavailable. Save or download before closing.";
+  }
+  function checkpoint(){
+    clearTimeout(saveTimer);
+    if(!resume)return;
+    const pending=strokes.slice(saved);
+    if(db)try{
+      const tx=db.transaction("drafts","readwrite"),store=tx.objectStore("drafts");
+      if(pending.length)store.put(pending,draftKey);
+      else store.delete(draftKey);
+      tx.onabort=storageError;
+      tx.oncomplete=()=>{
+        journalFailed=false;
+        if(!busy&&pending.length&&pending.length===strokes.length-saved)
+          status.textContent="Draft saved on this device.";
+      };
+    }catch{storageError()}
+    else storageError();
+    if(save&&pending.length)saveTimer=setTimeout(syncDraft,5000);
+  }
+  function syncDraft(){
+    if(dialog.open&&navigator.onLine&&save&&strokes.length>saved&&!active&&!busy)void write(false);
+  }
+
   $("strong").textContent = name;
   const hint = save ? "Save PDF updates this book in your account." : "Download to keep edits. Sign in before editing to save across devices.";
   document.body.append(dialog);
   dialog.showModal();
 
   function controls() {
-    const disabled = busy || !viewport;
-    dialog.querySelectorAll("button,input").forEach(b => b.disabled = disabled);
-    $("#close").disabled = busy;
-    $("#save").disabled = disabled || !save || saved === strokes.length;
-    $("#undo").disabled = disabled || !strokes.slice(saved).some(s => s.page === page);
-    $("#prev").disabled = disabled || page === 1;
-    $("#next").disabled = disabled || page === pdf?.numPages;
-    $("#less").disabled = disabled || scale <= 1;
-    $("#more").disabled = disabled || scale >= 3;
+    const disabled=busy||!pdf||!slots.length;
+    dialog.querySelectorAll("button,input").forEach(b=>b.disabled=disabled);
+    $("#close").disabled=busy;
+    $("#save").disabled=disabled||!save||saved===strokes.length;
+    $("#undo").disabled=disabled||!strokes.slice(saved).some(s=>s.page===page);
+    $("#prev").disabled=disabled||page===1;
+    $("#next").disabled=disabled||page===pdf?.numPages;
+    $("#less").disabled=disabled||scale<=1;
+    $("#more").disabled=disabled||scale>=3;
+    $("#continuous").setAttribute("aria-pressed",String(continuous));
+    if(document.activeElement!==input)input.value=page;
   }
-  function draw(s) {
-    ctx.lineWidth = s.thickness;
-    ctx.lineCap = ctx.lineJoin = "round";
-    ctx.strokeStyle = "rgba(" + s.color.join(",") + "," + s.opacity + ")";
+  function draw(ctx,s){
+    ctx.lineWidth=s.thickness;
+    ctx.lineCap=ctx.lineJoin="round";
+    ctx.strokeStyle="rgba("+s.color.join(",")+","+s.opacity+")";
     ctx.beginPath();
-    const p = s.points;
-    ctx.moveTo(p[0], p[1]);
-    for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i+1]);
-    if (p.length === 2) ctx.lineTo(p[0]+0.01, p[1]);
+    const p=s.points;
+    ctx.moveTo(p[0],p[1]);
+    for(let i=2;i<p.length;i+=2)ctx.lineTo(p[i],p[i+1]);
+    if(p.length===2)ctx.lineTo(p[0]+0.01,p[1]);
     ctx.stroke();
   }
-  function paint() {
+  function paint(slot){
+    if(!slot?.view)return;
+    const {ctx,ink,view,n}=slot;
     ctx.resetTransform();
-    ctx.clearRect(0, 0, ink.width, ink.height);
-    ctx.setTransform(...viewport.transform);
-    for (const s of strokes) if (s.page === page) draw(s);
-    if (active) draw(active);
+    ctx.clearRect(0,0,ink.width,ink.height);
+    ctx.setTransform(...view.transform);
+    for(const s of strokes)if(s.page===n)draw(ctx,s);
+    if(active?.page===n)draw(ctx,active);
   }
-  async function render() {
-    if (!pdf || !dialog.open || active || busy) return;
-    rendering?.cancel();
-    const target = page, width = scroll.clientWidth;
-    renderedWidth = width;
-    viewport = null;
-    input.value = target;
-    controls();
-    try {
-      const docPage = await pdf.getPage(target);
-      if (!dialog.open || target !== page || width !== renderedWidth) return;
-      const unit = docPage.getViewport({scale: 1});
-      const cssWidth = Math.max(1, width - 24) * scale;
-      const density = Math.min(cssWidth * devicePixelRatio / unit.width,
-        Math.sqrt(6000000 / (unit.width * unit.height)), 8192 / Math.max(unit.width, unit.height));
-      const view = docPage.getViewport({scale: density});
-      paper.style.width = cssWidth + "px";
-      sheet.width = ink.width = Math.ceil(view.width);
-      sheet.height = ink.height = Math.ceil(view.height);
-      rendering = docPage.render({canvasContext: sheet.getContext("2d"), viewport: view});
-      await rendering.promise;
-      viewport = view;
-      paint();
-      controls();
-      docPage.cleanup();
-    } catch (e) {
-      if (e.name !== "RenderingCancelledException") status.textContent = "Unable to display page. " + e.message;
+  const ratios=new Map(), live=new Set();
+  let slots=[],continuous=false,frame,epoch=0;
+  try{continuous=localStorage.getItem("learn-pdf-view")==="continuous";}catch{}
+  const currentSlot=()=>slots[continuous?page-1:0];
+  const topOf=slot=>slot.paper.offsetTop-12;
+  function fitLastPage(){
+    if(!continuous||!slots.length)return;
+    const last=slots[slots.length-1].paper;
+    last.style.marginBottom=Math.max(12,scroll.clientHeight-12-parseFloat(last.style.height))+"px";
+  }
+  function release(slot){
+    slot.task?.cancel();
+    slot.token=null;
+    slot.view=null;
+    delete slot.paper.dataset.ready;
+    slot.paper.replaceChildren();
+    slot.ink=slot.ctx=slot.task=null;
+    live.delete(slot);
+  }
+  function dispose(){
+    cancelAnimationFrame(frame);
+    for(const slot of live)release(slot);
+    slots=[];
+    epoch++;
+  }
+  // Estimate unopened pages. Correct geometry when each page is first seen,
+  // compensating above the reading anchor for mixed sizes and rotations.
+  async function mount(slot){
+    if(live.has(slot))return;
+    live.add(slot);
+    const token=slot.token={}, generation=epoch;
+    const valid=()=>generation===epoch&&slot.token===token&&dialog.open;
+    let doc;
+    try{
+      doc=await pdf.getPage(slot.n);
+      if(!valid())return;
+      const unit=doc.getViewport({scale:1});
+      const ratio=unit.height/unit.width;
+      ratios.set(slot.n,ratio);
+      const delta=slot.width*ratio-parseFloat(slot.paper.style.height);
+      slot.paper.style.height=slot.width*ratio+"px";
+      if(slot.n===pdf.numPages)fitLastPage();
+      if(slot.n<page)scroll.scrollTop+=delta;
+      const density=Math.min(slot.width*devicePixelRatio/unit.width,
+        Math.sqrt((continuous?2500000:6000000)/(unit.width*unit.height)),8192/Math.max(unit.width,unit.height));
+      const view=doc.getViewport({scale:density});
+      const sheet=document.createElement("canvas"),ink=document.createElement("canvas");
+      sheet.width=ink.width=Math.ceil(view.width);
+      sheet.height=ink.height=Math.ceil(view.height);
+      slot.paper.replaceChildren(sheet,ink);
+      slot.task=doc.render({canvasContext:sheet.getContext("2d"),viewport:view});
+      await slot.task.promise;
+      if(!valid())return;
+      slot.view=view;
+      slot.ink=ink;
+      slot.ctx=ink.getContext("2d");
+      ink.classList.toggle("move",tool==="move");
+      bindInk(slot);
+      paint(slot);
+      slot.paper.dataset.ready="true";
+      if(slot.n===page){
+        if(restore){scroll.scrollTo(restore.x||0,topOf(slot)+(restore.y||0));restore=null;}
+        position();
+      }
+      queueFrame();
+    }catch(e){
+      if(valid()&&e.name!=="RenderingCancelledException")status.textContent="Unable to display page "+slot.n+". "+e.message;
+    }finally{doc?.cleanup()}
+  }
+  function pageAt(y){
+    let lo=0,hi=slots.length-1;
+    while(lo<hi){
+      const mid=(lo+hi+1)>>1;
+      if(topOf(slots[mid])<=y)lo=mid;else hi=mid-1;
     }
+    return lo;
   }
-  function navigate(n) {
-    if (active || busy) return;
-    page = Math.max(1, Math.min(pdf.numPages, Math.round(n) || page));
-    scroll.scrollTo(0, 0);
+  function updateWindow(){
+    if(!slots.length||!dialog.open||active)return;
+    const y=scroll.scrollTop,h=scroll.clientHeight;
+    if(continuous&&!restore){
+      const index=pageAt(y+Math.min(96,h/4));
+      if(page!==index+1){page=index+1;controls();}
+    }
+    const first=pageAt(y-h*0.5),last=pageAt(y+1.5*h);
+    const needed=new Set([currentSlot(),...slots.slice(first,last+1)]);
+    for(const slot of live)if(!needed.has(slot))release(slot);
+    for(const slot of needed)void mount(slot);
+    position();
+  }
+  function queueFrame(){
+    cancelAnimationFrame(frame);
+    frame=requestAnimationFrame(updateWindow);
+  }
+  function render(){
+    if(!pdf||!dialog.open||active||busy)return;
+    dispose();
+    renderedWidth=scroll.clientWidth;
+    const width=Math.max(1,renderedWidth-24)*scale;
+    scroll.classList.toggle("continuous",continuous);
+    const fragment=document.createDocumentFragment();
+    for(let i=0;i<(continuous?pdf.numPages:1);i++){
+      const n=continuous?i+1:page;
+      const paper=document.createElement("div");
+      paper.className="ink-paper";
+      paper.dataset.page=n;
+      paper.setAttribute("aria-label","Page "+n);
+      paper.style.width=width+"px";
+      paper.style.height=width*(ratios.get(n)||ratios.get(page)||1.414)+"px";
+      slots.push({n,width,paper});
+      fragment.append(paper);
+    }
+    scroll.replaceChildren(fragment);
+    fitLastPage();
+    scroll.scrollTo(0,topOf(currentSlot()));
+    controls();
+    updateWindow();
+  }
+  function navigate(n){
+    if(active||busy||!pdf)return;
+    page=Math.max(1,Math.min(pdf.numPages,Math.round(n)||page||1));
+    input.value=page;
+    if(continuous&&slots.length){
+      restore=null;
+      scroll.scrollTo(0,topOf(currentSlot()));
+      controls();
+      updateWindow();
+    }else render();
+  }
+  function relayout(nextScale,nextMode){
+    if(active||busy||!slots.length)return;
+    const slot=currentSlot();
+    const factor=Math.max(1,scroll.clientWidth-24)*nextScale/slot.width;
+    restore={x:scroll.scrollLeft*factor,y:(scroll.scrollTop-topOf(slot))*factor};
+    scale=nextScale;continuous=nextMode;
     render();
   }
-  $("#prev").onclick = () => navigate(page - 1);
-  $("#next").onclick = () => navigate(page + 1);
-  input.onchange = () => navigate(input.valueAsNumber);
-  input.onkeydown = e => { if (e.key === "Enter") input.blur(); };
-  $("#less").onclick = () => { scale -= 0.5; render(); };
-  $("#more").onclick = () => { scale += 0.5; render(); };
-  $("#fit").onclick = () => { scale = 1; render(); };
-  dialog.querySelectorAll("[data-tool]").forEach(button => button.onclick = () => {
-    tool = button.dataset.tool;
-    dialog.querySelectorAll("[data-tool]").forEach(b => b.setAttribute("aria-pressed", b === button));
-    ink.classList.toggle("move", tool === "move");
-  });
-  function append(e) {
-    const rect = ink.getBoundingClientRect();
-    const events = e.getCoalescedEvents?.();
-    for (const event of events?.length ? events : [e]) {
-      const x = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
-      const y = Math.min(1, Math.max(0, (event.clientY - rect.top) / rect.height));
-      active.points.push(...viewport.convertToPdfPoint(x * ink.width, y * ink.height));
-    }
+  $("#continuous").onclick=()=>{
+    relayout(scale,!continuous);
+    try{localStorage.setItem("learn-pdf-view",continuous?"continuous":"single");}catch{}
+  };
+  $("#prev").title="Previous page (← or Page Up)";
+  $("#next").title="Next page (→ or Page Down)";
+  $("#prev").onclick=()=>navigate(page-1);
+  $("#next").onclick=()=>navigate(page+1);
+  input.onchange=()=>navigate(input.valueAsNumber);
+  input.onkeydown=e=>{if(e.key==="Enter"){input.blur();scroll.focus({preventScroll:true})}};
+  $("#less").onclick=()=>relayout(scale-0.5,continuous);
+  $("#more").onclick=()=>relayout(scale+0.5,continuous);
+  $("#fit").onclick=()=>relayout(1,continuous);
+  function keys(e){
+    if(!dialog.open||!slots.length||active||busy||e.defaultPrevented||
+      e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||e.isComposing||
+      e.target.closest?.("input,select,textarea,[contenteditable]"))return;
+    const direction={ArrowDown:1,ArrowUp:-1,ArrowRight:1,ArrowLeft:-1,PageDown:1,PageUp:-1}[e.key];
+    if(!direction)return;
+    e.preventDefault();
+    if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+      const edge=direction>0?scroll.scrollTop+scroll.clientHeight>=scroll.scrollHeight-1:scroll.scrollTop<=1;
+      if(!continuous&&edge&&page+direction>=1&&page+direction<=pdf.numPages){
+        navigate(page+direction);
+        if(direction<0)scroll.scrollTop=scroll.scrollHeight;
+      }else scroll.scrollBy(0,direction*72);
+    }else if(page+direction>=1&&page+direction<=pdf.numPages)navigate(page+direction);
   }
-  ink.onpointerdown = e => {
-    if (!viewport || busy || active || e.button !== 0 || tool === "move" ||
-        (e.pointerType === "touch" && !$("input[type=checkbox]").checked)) return;
-    ink.setPointerCapture(pointer = e.pointerId);
-    const marker = tool === "highlight";
-    active = {page, points: [], thickness: marker ? 14 : 1.8, opacity: marker ? 0.36 : 1,
-      color: marker ? [255, 203, 0] : $("input[type=color]").value.slice(1).match(/../g).map(v => parseInt(v, 16))};
-    append(e);
-    draw(active);
-  };
-  ink.onpointermove = e => {
-    if (!active || e.pointerId !== pointer) return;
-    const from = active.points.length - 2;
-    append(e);
-    if (active.opacity === 1) draw({...active, points: active.points.slice(from)});
-    else paint();
-  };
-  ink.onpointerup = ink.onlostpointercapture = e => {
-    if (!active || pointer !== e.pointerId) return;
-    if (e.type === "pointerup") append(e);
-    const p = active.points;
-    if (p.length === 2 || (p.length === 4 && p[0] === p[2] && p[1] === p[3]))
-      p.push(p[0]+0.01, p[1]);
-    strokes.push(active);
-    active = null;
-    status.textContent = "Unsaved marks · " + hint;
-    controls();
-    if (scroll.clientWidth !== renderedWidth) render();
-  };
-  $("#undo").onclick = () => {
-    for (let i = strokes.length - 1; i >= saved; i--) {
-      if (strokes[i].page === page) { strokes.splice(i, 1); break; }
+  window.addEventListener("keydown",keys);
+  scroll.addEventListener("scroll",queueFrame,{passive:true});
+  dialog.querySelectorAll("[data-tool]").forEach(button=>button.onclick=()=>{
+    tool=button.dataset.tool;
+    dialog.querySelectorAll("[data-tool]").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));
+    for(const slot of live)slot.ink?.classList.toggle("move",tool==="move");
+  });
+  function bindInk(slot){
+    const {ink,view,ctx}=slot;
+    function append(e){
+      const rect=ink.getBoundingClientRect();
+      const events=e.getCoalescedEvents?.();
+      for(const event of events?.length?events:[e]){
+        const x=Math.min(1,Math.max(0,(event.clientX-rect.left)/rect.width));
+        const y=Math.min(1,Math.max(0,(event.clientY-rect.top)/rect.height));
+        active.points.push(...view.convertToPdfPoint(x*ink.width,y*ink.height));
+      }
     }
-    paint();
-    controls();
-    if (strokes.length === saved) status.textContent = hint;
+    ink.onpointerdown=e=>{
+      if(busy||active||e.button!==0||tool==="move"||
+        (e.pointerType==="touch"&&!$("input[type=checkbox]").checked))return;
+      ink.setPointerCapture(pointer=e.pointerId);
+      page=slot.n;
+      const marker=tool==="highlight";
+      active={page,points:[],thickness:marker?14:1.8,opacity:marker?0.36:1,
+        color:marker?[255,203,0]:$("input[type=color]").value.slice(1).match(/../g).map(v=>parseInt(v,16))};
+      append(e);draw(ctx,active);
+    };
+    ink.onpointermove=e=>{
+      if(!active||e.pointerId!==pointer)return;
+      const from=active.points.length-2;
+      append(e);
+      if(active.opacity===1)draw(ctx,{...active,points:active.points.slice(from)});
+      else paint(slot);
+    };
+    ink.onpointerup=ink.onlostpointercapture=e=>{
+      if(!active||pointer!==e.pointerId)return;
+      if(e.type==="pointerup")append(e);
+      const p=active.points;
+      if(p.length===2||(p.length===4&&p[0]===p[2]&&p[1]===p[3]))p.push(p[0]+0.01,p[1]);
+      strokes.push(active);active=null;
+      status.textContent="Unsaved marks · "+hint;
+      checkpoint();controls();
+      if(scroll.clientWidth!==renderedWidth)relayout(scale,continuous);
+    };
+  }
+  $("#undo").onclick=()=>{
+    for(let i=strokes.length-1;i>=saved;i--){
+      if(strokes[i].page===page){strokes.splice(i,1);break;}
+    }
+    paint(currentSlot());controls();
+    if(strokes.length===saved)status.textContent=hint;
+    checkpoint();
   };
   async function write(download) {
     if (busy || active) return;
@@ -201,6 +372,8 @@ export async function openReader(lib, blob, start, name, save) {
       } else {
         status.textContent = await save(file, page) || "Saved to your account.";
         saved = strokes.length;
+        checkpoint();
+        if(resume) draftKey=[resume.key,String(resume.revision()),pdf.fingerprints[0]];
       }
     } catch (e) {
       status.textContent = "Couldn’t " + (download ? "download" : "save") + ". " + e.message;
@@ -208,7 +381,7 @@ export async function openReader(lib, blob, start, name, save) {
       keys.forEach(k => pdf.annotationStorage.remove(k));
       busy = false;
       controls();
-      if (renderedWidth !== scroll.clientWidth) render();
+      if (renderedWidth !== scroll.clientWidth) relayout(scale,continuous);
     }
   }
   $("#save").onclick = () => write(false);
@@ -217,10 +390,18 @@ export async function openReader(lib, blob, start, name, save) {
     if (strokes.length !== saved || busy) { e.preventDefault(); e.returnValue = ""; }
   }
   function close() {
-    if (busy || (strokes.length !== saved && !confirm("Close without saving these marks to your account?"))) return;
+    if(busy||active)return;
+    if(strokes.length!==saved && !confirm(db&&!journalFailed
+      ?"Close with a local draft? Reopen this PDF to finish saving."
+      :"Close without saving these marks to your account?"))return;
+    position();
+    clearTimeout(saveTimer);
+    window.removeEventListener("online",syncDraft);
+    db?.close();
     window.removeEventListener("beforeunload", warn);
     observer?.disconnect();
-    rendering?.cancel();
+    window.removeEventListener("keydown",keys);
+    dispose();
     dialog.close();
     dialog.remove();
     pdf?.destroy();
@@ -238,8 +419,34 @@ export async function openReader(lib, blob, start, name, save) {
     input.max = pdf.numPages;
     $("#total").textContent = " / " + pdf.numPages;
     status.textContent = hint;
-    navigate(start);
-    observer = new ResizeObserver(() => { if (renderedWidth !== scroll.clientWidth) render(); });
+    if(resume){
+      if(!start)try{
+        restore=JSON.parse(localStorage.getItem(positionKey));
+        if(restore)scale=Math.max(1,Math.min(3,Number(restore.scale)||1));
+      }catch{}
+      draftKey=[resume.key,String(resume.revision()),pdf.fingerprints[0]];
+      window.addEventListener("online",syncDraft);
+    }
+    navigate(restore?.page||start||1);
+    if(resume)try{
+      db=await inkStore();
+      if(!dialog.open){db.close();return;}
+      const draft=await new Promise((resolve,reject)=>{
+        const request=db.transaction("drafts").objectStore("drafts").get(draftKey);
+        request.onsuccess=()=>resolve(request.result);
+        request.onerror=()=>reject(request.error);
+      });
+      if(dialog.open && draft?.length){
+        strokes.unshift(...draft);
+        for(const slot of live)paint(slot);
+        status.textContent="Recovered local marks · Save PDF or download to keep a copy.";
+        controls();
+      }
+    }catch{storageError()}
+    observer = new ResizeObserver(() => {
+      if(renderedWidth!==scroll.clientWidth)relayout(scale,continuous);
+      else {fitLastPage();queueFrame();}
+    });
     observer.observe(scroll);
   } catch (e) { close(); throw e; }
 }
