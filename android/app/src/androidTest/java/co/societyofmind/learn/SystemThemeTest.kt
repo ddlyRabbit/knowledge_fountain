@@ -34,7 +34,7 @@ class SystemThemeTest {
                     return out.poll(4, TimeUnit.SECONDS) ?: "timeout"
                 }
                 fun expectTheme(dark: Boolean) {
-                    val bg = if (dark) "rgb(19, 22, 32)" else "rgb(241, 243, 248)"
+                    val bg = if (dark) "rgb(24, 20, 31)" else "rgb(244, 242, 247)"
                     val query = """document.body && [matchMedia('(prefers-color-scheme: dark)').matches,
                         getComputedStyle(document.body).backgroundColor].join('/')"""
                     repeat(100) {
