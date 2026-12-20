@@ -64,7 +64,6 @@ function render(snapshot){
     }
     const cta=item("div","cta");
     cta.append(item("span",enabled?"go":"go off",enabled?(continued?"Continue":"Start the course"):"Coming soon"));
-    if(enabled)cta.append(item("span","prog",continued?"View course progress":""));
     body.append(cta);a.append(art,body);
     return a;
   });
