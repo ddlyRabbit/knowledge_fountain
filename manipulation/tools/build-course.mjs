@@ -313,13 +313,13 @@ export function manifest(chapters) {
     plan: {
       title: "Robotic Manipulation", lead: "MIT 6.4210/6.4212, Fall 2023, by Russ Tedrake.",
       days, legacy_start: "", booklist: [],
-      showcase: { head: ["Lecture", "Topic", "Reading", "Exercises"], intro: "",
+      showcase: { head: ["Lecture", "Topic", "Reading", "Problems"], intro: "",
         rows: [] },
       bank: { head: ["#", "Question", "Read"], rows: [] }, answers: {},
-      leadList: ["Read the matching section of the live notes or watch the Fall 2023 lecture.", "Exercises lists every exercise from the chapter, with MIT's full prompt. Each chapter's exercises appear with the last lecture that covers that chapter."],
+      leadList: ["Read the matching section of the live notes or watch the Fall 2023 lecture.", "Problems lists every exercise from the chapter, with MIT's full prompt. Each chapter's exercises appear with the last lecture that covers that chapter."],
       leadGroups: [{ title: "How to use this course", items: [
         "Learn concepts: Read opens the live MIT notes at the matching section; Watch plays the Fall 2023 lecture.",
-        "Exercises: every chapter exercise, in MIT's order, with its full original prompt.",
+        "Problems: every chapter exercise, in MIT's order, with its full original prompt.",
         "On the web, Set up my notebooks copies MIT's starter notebooks into your Google Drive once. Open my notebook in Colab then opens your copy.",
       ], chips: ["MIT 6.4210", "Fall 2023", "Colab"] }],
       books: { head: ["Reference", "Assignment"], rows: [[link(BOOK, "Robotic Manipulation (live notes)"), "Read sections linked from each lecture"]] },

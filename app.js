@@ -188,81 +188,107 @@
       sec !== "depth" && sec !== "videos" && d.slots && d.slots[sec] && d.slots[sec][i] != null ? d.slots[sec][i] : i;
     return "d" + d.n + "-" + sec + "-" + slot;
   }
-  // Per-course section names. Progress IDs keep the underlying section key.
-  var COURSE_SECTIONS = {
-    "private-manipulation": { problems: ["Exercises", "Every chapter exercise, with MIT's full prompt"] }
-  };
-  function courseSection(s) { var c = COURSE_SECTIONS[courseId]; return c && c[s[0]]; }
   function secLabel(d, s) {
     if (d.kind === "warmup" && s[0] === "build") return "Hands-on";
     if (d.kind === "warmup" && s[0] === "problems") return "Problems";
-    return courseSection(s) ? courseSection(s)[0] : s[1];
+    return s[1];
   }
   function secNote(d, s) {
     if (d.kind === "warmup" && s[0] === "build") return "Small exercises, no project";
     if (d.kind === "warmup" && s[0] === "problems") return "Beginner-friendly coding exercises";
-    return courseSection(s) ? courseSection(s)[1] : s[2];
+    return s[2];
   }
   // A section with nothing to show is left out; Depth may still have a note.
   function emptySection(d, key) { return !list(d, key).length && !(key === "depth" && d.depth); }
 
-  // ---------- notebook copies (web only) ----------
+  // ---------- notebook copies ----------
   // Courses whose exercises link Colab notebooks on GitHub can copy them into the
-  // learner's Google Drive. The module loads only on the Learn website.
-  var notebookTools = null;
+  // learner's Google Drive. Setup needs Google sign-in, so it runs on the Learn
+  // website only. Signed-in learners' copies are also saved to their Learn
+  // account, which lets the Android app open them.
+  var notebookTools = null, notebookAccount = null;
   function notebookModule() {
-    if (tabletMode || previewMode || !canonicalWeb || !PLAN.days.some(function (d) {
+    if (previewMode || !(canonicalWeb || tabletMode) || !PLAN.days.some(function (d) {
       return (d.problems || []).some(function (row) { return /colab\.research\.google\.com\/github\//.test(row); });
     })) return Promise.resolve(null);
-    notebookTools = notebookTools || import(new URL("notebook-copies.mjs?v=1", assetBase).href).catch(function () { notebookTools = null; return null; });
+    notebookTools = notebookTools || import(new URL("notebook-copies.mjs?v=2", assetBase).href).catch(function () { notebookTools = null; return null; });
     return notebookTools;
   }
   function notebookOwner() { return ownerFor(parseLocal(AKEY, {})); }
+  function notebookPath() { return "/courses/" + encodeURIComponent(courseId) + "/notebooks"; }
+  // Learn-account copies, merged into this device's list. Failures leave the local list as it is.
+  function accountCopies(nb) {
+    // On the website, wait for the browser sign-in check (started after the first
+    // render) before asking the account.
+    return new Promise(function (resolve) { setTimeout(resolve, 0); }).then(function () { return firstSession; })
+      .catch(function () {}).then(function () {
+      var owner = notebookOwner();
+      if (!signedIn() || owner === "guest" || courseId === "cpp") return nb.savedCopies(courseId, owner);
+      notebookAccount = notebookAccount || api(notebookPath()).then(function (r) { return r.json(); }).then(function (body) {
+        return nb.rememberCopies(courseId, owner, body && body.copies);
+      }).catch(function () { notebookAccount = null; return nb.savedCopies(courseId, owner); });
+      return notebookAccount;
+    });
+  }
   function runNotebookSetup(nb, button, status, done) {
-    var notebooks = nb.courseNotebooks(PLAN.days);
+    var notebooks = nb.courseNotebooks(PLAN.days), owner = notebookOwner();
     button.disabled = true;
-    nb.setUpNotebooks({ courseId: courseId, courseTitle: course.title, owner: notebookOwner(), notebooks: notebooks,
+    nb.setUpNotebooks({ courseId: courseId, courseTitle: course.title, owner: owner, notebooks: notebooks,
       progress: function (message) { status.textContent = message; } })
       .then(function (result) {
         status.textContent = result.created ? "Copied " + result.created + " notebook" + (result.created === 1 ? "" : "s") + " to your Google Drive." :
           "All " + notebooks.length + " notebooks are already in your Google Drive.";
-        if (done) done();
+        notebookAccount = null;
+        var saved = signedIn() && owner !== "guest" && notebookOwner() === owner && courseId !== "cpp" ?
+          api(notebookPath(), { method: "PUT", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ copies: result.copies }) }).catch(function () {
+            status.textContent += " They could not be saved to your Learn account, so the Android app may not show them yet.";
+          }) : Promise.resolve();
+        return saved.then(function () { if (done) done(); });
       }, function (error) { status.textContent = (error && error.message) || "Notebook setup failed. Try again."; })
       .finally(function () { button.disabled = false; });
   }
   function notebookPanel(v) {
-    notebookModule().then(function (nb) {
-      if (!nb || !v.isConnected) return;
-      var notebooks = nb.courseNotebooks(PLAN.days), copies = nb.savedCopies(courseId, notebookOwner());
+    var hero = v.querySelector(".plan-hero");
+    notebookModule().then(function (nb) { return nb && accountCopies(nb).then(function (copies) { return [nb, copies]; }); }).then(function (loaded) {
+      // A later render replaces the hero; only the current page gets a panel.
+      if (!loaded || !hero || !hero.isConnected || hero.nextElementSibling?.classList.contains("notebook-setup")) return;
+      var nb = loaded[0], copies = loaded[1], notebooks = nb.courseNotebooks(PLAN.days);
       var have = notebooks.filter(function (item) { return copies[item.key]; }).length;
       var panel = el("section", { "class": "card notebook-setup" },
         '<div class="sec-h"><h2>Your notebooks</h2><small>Copies of the starter notebooks in your Google Drive</small></div>');
       var status = el("p", { "class": "muted", role: "status" });
-      status.textContent = have === notebooks.length ? "All " + notebooks.length + " notebooks are set up. Open them from each exercise." :
-        have ? have + " of " + notebooks.length + " notebooks are set up on this browser." :
-        "Copy all " + notebooks.length + " starter notebooks into your Google Drive once. Each exercise then opens your own copy in Colab.";
-      var button = el("button", { type: "button", "class": "btn primary" }, have === notebooks.length ? "Check my notebooks" : "Set up my notebooks");
-      button.onclick = function () { runNotebookSetup(nb, button, status, function () { button.textContent = "Check my notebooks"; }); };
-      panel.append(status, button);
-      var hero = v.querySelector(".plan-hero");
-      if (hero) hero.after(panel); else v.prepend(panel);
-      nb.loadGoogle().catch(function () {});
+      if (tabletMode) {
+        status.textContent = have === notebooks.length ? "All " + notebooks.length + " notebooks are set up. Open them from each exercise." :
+          (have ? have + " of " + notebooks.length + " notebooks are set up. " : "") +
+          "To copy the starter notebooks into your Google Drive, open this course on the Learn website, signed in with this account, and choose Set up my notebooks. Your copies then open here too.";
+        panel.append(status);
+      } else {
+        status.textContent = have === notebooks.length ? "All " + notebooks.length + " notebooks are set up. Open them from each exercise." :
+          have ? have + " of " + notebooks.length + " notebooks are set up." :
+          "Copy all " + notebooks.length + " starter notebooks into your Google Drive once. Each exercise then opens your own copy in Colab.";
+        var button = el("button", { type: "button", "class": "btn primary" }, have === notebooks.length ? "Check my notebooks" : "Set up my notebooks");
+        button.onclick = function () { runNotebookSetup(nb, button, status, function () { button.textContent = "Check my notebooks"; }); };
+        panel.append(status, button);
+        nb.loadGoogle().catch(function () {});
+      }
+      hero.after(panel);
     });
   }
   function notebookButtons(slots) {
     if (!slots.length) return;
-    notebookModule().then(function (nb) {
-      if (!nb) return;
-      var copies = nb.savedCopies(courseId, notebookOwner());
+    notebookModule().then(function (nb) { return nb && accountCopies(nb).then(function (copies) { return [nb, copies]; }); }).then(function (loaded) {
+      if (!loaded) return;
+      var nb = loaded[0], copies = loaded[1];
       slots.forEach(function (slot) {
         if (!slot.node.isConnected) return;
-        var mine = nb.notebooksInHtml(slot.html).filter(function (item) { return copies[item.key]; });
+        var linked = nb.notebooksInHtml(slot.html), mine = linked.filter(function (item) { return copies[item.key]; });
         slot.node.replaceChildren();
         if (mine.length) mine.forEach(function (item) {
           slot.node.appendChild(el("a", { "class": "btn", href: nb.colabUrl(copies[item.key]), target: "_blank", rel: "noopener noreferrer" },
             "Open my notebook in Colab ↗"));
         });
-        else if (nb.notebooksInHtml(slot.html).length) {
+        else if (linked.length && !tabletMode) {
           var status = el("small", { "class": "muted", role: "status" });
           var button = el("button", { type: "button", "class": "btn" }, "Set up my notebooks");
           button.onclick = function () { runNotebookSetup(nb, button, status, function () { notebookButtons(slots); }); };
