@@ -237,7 +237,7 @@ class PrivateCourseReaderTest {
                     js("window.privateFixtureRevoked=true")
                     clickRead()
                     waitFor("document.querySelector('.p-body [role=status]')?.textContent.includes('Not enrolled')")
-                    assertEquals("\"Retry\"",js("document.querySelector('.p-body button').textContent"))
+                    assertEquals("false",js("Boolean(document.querySelector('.p-body button'))"))
                     assertEquals("false",js("Boolean(document.querySelector('.ink-reader'))"))
                 } finally {
                     js("""
