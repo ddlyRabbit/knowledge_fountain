@@ -25,7 +25,8 @@ const server=http.createServer((req,res)=>{
    },hostile);
    else await page.route('https://learn.societyofmind.co/c++/read/lessons/01-debugging-and-sanitizers.html',route=>route.fulfill({status:200,contentType:'text/html',headers:{'access-control-allow-origin':'*'},body:hostile}));
    await page.goto('http://127.0.0.1:'+server.address().port+'/home');
-   assert.equal(await page.getByRole('link',{name:'visit the blog'}).getAttribute('href'),'https://societyofmind.co/');
+   assert.equal(await page.locator('header').getByRole('link',{name:'Society of Mind | Blogs',exact:true}).getAttribute('href'),'https://societyofmind.co/');
+   assert.equal(await page.locator('footer').getByRole('link',{name:'Privacy',exact:true}).getAttribute('href'),'/privacy/');
    assert.equal(await page.locator('header a.brand').getAttribute('href'),'/');
    assert.equal(await page.locator('a.course[href="/c++/"] .eyebrow').textContent(),'21-day course · live');
    assert.equal(await page.locator('a.course[href="/python-robotics/"] .eyebrow').textContent(),'2-day course · live');
