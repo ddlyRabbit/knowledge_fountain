@@ -1,6 +1,6 @@
 /* Shared palette, typography and page geometry for the library and plan */
 .library,.plan-page{
-  --bg:#F1DAC3;--ink:#1C1E2A;--ink2:#45474F;--mute:#58585F;--card:#FFE5C8;
+  --bg:#F1E7DE;--ink:#1C1E2A;--ink2:#45474F;--mute:#58585F;--card:#FFF2E4;--on-color:#FFF2E4;
   --line:#DFCBB9;--line2:#CBBCAF;--accent:#4D418D;--accent-soft:#EED6C5;
   --progress:#105a4d;--action:#4E418E;--sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
   --shadow:0 2px 3px #2321370c,0 8px 22px -10px #23213730;
@@ -8,23 +8,23 @@
   --edge:inset 0 1px 0 #ffffff52,inset 0 -1px 1px #1a182b15;
   --control:var(--edge),0 2px 3px #1b1a2c12,0 4px 7px -4px #1b1a2c21;
   --radius:16px;--inset:clamp(20px,2.2vw,28px);
-  --cpp-cover:linear-gradient(112deg,#6e66af 0%,#4c4582c9 32%,#3a34655c 68%,#17152a47);
+  --cpp-cover:linear-gradient(112deg,#644FAFCF 0%,#413386CB 50%,#11102D91);
   background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);margin:0;
   -webkit-font-smoothing:antialiased
 }
 @media(prefers-color-scheme:dark){
-  .library,.plan-page{--shadow:0 4px 16px #0003;--raised:0 3px 6px #0004,0 16px 32px #0005;--edge:inset 0 1px 0 #ffffff15;--bg:#131419;--card:#1C1E26;--ink:#EDD7C3;--ink2:#CCBDB0;--mute:#ABA39F;--line:#34353F;--line2:#474953;--accent:#a7a6be;--accent-soft:#2C2B3F;--progress:#83d6be;--action:#504c77}
+  .library,.plan-page{--shadow:0 4px 16px #0003;--raised:0 3px 6px #0004,0 16px 32px #0005;--edge:inset 0 1px 0 #ffffff15;--bg:#131419;--card:#1C1E26;--on-color:#FFE5C8;--ink:#EDD7C3;--ink2:#CCBDB0;--mute:#ABA39F;--line:#34353F;--line2:#474953;--accent:#B29FC8;--accent-soft:#2C2B3F;--progress:#83d6be;--action:#514491}
 }
 :is(.library,.plan-page) .wrap{width:min(1120px,91%);padding-inline:0;margin-inline:auto}
 .library header,.plan-page .top{background:var(--card);border-bottom:1px solid var(--line);box-shadow:0 2px 7px #21203308}
 .library header .wrap,.plan-page .top-row{display:flex;align-items:center;justify-content:space-between;min-height:74px;padding-block:12px;gap:12px}
 .library .brand,.plan-page .home-link{display:flex;align-items:center;gap:11px;font-weight:700;letter-spacing:-.035em;font-size:19px;color:var(--ink);padding:0;border:0}
-.library .brand:before,.plan-page .home-link:before{content:"";display:block;background:linear-gradient(145deg,#8c85cf,var(--accent) 60%,#3a3463);mask:url(layers.svg) center/contain no-repeat;width:34px;height:34px}
+.library .brand:before,.plan-page .home-link:before{content:"";display:block;background:linear-gradient(145deg,#846dc8,var(--accent) 60%,#342566);mask:url(layers.svg) center/contain no-repeat;width:34px;height:34px}
 .library .brand span,.plan-page .brand{border-left:1px solid var(--line2);padding-left:15px;color:var(--mute);font-weight:500;font-size:16px;letter-spacing:0}
 .library .acct,.plan-page .acct-btn{display:flex;align-items:center;gap:9px;background:var(--card);color:var(--ink);font-size:14px;font-weight:600;border:1px solid var(--line2);padding:8px 15px;border-radius:10px;white-space:nowrap}
 .library .acct span,.plan-page .acct-btn span{max-width:min(22vw,15ch);overflow:hidden;text-overflow:ellipsis}
 .library h1,.plan-page .plan-hero h1,.plan-page h2{font:750 clamp(36px,4vw,52px)/1.12 var(--sans);letter-spacing:-.045em;margin:0}
-.library .go,.plan-action{display:inline-flex;align-items:center;min-height:44px;padding:10px 18px;border-radius:9px;background:var(--action);color:white;font-size:15px;font-weight:600;gap:14px}
+.library .go,.plan-action{display:inline-flex;align-items:center;min-height:44px;padding:10px 18px;border-radius:9px;background:var(--action);color:var(--on-color,#ffe5c8);font-size:15px;font-weight:600;gap:14px}
 .library footer,.plan-page .foot{font-size:14px;color:var(--mute);padding-block:24px 40px}
 
 /* A shallow edge for controls, stronger elevation on the course covers. */
@@ -34,7 +34,7 @@
 .plan-page .pm-go{box-shadow:0 2px 4px #18172633}
 .plan-page .bar{box-shadow:inset 0 1px 2px #16142724}
 .library .go:not(.off){
-  background:linear-gradient(#6f67b1,#534991);
+  background:linear-gradient(var(--action),color-mix(in srgb,var(--action),#000 12%));
   box-shadow:inset 0 1px 1px #ffffff65,0 2px 0 #3a3467,0 7px 15px -3px #564c9756
 }
 .plan-action,.course .go{transition:box-shadow .18s,transform .18s}
@@ -56,7 +56,7 @@
 .course .art{
   --face:#8179c4;--side:#4e4687;--base:#2f2955;
   position:relative;isolation:isolate;box-shadow:inset 0 1px 1px #fff7,inset 0 -18px 34px -12px #130f2659;
-  background:var(--cpp-cover),#393656 url(alpine.webp) center/cover;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:var(--inset);min-height:166px;color:white}
+  background:var(--cpp-cover),#392B61 url(alpine.webp) center/cover;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:var(--inset);min-height:166px;color:var(--on-color,#ffe5c8)}
 .course.t-py .art{
   --face:#22bda8;--side:#0c796f;--base:#074b4c;
   background:linear-gradient(112deg,#24bca9 0%,#087e76d9 32%,#127d787d 68%,#063b4055),#104b4a url(observatory.webp) center/cover;background-blend-mode:normal,luminosity}
@@ -76,7 +76,7 @@
   transform:perspective(520px) rotateX(12deg) rotateY(-13deg) rotateZ(-7deg)
 }
 .course .code{width:calc(29ch + 34px);max-width:100%;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;padding:13px 16px;background:linear-gradient(140deg,#292837d9,#171623e6);border:1px solid #ffffff47;
-  backdrop-filter:blur(7px);box-shadow:inset 0 1px 0 #ffffff24,0 2px 0 #1a192799,0 10px 22px -6px #0a081775;border-radius:10px;color:#fbfaff;font:clamp(11px,1.05vw,14px)/1.65 ui-monospace,monospace}
+  backdrop-filter:blur(7px);box-shadow:inset 0 1px 0 #ffffff24,0 2px 0 #1a192799,0 10px 22px -6px #0a081775;border-radius:10px;color:var(--on-color,#ffe5c8);font:clamp(11px,1.05vw,14px)/1.65 ui-monospace,monospace}
 .course .body{padding:var(--inset);display:flex;flex:1;flex-direction:column;border:1px solid var(--line);border-top:none;border-radius:0 0 var(--radius) var(--radius)}
 .course .eyebrow{color:var(--accent);font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
 .t-py .eyebrow,.course .prog{color:var(--progress)}
@@ -284,7 +284,7 @@
 :is(.day-page,.tools-page) .items input[type=checkbox]:hover{border-color:var(--progress)}
 :is(.day-page,.tools-page) .items input[type=checkbox]:checked{background-color:#137662;border-color:#137662}
 .day-page .items li .open{width:34px;height:32px;margin-block:-4px;box-shadow:var(--control);font-size:17px}
-.day-page .items li .open:hover,.day-page .items li.current .open{background:var(--action);border-color:var(--action);color:white}
+.day-page .items li .open:hover,.day-page .items li.current .open{background:var(--action);border-color:var(--action);color:var(--on-color,#ffe5c8)}
 .day-page .bref{font-size:13px;padding:5px 9px}
 .day-page .notes textarea{display:block;width:calc(100% - 36px);margin:18px}
 .day-page .pager{align-items:center;margin:0;gap:8px}
@@ -301,7 +301,7 @@
 .shortcuts button.complete small{color:var(--progress)}
 .shortcuts button.complete small:before{content:"✓ "}
 :is(.day-page,.tools-page) .btn{background:linear-gradient(var(--card),var(--bg));box-shadow:var(--control)}
-:is(.day-page,.tools-page) .btn.primary{background:linear-gradient(#6f67b1,#534991);box-shadow:0 2px #3a3467,0 5px 10px #564c9726}
+:is(.day-page,.tools-page) .btn.primary{background:linear-gradient(var(--action),color-mix(in srgb,var(--action),#000 12%));box-shadow:0 2px #3a3467,0 5px 10px #564c9726}
 :is(.day-page,.tools-page) .btn:hover:not(:disabled){border-color:var(--accent);filter:brightness(1.04)}
 
 /* Resource viewer */
@@ -556,7 +556,7 @@ body:has(.ink-reader[open]){overflow:hidden}
   min-width:40px;height:42px;padding:0 10px;border-radius:10px;box-shadow:var(--control);cursor:pointer
 }
 .ink-reader button:is(:hover,[aria-pressed=true]){color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
-.ink-reader button#save{background:var(--action);color:white;border-color:transparent;white-space:nowrap}
+.ink-reader button#save{background:var(--action);color:var(--on-color,#ffe5c8);border-color:transparent;white-space:nowrap}
 .ink-reader :disabled{opacity:.54;cursor:default}
 .ink-reader input[type=color]{width:40px;padding:4px}
 .ink-reader input[type=number]{width:5em;text-align:center;padding:2px}

@@ -34,10 +34,10 @@ export function homePage(catalog=[], { preview = false } = {}) {
 ${catalog.length && !preview ? '<link rel="manifest" href="/c++/learn.webmanifest"><link rel="apple-touch-icon" href="/c++/learn-192.png"><link rel="stylesheet" href="/c++/study.css">' : ''}
 <title>Learn · Society of Mind</title>
 <meta name="description" content="Hands-on courses you work through day by day, with videos, builds and problems.">
-<meta name="theme-color" content="#F1DAC3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#F1E7DE" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#131419" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/c++/layers.svg">
-<link rel="stylesheet" href="/c++/learn.css?v=38">
+<link rel="stylesheet" href="/c++/learn.css?v=39">
 ${catalog.length ? `<style>
 .library header .home-nav{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:16px}
 .library .home-nav .brand{justify-self:start}

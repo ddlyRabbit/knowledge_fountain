@@ -417,7 +417,7 @@
     var dark=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;
     var css="*,*::before,*::after{box-sizing:border-box}"+
       "body{margin:0;padding:clamp(1rem,4vw,24px);max-width:76ch;margin-inline:auto;background:"+
-      (dark?"#1C1E26":"#FFE5C8")+";color:"+(dark?"#EDD7C3":"#1C1E2A")+";font:16px/1.65 system-ui;overflow-wrap:anywhere}"+
+      (dark?"#1C1E26":"#FFF2E4")+";color:"+(dark?"#EDD7C3":"#1C1E2A")+";font:16px/1.65 system-ui;overflow-wrap:anywhere}"+
       "pre,table{max-inline-size:100%;overflow-x:auto}"+
       "pre{background:"+(dark?"#262833":"#EAD0B8")+";padding:12px;white-space:pre-wrap}"+
       "code{font-family:monospace}table{display:block;width:100%;border-collapse:collapse}"+
