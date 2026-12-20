@@ -180,6 +180,11 @@ window.tabletReader = async ({id,blob,page,name,save,pdfjs,editor,stored,loadBlo
   const showError = error => status.textContent = error.message;
   let dirty = false, busy = true, opened = false, current = page || 1, mode = "pen";
   let saveTimer, saving=null, closing=false, sourceBlob, baseReady=false, journalError=null;
+  // Skip the native-to-JS PDF transfer entirely on an index hit until editing.
+  async function source(){
+    if(!sourceBlob)sourceBlob=await loadBlob();
+    return sourceBlob;
+  }
   const listeners = [];
   const bounds = () => {
     const {x,y,width,height} = paper.getBoundingClientRect();
@@ -262,7 +267,7 @@ window.tabletReader = async ({id,blob,page,name,save,pdfjs,editor,stored,loadBlo
   function schedule(){
     clearTimeout(saveTimer);
     if(!baseReady || closing || !save)return;
-    saveTimer=setTimeout(()=>flush().catch(error=>{status.textContent="Auto-save pending. "+error.message;scheduleRetry();}),journalError ? 650 : 15000);
+    saveTimer=setTimeout(()=>flush().catch(error=>{status.textContent="Auto-save pending. "+error.message;scheduleRetry();}),journalError ? 650 : 4000);
   }
   function scheduleRetry(){
     clearTimeout(saveTimer);
@@ -277,7 +282,7 @@ window.tabletReader = async ({id,blob,page,name,save,pdfjs,editor,stored,loadBlo
     saving=(async()=>{
       const {delta}=await control("snapshot");
       status.textContent="Saving marks automatically…";
-      const file=await editor.writeTabletInk(await pdfjs(),sourceBlob,delta.marks,name,delta.deleted);
+      const file=await editor.writeTabletInk(await pdfjs(),await source(),delta.marks,name,delta.deleted);
       const result=await save(file,current);
       await control("saved",{version:delta.version});
       dirty=(await control("snapshot")).delta.version!==delta.version;
@@ -294,7 +299,7 @@ window.tabletReader = async ({id,blob,page,name,save,pdfjs,editor,stored,loadBlo
     if(!baseReady)return;
     try{
       const {delta}=await control("snapshot");
-      const file=await editor.writeTabletInk(await pdfjs(),sourceBlob,delta.marks,name,delta.deleted);
+      const file=await editor.writeTabletInk(await pdfjs(),await source(),delta.marks,name,delta.deleted);
       await window.tabletDownload(file);
       status.textContent="PDF saved to Downloads.";
     }catch(error){showError(error);}
@@ -333,10 +338,10 @@ window.tabletReader = async ({id,blob,page,name,save,pdfjs,editor,stored,loadBlo
         parts.push(bytes);
       }
       sourceBlob=new Blob(parts,{type:"application/pdf"});
-    }else sourceBlob=blob || await loadBlob();
+    }else sourceBlob=blob;
     const {importForReading}=await import("/annotations.mjs");
     await importForReading({
-      sourceBlob, pdfjs, stored:journal?.delta ? null : stored, current:()=>current,
+      source, pdfjs, stored:journal?.delta ? null : stored, current:()=>current,
       active:()=>opened && !closing,
       initial:async marks=>{
         await control("loadMarks",{marks,recovered:journal?.delta||undefined});

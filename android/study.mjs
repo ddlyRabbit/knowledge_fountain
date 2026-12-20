@@ -127,7 +127,7 @@ study.downloads=function(parent,course,days,documentFor,book,info,size){
   select.setAttribute("aria-label","Download scope");
   const scopes=[["Entire course",days]];
   const weeks=new Set(days.map(d=>d.week));
-  for(const week of weeks)if(week!=null)scopes.push(["Week "+week,days.filter(d=>d.week===week)]);
+  for(const week of weeks)if(week!=null)scopes.push(["Week "+(week+1),days.filter(d=>d.week===week)]);
   for(const day of days)scopes.push([day.label,[day]]);
   scopes.forEach(([name],i)=>select.add(new Option(name,String(i))));
   const status=node("p"), detail=node("p"), save=node("button","Download","btn"), remove=node("button","Remove downloads","btn");

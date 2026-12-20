@@ -27,11 +27,11 @@ const pdf={numPages:4,destroy:done,getPage:async n=>{
   pages.push(n);
   return {getViewport:()=>({width:1,height:1}),getAnnotations:async()=>[]};
 }};
-const options={sourceBlob:new Blob(["hello"]),stored:{owner:"1",book:"b",generation:"a"},
+const options={source:async()=>new Blob(["hello"]),stored:{owner:"1",book:"b",generation:"a"},
   pdfjs:async()=>({getDocument:()=>({promise:Promise.resolve(pdf)})}),active:()=>true,current:()=>3,
   initial:()=>assert.deepEqual(pages,[3]),append:()=>{},warn:()=>assert.fail()};
 await importForReading(options);
 await finished;
 assert.deepEqual(pages,[3,4,2,1]);
-await importForReading({...options,initial:marks=>assert.deepEqual(marks,[]),pdfjs:()=>assert.fail()});
+await importForReading({...options,source:()=>assert.fail(),initial:marks=>assert.deepEqual(marks,[]),pdfjs:()=>assert.fail()});
 console.log("PASS: study navigation, hosted offline cache, incremental PDF import and generation cache");

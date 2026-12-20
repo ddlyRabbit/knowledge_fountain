@@ -45,6 +45,22 @@ const server=http.createServer((req,res)=>{
   await phone.waitForFunction(()=>barColors.at(-1)?.top===0xf1f3f8);
   await phone.getByRole('button',{name:'Close viewer',exact:true}).click();
   await phone.waitForFunction(()=>barColors.at(-1)?.top===0xffffff);
+  await phone.evaluate(async()=>{
+    const {study}=await import('/android/study.mjs');
+    window.learnStudy=study;
+  });
+  await phone.getByRole('button',{name:'Read Compilation and linking',exact:true}).first().click();
+  await phone.getByRole('button',{name:'Close viewer',exact:true}).click();
+  await phone.evaluate(async()=>{
+    const {libraryTools}=await import('/android/study.mjs');
+    libraryTools(document.querySelector("main"),[{id:"cpp",title:"C++",status:"available",plan:window.PLAN}],"guest");
+  });
+  assert.match(await phone.locator('.study-resume').innerText(),/Compilation and linking/);
+  await phone.getByRole('searchbox').fill("Compilation and linking");
+  assert.match(await phone.locator('.study-results a').first().getAttribute('href'),/course=cpp&item=concept-1-1#\/day\/1/);
+  await phone.evaluate(()=>{location.hash="#/"});
+  await phone.locator(".study-downloads summary").click();
+  assert.equal(await phone.locator(".study-downloads option").nth(1).textContent(),"Week 1");
   await phone.close();
   for(const [mode,width] of [['desktop',1440],['small phone',320],['phone',390],['tablet',1100]]){
    const page=await browser.newPage({viewport:{width,height:width===320?568:width===390?844:900}});

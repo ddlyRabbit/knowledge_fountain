@@ -71,7 +71,7 @@ export async function readStoredMarks(lib,blob) {
 
 // Only complete imports from the exact immutable generation can be reused.
 // A recovered journal can refer to an older base, so the caller bypasses cache.
-export async function importForReading({sourceBlob,pdfjs,stored,current,active,initial,append,warn}) {
+export async function importForReading({source,pdfjs,stored,current,active,initial,append,warn}) {
   const key=stored?.generation && "/__ink/v1/"+[stored.owner,stored.course||"cpp",stored.book].map(encodeURIComponent).join("/");
   let cache, hit;
   if(key)try {
@@ -81,7 +81,7 @@ export async function importForReading({sourceBlob,pdfjs,stored,current,active,i
   } catch { /* optional local index */ }
   if(Array.isArray(hit))return initial(hit);
   const lib=await pdfjs();
-  const pdf=await lib.getDocument({data:new Uint8Array(await sourceBlob.arrayBuffer())}).promise;
+  const pdf=await lib.getDocument({data:new Uint8Array(await (await source()).arrayBuffer())}).promise;
   const remaining=new Set(Array.from({length:pdf.numPages},(_,i)=>i+1));
   async function readNext(){
     const visible=current();
