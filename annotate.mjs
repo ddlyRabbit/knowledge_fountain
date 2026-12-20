@@ -20,7 +20,17 @@ function inkRecord(lib, { page, points, color, thickness, opacity }) {
   };
 }
 
-export async function openReader(lib, blob, start, name, save) {
+// One journal per profile, course, book and PDF revision. Never apply a
+// draft to a replacement document or pass stroke data to the service worker.
+function inkStore(){
+  return new Promise((resolve,reject)=>{
+    const request=indexedDB.open("learn-reader-v1",1);
+    request.onupgradeneeded=()=>request.result.createObjectStore("drafts");
+    request.onerror=()=>reject(request.error);
+    request.onsuccess=()=>resolve(request.result);
+  });
+}
+export async function openReader(lib, blob, start, name, save, resume) {
   const dialog = document.createElement("dialog");
   dialog.className = "ink-reader";
   dialog.setAttribute("aria-label", "Annotate PDF");
@@ -48,6 +58,38 @@ export async function openReader(lib, blob, start, name, save) {
   const strokes = [];
   let tool = "pen", scale = 1, page = start, viewport, pdf, active, rendering, observer;
   let saved = 0, busy = false, pointer, renderedWidth;
+  let db, draftKey, saveTimer, restore, journalFailed=false;
+  const positionKey=resume && "learn-position:"+resume.key;
+  function position(){
+    if(!positionKey||!viewport||!dialog.open)return;
+    try{localStorage.setItem(positionKey,JSON.stringify({page,scale,x:scroll.scrollLeft,y:scroll.scrollTop}))}catch{}
+  }
+  function storageError(){
+    journalFailed=true;
+    status.textContent="Local draft unavailable. Save or download before closing.";
+  }
+  function checkpoint(){
+    clearTimeout(saveTimer);
+    if(!resume)return;
+    const pending=strokes.slice(saved);
+    if(db)try{
+      const tx=db.transaction("drafts","readwrite"),store=tx.objectStore("drafts");
+      if(pending.length)store.put(pending,draftKey);
+      else store.delete(draftKey);
+      tx.onabort=storageError;
+      tx.oncomplete=()=>{
+        journalFailed=false;
+        if(!busy&&pending.length&&pending.length===strokes.length-saved)
+          status.textContent="Draft saved on this device.";
+      };
+    }catch{storageError()}
+    else storageError();
+    if(save&&pending.length)saveTimer=setTimeout(syncDraft,5000);
+  }
+  function syncDraft(){
+    if(dialog.open&&navigator.onLine&&save&&strokes.length>saved&&!active&&!busy)void write(false);
+  }
+  scroll.addEventListener("scroll",position,{passive:true});
   $("strong").textContent = name;
   const hint = save ? "Save PDF updates this book in your account." : "Download to keep edits. Sign in before editing to save across devices.";
   document.body.append(dialog);
@@ -104,6 +146,8 @@ export async function openReader(lib, blob, start, name, save) {
       rendering = docPage.render({canvasContext: sheet.getContext("2d"), viewport: view});
       await rendering.promise;
       viewport = view;
+      if(restore){scroll.scrollTo(restore.x||0,restore.y||0);restore=null;}
+      position();
       paint();
       controls();
       docPage.cleanup();
@@ -164,6 +208,7 @@ export async function openReader(lib, blob, start, name, save) {
     strokes.push(active);
     active = null;
     status.textContent = "Unsaved marks · " + hint;
+    checkpoint();
     controls();
     if (scroll.clientWidth !== renderedWidth) render();
   };
@@ -174,6 +219,7 @@ export async function openReader(lib, blob, start, name, save) {
     paint();
     controls();
     if (strokes.length === saved) status.textContent = hint;
+    checkpoint();
   };
   async function write(download) {
     if (busy || active) return;
@@ -201,6 +247,8 @@ export async function openReader(lib, blob, start, name, save) {
       } else {
         status.textContent = await save(file, page) || "Saved to your account.";
         saved = strokes.length;
+        checkpoint();
+        if(resume) draftKey=[resume.key,String(resume.revision()),pdf.fingerprints[0]];
       }
     } catch (e) {
       status.textContent = "Couldn’t " + (download ? "download" : "save") + ". " + e.message;
@@ -217,7 +265,14 @@ export async function openReader(lib, blob, start, name, save) {
     if (strokes.length !== saved || busy) { e.preventDefault(); e.returnValue = ""; }
   }
   function close() {
-    if (busy || (strokes.length !== saved && !confirm("Close without saving these marks to your account?"))) return;
+    if(busy||active)return;
+    if(strokes.length!==saved && !confirm(db&&!journalFailed
+      ?"Close with a local draft? Reopen this PDF to finish saving."
+      :"Close without saving these marks to your account?"))return;
+    position();
+    clearTimeout(saveTimer);
+    window.removeEventListener("online",syncDraft);
+    db?.close();
     window.removeEventListener("beforeunload", warn);
     observer?.disconnect();
     rendering?.cancel();
@@ -238,7 +293,30 @@ export async function openReader(lib, blob, start, name, save) {
     input.max = pdf.numPages;
     $("#total").textContent = " / " + pdf.numPages;
     status.textContent = hint;
-    navigate(start);
+    if(resume){
+      if(!start)try{
+        restore=JSON.parse(localStorage.getItem(positionKey));
+        if(restore)scale=Math.max(1,Math.min(3,Number(restore.scale)||1));
+      }catch{}
+      draftKey=[resume.key,String(resume.revision()),pdf.fingerprints[0]];
+      window.addEventListener("online",syncDraft);
+    }
+    navigate(restore?.page||start||1);
+    if(resume)try{
+      db=await inkStore();
+      if(!dialog.open){db.close();return;}
+      const draft=await new Promise((resolve,reject)=>{
+        const request=db.transaction("drafts").objectStore("drafts").get(draftKey);
+        request.onsuccess=()=>resolve(request.result);
+        request.onerror=()=>reject(request.error);
+      });
+      if(dialog.open && draft?.length){
+        strokes.unshift(...draft);
+        if(viewport)paint();
+        status.textContent="Recovered local marks · Save PDF or download to keep a copy.";
+        controls();
+      }
+    }catch{storageError()}
     observer = new ResizeObserver(() => { if (renderedWidth !== scroll.clientWidth) render(); });
     observer.observe(scroll);
   } catch (e) { close(); throw e; }

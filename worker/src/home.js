@@ -31,6 +31,7 @@ export function homePage(catalog=[], { preview = false } = {}) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+${catalog.length && !preview ? '<link rel="manifest" href="/c++/learn.webmanifest"><link rel="apple-touch-icon" href="/c++/learn-192.png"><link rel="stylesheet" href="/c++/study.css">' : ''}
 <title>Learn · Society of Mind</title>
 <meta name="description" content="Hands-on courses you work through day by day, with videos, builds and problems.">
 <meta name="theme-color" content="#f6f5f1" media="(prefers-color-scheme: light)">
@@ -102,6 +103,14 @@ ${catalog.length ? '<footer class="wrap home-footer"><span>Progress saves in thi
   const publicLinks = grid.querySelectorAll(".course[data-key]");
   let admittedNodes = [], admittedOwner = null, admittedSignature = "";
   let catalogRequest = null, sessionReady = false;
+  const study = cardTemplate && !window.tabletOffline ? import("/c++/web-study.mjs")
+    .then(module=>module.homeTools(grid)).catch(()=>null) : null;
+  let studyEpoch=0;
+  function updateTools(privateCourses=[]) {
+    const epoch=++studyEpoch;
+    study?.then(paint=>{if(epoch===studyEpoch)paint?.(localOwner(get()),privateCourses)});
+  }
+  updateTools();
   function localOwner(account) {
     return (account.cookie === true || account.token) && /^[0-9]{1,20}$/.test(String(account.user?.id))
       ? String(account.user.id) : "guest";
@@ -117,6 +126,7 @@ ${catalog.length ? '<footer class="wrap home-footer"><span>Progress saves in thi
     link.querySelector(".prog").textContent = continued ? "View course progress" : "";
   }
   function clearAdmitted() {
+    updateTools();
     admittedNodes.forEach(node => node.remove());
     admittedNodes = []; admittedOwner = null; admittedSignature = "";
   }
@@ -165,6 +175,7 @@ ${catalog.length ? '<footer class="wrap home-footer"><span>Progress saves in thi
         grid.append(...admittedNodes);
         admittedOwner = owner; admittedSignature = signature;
       } else admittedNodes.forEach(link => paintProgress(link, owner));
+      updateTools(courses);
     } catch (_) {
       // No private cards from an unconfirmed request; public courses are unaffected.
       if (!request.signal.aborted) clearAdmitted();
@@ -207,6 +218,7 @@ ${catalog.length ? '<footer class="wrap home-footer"><span>Progress saves in thi
       const current = web.account(result, prior);
       if (current.user && m) { current.first = true; current.dirty = true; }
       store(current);
+      updateTools();
       sessionReady = result.enabled === true;
       if (sessionReady) void refreshAdmitted();
     }).catch(function(error) { if (m) msg("Sign-in didn't finish: " + error.message); });

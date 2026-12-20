@@ -21,6 +21,7 @@ export function privacyPage() {
   <h1>Learn privacy notice</h1>
   <p>This notice covers Society of Mind Learn on the web and Android.</p>
   <h2>What stays on your device</h2>
+  <p>The installed web app saves public app files and the public course catalog. Downloaded articles, local PDFs, reading positions and unsaved pen strokes can remain in this browser after sign-out. Private courses require an online access check. On a shared computer use a separate browser profile. Export or sync your work before clearing site data, which removes offline copies and local drafts.</p>
   <p>You can study without signing in. Your progress, notes, study dates, and PDFs you add can be saved in your browser or Android app. Other learners cannot see them. Clearing your browser’s site data or uninstalling the app can remove local copies that haven’t synced or been exported.</p>
   <h2>What GitHub sign-in shares</h2>
   <p>Learn receives your GitHub account ID, username, and avatar URL. It stores these profile fields, first and most recent sign-in times, and session records so it can recognize your account and sync your study data. Learn doesn’t ask for your GitHub password or store your email address as an account field.</p>
