@@ -1,6 +1,7 @@
 // cpp-refresh-api: GitHub sign-in, synced progress and private book storage for the C++ refresh site.
 // Bindings: DB (D1). Vars: B2_ENDPOINT, B2_BUCKET, B2_REGION, GITHUB_CLIENT_ID.
 // Secrets: B2_KEY_ID, B2_APP_KEY, GITHUB_CLIENT_SECRET.
+import { PRIVATE_MASTER_IMPORT_SCHEMA, runPrivateMasterImport } from "./private-master-import.mjs";
 import { sha256Hex } from "./s3.js";
 import { BOOK_STORAGE_SCHEMA, bookHandlers, sweepBookStorage } from "./book-storage.js";
 import { COURSE_PROGRESS_SCHEMA, courseSync } from "./course-sync.js";
@@ -32,7 +33,8 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS books (uid INTEGER NOT NULL, book TEXT NOT NULL, size INTEGER NOT NULL, name TEXT, updated INTEGER NOT NULL, PRIMARY KEY (uid, book))",
   ...BOOK_STORAGE_SCHEMA,
   COURSE_PROGRESS_SCHEMA,
-  ...PRIVATE_COURSE_SCHEMA
+  ...PRIVATE_COURSE_SCHEMA,
+  ...PRIVATE_MASTER_IMPORT_SCHEMA
 ];
 let schemaReady = null;
 function ensureSchema(env) {
@@ -363,9 +365,16 @@ async function handle(req, env, courses) {
 
 export function createWorker(courses = publishedRuntimeCourses) {
   return {
-    scheduled(_event, env, ctx) {
+    scheduled(event, env, ctx) {
       if (env.LEARN_PREVIEW === "1") return;
-      ctx.waitUntil(ensureSchema(env).then(() => sweepBookStorage(env)));
+      // The temporary 3-minute stage trigger never runs the established quota cleanup.
+      if (event.cron === "*/3 * * * *") {
+        ctx.waitUntil(ensureSchema(env).then(() => runPrivateMasterImport(env)).catch(() => {
+          console.warn("Scheduled private master import did not finish.");
+        }));
+      } else {
+        ctx.waitUntil(ensureSchema(env).then(() => sweepBookStorage(env)));
+      }
     },
     async fetch(req, env) {
       try { return await handle(req, env, courses); }
