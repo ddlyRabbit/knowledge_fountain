@@ -2,6 +2,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const {chromium}=require('playwright');
+const {fixtures,assertGrid,accountKey}=require('./enrolled-course-fixture.cjs');
 const ROOT=path.resolve(__dirname,'..');
 const ORIGIN='https://learn.societyofmind.co',API='https://api.societyofmind.co';
 const PAGES='https://ddlyrabbit.github.io/knowledge_fountain/';
@@ -11,6 +12,9 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
 
 (async()=>{
  const {default:worker}=await import('../worker/src/index.js');
+ const {buildHostedCourseCatalog}=await import('../course-catalog-build.mjs');
+ const {courses}=await buildHostedCourseCatalog(file=>fs.readFileSync(path.join(ROOT,file),'utf8'));
+ const admitted=fixtures(courses.find(c=>c.id==='python-robotics'));
  const oldFetch=global.fetch;
  global.fetch=async(input,options)=>{
   const url=new URL(input instanceof Request?input.url:input);
@@ -23,6 +27,7 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
   for(const width of [360,800,1440]){
    const context=await browser.newContext({viewport:{width,height:850},colorScheme:width===360?"dark":"light"});
    const states=new Map(), writes=[];
+   let loggedIn=user, pauseOwnerRequest;
    await context.addInitScript(()=>{
     if(location.origin!=='https://learn.societyofmind.co'||localStorage.getItem('parity-qa-seed'))return;
     localStorage.setItem('parity-qa-seed','1');
@@ -40,12 +45,16 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
      'Access-Control-Allow-Headers':'Content-Type,X-Learn-Account,Authorization','Access-Control-Allow-Methods':'GET,PUT,OPTIONS'
     };
     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
-    if(url.pathname==='/web-session')return route.fulfill({status:200,headers,json:{enabled:true,user}});
-    assert.equal(req.headers()['x-learn-account'],'42');
+    if(url.pathname==='/web-session')return route.fulfill({status:200,headers,json:{enabled:true,user:loggedIn}});
     if(url.pathname==='/private-course-catalog/v1.json'){
      assert.equal(req.method(),'GET');
-     return route.fulfill({status:200,headers,json:{schemaVersion:1,courses:[]}});
+     const owner=req.headers()['x-learn-account'];
+     assert.equal(owner,String(loggedIn.id));
+     const courses=owner==='42'?admitted:admitted.slice(0,1);
+     if(owner==='42'&&pauseOwnerRequest){const pause=pauseOwnerRequest;pauseOwnerRequest=null;pause.start();await pause.wait;}
+     return route.fulfill({status:200,headers,json:{schemaVersion:1,courses}}).catch(()=>{});
     }
+    assert.equal(req.headers()['x-learn-account'],'42');
     if(url.pathname.endsWith('/books'))return route.fulfill({status:200,headers,json:{books:[]}});
     assert.ok(['/state','/courses/python-robotics/state'].includes(url.pathname));
     const current=states.get(url.pathname)||{updated:0,data:null,conditional:true};
@@ -111,6 +120,31 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    assert.equal(await page.locator('.sec-problems input:checked').count(),0);
    assert.ok(writes.includes('/courses/python-robotics/state'));
    assert.equal(states.get('/courses/python-robotics/state').data.progress.notes['v2-1'],undefined);
+   // Owners see both admissions as ordinary cards; a different signed-in account sees only its admission.
+   await page.goto(ORIGIN+'/');
+   await page.locator('.courses h2').getByText('CS330 fixture',{exact:true}).waitFor();
+   await assertGrid(page,admitted);
+   const other=await context.newPage();
+   await other.goto(ORIGIN+'/privacy/');
+   await page.bringToFront();
+   let startPaused,releasePaused;
+   const started=new Promise(r=>{startPaused=r;});
+   pauseOwnerRequest={start:startPaused,wait:new Promise(r=>{releasePaused=r;})};
+   await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+   await started;
+   loggedIn={id:7,login:'ordinary-fixture'};
+   await other.evaluate(({accountKey,loggedIn})=>localStorage.setItem(accountKey,JSON.stringify({cookie:true,user:loggedIn})),{accountKey,loggedIn});
+   await page.waitForFunction(()=>document.querySelectorAll('.courses>.course').length===3 &&
+     document.querySelector('.courses h2:last-of-type'));
+   await assertGrid(page,admitted.slice(0,1));
+   releasePaused(); // A delayed old-account response must not reinsert the restricted card.
+   loggedIn=null;
+   await other.evaluate(k=>localStorage.removeItem(k),accountKey);
+   await page.waitForFunction(()=>document.querySelectorAll('.courses>.course').length===2);
+   await assertGrid(page,[]);
+   assert.equal(await page.locator('#acct').innerText(),'Sign in');
+   await page.reload();
+   await assertGrid(page,[]);
    assert.deepEqual(errors,[]);
    await context.close();
   }

@@ -63,6 +63,7 @@ ${catalog.length ? `<style>
   <section class="courses" aria-label="Courses">
     ${catalog.map(card).join("")}
   </section>
+${catalog.length ? `<template id="enrolled-course-card">${card({status:"available",path:"#",mark:"",code:"",eyebrow:"",title:"",tagline:"",stats:[],topics:[]})}</template>` : ""}
 ${catalog.length ? '' : '  <p class="blog-nudge">More from Society of Mind: <a href="https://societyofmind.co/" target="_blank" rel="noopener noreferrer">visit the blog</a>.</p>\n'}</main>
 ${catalog.length ? '<footer class="wrap home-footer"><span>Progress saves in this browser. Sign in with GitHub to sync across devices.</span><a class="home-privacy" href="/privacy/">Privacy</a></footer>' : '<footer class="wrap">Progress saves in this browser. Sign in with GitHub to sync across devices.</footer>'}
 <script src="/c++/learn-web-session.js?v=2"></script>
@@ -70,10 +71,17 @@ ${catalog.length ? '<footer class="wrap home-footer"><span>Progress saves in thi
 (function () {
   var API = "https://api.societyofmind.co", AKEY = "cpp-refresh-account-v1";
   var b = document.getElementById("acct");
+  var loginLink = b.cloneNode(true);
   function get() { try { return JSON.parse(localStorage.getItem(AKEY)) || {}; } catch (e) { return {}; } }
   function paint(a) {
     a = a || get();
-    if (!(a.token || a.cookie === true) || !a.user) return;
+    if (!(a.token || a.cookie === true) || !a.user) {
+      if (b.classList.contains("in")) {
+        b.replaceChildren(...loginLink.cloneNode(true).childNodes);
+        b.href = loginLink.href; b.removeAttribute("title"); b.classList.remove("in");
+      }
+      return;
+    }
     var u = a.user || {};
     b.textContent = "";
     if (u.avatar && u.avatar.indexOf("https://") === 0) { var i = document.createElement("img"); i.src = u.avatar; i.alt = ""; b.appendChild(i); }
@@ -89,31 +97,92 @@ ${catalog.length ? '<footer class="wrap home-footer"><span>Progress saves in thi
     try { localStorage.setItem(AKEY, JSON.stringify(value)); } catch (error) {}
     paint(value);
   }
-  async function showPrivateCourses(owner) {
+  const grid = document.querySelector(".courses");
+  const cardTemplate = document.getElementById("enrolled-course-card");
+  const publicLinks = grid.querySelectorAll(".course[data-key]");
+  let admittedNodes = [], admittedOwner = null, admittedSignature = "";
+  let catalogRequest = null, sessionReady = false;
+  function localOwner(account) {
+    return (account.cookie === true || account.token) && /^[0-9]{1,20}$/.test(String(account.user?.id))
+      ? String(account.user.id) : "guest";
+  }
+  function paintProgress(link, owner) {
+    let continued = false;
+    try {
+      const key = link.getAttribute("data-key");
+      const snapshot = JSON.parse(localStorage.getItem(key + ":" + owner) || "{}");
+      continued = Object.values(snapshot.checks || {}).some(Boolean);
+    } catch (_) {}
+    link.querySelector(".go").textContent = continued ? "Continue" : "Start the course";
+    link.querySelector(".prog").textContent = continued ? "View course progress" : "";
+  }
+  function clearAdmitted() {
+    admittedNodes.forEach(node => node.remove());
+    admittedNodes = []; admittedOwner = null; admittedSignature = "";
+  }
+  function enrolledCard(course, owner) {
+    const link = cardTemplate.content.querySelector(".course").cloneNode(true);
+    function text(selector, value) { link.querySelector(selector).textContent = value; }
+    function item(tag, value) { const node = document.createElement(tag); node.textContent = value; return node; }
+    link.href = "/c++/?course=" + encodeURIComponent(course.id);
+    link.dataset.key = course.progressKey;
+    if (course.theme) link.classList.add("t-" + course.theme);
+    text(".mark", course.mark);
+    text(".code", course.code || "");
+    text(".eyebrow", course.eyebrow);
+    text("h2", course.title);
+    text(".tag", course.tagline);
+    const stats = link.querySelector(".stats");
+    for (const [value, label] of course.stats) {
+      const row = document.createElement("div"); row.append(item("dt", value), item("dd", label)); stats.append(row);
+    }
+    if (course.topics.length) {
+      const topics = document.createElement("ul"); topics.className = "topics";
+      topics.append(...course.topics.map(topic => item("li", topic)));
+      link.querySelector(".cta").before(topics);
+    }
+    paintProgress(link, owner);
+    return link;
+  }
+  async function refreshAdmitted() {
+    if (!cardTemplate || !sessionReady) return;
+    catalogRequest?.abort();
+    const account = get(), owner = localOwner(account);
+    publicLinks.forEach(link => paintProgress(link, owner));
+    if (owner !== admittedOwner || account.cookie !== true) clearAdmitted();
+    if (owner === "guest" || account.cookie !== true) return;
+    const request = catalogRequest = new AbortController();
     try {
       const { privateCatalog } = await import("/c++/private-course-client.mjs");
-      const courses = await privateCatalog({ id: String(owner) });
-      if (!courses.length || String(get().user?.id) !== String(owner)) return;
-      const section = document.createElement("section");
-      section.className = "private-courses";
-      section.setAttribute("aria-label", "Your private courses");
-      const heading = document.createElement("h2");
-      heading.textContent = "Your private courses";
-      const list = document.createElement("ul");
-      for (const course of courses) {
-        const li = document.createElement("li"), link = document.createElement("a");
-        link.textContent = course.title;
-        link.href = "/c++/?course=" + encodeURIComponent(course.id);
-        li.append(link);
-        list.append(li);
-      }
-      section.append(heading, list);
-      document.querySelector("main").append(section);
-      window.addEventListener("storage", event => {
-        if (event.key === AKEY && String(get().user?.id) !== String(owner)) section.remove();
-      });
-    } catch (_) { /* Private discovery never blocks the public catalog. */ }
+      if (request.signal.aborted) return;
+      const courses = await privateCatalog({ id: owner }, { signal: request.signal });
+      const current = get();
+      if (request.signal.aborted || current.cookie !== true || localOwner(current) !== owner) return;
+      const signature = JSON.stringify(courses.map(({plan, ...metadata}) => metadata));
+      if (admittedOwner !== owner || signature !== admittedSignature) {
+        clearAdmitted();
+        admittedNodes = courses.map(course => enrolledCard(course, owner));
+        grid.append(...admittedNodes);
+        admittedOwner = owner; admittedSignature = signature;
+      } else admittedNodes.forEach(link => paintProgress(link, owner));
+    } catch (_) {
+      // No private cards from an unconfirmed request; public courses are unaffected.
+      if (!request.signal.aborted) clearAdmitted();
+    }
   }
+  if (cardTemplate) {
+    window.addEventListener("storage", event => {
+      if (event.key === AKEY || event.key === null) { paint(); void refreshAdmitted(); }
+    });
+    window.addEventListener("pageshow", event => {
+      if (event.persisted) { clearAdmitted(); void refreshAdmitted(); }
+    });
+    window.addEventListener("online", refreshAdmitted);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") void refreshAdmitted();
+    });
+  }
+  publicLinks.forEach(link => paintProgress(link, localOwner(get())));
   function legacyStart() {
     if (m) {
       fetch(API + "/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: m[1] }) })
@@ -138,7 +207,8 @@ ${catalog.length ? '<footer class="wrap home-footer"><span>Progress saves in thi
       const current = web.account(result, prior);
       if (current.user && m) { current.first = true; current.dirty = true; }
       store(current);
-      if (result.enabled && current.user && current.cookie) void showPrivateCourses(current.user.id);
+      sessionReady = result.enabled === true;
+      if (sessionReady) void refreshAdmitted();
     }).catch(function(error) { if (m) msg("Sign-in didn't finish: " + error.message); });
   } else if (window.tabletOffline || location.origin !== "https://learn.societyofmind.co") {
     legacyStart();
@@ -147,16 +217,6 @@ ${catalog.length ? '<footer class="wrap home-footer"><span>Progress saves in thi
   }
 
 })();
-document.querySelectorAll(".course[data-key]").forEach(function (a) {
-  try {
-    var account=JSON.parse(localStorage.getItem("cpp-refresh-account-v1")||"{}")||{};
-    var owner=(account.cookie===true||account.token)&&/^[0-9]{1,20}$/.test(String(account.user?.id))?String(account.user.id):"guest";
-    var key=a.getAttribute("data-key");
-    var s=JSON.parse(localStorage.getItem(key+":"+owner)||"{}");
-    var n = Object.values(s.checks || {}).filter(Boolean).length;
-    if (n) { a.querySelector(".go").textContent = "Continue"; a.querySelector(".prog").textContent = "View course progress"; }
-  } catch (e) {}
-});
 </script>
 </body>
 </html>`;
