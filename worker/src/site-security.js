@@ -2,12 +2,12 @@
 // contract are deliberately out of scope for this header rollout.
 const reportOnly = [
   "default-src 'self'",
-  "script-src 'self' https://www.youtube.com",
+  "script-src 'self' https://www.youtube.com https://accounts.google.com",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://avatars.githubusercontent.com https://i.ytimg.com",
   "font-src 'self' data:",
-  "connect-src 'self' https://api.societyofmind.co",
-  "frame-src 'self' blob: https://www.youtube.com https://www.youtube-nocookie.com https://modernrobotics.northwestern.edu",
+  "connect-src 'self' https://api.societyofmind.co https://www.googleapis.com https://raw.githubusercontent.com",
+  "frame-src 'self' blob: https://www.youtube.com https://www.youtube-nocookie.com https://modernrobotics.northwestern.edu https://accounts.google.com",
   "worker-src 'self' blob:",
   "object-src 'none'",
   "base-uri 'self'",

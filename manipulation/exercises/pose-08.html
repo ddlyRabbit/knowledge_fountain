@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Exercise 4.8: Outliers in ICP</title>
+<style>:root{color-scheme:light dark;--ink:#202631;--muted:#5b6472;--bg:#fff;--line:#d7dce3;--accent:#3454b0}
+@media (prefers-color-scheme:dark){:root{--ink:#e8edf5;--muted:#a7b0bd;--bg:#151923;--line:#323a48;--accent:#a9c1ff}}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0 auto;max-width:76ch;padding:clamp(1rem,4vw,28px);background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,sans-serif;overflow-wrap:anywhere}
+h1{font-size:1.35rem;line-height:1.3;margin:0 0 .3rem}.source{color:var(--muted);font-size:.9rem;margin:0 0 1.2rem}
+.notebook{border:1px solid var(--line);border-radius:8px;padding:.6rem .8rem;margin:0 0 1.2rem;font-size:.95rem}
+a{color:var(--accent)}figure{margin:1rem 0;text-align:center}img{max-width:100%!important;height:auto;background:#fff;border-radius:4px}
+math[display=block]{margin:.8rem 0;overflow-x:auto;overflow-y:hidden;max-width:100%}
+pre,table{max-width:100%;overflow-x:auto}code{font-family:ui-monospace,monospace;font-size:.92em}
+ol[type=a]{list-style-type:lower-alpha}</style>
+</head>
+<body>
+<main>
+<h1>Exercise 4.8: Outliers in ICP</h1>
+<p class="source">From Russ Tedrake, <a href="https://manipulation.csail.mit.edu/pose.html#exercises" target="_blank" rel="noopener"><cite>Robotic Manipulation</cite>, Chapter 4: Geometric Pose Estimation</a></p>
+<article>
+<p>In this question you'll explore a technique for handling outliers in
+      ICP and think through how the distance metric impacts the robustness of
+      ICP to outliers. There are two parts to this question and each part has
+      three subquestions. </p> 
+
+
+      <ol type="a">
+          <li>Consider the setting visualized below. Here the model points are
+          given in black and labeled as <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>b</mi><mrow><mi>i</mi></mrow></msub></math> and the scene points are given
+          in red and labeled as <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>r</mi><mrow><mi>j</mi></mrow></msub></math>. 
+          <figure><img style="width:60%",
+          src="figures/pose-icp_trimmed.png"/ alt=""></figure>
+
+          Let's consider a possible algorithm for handling the outliers in the
+          scene. 
+          <ol>
+            <li>First, write down each of the correspondence, i.e the (<math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>b</mi><mrow><mi>i</mi></mrow></msub><mo>,</mo><msub><mi>r</mi><mrow><mi>j</mi></mrow></msub></math>) pairs. Next, compute the ICP error, the sum of the pairwise squared
+            distances between each of these correspondences. </li>
+            <li>Suppose that you are told that <math xmlns="http://www.w3.org/1998/Math/MathML"><mfrac><mn>1</mn><mn>3</mn></mfrac></math> of the scene
+            points are outliers. Using the pairwise distances between each
+            <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>b</mi><mrow><mi>i</mi></mrow></msub></math> and <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>r</mi><mrow><mi>j</mi></mrow></msub></math>, which two scene points <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>r</mi><mrow><mi>j</mi></mrow></msub></math> could you
+            detect as the most likely outliers?</li>
+            <li>Discarding the two proposed outlier scene points, compute the
+            new ICP error.</li>
+          </ol><br/> This is the basic intuition behind the Trimmed ICP
+          algorithm! 
+          </li><br/><br/>
+
+          <li>The optimization in ICP captures the distance between two sets of
+          points as the sum of pairwise Euclidean squared distances. As a thought
+          experiment: another possible distance metric (which isn't as
+          optimization friendly) is the one-way Hausdorff distance. Stated
+          simply, given that an adversary picks a point on one shape, the <a href="https://en.wikipedia.org/wiki/Hausdorff_distance" target="_blank" rel="noopener">one-way Hausdorff distance</a> is the distance you
+          are  forced to travel to get to the closest point on the other shape.
+          We could consider two schemes:<br/>
+          <u>Scheme 1)</u> The adversary picks the scene point and thus you
+          pick the model point that is closest to this scene point.<br />
+          <u>Scheme 2)</u> The adversary picks the model point and thus you
+          pick the scene point that is closest to this model point.<br /><br />
+          Which is more robust to outliers? Let's explore through a 2D example.
+          Again, the model points are given in black and labeled as <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>b</mi><mrow><mi>i</mi></mrow></msub></math> and
+          the scene points are given in red and labeled as <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>r</mi><mrow><mi>j</mi></mrow></msub></math>.
+
+          <figure><img style="width:50%",
+          src="figures/pose-icp_hausdorff.png"/ alt=""></figure>
+          <ol>
+            <li>Lets consider scheme 1. I, as the adversary, pick the scene
+            point <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>r</mi><mrow><mn>5</mn></mrow></msub></math>. Whats the nearest model point <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>b</mi><mrow><mi>i</mi></mrow></msub></math> you can pick?
+            Whats the distance to this model point? </li>
+            <li>Now in scheme 2, I pick the model point <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>b</mi><mrow><mn>1</mn></mrow></msub></math>. What's the
+            nearest scene point <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>r</mi><mrow><mi>j</mi></mrow></msub></math> that you can pick? What's the distance
+            to this scene point? </li>
+            <li>From this, which scheme was more robust to the outlier?</li>
+          </ol>
+          </li>
+      </ol>
+</article>
+</main>
+</body>
+</html>

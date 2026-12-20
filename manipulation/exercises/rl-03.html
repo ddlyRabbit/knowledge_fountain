@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Exercise 11.3: Analyzing Box Flipping with RL</title>
+<style>:root{color-scheme:light dark;--ink:#202631;--muted:#5b6472;--bg:#fff;--line:#d7dce3;--accent:#3454b0}
+@media (prefers-color-scheme:dark){:root{--ink:#e8edf5;--muted:#a7b0bd;--bg:#151923;--line:#323a48;--accent:#a9c1ff}}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0 auto;max-width:76ch;padding:clamp(1rem,4vw,28px);background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,sans-serif;overflow-wrap:anywhere}
+h1{font-size:1.35rem;line-height:1.3;margin:0 0 .3rem}.source{color:var(--muted);font-size:.9rem;margin:0 0 1.2rem}
+.notebook{border:1px solid var(--line);border-radius:8px;padding:.6rem .8rem;margin:0 0 1.2rem;font-size:.95rem}
+a{color:var(--accent)}figure{margin:1rem 0;text-align:center}img{max-width:100%!important;height:auto;background:#fff;border-radius:4px}
+math[display=block]{margin:.8rem 0;overflow-x:auto;overflow-y:hidden;max-width:100%}
+pre,table{max-width:100%;overflow-x:auto}code{font-family:ui-monospace,monospace;font-size:.92em}
+ol[type=a]{list-style-type:lower-alpha}</style>
+</head>
+<body>
+<main>
+<h1>Exercise 11.3: Analyzing Box Flipping with RL</h1>
+<p class="source">From Russ Tedrake, <a href="https://manipulation.csail.mit.edu/rl.html#rl-box-flipup" target="_blank" rel="noopener"><cite>Robotic Manipulation</cite>, Chapter 11: Reinforcement Learning</a></p>
+<article>
+In this exercise, you will analyze the behavior of a <a  href="https://arxiv.org/abs/1707.06347" target="_blank" rel="noopener">PPO</a> policy trained to flip over a box. Like REINFORCE, PPO is a policy-gradient method that
+      directly optimizes the policy parameters to maximize the value function. In order to have an easier problem to analyze,
+      we'll use the <a  href="https://manipulation.csail.mit.edu/force.html#force_flip_up" target="_blank" rel="noopener">box flipup example</a> from Chapter 8. Our robot will be a simple point finger and 
+      the goal will be to flip over the box. You can find the code used to train the policy <a  href="https://github.com/RussTedrake/manipulation/blob/master/book/rl/train_boxflipup.py" target="_blank" rel="noopener">here</a>.
+      <ol type="a">
+        <li> Take a look at the <a  href="https://github.com/RussTedrake/manipulation/blob/master/manipulation/envs/box_flipup.py" target="_blank" rel="noopener">code</a> used to generate the environment. 
+          Let <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>&#x3B8;</mi></math> denote the angle of the box from the vertical, <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>&#x3C9;</mi></math> denote the angular velocity of the box, <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>q</mi><mi>f</mi></msub></math> denote the observed position of the finger, 
+          <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>v</mi><mi>f</mi></msub></math> denote the velocity of the finger, and <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>u</mi><mi>f</mi></msub></math> denote the commanded position of the finger. What is the reward function used here to train the policy? 
+          Write it down mathematically (use the modulo operator to handle the wrap-around of the angle). What do the individual terms in the reward
+          function represent? Why do they make sense?</li>
+        <li> Although we will not go into the exact details of how PPO works here, it works quite similarly to REINFORCE but using both (i) a learned value function to reduce variance, and (ii) an approximate
+          objective, along with a trust-region constraint by clipping the per-sample loss to ensure that the policy is not updated too much at each step. Briefly explain why you think that 
+          (a) PPO might be more stable and sample efficient than REINFORCE, and (b) how you might expect PPO to perform on the box flipping task if the clipping limits are set to be too small or too large.</li>
+        <li> We've trained a PPO-based policy to flip the box for 3,000,000 steps (see 
+          <a  href="https://youtube.com/playlist?list=PLOZK7fx6sI6lvDalINByA_kbYfBxn76by&amp;si=XUndO5UDHMJcywr2" target="_blank" rel="noopener">here</a> for videos of the
+          policy in action at each of the timesteps). How does the policy perform as the number of steps increases? Write qualitatively
+          how the policy changes over time and which parts of the reward function are having the greatest effect at each step.
+        </li>
+      </ol>
+      Notice how much time it takes to train a working policy, even for a simple manipulation problem like the 2D box flipping example with a point finger and a dense reward. 
+      Harder problems in manipulation (such as pick and place) can become extremely challenging to train naïvely with Reinforcement Learning, especially with 
+      sparse rewards such as in typical pick and place tasks where you only receive a reward when the object has been picked or placed in the right location. On the other hand,
+      reinforcement learning can work well in contact-rich settings (as in the box flipping example); see <a  href="https://www.youtube.com/watch?v=x4O8pojMF0w" target="_blank" rel="noopener">RL solving a rubik's cube with one hand</a>
+      for an example of RL being used to solve a contact-rich manipulation task (note this also depended heavily on things like domain randomization, curriculum learning, large scale compute, etc.).
+      The story in locomotion, on the other hand, seems to be quite different, perhaps because it is easier to design dense rewards and to automate resets in simulation.
+</article>
+</main>
+</body>
+</html>

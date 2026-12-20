@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Exercise 3.1: Spatial frames and positions.</title>
+<style>:root{color-scheme:light dark;--ink:#202631;--muted:#5b6472;--bg:#fff;--line:#d7dce3;--accent:#3454b0}
+@media (prefers-color-scheme:dark){:root{--ink:#e8edf5;--muted:#a7b0bd;--bg:#151923;--line:#323a48;--accent:#a9c1ff}}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0 auto;max-width:76ch;padding:clamp(1rem,4vw,28px);background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,sans-serif;overflow-wrap:anywhere}
+h1{font-size:1.35rem;line-height:1.3;margin:0 0 .3rem}.source{color:var(--muted);font-size:.9rem;margin:0 0 1.2rem}
+.notebook{border:1px solid var(--line);border-radius:8px;padding:.6rem .8rem;margin:0 0 1.2rem;font-size:.95rem}
+a{color:var(--accent)}figure{margin:1rem 0;text-align:center}img{max-width:100%!important;height:auto;background:#fff;border-radius:4px}
+math[display=block]{margin:.8rem 0;overflow-x:auto;overflow-y:hidden;max-width:100%}
+pre,table{max-width:100%;overflow-x:auto}code{font-family:ui-monospace,monospace;font-size:.92em}
+ol[type=a]{list-style-type:lower-alpha}</style>
+</head>
+<body>
+<main>
+<h1>Exercise 3.1: Spatial frames and positions.</h1>
+<p class="source">From Russ Tedrake, <a href="https://manipulation.csail.mit.edu/pick.html#section11" target="_blank" rel="noopener"><cite>Robotic Manipulation</cite>, Chapter 3: Basic Pick and Place</a></p>
+<article>
+<figure><img style="width:60%" src="figures/pick-grasp_frames.png"/ alt=""></figure>
+
+    <div>I've rendered the gripper and the brick with their corresponding body
+    frames. Please take note of the very thin colored lines indicating the world frame, <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>W</mi><mo>.</mo></math> Given the configuration displayed in the figure, which is a
+    possible value for <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msup><mi></mi><mi>G</mi></msup><msup><mi>p</mi><mi>O</mi></msup></mrow></math>?
+    <ol type="a">
+      <li>[0.2, 0, -.2]</li> 
+      <li>[0, 0.3, .1]</li>  
+      <li>[0, -.3, .1]</li>  
+    </ol>
+    Which is a possible value for <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msup><mi></mi><mi>G</mi></msup><msubsup><mi>p</mi><mi>W</mi><mi>O</mi></msubsup></mrow></math>?
+    </div>
+</article>
+</main>
+</body>
+</html>

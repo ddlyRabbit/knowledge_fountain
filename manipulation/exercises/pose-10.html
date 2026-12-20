@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Exercise 4.10: Composing Signed Distance Functions (SDFs)</title>
+<style>:root{color-scheme:light dark;--ink:#202631;--muted:#5b6472;--bg:#fff;--line:#d7dce3;--accent:#3454b0}
+@media (prefers-color-scheme:dark){:root{--ink:#e8edf5;--muted:#a7b0bd;--bg:#151923;--line:#323a48;--accent:#a9c1ff}}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0 auto;max-width:76ch;padding:clamp(1rem,4vw,28px);background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,sans-serif;overflow-wrap:anywhere}
+h1{font-size:1.35rem;line-height:1.3;margin:0 0 .3rem}.source{color:var(--muted);font-size:.9rem;margin:0 0 1.2rem}
+.notebook{border:1px solid var(--line);border-radius:8px;padding:.6rem .8rem;margin:0 0 1.2rem;font-size:.95rem}
+a{color:var(--accent)}figure{margin:1rem 0;text-align:center}img{max-width:100%!important;height:auto;background:#fff;border-radius:4px}
+math[display=block]{margin:.8rem 0;overflow-x:auto;overflow-y:hidden;max-width:100%}
+pre,table{max-width:100%;overflow-x:auto}code{font-family:ui-monospace,monospace;font-size:.92em}
+ol[type=a]{list-style-type:lower-alpha}</style>
+</head>
+<body>
+<main>
+<h1>Exercise 4.10: Composing Signed Distance Functions (SDFs)</h1>
+<p class="source">From Russ Tedrake, <a href="https://manipulation.csail.mit.edu/pose.html#sdf" target="_blank" rel="noopener"><cite>Robotic Manipulation</cite>, Chapter 4: Geometric Pose Estimation</a></p>
+<article>
+<p>In this problem we will explore signed distance functions and their composition! As a reminder, the signed distance function of a set gives the minimum distance of a point <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>p</mi></math> to the boundary of that set, where the sign of the value is based on whether the point <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>p</mi></math> is inside or outside the boundary. Points that are on the interior of the boundary are negative. and points that are on the exterior of the boundary are positive.</p>
+
+       <p>For a 2D example, consider the green box visualized below. The center of the box, at the origin, has a signed distance value of -1, since it is distance one from any of the edges of the box and it lies on the interior of the box. Points along the perimeter of the box have a signed distance value of 0. Any points outside the box have a signed distance value of <math xmlns="http://www.w3.org/1998/Math/MathML"><mo>+</mo><mi>d</mi></math> where <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>d</mi></math> is the smallest distance between that point and the perimeter of the box.</p>
+
+    <figure>
+      <img style="width:25%", src="figures/pose-sdf_box.png"/ alt="">
+    </figure>
+
+    <p>In the figure below we draw two objects: a shaded red object and a shaded blue object (the purple region is two objects overlapping and the objects should be treated as infinite half planes). Let <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>&#x3D5;</mi><mi>r</mi></msub><mo stretchy="false">(</mo><mi>p</mi><mo stretchy="false">)</mo></math> be the signed distance value of a point <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>p</mi></math> to boundary of the red object and <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>&#x3D5;</mi><mi>b</mi></msub><mo stretchy="false">(</mo><mi>p</mi><mo stretchy="false">)</mo></math> be the signed distance value of point <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>p</mi></math> to the boundary blue object. As an example <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>&#x3D5;</mi><mi>b</mi></msub><mo stretchy="false">(</mo><msub><mi>p</mi><mn>0</mn></msub><mo stretchy="false">)</mo><mo>=</mo><mo>&#x2212;</mo><mn>3</mn><mo>,</mo><msub><mi>&#x3D5;</mi><mi>b</mi></msub><mo stretchy="false">(</mo><msub><mi>p</mi><mn>1</mn></msub><mo stretchy="false">)</mo><mo>=</mo><mo>+</mo><mn>2</mn></math>.</p>
+
+    <figure>
+      <img style="width:100%", src="figures/pose-sdf_compose.png"/ alt="">
+    </figure>
+
+    <ol type="a">
+      <li> First, lets consider a new region defined as the union of red object and the blue object. Let <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>&#x3D5;</mi><mrow><mi>r</mi><mo>&#x222A;</mo><mi>b</mi></mrow></msub><mo stretchy="false">(</mo><mi>p</mi><mo stretchy="false">)</mo></math> be the signed distance value of a point <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>p</mi></math> to this new boundary. Compute: <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>&#x3D5;</mi><mrow><mi>r</mi><mo>&#x222A;</mo><mi>b</mi></mrow></msub><mo stretchy="false">(</mo><msub><mi>p</mi><mrow><mn>0</mn></mrow></msub><mo stretchy="false">)</mo><mo>,</mo><msub><mi>&#x3D5;</mi><mrow><mi>r</mi><mo>&#x222A;</mo><mi>b</mi></mrow></msub><mo stretchy="false">(</mo><msub><mi>p</mi><mrow><mn>1</mn></mrow></msub><mo stretchy="false">)</mo><mo>,</mo><msub><mi>&#x3D5;</mi><mrow><mi>r</mi><mo>&#x222A;</mo><mi>b</mi></mrow></msub><mo stretchy="false">(</mo><msub><mi>p</mi><mrow><mn>2</mn></mrow></msub><mo stretchy="false">)</mo></math>. </li>
+
+      <li> Next, lets consider a new region defined as the intersection of the red object and the blue object (hence the purple object). Let <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>&#x3D5;</mi><mrow><mi>r</mi><mo>&#x2229;</mo><mi>b</mi></mrow></msub><mo stretchy="false">(</mo><mi>p</mi><mo stretchy="false">)</mo></math> be the signed distance value of a point <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>p</mi></math> to this new boundary. Compute: <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>&#x3D5;</mi><mrow><mi>r</mi><mo>&#x2229;</mo><mi>b</mi></mrow></msub><mo stretchy="false">(</mo><msub><mi>p</mi><mrow><mn>0</mn></mrow></msub><mo stretchy="false">)</mo><mo>,</mo><msub><mi>&#x3D5;</mi><mrow><mi>r</mi><mo>&#x2229;</mo><mi>b</mi></mrow></msub><mo stretchy="false">(</mo><msub><mi>p</mi><mrow><mn>1</mn></mrow></msub><mo stretchy="false">)</mo><mo>,</mo><msub><mi>&#x3D5;</mi><mrow><mi>r</mi><mo>&#x2229;</mo><mi>b</mi></mrow></msub><mo stretchy="false">(</mo><msub><mi>p</mi><mrow><mn>2</mn></mrow></msub><mo stretchy="false">)</mo></math>. </li>
+
+      <li> Using your experience from part (a), write an expression for computing the signed distance value for any point <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>p</mi></math> in our 2D space to the <b>union</b> of the red and blue objects. Your expression should be in terms of <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>&#x3D5;</mi><mi>r</mi></msub><mo stretchy="false">(</mo><mi>p</mi><mo stretchy="false">)</mo></math> and <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>&#x3D5;</mi><mi>b</mi></msub><mo stretchy="false">(</mo><mi>p</mi><mo stretchy="false">)</mo></math>. We encourage you to think in terms of cases based on what region the point is in. HINT: Write a case statement that cases on the 4 regions, then try to reduce it to 2 cases with a clean math expression.</li>
+
+      <li> Using your experience from part (b), write an analogous expression for computing the signed distance value for any point <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>p</mi></math> to the <b>intersection</b> of the red and blue objects (i.e. the purple region). Your expression should be in terms of <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>&#x3D5;</mi><mi>r</mi></msub><mo stretchy="false">(</mo><mi>p</mi><mo stretchy="false">)</mo></math> and <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>&#x3D5;</mi><mi>b</mi></msub><mo stretchy="false">(</mo><mi>p</mi><mo stretchy="false">)</mo></math>, and it can be written considering only 2 cases.</li>
+    </ol>
+
+    <p>One incorrect method to compute the SDF value for the union of two objects is to simply take the minimum of the SDF value for each of the objects. (It is worth taking a minute to convince yourself why this method is incorrect!). While this method can produce the incorrect distance, it will produce a value with the correct sign (again, convince yourself this is true!). <br/>
+    Therefore, this "incorrect" method can tell us if we are in penetration or out of penetration for the union of our set of objects. This makes it useful for computing a non-penetration constraint! We'll refer to the SDF generated by this "incorrect-but-useful" method as Penetration-Constraint-SDF. <br/>
+    Let's see how we can use this!</p>     
+
+    <ol type="a" start=5>
+      <li>  As discussed in class, for rigid objects, we can precompute the SDF
+      for the object, which enables us to greatly speed up computations.
+      However, if we are dealing with an articulated body, such as a robot arm,
+      where the configuration of the arm is dependent on the joint values, we
+      can no longer precompute the SDF. Recomputing this "global" SDF every
+      time the robot's configuration changes gets very expensive. (By global we
+      mean an SDF of the entire articulated body.)<br/>
+
+      Instead, the DART (Dense Articulated Real-Time Tracking)
+      [<a href="https://manipulation.csail.mit.edu/pose.html" target="_blank" rel="noopener">Schmidt15</a>] algorithm considers that for each link in the
+      articulated body, we have a "local" SDF. A local SDF gives the signed
+      distance value to a point in the link's coordinate frame. Because we are
+      operating in the link's coordinate frame, we can precompute these local
+      SDFs. Consider that we have our favorite, planar two-link arm, picture
+      below. Given <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>q</mi><mrow><mn>0</mn></mrow></msub><mo>,</mo><msub><mi>q</mi><mrow><mn>1</mn></mrow></msub></math> and the precomputed local SDFS for each of
+      the links (link AB, link BC), briefly describe how you could compute the
+      value of the global Penetration-Constraint-SDF for a point <math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mo stretchy="false">(</mo><mrow><mi>W</mi></mrow></msup><msub><mi>x</mi><mrow><mi>p</mi></mrow></msub><msup><mo>,</mo><mrow><mi>W</mi></mrow></msup><msub><mi>y</mi><mrow><mi>p</mi></mrow></msub><mo stretchy="false">)</mo></math>. </li>
+
+    <figure>,
+      <img style="width:65%", src="figures/pose-planar_two_link_sdf.png"/ alt="">
+    </figure>
+    </ol>
+</article>
+</main>
+</body>
+</html>

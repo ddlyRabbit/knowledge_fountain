@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Exercise 1.2: Drake Systems Fundamentals</title>
+<style>:root{color-scheme:light dark;--ink:#202631;--muted:#5b6472;--bg:#fff;--line:#d7dce3;--accent:#3454b0}
+@media (prefers-color-scheme:dark){:root{--ink:#e8edf5;--muted:#a7b0bd;--bg:#151923;--line:#323a48;--accent:#a9c1ff}}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0 auto;max-width:76ch;padding:clamp(1rem,4vw,28px);background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,sans-serif;overflow-wrap:anywhere}
+h1{font-size:1.35rem;line-height:1.3;margin:0 0 .3rem}.source{color:var(--muted);font-size:.9rem;margin:0 0 1.2rem}
+.notebook{border:1px solid var(--line);border-radius:8px;padding:.6rem .8rem;margin:0 0 1.2rem;font-size:.95rem}
+a{color:var(--accent)}figure{margin:1rem 0;text-align:center}img{max-width:100%!important;height:auto;background:#fff;border-radius:4px}
+math[display=block]{margin:.8rem 0;overflow-x:auto;overflow-y:hidden;max-width:100%}
+pre,table{max-width:100%;overflow-x:auto}code{font-family:ui-monospace,monospace;font-size:.92em}
+ol[type=a]{list-style-type:lower-alpha}</style>
+</head>
+<body>
+<main>
+<h1>Exercise 1.2: Drake Systems Fundamentals</h1>
+<p class="source">From Russ Tedrake, <a href="https://manipulation.csail.mit.edu/intro.html#drake_systems_fundamentals" target="_blank" rel="noopener"><cite>Robotic Manipulation</cite>, Chapter 1: Introduction</a></p>
+<p class="notebook">Coding exercise. MIT starter notebook: <a href="https://colab.research.google.com/github/RussTedrake/manipulation/blob/2710e1665cb1babac72532eabd5fddfd93383875/book/intro/exercises/02_drake_systems_fundamentals.ipynb" target="_blank" rel="noopener">02_drake_systems_fundamentals</a>. In Learn, <strong>Open my notebook in Colab</strong> opens your own copy after <strong>Set up my notebooks</strong>.</p><article>
+<p>This exercise will introduce you to Drake's block-diagram systems framework, and we will work with some core concepts in Drake including <code>LeafSystem</code>, <code>Diagram</code>, <code>Context</code>, and <code>Simulator</code>. For this exercise you will implement a custom dynamical system from scratch using Drake's systems framework. You will work exclusively in <a href="https://colab.research.google.com/github/RussTedrake/manipulation/blob/2710e1665cb1babac72532eabd5fddfd93383875/book/intro/exercises/02_drake_systems_fundamentals.ipynb" target="_blank" rel="noopener">this notebook</a>. You will be asked to complete the following steps:</p>
+
+      <ol type="a">
+        <li>Implement a custom <code>LeafSystem</code> for an inverted pendulum</li>
+        <li>Build and wire systems into a <code>Diagram</code> for simulation</li>
+        <li>Run simulations using Drake's built-in tools</li>
+      </ol>
+</article>
+</main>
+</body>
+</html>

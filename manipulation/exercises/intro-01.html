@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Exercise 1.1: Familiarize yourself with Drake</title>
+<style>:root{color-scheme:light dark;--ink:#202631;--muted:#5b6472;--bg:#fff;--line:#d7dce3;--accent:#3454b0}
+@media (prefers-color-scheme:dark){:root{--ink:#e8edf5;--muted:#a7b0bd;--bg:#151923;--line:#323a48;--accent:#a9c1ff}}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0 auto;max-width:76ch;padding:clamp(1rem,4vw,28px);background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,sans-serif;overflow-wrap:anywhere}
+h1{font-size:1.35rem;line-height:1.3;margin:0 0 .3rem}.source{color:var(--muted);font-size:.9rem;margin:0 0 1.2rem}
+.notebook{border:1px solid var(--line);border-radius:8px;padding:.6rem .8rem;margin:0 0 1.2rem;font-size:.95rem}
+a{color:var(--accent)}figure{margin:1rem 0;text-align:center}img{max-width:100%!important;height:auto;background:#fff;border-radius:4px}
+math[display=block]{margin:.8rem 0;overflow-x:auto;overflow-y:hidden;max-width:100%}
+pre,table{max-width:100%;overflow-x:auto}code{font-family:ui-monospace,monospace;font-size:.92em}
+ol[type=a]{list-style-type:lower-alpha}</style>
+</head>
+<body>
+<main>
+<h1>Exercise 1.1: Familiarize yourself with Drake</h1>
+<p class="source">From Russ Tedrake, <a href="https://manipulation.csail.mit.edu/intro.html#drake_exercise" target="_blank" rel="noopener"><cite>Robotic Manipulation</cite>, Chapter 1: Introduction</a></p>
+<article>
+<p><a href="https://drake.mit.edu/" target="_blank" rel="noopener">Drake</a> is a powerful and mature software library that can
+      support many advanced robotics applications.  The motivation behind it is
+      described <a
+       href="https://medium.com/toyotaresearch/drake-model-based-design-in-the-age-of-robotics-and-machine-learning-59938c985515" target="_blank" rel="noopener">in
+      this blog post</a>.  It is extensively documented, but you have to know
+      where to look for it.</p>
+
+      <ol>
+        <li>Check out the growing list of <a href="https://drake.mit.edu/" target="_blank" rel="noopener">Drake</a> <a href="https://github.com/RobotLocomotion/drake/tree/master/tutorials" target="_blank" rel="noopener">tutorials</a> (linked from the main Drake page). In
+        the <code>dynamical_systems</code> tutorial, to what value is the
+        initial condition, <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>x</mi><mo stretchy="false">(</mo><mn>0</mn><mo stretchy="false">)</mo></math>, set when we simulate the
+        <code>SimpleContinuousTimeSystem</code>?</li>
+
+        <li>The class-/function-level documentation is the most extensive
+        documentation in Drake.  When I'm working on Drake (in either C++ or
+        Python), I most often have the <a
+         href="https://drake.mit.edu/doxygen_cxx/index.html" target="_blank" rel="noopener">C++ doxygen</a>
+        open.  The <a  href="https://drake.mit.edu/pydrake/index.html" target="_blank" rel="noopener">Python
+        documentation</a> is (mostly) auto-generated from this and isn't
+        curated as carefully; I tend to look there only in the rare cases that
+        the Python interface differs from C++.  
+        
+        <div>In C++ doxygen, search for "Spatial Vectors".  What ascii
+        characters do we use to denote an angular acceleration in
+        code?</div></li>
+
+        <li>Drake is open-source.  There are no black-box algorithms here.  If
+        you ever want to see how a particular algorithm is implemented, or find
+        examples of how to use a function, you can always look at the source
+        code.  These days you can <a href="https://github1s.com/RobotLocomotion/drake" target="_blank" rel="noopener">use
+        VS Code</a> to explore the code right in your browser.  What value of 
+        <code>convergence_tol</code> do I use in the <a href="https://github1s.com/RobotLocomotion/drake/blob/HEAD/bindings/pydrake/systems/test/controllers_test.py" target="_blank" rel="noopener">unit test for "fitted value iteration"?</a> </li>
+        </ol>
+
+      <p>As you use Drake, if you have any questions, please consider <a
+       href="https://stackoverflow.com/questions/tagged/drake" target="_blank" rel="noopener">asking them on
+      stack<b>overflow</b></a> using the "drake" tag.  The broader Drake
+      developers community will often be able to answer faster (and/or better)
+      than the course staff!  And asking there helps to build a searchable
+      knowledge base that will make Drake more useful and accessible for
+      everyone.</p>
+</article>
+</main>
+</body>
+</html>

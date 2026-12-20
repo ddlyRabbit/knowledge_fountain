@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Exercise 3.12: Spatial Velocity for Moving Frame</title>
+<style>:root{color-scheme:light dark;--ink:#202631;--muted:#5b6472;--bg:#fff;--line:#d7dce3;--accent:#3454b0}
+@media (prefers-color-scheme:dark){:root{--ink:#e8edf5;--muted:#a7b0bd;--bg:#151923;--line:#323a48;--accent:#a9c1ff}}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0 auto;max-width:76ch;padding:clamp(1rem,4vw,28px);background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,sans-serif;overflow-wrap:anywhere}
+h1{font-size:1.35rem;line-height:1.3;margin:0 0 .3rem}.source{color:var(--muted);font-size:.9rem;margin:0 0 1.2rem}
+.notebook{border:1px solid var(--line);border-radius:8px;padding:.6rem .8rem;margin:0 0 1.2rem;font-size:.95rem}
+a{color:var(--accent)}figure{margin:1rem 0;text-align:center}img{max-width:100%!important;height:auto;background:#fff;border-radius:4px}
+math[display=block]{margin:.8rem 0;overflow-x:auto;overflow-y:hidden;max-width:100%}
+pre,table{max-width:100%;overflow-x:auto}code{font-family:ui-monospace,monospace;font-size:.92em}
+ol[type=a]{list-style-type:lower-alpha}</style>
+</head>
+<body>
+<main>
+<h1>Exercise 3.12: Spatial Velocity for Moving Frame</h1>
+<p class="source">From Russ Tedrake, <a href="https://manipulation.csail.mit.edu/pick.html#spatial_velocity_moving" target="_blank" rel="noopener"><cite>Robotic Manipulation</cite>, Chapter 3: Basic Pick and Place</a></p>
+<article>
+<figure>
+      <img style="width:80%", src="figures/pick-spatial_velocity_moving_frame.png"/ alt="">
+      <figcaption> A manipulator with one moving joint. Frame A is the robot base while frame B is on the end-effector.</figcaption>
+    </figure>
+    <p>A manipulator with one joint is shown above. The joint is rotating over time, with its angle as a function of time, <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>&#x3B8;</mi><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo></math>. When <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>t</mi><mo>=</mo><mn>0</mn><mo>,</mo><mi>&#x3B8;</mi><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo><mo>=</mo><mn>0</mn></math> and the link(arm) is aligned with y-axis of frame A and that of frame B. For this exercise, we will explore the spatial velocity of the end-effector.</p>
+
+    <ol type="a">
+      <li> For this manipulator, given <math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mrow></mrow><mi>B</mi></msup><msup><mi>p</mi><mi>C</mi></msup><mo stretchy="false">(</mo><mn>0</mn><mo stretchy="false">)</mo><mo>=</mo><mo stretchy="false">[</mo><mn>1</mn><mo>,</mo><mn>0</mn><mo>,</mo><mn>0</mn><msup><mo stretchy="false">]</mo><mi>T</mi></msup></math> , write
+      <math xmlns="http://www.w3.org/1998/Math/MathML"><msup><mrow></mrow><mi>A</mi></msup><msup><mi>p</mi><mi>C</mi></msup><mo stretchy="false">(</mo><mn>0</mn><mo stretchy="false">)</mo></math>. For a generic point C, derive 3x3 rotation matrix
+      <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msup><mi></mi><mi>A</mi></msup></mrow><mi>R</mi><mrow><msup><mi></mi><mi>B</mi></msup></mrow><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo></math> and translation vector <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msup><mi></mi><mi>A</mi></msup></mrow><mi>p</mi><mrow><msup><mi></mi><mi>B</mi></msup></mrow><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo></math>, such that
+      <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msup><mi></mi><mi>A</mi></msup></mrow><msubsup><mi>p</mi><mi>A</mi><mi>C</mi></msubsup><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo><mo>=</mo><mrow><msup><mi></mi><mi>A</mi></msup></mrow><mi>R</mi><mrow><msup><mi></mi><mi>B</mi></msup></mrow><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo><mrow><msup><mi></mi><mi>B</mi></msup></mrow><msubsup><mi>p</mi><mi>B</mi><mi>C</mi></msubsup><mo>+</mo><mrow><msup><mi></mi><mi>A</mi></msup></mrow><mi>p</mi><mrow><msup><mi></mi><mi>B</mi></msup></mrow><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo></math>. Your solutions
+      should involve <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>l</mi><mn>0</mn></msub><mo>,</mo><msub><mi>l</mi><mn>1</mn></msub><mo>,</mo><msub><mi>l</mi><mn>2</mn></msub><mo>,</mo></math> and <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>&#x3B8;</mi><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo></math>. </li>
+      <li> Prove that for any rotation matrix <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>R</mi></math>, <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mover><mi>&#x3C9;</mi><mo>^</mo></mover></mrow><mo>&#x2261;</mo><mrow><mover><mi>R</mi><mo>&#x2D9;</mo></mover></mrow><msup><mi>R</mi><mrow><mo>&#x2212;</mo><mn>1</mn></mrow></msup></math> satisfies <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mover><mi>&#x3C9;</mi><mo>^</mo></mover></mrow><mo>=</mo><mo>&#x2212;</mo><msup><mrow><mover><mi>&#x3C9;</mi><mo>^</mo></mover></mrow><mi>T</mi></msup></math>. Plug
+      in <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>R</mi><mo>=</mo><mrow><msup><mi></mi><mi>A</mi></msup></mrow><mi>R</mi><mrow><msup><mi></mi><mi>B</mi></msup></mrow><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo></math> to verify your proof.</li>
+      <li> Solve for <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><msup><mi></mi><mi>A</mi></msup></mrow><mi>V</mi><mrow><msup><mi></mi><mi>B</mi></msup></mrow><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo></math> for the manipulator, as a function of <math xmlns="http://www.w3.org/1998/Math/MathML"><msub><mi>l</mi><mn>0</mn></msub><mo>,</mo><msub><mi>l</mi><mn>1</mn></msub><mo>,</mo><msub><mi>l</mi><mn>2</mn></msub><mo>,</mo><mi>&#x3B8;</mi><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo></math> and <math xmlns="http://www.w3.org/1998/Math/MathML"><mrow><mover><mi>&#x3B8;</mi><mo>&#x2D9;</mo></mover></mrow><mo stretchy="false">(</mo><mi>t</mi><mo stretchy="false">)</mo></math>. </li>
+    </ol>
+</article>
+</main>
+</body>
+</html>

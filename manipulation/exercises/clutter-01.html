@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Exercise 5.1: Assessing static equilibrium</title>
+<style>:root{color-scheme:light dark;--ink:#202631;--muted:#5b6472;--bg:#fff;--line:#d7dce3;--accent:#3454b0}
+@media (prefers-color-scheme:dark){:root{--ink:#e8edf5;--muted:#a7b0bd;--bg:#151923;--line:#323a48;--accent:#a9c1ff}}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0 auto;max-width:76ch;padding:clamp(1rem,4vw,28px);background:var(--bg);color:var(--ink);font:16px/1.65 system-ui,sans-serif;overflow-wrap:anywhere}
+h1{font-size:1.35rem;line-height:1.3;margin:0 0 .3rem}.source{color:var(--muted);font-size:.9rem;margin:0 0 1.2rem}
+.notebook{border:1px solid var(--line);border-radius:8px;padding:.6rem .8rem;margin:0 0 1.2rem;font-size:.95rem}
+a{color:var(--accent)}figure{margin:1rem 0;text-align:center}img{max-width:100%!important;height:auto;background:#fff;border-radius:4px}
+math[display=block]{margin:.8rem 0;overflow-x:auto;overflow-y:hidden;max-width:100%}
+pre,table{max-width:100%;overflow-x:auto}code{font-family:ui-monospace,monospace;font-size:.92em}
+ol[type=a]{list-style-type:lower-alpha}</style>
+</head>
+<body>
+<main>
+<h1>Exercise 5.1: Assessing static equilibrium</h1>
+<p class="source">From Russ Tedrake, <a href="https://manipulation.csail.mit.edu/clutter.html#static_equilibrium" target="_blank" rel="noopener"><cite>Robotic Manipulation</cite>, Chapter 5: Bin Picking</a></p>
+<p class="notebook">Coding exercise. MIT starter notebook: <a href="https://colab.research.google.com/github/RussTedrake/manipulation/blob/2710e1665cb1babac72532eabd5fddfd93383875/book/clutter/exercises/static_equilibrium.ipynb" target="_blank" rel="noopener">static_equilibrium</a>. In Learn, <strong>Open my notebook in Colab</strong> opens your own copy after <strong>Set up my notebooks</strong>.</p><article>
+<p>For this problem, we'll use the Coulomb friction model, where <math xmlns="http://www.w3.org/1998/Math/MathML"><mo stretchy="false">|</mo><msub><mi>f</mi><mi>t</mi></msub><mo stretchy="false">|</mo><mo>&#x2264;</mo><mi>&#x3BC;</mi><msub><mi>f</mi><mi>n</mi></msub></math>. In other words, the friction force is large enough to
+        resist any movement up until the force required would exceed <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>&#x3BC;</mi><msub><mi>f</mi><mi>n</mi></msub></math>,
+        in which case <math xmlns="http://www.w3.org/1998/Math/MathML"><mo stretchy="false">|</mo><msub><mi>f</mi><mi>t</mi></msub><mo stretchy="false">|</mo><mo>=</mo><mi>&#x3BC;</mi><msub><mi>f</mi><mi>n</mi></msub></math>.
+        <ol type="a">
+          <li>
+            <p>Consider a box with mass <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>m</mi></math> sitting on a ramp at angle
+            <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>&#x3B8;</mi></math>, with coefficient of box <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>&#x3BC;</mi></math> in between the sphere and
+            the ramp:</p>
+            <figure>
+                <img style="width:50%",
+                src="figures/clutter-static_equilibrium_ramp.png"/ alt="">
+            </figure>
+            <p>For a given angle <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>&#x3B8;</mi></math>, what is the minimum coefficient of
+            friction required for the box to not slip down the plane? Use <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>g</mi></math>
+            for acceleration due to gravity.</p>
+          </li>
+        </ol>
+        <p>Now consider a flat ground plane with three solid (uniform density)
+        spheres sitting on it, with radius <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>r</mi></math> and mass <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>m</mi></math>. Assume they have
+        the same coefficient of friction <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>&#x3BC;</mi></math> between each other as with the
+        ground.</p>
+
+        <p>For each of the following configurations: could the spheres be in
+        static equilibrium for some <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>&#x3BC;</mi><mo>&#x2208;</mo><mo stretchy="false">[</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo stretchy="false">]</mo></math>, <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>m</mi><mo>&gt;</mo><mn>0</mn></math>, <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>r</mi><mo>&gt;</mo><mn>0</mn></math>? Explain
+        why or why not. Remember that both torques and forces need to be
+        balanced for all bodies to be in equilibrium.</p>
+
+        <p>To help you solve these problems, we have
+        <a href="https://colab.research.google.com/github/RussTedrake/manipulation/blob/2710e1665cb1babac72532eabd5fddfd93383875/book/clutter/exercises/static_equilibrium.ipynb" target="_blank" rel="noopener">a notebook</a>
+        to help you build intuition and test your answers. It lets you specify
+        the configuration of the spheres and then uses the <a
+         href="https://drake.mit.edu/doxygen_cxx/classdrake_1_1multibody_1_1_static_equilibrium_problem.html" target="_blank" rel="noopener">StaticEquilbriumProblem</a>
+        class to solve for static equilibrium. Use this notebook to help
+        visualize and think about the system, but for each of the
+        configurations, you should have a physical explanation for your answer.
+        (An example of such a physical explanation would be a free body diagram
+        of the forces and torques on each sphere, and equations for how they
+        can or cannot sum to zero. This is essentially what
+        StaticEquilbriumProblem checks for.)</p>
+        <ol start="2" type="a">
+          <li> Spheres stacked on top of each other:
+            <figure>
+                <img style="width:50%", src="figures/clutter-static_equilibrium_stacked.png"/ alt="">
+            </figure>
+          </li>
+          <li> One sphere on top of another, offset:
+            <figure>
+                <img style="width:50%", src="figures/clutter-static_equilibrium_tilted.png"/ alt="">
+            </figure>
+          </li>
+          <li> Spheres stacked in a pyramid:
+            <figure>
+                <img style="width:50%",
+                src="figures/clutter-static_equilibrium_pyramid.png"/ alt="">
+            </figure>
+          </li>
+          <li> Spheres stacked in a pyramid, but with a distance <math xmlns="http://www.w3.org/1998/Math/MathML"><mi>d</mi></math> in between
+          the bottom two:
+            <figure>
+                <img style="width:50%",
+                src="figures/clutter-static_equilibrium_pyramid_with_space.png"/ alt="">
+            </figure>
+          </li>
+        </ol>
+        <p>Finally, a few conceptual questions on the
+        StaticEquilbriumProblem:</p>
+        <ol start="6" type="a">
+            <li>Why does it matter what initial guess we specify for the
+            system? (Hint: what type of optimization problem is this?)</li>
+            <li>Take a look at the Drake documentation for <a
+             href="https://drake.mit.edu/doxygen_cxx/classdrake_1_1multibody_1_1_static_equilibrium_problem.html" target="_blank" rel="noopener">StaticEquilbriumProblem</a>.
+            It lists the constraints that are used when it solves for
+            equilibrium. Which two of these can a free body diagram
+            answer?</li>
+        </ol>
+</article>
+</main>
+</body>
+</html>
