@@ -47,6 +47,7 @@ dependencies {
     implementation 'androidx.work:work-runtime:2.10.1'
     implementation 'androidx.ink:ink-authoring:1.0.0'
     implementation 'androidx.ink:ink-rendering:1.0.0'
+    implementation 'androidx.ink:ink-geometry:1.0.0'
     implementation 'androidx.ink:ink-brush:1.0.0'
     implementation 'androidx.ink:ink-strokes:1.0.0'
     implementation 'androidx.input:input-motionprediction:1.0.0'

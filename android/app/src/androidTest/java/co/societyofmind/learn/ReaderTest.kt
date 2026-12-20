@@ -37,10 +37,14 @@ class ReaderTest {
                 }
                 fail("Missing packaged viewer state: $expr")
             }
+            // Wait for this navigation, not the initial library that the
+            // Activity can still be displaying as we request the fixture.
+            val query="?readerTest="+SystemClock.uptimeMillis()
             scenario.onActivity {
                 it.bridge.webView.setNetworkAvailable(true)
-                it.bridge.webView.loadUrl("https://learn.societyofmind.co/index.html")
+                it.bridge.webView.loadUrl("https://learn.societyofmind.co/index.html$query")
             }
+            waitFor("location.search==='$query' && document.readyState==='complete'")
             val cppCard="document.querySelector('.course[data-key=\"cpp-refresh-progress-v1\"]')"
             waitFor("$cppCard && document.querySelector('.catalog-update-status')?.dataset.refreshing === 'false'")
             js("$cppCard.click()")
@@ -157,10 +161,14 @@ class ReaderTest {
                 }
                 fail("Missing $expr. Page: "+js("document.body?.innerText?.slice(-260)")+" Error: "+js("window.problem"))
             }
+            // Wait for this navigation, not the initial library that the
+            // Activity can still be displaying as we request the fixture.
+            val query="?readerTest="+SystemClock.uptimeMillis()
             scenario.onActivity {
                 it.bridge.webView.setNetworkAvailable(true)
-                it.bridge.webView.loadUrl("https://learn.societyofmind.co/index.html")
+                it.bridge.webView.loadUrl("https://learn.societyofmind.co/index.html$query")
             }
+            waitFor("location.search==='$query' && document.readyState==='complete'")
             val cppCard="document.querySelector('.course[data-key=\"cpp-refresh-progress-v1\"]')"
             waitFor("$cppCard && document.querySelector('.catalog-update-status')?.dataset.refreshing === 'false'")
             js("$cppCard.click()")
@@ -205,13 +213,27 @@ class ReaderTest {
                   const lib = await import(new URL('./vendor/pdfjs/pdf.min.mjs',location.href).href);
                   lib.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs',location.href).href;
                   const blob = new Blob([Uint8Array.from(atob('$data'), c=>c.charCodeAt(0))],{type:'application/pdf'});
-                  await tabletReader({id:'test',blob,page:2,name:'test.pdf',editor,pdfjs:async()=>lib,
-                    save:async file=>{
-                      const doc=await lib.getDocument({data:await file.arrayBuffer()}).promise;
-                      const annotations=await (await doc.getPage(2)).getAnnotations();
-                      window.verified=(annotations.filter(a=>a.subtype==='Ink')).length; window.savedFixture=file;
-                      await doc.destroy();
-                    }});
+                  window.savedFixture=blob;
+                  const {openLayer,drawMark,inkContext}=await import(new URL('/c++/ink-layer.mjs',location.href).href);
+                  const key=['test','cpp',crypto.randomUUID()];
+                  window.fixtureLayer=async digest=>{
+                    const layer=await openLayer(key,digest);
+                    const edit=layer.edit;
+                    layer.edit=async(add,remove)=>{
+                      await edit(add,remove);
+                      const saved=await openLayer(key,digest);
+                      if(saved.marks.some(m=>!m.outlines.length||!m.samples.length||!m.native))throw Error('Incomplete ink');
+                      if(saved.marks.length===1 && !window.webInk){
+                        const canvas=document.createElement('canvas');
+                        canvas.width=1224;canvas.height=1584;
+                        drawMark(inkContext(canvas),saved.marks[0]);
+                        window.webInk=canvas.toDataURL().split(',')[1];
+                      }
+                      window.verified=saved.marks.length;
+                    };
+                    return layer;
+                  };
+                  await tabletReader({id:'test',blob,page:2,name:'test.pdf',editor,pdfjs:async()=>lib,openInk:window.fixtureLayer});
                 })().catch(e=>window.problem=String(e));true
             """)
             waitFor("document.querySelector('#count')?.textContent==='/ 3'")
@@ -248,9 +270,41 @@ class ReaderTest {
                     event.recycle()
                 }
             } }
+            fun raster():android.graphics.Bitmap {
+                val image=android.graphics.Bitmap.createBitmap(1224,1584,android.graphics.Bitmap.Config.ARGB_8888)
+                scenario.onActivity { activity ->
+                    val parent=activity.findViewById<ViewGroup>(android.R.id.content)
+                    val reader=parent.getChildAt(parent.childCount-1) as Reader
+                    reader.drawMarks(android.graphics.Canvas(image),2,android.graphics.RectF(0f,0f,1224f,1584f))
+                }
+                return image
+            }
             draw(0f)
             waitFor("!document.querySelector('#save')")
             waitFor("window.verified===1")
+            val committed=raster()
+            // The production web painter and native renderer receive the same
+            // varying-pressure stroke. Allow only edge antialiasing differences.
+            val bytes=Base64.decode(js("window.webInk").trim('"'),Base64.DEFAULT)
+            val web=android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.size)
+            var ink=0L
+            var difference=0L
+            var webInk=0L
+            val row=IntArray(committed.width)
+            val other=IntArray(committed.width)
+            for(y in 0 until committed.height){
+                committed.getPixels(row,0,row.size,0,y,row.size,1)
+                web.getPixels(other,0,row.size,0,y,row.size,1)
+                for(i in row.indices){
+                    val alpha=row[i] ushr 24
+                    ink+=alpha
+                    webInk+=other[i] ushr 24
+                    difference+=kotlin.math.abs(alpha-(other[i] ushr 24))
+                }
+            }
+            android.util.Log.i("LayoutRegression","Ink coverage native=$ink web=$webInk absolute difference=$difference")
+            web.recycle()
+            assertTrue("Web and native ink differ by $difference of $ink",ink>0 && difference<ink*0.10)
             waitFor("document.querySelector('#close:enabled')")
             draw(60f)
             waitFor("!document.querySelector('#save')")
@@ -260,22 +314,21 @@ class ReaderTest {
             waitFor("window.verified===1")
             js("document.querySelector('#close').click()")
             waitFor("!document.querySelector('.ink-reader')")
-            // The previous saved standard annotation must be visible in the
-            // reopened Android native overlay and erasable as a PDF object.
+            // The saved layer stroke must be visible in the
+            // reopened Android native overlay and erasable as a stroke.
             js("""
                 (async()=>{
                   const editor=await import(new URL('./annotate.mjs',location.href).href);
                   const lib=await import(new URL('./vendor/pdfjs/pdf.min.mjs',location.href).href);
-                  await tabletReader({id:'test',blob:window.savedFixture,page:2,name:'test.pdf',editor,pdfjs:async()=>lib,
-                    save:async file=>{
-                      const doc=await lib.getDocument({data:await file.arrayBuffer()}).promise;
-                      window.verified=(await (await doc.getPage(2)).getAnnotations()).filter(a=>a.subtype==='Ink').length;
-                      await doc.destroy();
-                    }});
+                  await tabletReader({id:'test',blob:window.savedFixture,page:2,name:'test.pdf',editor,pdfjs:async()=>lib,openInk:window.fixtureLayer});
                 })().catch(e=>window.problem=String(e));true
             """)
             waitFor("document.querySelector('#count')?.textContent==='/ 3' && document.querySelector('#close:enabled')")
-            SystemClock.sleep(400)
+            waitReady()
+            val reopened=raster()
+            assertTrue("Native ink changed after reopening",committed.sameAs(reopened))
+            committed.recycle()
+            reopened.recycle()
             scenario.onActivity { activity ->
                 val parent=activity.findViewById<ViewGroup>(android.R.id.content)
                 val reader=parent.getChildAt(parent.childCount-1) as Reader

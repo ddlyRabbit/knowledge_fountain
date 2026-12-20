@@ -62,3 +62,15 @@ assert.deepEqual((await annotations(removed)).map(a=>a.length),[0,0,1]);
 const restored=await writeTabletInk(pdfjs,output,[{...pen,page:1}],'course.pdf',[{id:result[2][0].id,page:3}]);
 assert.deepEqual((await annotations(restored)).map(a=>a.length),[1,1,0]);
 console.log('PASS: deletion removes linked annotation refs without touching unrelated ink.');
+
+// A pressure stroke's appearance must be a filled contour, independent
+// of the centerline used by external editors.
+const outlined={...pen,page:1,points:[.1,.2,.3,.2],outlines:[[.1,.19,.3,.18,.3,.22,.1,.21]]};
+const annotated=await writeTabletInk(pdfjs,source,[outlined],"export.pdf");
+const exported=await pdfjs.getDocument({data:await annotated.arrayBuffer()}).promise;
+const exportedPage=await exported.getPage(1);
+const [annotation]=await exportedPage.getAnnotations();
+assert.equal(annotation.subtype,"Ink");
+assert.equal(annotation.hasAppearance,true);
+assert.ok((await exportedPage.getOperatorList()).fnArray.includes(pdfjs.OPS.fill));
+await exported.destroy();

@@ -8,7 +8,7 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
     assets = {p for p in apk.namelist() if p.startswith("assets/public/")}
     for required in (
         "index.html", "c++/index.html", "course-cache.mjs", "course-shell.mjs",
-        "c++/app.js", "c++/notebook-copies.mjs", "c++/annotate.mjs", "c++/vendor/pdfjs/pdf.min.mjs",
+        "c++/app.js", "c++/notebook-copies.mjs", "c++/annotate.mjs", "c++/ink-layer.mjs", "c++/vendor/pdf-lib.mjs", "c++/vendor/pdfjs/pdf.min.mjs",
     ):
         assert "assets/public/" + required in assets, f"Missing shell asset: {required}"
     for p in apk.namelist():

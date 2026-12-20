@@ -11,7 +11,8 @@ import android.widget.OverScroller
 import androidx.ink.authoring.*
 import androidx.ink.brush.Brush
 import androidx.ink.brush.StockBrushes
-import androidx.ink.rendering.android.canvas.CanvasStrokeRenderer
+import androidx.ink.geometry.MutableVec
+import androidx.ink.brush.InputToolType
 import androidx.ink.strokes.MutableStrokeInputBatch
 import androidx.ink.strokes.Stroke
 import androidx.input.motionprediction.MotionEventPredictor
@@ -23,7 +24,6 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
                       report: (Int, Int) -> Unit, private val changed: () -> Unit) : FrameLayout(context) {
     val paper = Paper(context, pdf, key, start, report)
     private val live = InProgressStrokesView(context)
-    private val painter = CanvasStrokeRenderer.create()
     private val predictor by lazy { MotionEventPredictor.newInstance(live) }
     private data class Origin(val page: Int, val frame: RectF)
     private class Mark(val data: JSONObject, val origin: Origin? = null, val stroke: Stroke? = null) {
@@ -128,15 +128,10 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         paper.ink = { canvas, page, bounds -> drawPageInk(canvas, page + 1, bounds) }
     }
 
-    private val transform = Matrix()
-    private fun drawMarks(canvas: Canvas, page: Int, bounds: RectF) {
-        for (mark in marksOn(page)) {
-            val origin=mark.origin; val stroke=mark.stroke
-            if(origin!=null && stroke!=null) {
-                transform.setRectToRect(origin.frame,bounds,Matrix.ScaleToFit.FILL)
-                canvas.save(); canvas.concat(transform); painter.draw(canvas,stroke,transform); canvas.restore()
-            } else drawStored(canvas,bounds,mark)
-        }
+    // Use the same filled contours on commit, reload and web. Only the
+    // transient, in-progress surface needs a live Jetpack renderer.
+    internal fun drawMarks(canvas: Canvas, page: Int, bounds: RectF) {
+        for (mark in marksOn(page)) drawStored(canvas,bounds,mark)
     }
 
     private fun drawPageInk(canvas: Canvas, page: Int, bounds: RectF) {
@@ -190,18 +185,28 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         val d=mark.data
         val rgb=d.getJSONArray("color")
         val marker=d.optString("kind")=="Highlight"
-        val alpha=(d.optDouble("opacity",1.0)*255).toInt().coerceIn(0,255)
+        val alpha=(d.optDouble("opacity",1.0)*255).roundToInt().coerceIn(0,255)
         val quad=d.optJSONArray("quad")
+        val outlines=d.optJSONArray("outlines")
         val points=quad?:d.getJSONArray("points")
         val paint=Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color=Color.argb(if(marker) min(alpha,95) else alpha,rgb.getInt(0),rgb.getInt(1),rgb.getInt(2))
             strokeCap=Paint.Cap.ROUND; strokeJoin=Paint.Join.ROUND
-            style=if(quad!=null) Paint.Style.FILL else Paint.Style.STROKE
+            style=if(quad!=null||outlines!=null) Paint.Style.FILL else Paint.Style.STROKE
         }
         // Page width is 1 unit, so the shape scales uniformly with the page.
         fun x(i:Int)=points.getDouble(i).toFloat()
         fun y(i:Int)=points.getDouble(i).toFloat()*aspect
         val shape=when {
+            outlines!=null -> StoredShape(aspect,Path().apply {
+                for(i in 0 until outlines.length()){
+                    val ring=outlines.getJSONArray(i)
+                    moveTo(ring.getDouble(0).toFloat(),ring.getDouble(1).toFloat()*aspect)
+                    for(j in 2 until ring.length() step 2)
+                        lineTo(ring.getDouble(j).toFloat(),ring.getDouble(j+1).toFloat()*aspect)
+                    close()
+                }
+            },null,0f,paint)
             points.length()<2 -> StoredShape(aspect,null,null,0f,paint)
             points.length()==2 -> StoredShape(aspect,null,PointF(x(0),y(1)),d.getDouble("width").toFloat(),paint)
             else -> StoredShape(aspect,Path().apply {
@@ -242,6 +247,22 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         for (stack in listOf(history, future)) {
             for (i in stack.indices) stack[i] = added + stack[i]
         }
+        inkChanged()
+    }
+
+    // Changes from another device must not become local undo steps.
+    fun remoteInk(added:JSONArray,removed:JSONArray) {
+        check(ready && !busy && !dirty)
+        val ids=(0 until removed.length()).map{ removed.getString(it) }.toSet()
+        fun retained(mark:Mark)=mark.data.optString("inkId") !in ids
+        for(id in ids) originals.remove(id)
+        for(i in 0 until added.length())recoveredDeletes.remove(added.getJSONObject(i).getString("id"))
+        marks.removeAll { !retained(it) }
+        for(stack in listOf(history,future)){
+            for(i in stack.indices)stack[i]=stack[i].filter(::retained)
+        }
+        appendMarks(added)
+        marks.sortBy { it.data.optLong("created") }
         inkChanged()
     }
 
@@ -289,7 +310,7 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
             val d=marks[i].data
             if(d.getInt("page")!=page+1)continue
             val id=d.optString("id")
-            if(id.isNotEmpty()&&!id.matches(Regex("[0-9]+R([0-9]+)?")))continue
+            if(!erasable(d))continue
             val points=d.getJSONArray("points")
             val radius=10*resources.displayMetrics.density+(d.getDouble("width")*bounds.width()/2).toFloat()
             fun px(j:Int)=bounds.left+points.getDouble(j).toFloat()*bounds.width()
@@ -305,7 +326,7 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
 
     private fun erasable(d: JSONObject): Boolean {
         val id=d.optString("id")
-        return id.isEmpty()||id.matches(Regex("[0-9]+R([0-9]+)?"))
+        return id.isEmpty() || id==d.optString("inkId") || id.matches(Regex("[0-9]+R([0-9]+)?"))
     }
     private val partialRadius get() = 12*resources.displayMetrics.density
 
@@ -343,7 +364,9 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
             }
             for(run in runs){
                 if(run.size<2)continue
-                val stroke=mark.stroke;val origin=mark.origin
+                val restored=if(mark.stroke==null) restoreForCut(d) else null
+                val stroke=mark.stroke ?: restored?.second
+                val origin=mark.origin ?: restored?.first
                 if(stroke!=null&&origin!=null&&stroke.inputs.size==n){
                     val inputs=MutableStrokeInputBatch()
                     for(j in run)inputs.add(stroke.inputs[j])
@@ -354,6 +377,19 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
                     copy.remove("id");copy.remove("popupRef")
                     val subset=JSONArray()
                     for(j in run){subset.put(points.getDouble(2*j));subset.put(points.getDouble(2*j+1))}
+                    if(d.has("inkId")){
+                        copy.put("inkId",java.util.UUID.randomUUID().toString())
+                        val samples=JSONArray();val rings=JSONArray()
+                        val oldSamples=d.getJSONArray("samples")
+                        val oldRings=d.getJSONArray("outlines")
+                        for(j in run){
+                            for(k in 0..3)samples.put(oldSamples[4*j+k])
+                            // Web nib records a cap followed by the strip to its previous point.
+                            rings.put(oldRings[if(j==0) 0 else 2*j-1])
+                            if(j!=run.first())rings.put(oldRings[2*j])
+                        }
+                        copy.put("samples",samples).put("outlines",rings)
+                    }
                     result.add(Mark(copy.put("points",subset)))
                 }
             }
@@ -540,15 +576,65 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
 
 
     // Normalized page coordinates let PDF.js apply CropBox and rotation on export.
+    // Rebuild only when cutting a native stroke. Rendering uses the saved
+    // outline, so brush changes between releases cannot change existing ink.
+    private fun restoreForCut(d:JSONObject):Pair<Origin,Stroke>? {
+        val native=d.optJSONObject("native") ?: return null
+        val frame=native.getJSONArray("frame")
+        val origin=Origin(d.getInt("page")-1,RectF(frame.getDouble(0).toFloat(),frame.getDouble(1).toFloat(),
+            frame.getDouble(2).toFloat(),frame.getDouble(3).toFloat()))
+        val brush=Brush.createWithColorIntArgb(
+            if(d.getString("brush")=="highlight") StockBrushes.highlighter() else StockBrushes.pressurePen(),
+            native.getInt("argb"),native.getDouble("size").toFloat(),native.getDouble("epsilon").toFloat())
+        val raw=native.getJSONArray("xy")
+        val samples=d.getJSONArray("samples")
+        val inputs=MutableStrokeInputBatch()
+        val tool=when(d.optString("tool")){
+            "InputToolType.STYLUS" -> InputToolType.STYLUS
+            "InputToolType.MOUSE" -> InputToolType.MOUSE
+            "InputToolType.TOUCH" -> InputToolType.TOUCH
+            else -> InputToolType.UNKNOWN
+        }
+        for(i in 0 until raw.length()/2)inputs.add(tool,raw.getDouble(i*2).toFloat(),raw.getDouble(i*2+1).toFloat(),
+            samples.getLong(i*4),native.getDouble("unit").toFloat(),samples.getDouble(i*4+1).toFloat(),
+            samples.getDouble(i*4+2).toFloat(),samples.getDouble(i*4+3).toFloat())
+        return origin to Stroke(brush,inputs)
+    }
+
     private fun record(origin:Origin,stroke:Stroke):JSONObject {
-        val frame=origin.frame;val points=JSONArray()
+        val frame=origin.frame
+        val points=JSONArray();val samples=JSONArray();val xy=JSONArray()
+        fun x(v:Float)=((v-frame.left)/frame.width()).toDouble()
+        fun y(v:Float)=((v-frame.top)/frame.height()).toDouble()
         for(i in 0 until stroke.inputs.size){
             val p=stroke.inputs[i]
-            points.put(((p.x-frame.left)/frame.width()).coerceIn(0f,1f).toDouble())
-            points.put(((p.y-frame.top)/frame.height()).coerceIn(0f,1f).toDouble())
+            points.put(x(p.x).coerceIn(0.0,1.0)).put(y(p.y).coerceIn(0.0,1.0))
+            xy.put(p.x.toDouble()).put(p.y.toDouble())
+            samples.put(p.elapsedTimeMillis).put(p.pressure.toDouble())
+                .put(p.tiltRadians.toDouble()).put(p.orientationRadians.toDouble())
+        }
+        val mesh=stroke.shape
+        val outlines=JSONArray()
+        val v=MutableVec()
+        for(group in 0 until mesh.getRenderGroupCount()){
+            for(index in 0 until mesh.getOutlineCount(group)){
+                val ring=JSONArray()
+                for(vertex in 0 until mesh.getOutlineVertexCount(group,index)){
+                    mesh.populateOutlinePosition(group,index,vertex,v)
+                    ring.put(x(v.x)).put(y(v.y))
+                }
+                if(ring.length()>=6)outlines.put(ring)
+            }
         }
         val rgb=stroke.brush.colorIntArgb
+        val native=JSONObject().put("xy",xy).put("unit",stroke.inputs[0].strokeUnitLengthCm.toDouble())
+            .put("frame",JSONArray(listOf(frame.left,frame.top,frame.right,frame.bottom)))
+            .put("argb",rgb).put("size",stroke.brush.size.toDouble()).put("epsilon",stroke.brush.epsilon.toDouble())
         return JSONObject().put("page",origin.page+1).put("points",points)
+            .put("inkId",java.util.UUID.randomUUID().toString()).put("created",System.currentTimeMillis())
+            .put("tool",stroke.inputs[0].toolType.toString()).put("native",native)
+            .put("brush",if(Color.alpha(rgb)<255)"highlight" else "pen")
+            .put("samples",samples).put("outlines",outlines)
             .put("width",(stroke.brush.size/frame.width()).toDouble())
             .put("color",JSONArray(listOf(Color.red(rgb),Color.green(rgb),Color.blue(rgb))))
             .put("opacity",Color.alpha(rgb)/255.0)

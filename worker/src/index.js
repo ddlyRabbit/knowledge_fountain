@@ -1,3 +1,4 @@
+import { INK_SCHEMA } from "./ink.js";
 // cpp-refresh-api: GitHub sign-in, synced progress and private book storage for the C++ refresh site.
 // Bindings: DB (D1). Vars: B2_ENDPOINT, B2_BUCKET, B2_REGION, GITHUB_CLIENT_ID.
 // Secrets: B2_KEY_ID, B2_APP_KEY, GITHUB_CLIENT_SECRET.
@@ -33,6 +34,7 @@ const SCHEMA = [
   "CREATE TABLE IF NOT EXISTS user_state (uid INTEGER PRIMARY KEY, data TEXT NOT NULL, updated INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS books (uid INTEGER NOT NULL, book TEXT NOT NULL, size INTEGER NOT NULL, name TEXT, updated INTEGER NOT NULL, PRIMARY KEY (uid, book))",
   ...BOOK_STORAGE_SCHEMA,
+  ...INK_SCHEMA,
   COURSE_PROGRESS_SCHEMA,
   ...PRIVATE_COURSE_SCHEMA,
   ...PRIVATE_MASTER_IMPORT_SCHEMA,
@@ -371,7 +373,7 @@ async function handle(req, env, courses) {
     if (!privateCourse) return err(env, req, 404, "Unknown course.");
     const allowed = {
       id: privateCourse.id, status: "available", syncBooks: privateCourse.plan.booklist.map(book => book.id),
-      masters: p.includes("/books") ? await courseMasters(env, privateCourse) : [],
+      masters: p.includes("/books") && !p.endsWith("/ink") ? await courseMasters(env, privateCourse) : [],
     };
     const response = await handleCourseSync(env, req, user, p, [allowed]);
     return response ?? err(env, req, 404, "Not found.");

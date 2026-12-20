@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { previewAsset } from "../src/preview-site.js";
@@ -34,4 +35,10 @@ test("guest preview renders a website and cannot reach sign-in, DB or upload han
   worker.scheduled(null, env, { waitUntil() { assert.fail("Production maintenance must not run"); } });
   const liveAPI=await worker.fetch(new Request("https://api.societyofmind.co/"), {});
   assert.equal((await liveAPI.json()).ok, true);
+});
+
+test("compressed preview modules are returned as JavaScript", async () => {
+  const file="vendor/pdf-lib.mjs", code="export const test = true;";
+  const response=previewAsset(file,{}, { [file]:"gzip:"+gzipSync(code).toString("base64") },revision);
+  assert.equal(await response.text(),code);
 });

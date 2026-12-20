@@ -1,11 +1,12 @@
+import { ink } from "./ink.js";
 // Course-scoped state is additive. C++ remains a direct alias of the legacy state and shelf.
 export const COURSE_PROGRESS_SCHEMA = "CREATE TABLE IF NOT EXISTS course_state (uid INTEGER NOT NULL, course TEXT NOT NULL, data TEXT NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY(uid,course))";
 const LEGACY_BOOK_IDS = ["emc", "tour", "ccia", "pr", "labbe", "lav", "mr"];
 const MAX_STATE_BYTES = 256 * 1024;
-const scopedPath = /^\/courses\/([a-z][a-z0-9-]{0,39})(\/(?:state|books(?:\/[a-z][a-z0-9-]{0,39})?))$/;
-const bookPath = /^\/books\/([a-z][a-z0-9-]{0,39})$/;
+const scopedPath = /^\/courses\/([a-z][a-z0-9-]{0,39})(\/(?:state|books(?:\/[a-z][a-z0-9-]{0,39}(?:\/ink)?)?))$/;
+const bookPath = /^\/books\/([a-z][a-z0-9-]{0,39})(\/ink)?$/;
 
-async function boundedJSON(req) {
+async function boundedJSON(req, limit=MAX_STATE_BYTES) {
   if (!req.body) return {error:400};
   let size = 0;
   let text = "";
@@ -16,7 +17,7 @@ async function boundedJSON(req) {
       const {value,done} = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > MAX_STATE_BYTES) {
+      if (size > limit) {
         // Do not buffer the remainder or wait on the client's stream to close.
         void reader.cancel().catch(() => {});
         return {error:413};
@@ -80,6 +81,7 @@ export function courseSync({json,err,books,getState,putState}) {
     if (!Array.isArray(ids) || !ids.includes(book)) return err(env,req,404,"Unknown book.");
     // The separator cannot appear in either ID. Reuse the same atomic quota and lease logic.
     const storageBook = scope ? scope.id+"/"+book : book;
+    if (m[2]) return ink(env,req,user,storageBook,{json,err,boundedJSON});
     const master = scope?.masters?.find(doc => doc.book === book);
     if (req.method==="PUT") return books.putBook(env,req,user,storageBook,book,master);
     if (req.method==="GET") return books.getBook(env,req,user,storageBook,master);
