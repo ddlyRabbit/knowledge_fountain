@@ -20,10 +20,26 @@ export async function privateCatalog(account, options = {}) {
   if (!account || !/^[0-9]{1,20}$/.test(String(account.id))) return [];
   const headers = account.token ? { Authorization: "Bearer " + account.token } :
     { "X-Learn-Account": String(account.id) };
-  const timeout = AbortSignal.timeout(10000);
-  const signal = options.signal ? AbortSignal.any([timeout, options.signal]) : timeout;
+  // Older Android WebViews lack AbortSignal.any. Cover the response body too.
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (options.signal?.aborted) abort();
+  options.signal?.addEventListener("abort", abort, { once: true });
+  const timer = setTimeout(abort, 10000);
+  try {
+    return await readCatalog(account, headers, controller.signal);
+  } finally {
+    clearTimeout(timer);
+    options.signal?.removeEventListener("abort", abort);
+  }
+}
+
+async function readCatalog(account, headers, signal) {
   const response = await fetch(endpoint, { cache: "no-store", credentials: account.token ? "omit" : "include",
     redirect: "error", signal, headers });
+  if (response.status === 401 && account.token) {
+    throw Object.assign(Error("Sign in again"), { status: 401 });
+  }
   if ([401,403,404].includes(response.status)) return [];
   if (!response.ok || !/^application\/json\b/i.test(response.headers.get("Content-Type") || "")) throw Error("Private catalog unavailable");
   const reader = response.body?.getReader();

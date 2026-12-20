@@ -55,6 +55,10 @@ async function boot(){
     }
     await launch(course);
   }catch(error){
+    if(error?.status===401){
+      notice("Sign in again","Return to Courses and sign in to open this course.",false);
+      return;
+    }
     notice("Course could not open","Your progress and PDFs are kept. Tap Retry to try again.",true);
     console.warn("Local course bootstrap failed",error?.message);
   }finally{running=false;}

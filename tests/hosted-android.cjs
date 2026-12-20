@@ -188,14 +188,19 @@ const server=createServer(async(req,res)=>{
   const admitted=fixtures(base.courses.find(c=>c.id==="python-robotics"));
   fixture=base;
   const enrolledContext=await appContext();
+  let failOnce=false, expired=false, requests=0;
   await enrolledContext.route("https://api.societyofmind.co/private-course-catalog/v1.json", async route=>{
     const headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"Authorization","Access-Control-Allow-Methods":"GET,OPTIONS"};
     if(route.request().method()==="OPTIONS")return route.fulfill({status:204,headers});
+    requests++;
+    if(failOnce){failOnce=false;return route.fulfill({headers,status:503});}
+    if(expired)return route.fulfill({headers,status:401});
     const bearer=route.request().headers().authorization;
     assert.ok(bearer==="Bearer "+"A".repeat(43)||bearer==="Bearer "+"B".repeat(43));
     await route.fulfill({headers,json:{schemaVersion:1,courses:bearer.endsWith("A")?admitted:admitted.slice(0,1)}});
   });
   const enrolledPage=await enrolledContext.newPage();
+  await enrolledPage.addInitScript(()=>{AbortSignal.any=undefined;});
   await enrolledPage.goto(url+"/");
   await enrolledPage.waitForFunction(()=>document.querySelectorAll(".courses>.course").length===2);
   await assertGrid(enrolledPage,[],true);
@@ -206,7 +211,29 @@ const server=createServer(async(req,res)=>{
     await enrolledPage.waitForFunction(count=>document.querySelectorAll(".courses>.course").length===2+count,count);
     await assertGrid(enrolledPage,admitted.slice(0,count),true);
   }
+  const resume=()=>enrolledPage.evaluate(()=>window.dispatchEvent(new Event("som-catalog-resume")));
+  failOnce=true;
+  await resume();
+  await enrolledPage.getByText(/Trying again…/).waitFor();
+  await enrolledPage.waitForFunction(()=>document.querySelectorAll(".courses>.course").length===3);
+  await assertGrid(enrolledPage,admitted.slice(0,1),true);
+  expired=true;
+  await resume();
+  const signIn=enrolledPage.getByRole("link",{name:"Sign in again",exact:true});
+  await signIn.waitFor();
+  await assertGrid(enrolledPage,[],true);
+  await enrolledPage.evaluate(()=>{window.Capacitor.Plugins.Tablet.login=async({course})=>{window.loginCourse=course;};});
+  await signIn.click();
+  assert.equal(await enrolledPage.evaluate(()=>window.loginCourse),"cpp");
+  const calls=requests;
+  await setter.evaluate(key=>localStorage.setItem(key,JSON.stringify({user:{id:7},cookie:true})),accountKey);
+  await enrolledPage.reload();
+  await signIn.waitFor();
+  await enrolledPage.waitForSelector(".courses>.course");
+  assert.equal(requests,calls);
+  await assertGrid(enrolledPage,[],true);
   await setter.evaluate(key=>localStorage.removeItem(key),accountKey);
+  await enrolledPage.getByRole("link",{name:"Sign in",exact:true}).waitFor();
   await enrolledPage.waitForFunction(()=>document.querySelectorAll(".courses>.course").length===2);
   await assertGrid(enrolledPage,[],true);
   await enrolledContext.close();
