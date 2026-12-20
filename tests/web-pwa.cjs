@@ -64,7 +64,7 @@ module.exports=async function checkPwa(browser,worker){
     await context.setOffline(true);
     await page.goto(origin+"/c++/#/day/1");
     await page.locator(".day .checklist").waitFor();
-    await page.getByRole("button",{name:"Read GDB and ASan",exact:true}).click();
+    await page.getByRole("button",{name:/^Read GDB and ASan( ·|$)/}).click();
     await page.frameLocator(".hosted-read iframe").getByText("Offline article fixture").waitFor();
     await page.goto(origin+"/python-robotics/");
     await page.locator(".study-downloads").waitFor();
