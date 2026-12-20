@@ -37,7 +37,7 @@ ${catalog.length && !preview ? '<link rel="manifest" href="/c++/learn.webmanifes
 <meta name="theme-color" content="#f6f5f1" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1218" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/c++/layers.svg">
-<link rel="stylesheet" href="/c++/learn.css?v=37">
+<link rel="stylesheet" href="/c++/learn.css?v=38">
 ${catalog.length ? `<style>
 .library header .home-nav{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:16px}
 .library .home-nav .brand{justify-self:start}

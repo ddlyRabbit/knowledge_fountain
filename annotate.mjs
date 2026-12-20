@@ -39,6 +39,7 @@ function forget(store,key){
   try{store.transaction("drafts","readwrite").objectStore("drafts").delete(key);}catch{}
 }
 
+const ZOOMS = [0.5, 0.67, 0.8, 1, 1.5, 2, 2.5, 3];
 export async function openReader(lib, blob, start, name, save, resume) {
   const dialog = document.createElement("dialog");
   dialog.className = "ink-reader";
@@ -55,7 +56,7 @@ export async function openReader(lib, blob, start, name, save, resume) {
       <div><button id="prev" aria-label="Previous page">‹</button>
         <input aria-label="Page number" type="number" min="1"><span id="total"></span>
         <button id="next" aria-label="Next page">›</button></div>
-      <div><button id="continuous" aria-pressed="false" title="Toggle continuous scrolling">Continuous</button><button id="less" aria-label="Zoom out">−</button><button id="fit">Fit</button>
+      <div><button id="continuous" aria-pressed="false" title="Toggle continuous scrolling">Continuous</button><button id="spread" aria-pressed="false" title="Show two pages side by side">Two pages</button><button id="less" aria-label="Zoom out">−</button><button id="fit">Fit</button>
         <button id="more" aria-label="Zoom in">+</button></div>
     </div>
     <div class="ink-scroll" tabindex="0" role="region" aria-label="PDF pages. Up and down scroll. Left and right change pages."></div>
@@ -161,9 +162,10 @@ export async function openReader(lib, blob, start, name, save, resume) {
     $("#undo").disabled=disabled||!strokes.slice(Math.max(saved,syncCount)).some(s=>s.page===page);
     $("#prev").disabled=disabled||page===1;
     $("#next").disabled=disabled||page===pdf?.numPages;
-    $("#less").disabled=disabled||scale<=1;
-    $("#more").disabled=disabled||scale>=3;
+    $("#less").disabled=disabled||scale<=ZOOMS[0];
+    $("#more").disabled=disabled||scale>=ZOOMS[ZOOMS.length-1];
     $("#continuous").setAttribute("aria-pressed",String(continuous));
+    $("#spread").setAttribute("aria-pressed",String(spread));
     if(document.activeElement!==input)input.value=page;
   }
   function draw(ctx,s){
@@ -187,9 +189,12 @@ export async function openReader(lib, blob, start, name, save, resume) {
     if(active?.page===n)draw(ctx,active);
   }
   const ratios=new Map(), live=new Set();
-  let slots=[],continuous=false,frame,epoch=0;
+  let slots=[],continuous=false,spread=false,frame,epoch=0;
   try{continuous=localStorage.getItem("learn-pdf-view")==="continuous";}catch{}
+  // Two pages side by side always scroll continuously.
+  try{spread=continuous&&localStorage.getItem("learn-pdf-spread")==="two";}catch{}
   const currentSlot=()=>slots[continuous?page-1:0];
+  const stepSize=()=>spread?2:1;
   const topOf=slot=>slot.paper.offsetTop-12;
   function fitLastPage(){
     if(!continuous||!slots.length)return;
@@ -228,7 +233,7 @@ export async function openReader(lib, blob, start, name, save, resume) {
       const delta=slot.width*ratio-parseFloat(slot.paper.style.height);
       slot.paper.style.height=slot.width*ratio+"px";
       if(slot.n===pdf.numPages)fitLastPage();
-      if(slot.n<page)scroll.scrollTop+=delta;
+      if(slot.n<page&&(!spread||slot.n%2===1))scroll.scrollTop+=delta;
       const density=Math.min(slot.width*devicePixelRatio/unit.width,
         Math.sqrt((continuous?2500000:6000000)/(unit.width*unit.height)),8192/Math.max(unit.width,unit.height));
       const view=doc.getViewport({scale:density});
@@ -261,6 +266,8 @@ export async function openReader(lib, blob, start, name, save, resume) {
       const mid=(lo+hi+1)>>1;
       if(topOf(slots[mid])<=y)lo=mid;else hi=mid-1;
     }
+    // Pages side by side share a row; report its left page.
+    while(lo>0&&topOf(slots[lo-1])===topOf(slots[lo]))lo--;
     return lo;
   }
   function updateWindow(){
@@ -284,8 +291,9 @@ export async function openReader(lib, blob, start, name, save, resume) {
     if(!pdf||!dialog.open||active||busy)return;
     dispose();
     renderedWidth=scroll.clientWidth;
-    const width=Math.max(1,renderedWidth-24)*scale;
+    const width=(spread?Math.max(1,(renderedWidth-48)/2):Math.max(1,renderedWidth-24))*scale;
     scroll.classList.toggle("continuous",continuous);
+    scroll.classList.toggle("spread",spread);
     const fragment=document.createDocumentFragment();
     for(let i=0;i<(continuous?pdf.numPages:1);i++){
       const n=continuous?i+1:page;
@@ -294,6 +302,8 @@ export async function openReader(lib, blob, start, name, save, resume) {
       paper.dataset.page=n;
       paper.setAttribute("aria-label","Page "+n);
       paper.style.width=width+"px";
+      // Below 100%, a single page is centred.
+      if(!spread&&scale<1)paper.style.marginInline=Math.max(12,(renderedWidth-width)/2)+"px";
       paper.style.height=width*(ratios.get(n)||ratios.get(page)||1.414)+"px";
       slots.push({n,width,paper});
       fragment.append(paper);
@@ -318,23 +328,30 @@ export async function openReader(lib, blob, start, name, save, resume) {
   function relayout(nextScale,nextMode){
     if(active||busy||!slots.length)return;
     const slot=currentSlot();
-    const factor=Math.max(1,scroll.clientWidth-24)*nextScale/slot.width;
+    const factor=(spread?Math.max(1,(scroll.clientWidth-48)/2):Math.max(1,scroll.clientWidth-24))*nextScale/slot.width;
     restore={x:scroll.scrollLeft*factor,y:(scroll.scrollTop-topOf(slot))*factor};
     scale=nextScale;continuous=nextMode;
     render();
   }
   $("#continuous").onclick=()=>{
+    if(continuous)spread=false;
     relayout(scale,!continuous);
-    try{localStorage.setItem("learn-pdf-view",continuous?"continuous":"single");}catch{}
+    try{localStorage.setItem("learn-pdf-view",continuous?"continuous":"single");localStorage.setItem("learn-pdf-spread",spread?"two":"one");}catch{}
+  };
+  $("#spread").onclick=()=>{
+    spread=!spread;
+    relayout(scale,spread||continuous);
+    try{localStorage.setItem("learn-pdf-view",continuous?"continuous":"single");localStorage.setItem("learn-pdf-spread",spread?"two":"one");}catch{}
   };
   $("#prev").title="Previous page (← or Page Up)";
   $("#next").title="Next page (→ or Page Down)";
-  $("#prev").onclick=()=>navigate(page-1);
-  $("#next").onclick=()=>navigate(page+1);
+  $("#prev").onclick=()=>navigate(page-stepSize());
+  $("#next").onclick=()=>navigate(page+stepSize());
   input.onchange=()=>navigate(input.valueAsNumber);
   input.onkeydown=e=>{if(e.key==="Enter"){input.blur();scroll.focus({preventScroll:true})}};
-  $("#less").onclick=()=>relayout(scale-0.5,continuous);
-  $("#more").onclick=()=>relayout(scale+0.5,continuous);
+  // Zoom steps go below the fitted width as well as above it.
+  $("#less").onclick=()=>relayout(ZOOMS.filter(z=>z<scale-0.001).pop()??scale,continuous);
+  $("#more").onclick=()=>relayout(ZOOMS.find(z=>z>scale+0.001)??scale,continuous);
   $("#fit").onclick=()=>relayout(1,continuous);
   function keys(e){
     if(!dialog.open||!slots.length||active||busy||e.defaultPrevented||
@@ -349,7 +366,7 @@ export async function openReader(lib, blob, start, name, save, resume) {
         navigate(page+direction);
         if(direction<0)scroll.scrollTop=scroll.scrollHeight;
       }else scroll.scrollBy(0,direction*72);
-    }else if(page+direction>=1&&page+direction<=pdf.numPages)navigate(page+direction);
+    }else if(page+direction>=1&&page+direction<=pdf.numPages)navigate(page+direction*stepSize());
   }
   window.addEventListener("keydown",keys);
   scroll.addEventListener("scroll",queueFrame,{passive:true});
@@ -490,7 +507,7 @@ export async function openReader(lib, blob, start, name, save, resume) {
     if(resume){
       if(!start)try{
         restore=JSON.parse(localStorage.getItem(positionKey));
-        if(restore)scale=Math.max(1,Math.min(3,Number(restore.scale)||1));
+        if(restore)scale=Math.max(ZOOMS[0],Math.min(ZOOMS[ZOOMS.length-1],Number(restore.scale)||1));
       }catch{}
       draftKey=[resume.key,String(resume.revision()),pdf.fingerprints[0]];
       window.addEventListener("online",syncDraft);
