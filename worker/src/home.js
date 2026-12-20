@@ -185,6 +185,8 @@ ${catalog.length ? '<footer class="wrap home-footer"><span>Progress saves in thi
     publicLinks.forEach(link => paintProgress(link, owner));
     if (owner !== admittedOwner || account.cookie !== true) clearAdmitted();
     if (owner === "guest" || account.cookie !== true) {
+      // Stop a list request that started before sign-out, so it can't save cards again.
+      early?.controller.abort(); early = null;
       privateClient?.then(client => client.forgetPrivate()).catch(() => {});
       return;
     }
@@ -193,6 +195,7 @@ ${catalog.length ? '<footer class="wrap home-footer"><span>Progress saves in thi
     try {
       const client = await privateClient;
       if (request.signal.aborted) return;
+      if (early && early.owner !== owner) early.controller.abort();
       const pending = early && early.owner === owner ? early.courses : client.privateCatalog({ id: owner }, { signal: request.signal });
       early = null;
       const courses = await pending;
@@ -230,7 +233,8 @@ ${catalog.length ? '<footer class="wrap home-footer"><span>Progress saves in thi
     showSaved();
     if (privateClient && !m && prior.cookie === true && localOwner(prior) !== "guest") {
       const owner = localOwner(prior);
-      early = { owner, courses: privateClient.then(client => client.privateCatalog({ id: owner })) };
+      const controller = new AbortController();
+      early = { owner, controller, courses: privateClient.then(client => client.privateCatalog({ id: owner }, { signal: controller.signal })) };
       early.courses.catch(() => {});
     }
     web.probe().then(async function (result) {
