@@ -37,10 +37,22 @@ export function homePage(catalog=[], { preview = false } = {}) {
 <meta name="theme-color" content="#0f1218" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/c++/layers.svg">
 <link rel="stylesheet" href="/c++/learn.css?v=36">
-${catalog.length ? '<style>.library .home-account{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;column-gap:12px;row-gap:4px}.library .home-privacy{min-height:36px;display:inline-flex;align-items:center;color:var(--accent);font-size:14px;text-decoration:underline;text-underline-offset:.18em}</style>' : ''}
+${catalog.length ? `<style>
+.library header .home-nav{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:16px}
+.library .home-nav .brand{justify-self:start}
+.library .home-nav .acct{justify-self:end}
+.library .home-nav .home-blog,.library .home-footer .home-privacy{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:.2em}
+.library .home-nav .home-blog{justify-self:end;white-space:nowrap}
+.library footer.home-footer{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:0 24px}
+@media(max-width:520px){
+  .library header .home-nav{grid-template-columns:minmax(0,1fr) auto;column-gap:8px;row-gap:0;padding-bottom:4px}
+  .library .home-nav .home-blog{grid-column:1/-1;justify-self:start}
+  .library .home-nav .brand{white-space:nowrap}
+}
+</style>` : ''}
 </head>
 <body class="library">
-<header><div class="wrap"><a class="brand" href="/">Society of Mind <span>Learn</span></a>${catalog.length ? '<div class="home-account">' : ''}<a class="acct" id="acct" href="https://api.societyofmind.co/login?return=https%3A%2F%2Flearn.societyofmind.co%2F"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>Sign in</span></a>${catalog.length ? '<a class="home-privacy" href="/privacy/">Privacy</a></div>' : ''}</div></header>
+<header><div class="wrap${catalog.length ? ' home-nav' : ''}"><a class="brand" href="/">Society of Mind <span>Learn</span></a><a class="acct" id="acct" href="https://api.societyofmind.co/login?return=https%3A%2F%2Flearn.societyofmind.co%2F"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>Sign in</span></a>${catalog.length ? '<a class="home-blog" href="https://societyofmind.co/" target="_blank" rel="noopener noreferrer">Society of Mind | Blogs</a>' : ''}</div></header>
 <main class="wrap">
   <section class="hero">
     <h1>Learn by doing, one day at a time.</h1>
@@ -49,9 +61,8 @@ ${catalog.length ? '<style>.library .home-account{display:flex;align-items:cente
   <section class="courses" aria-label="Courses">
     ${catalog.map(card).join("")}
   </section>
-  <p class="blog-nudge">More from Society of Mind: <a href="https://societyofmind.co/" target="_blank" rel="noopener noreferrer">visit the blog</a>.</p>
-</main>
-<footer class="wrap">Progress saves in this browser. Sign in with GitHub to sync across devices.</footer>
+${catalog.length ? '' : '  <p class="blog-nudge">More from Society of Mind: <a href="https://societyofmind.co/" target="_blank" rel="noopener noreferrer">visit the blog</a>.</p>\n'}</main>
+${catalog.length ? '<footer class="wrap home-footer"><span>Progress saves in this browser. Sign in with GitHub to sync across devices.</span><a class="home-privacy" href="/privacy/">Privacy</a></footer>' : '<footer class="wrap">Progress saves in this browser. Sign in with GitHub to sync across devices.</footer>'}
 <script src="/c++/learn-web-session.js?v=1"></script>
 <script>
 (function () {
