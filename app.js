@@ -1639,9 +1639,11 @@
       return true;
     }
     if (uploading[id]) throw new Error("Wait for the upload to finish first.");
+    // A closed web editor may still be syncing this book; start from its result.
+    if (!window.tabletReader) await (await import("./annotate.mjs?v=37")).settled(JSON.stringify([tabletScope,courseId,id]));
     var [source, editor, lib] = await Promise.all([
       readBook(id, !window.tabletReader, tabletMode && !!window.tabletReader, progress),
-      import("./annotate.mjs?v=36"),
+      import("./annotate.mjs?v=37"),
       window.tabletReader ? null : pdfjs()
     ]);
     if (!current()) return;

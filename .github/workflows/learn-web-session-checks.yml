@@ -19,6 +19,8 @@ on:
       - 'private-course-client.mjs'
       - 'notebook-copies.mjs'
       - 'tests/notebook-copies-web.cjs'
+      - 'annotate.mjs'
+      - 'tests/web-ink-sync.cjs'
   push:
     branches: [main]
     paths:
@@ -36,6 +38,8 @@ on:
       - 'private-course-client.mjs'
       - 'notebook-copies.mjs'
       - 'tests/notebook-copies-web.cjs'
+      - 'annotate.mjs'
+      - 'tests/web-ink-sync.cjs'
 
 permissions:
   contents: read
@@ -52,4 +56,4 @@ jobs:
           node-version: 24
       - run: node --check app.js && node worker/tests/web-session.mjs && node worker/tests/progress-cas.mjs && node --test worker/tests/preview-site.mjs
       - run: npm install --no-save --package-lock=false playwright && npx playwright install --with-deps chromium
-      - run: node tests/web-session.cjs && node tests/private-course-web.cjs && node tests/notebook-copies-web.cjs
+      - run: node tests/web-session.cjs && node tests/private-course-web.cjs && node tests/notebook-copies-web.cjs && node tests/web-ink-sync.cjs
