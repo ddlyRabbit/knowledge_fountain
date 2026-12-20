@@ -449,6 +449,7 @@ class Tablet : Plugin() {
                     "pen" -> view.configure(call.getString("tool")!!,call.getString("color")!!,call.getFloat("size")!!)
                     "undo" -> view.undo()
                     "redo" -> view.redo()
+                    "remoteInk" -> view.remoteInk(call.getArray("marks")!!,call.getArray("removed")!!)
                     "appendMarks" -> view.appendMarks(call.getArray("marks") ?: org.json.JSONArray())
                     "loadMarks" -> view.loadMarks(call.getArray("marks") ?: org.json.JSONArray(),call.getObject("recovered"))
                     "snapshot" -> { call.resolve(JSObject().put("delta",view.snapshot()));return@runOnUiThread }

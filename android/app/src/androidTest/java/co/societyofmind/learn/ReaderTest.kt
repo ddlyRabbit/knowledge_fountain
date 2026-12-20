@@ -206,7 +206,7 @@ class ReaderTest {
                   lib.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs',location.href).href;
                   const blob = new Blob([Uint8Array.from(atob('$data'), c=>c.charCodeAt(0))],{type:'application/pdf'});
                   window.savedFixture=blob;
-                  const {openLayer,drawMark}=await import('/c++/ink-layer.mjs');
+                  const {openLayer,drawMark}=await import(new URL('/c++/ink-layer.mjs',location.href).href);
                   const key=['test','cpp',crypto.randomUUID()];
                   window.fixtureLayer=async digest=>{
                     const layer=await openLayer(key,digest);

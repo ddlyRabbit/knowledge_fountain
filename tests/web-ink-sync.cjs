@@ -190,10 +190,17 @@ const server = http.createServer((req, res) => {
     },fromWeb.inkId);
     assert.deepEqual(await page.evaluate(async()=> (await load()).marks),[fromWeb]);
     await other.evaluate(()=>load());
+    await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+    await page.waitForFunction(()=>{
+      const c=document.querySelector(".ink-paper canvas:last-child");
+      return c?.getContext("2d").getImageData(Math.round(c.width*.18),Math.round(c.height*.3),1,1).data[3]===255;
+    });
+    const refreshed=await pixels(page);
     await page.locator("#close").click();
     assert.deepEqual(await page.evaluate(async()=> (await load()).marks),[native]);
     await open(page);
     await open(other);
+    assert.ok(refreshed===await pixels(page),"open-reader sync differed from reopening");
     assert.ok(await pixels(page)===await pixels(other),"native contours changed between stores");
     const alpha=await pen.evaluate(c=>c.getContext("2d").getImageData(Math.round(c.width*.18),Math.round(c.height*.3),1,1).data[3]);
     assert.equal(alpha,255);

@@ -36,6 +36,10 @@ export async function openLayer(scope,doc,request){
     if(!response.ok)throw Error("Ink sync failed ("+response.status+")");
     return response.json();
   }
+  // Keep a reader's view separate from the durable cursor. A remote
+  // update can arrive while a pen gesture or a local save is in progress.
+  const incoming=new Map();
+  let watching=false;
   async function exchange(){
     // Acknowledge exactly the versions sent, even if another tab kept editing.
     for(;;){
@@ -76,6 +80,7 @@ export async function openLayer(scope,doc,request){
         }
         c.put(cursor,key);
       });
+      if(watching)for(const {id,mark} of changes)incoming.set(id,mark);
       after=cursor;
       if(!more)break;
     }
@@ -91,13 +96,54 @@ export async function openLayer(scope,doc,request){
   const message=await sync();
   const marks=(await transaction(false,s=>s.index("document").getAll(key)))
     .map(row=>row.mark).filter(Boolean).sort((a,b)=>a.created-b.created||a.inkId.localeCompare(b.inkId));
+  const known=new Set(marks.map(m=>m.inkId));
   async function edit(add,remove=[]){
     await transaction(true,s=>{
       for(const id of remove)s.put({key,id,mark:null,pending:1,version:crypto.randomUUID()});
       for(const mark of add)s.put({key,id:mark.inkId,mark,pending:1,version:crypto.randomUUID()});
     });
+    for(const id of remove){known.delete(id);incoming.delete(id);}
+    for(const mark of add){known.add(mark.inkId);incoming.delete(mark.inkId);}
   }
-  return {marks,edit,sync,message};
+  function watch(idle,apply){
+    if(!request)return ()=>{};
+    watching=true;
+    let running=false;
+    async function refresh(){
+      if(running||document.hidden||!idle()||!navigator.onLine)return;
+      running=true;
+      try{
+        await sync();
+        if(!watching||!idle())return;
+        const added=[],removed=[];
+        for(const [id,mark] of incoming){
+          if(mark&&!known.has(id))added.push(mark);
+          if(!mark&&known.has(id))removed.push(id);
+        }
+        incoming.clear();
+        if(!added.length&&!removed.length)return;
+        try{
+          await apply(added,removed);
+          for(const m of added)known.add(m.inkId);
+          for(const id of removed)known.delete(id);
+        }catch{
+          // The native surface can become busy between the idle check and dispatch.
+          for(const m of added)if(!incoming.has(m.inkId))incoming.set(m.inkId,m);
+          for(const id of removed)if(!incoming.has(id))incoming.set(id,null);
+        }
+      }finally{running=false;}
+    }
+    const timer=setInterval(refresh,30000);
+    window.addEventListener("focus",refresh);
+    document.addEventListener("visibilitychange",refresh);
+    return ()=>{
+      watching=false;
+      clearInterval(timer);
+      window.removeEventListener("focus",refresh);
+      document.removeEventListener("visibilitychange",refresh);
+    };
+  }
+  return {marks,edit,sync,message,watch,account:!!request};
 }
 
 // Generate the final web nib as a union of pressure-sized round caps and

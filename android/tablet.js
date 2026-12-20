@@ -182,7 +182,7 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
   let saveTimer, saving=null, closing=false, sourceBlob, baseReady=false, journalError=null;
   // The native overlay tracks edits relative to its opening snapshot.
   // Undo can restore an imported mark, or remove one added earlier this session.
-  let layer,previous;
+  let layer,previous,unwatch;
   const initial=new Map();
   function visible(delta){
     const visible=new Map(initial);
@@ -210,6 +210,7 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
   }
   function cleanup() {
     opened = false;
+    unwatch?.();
     window.removeEventListener("online",reconnect);
     clearTimeout(saveTimer);
     document.removeEventListener('visibilitychange',pause);
@@ -338,7 +339,7 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
     }));
     listeners.push(await plugin.addListener("inkPause",()=>flush().catch(showError)));
     const digest=stored ? (await plugin.inkDigest({owner:stored.owner,book:id,course:stored.course||activeCourse(),generation:stored.generation})).digest :
-      await (await import("/c++/ink-layer.mjs")).digest(blob);
+      await (await import(new URL("/c++/ink-layer.mjs",location.href).href)).digest(blob);
     layer=await openInk(digest);
     for(const mark of layer.marks)initial.set(mark.inkId,mark);
     previous=new Map(initial);
@@ -357,6 +358,11 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
     baseReady=true;
     busy=false;
     controls();
+    unwatch=layer.watch(()=>opened&&!closing&&!saving&&!dirty&&!busy,async(added,removed)=>{
+      await control("remoteInk",{marks:added.map(m=>({...m,id:m.inkId})),removed});
+      for(const id of removed){initial.delete(id);previous.delete(id);}
+      for(const m of added){initial.set(m.inkId,m);previous.set(m.inkId,m);}
+    });
     status.textContent=layer.message;
     if(dirty)schedule();
   } catch (e) {

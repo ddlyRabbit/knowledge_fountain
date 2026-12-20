@@ -75,6 +75,8 @@ class PrivateCourseReaderTest {
                 else localStorage.setItem('$authKey',JSON.stringify({token:'X'.repeat(43),user:{id:$owner,login:'synthetic-fixture'}}));
                 window.privateFixtureMode=mode;
                 window.privateFixtureCalls=[];
+                window.syncedInk=new Map();
+                const edits=[];
                 const original=Uint8Array.from(atob('$pdf64'),c=>c.charCodeAt(0));
                 const card=JSON.parse($privateJson);
                 const row={book:'$book',name:'$bookName',size:${bytes.size},updated:7};
@@ -99,6 +101,19 @@ class PrivateCourseReaderTest {
                     if(url.pathname==='$scope/books/$book' && method==='GET'){
                         window.privateFixtureCalls.push('pdf');
                         return allowed ? new Response(original,{headers:{'Content-Type':'application/pdf'}}) : json({error:'Not enrolled'},404);
+                    }
+                    if(url.pathname==='$scope/books/$book/ink'){
+                        if(!allowed)return json({error:'Not enrolled'},404);
+                        if(method==='PUT'){
+                            const changes=JSON.parse(options.body);
+                            for(const change of changes){
+                                edits.push({...change,seq:edits.length+1});
+                                if(change.mark)window.syncedInk.set(change.id,change.mark);
+                                else window.syncedInk.delete(change.id);
+                            }
+                            return json({saved:changes.length});
+                        }
+                        return json({changes:edits.slice(Number(url.searchParams.get('after'))),more:false});
                     }
                     if(url.pathname==='$scope/state'){
                         if(!allowed)return json({error:'Not enrolled'},404);
@@ -184,7 +199,9 @@ class PrivateCourseReaderTest {
                                 const entry=await tabletOffline.info('$owner','$book');
                                 if(entry?.generation===$baseline){
                                     const layer=await openLayer(['$owner','$courseId','$book'],hash);
-                                    if(layer.marks.length===$expected && layer.marks.every(m=>m.page===2 && m.outlines.length)){
+                                    if(layer.marks.length===$expected && window.syncedInk.size===$expected &&
+                                        layer.marks.every(m=>m.page===2 && m.outlines.length &&
+                                            JSON.stringify(m.samples)===JSON.stringify(window.syncedInk.get(m.inkId)?.samples))){
                                         window.privateInkResult='$label';window.privateInkGeneration=entry.generation;return;
                                     }
                                 }

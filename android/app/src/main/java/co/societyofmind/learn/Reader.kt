@@ -250,6 +250,22 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         inkChanged()
     }
 
+    // Changes from another device must not become local undo steps.
+    fun remoteInk(added:JSONArray,removed:JSONArray) {
+        check(ready && !busy && !dirty)
+        val ids=(0 until removed.length()).map{ removed.getString(it) }.toSet()
+        fun retained(mark:Mark)=mark.data.optString("inkId") !in ids
+        for(id in ids) originals.remove(id)
+        for(i in 0 until added.length())recoveredDeletes.remove(added.getJSONObject(i).getString("id"))
+        marks.removeAll { !retained(it) }
+        for(stack in listOf(history,future)){
+            for(i in stack.indices)stack[i]=stack[i].filter(::retained)
+        }
+        appendMarks(added)
+        marks.sortBy { it.data.optLong("created") }
+        inkChanged()
+    }
+
     fun loadMarks(imported:JSONArray, recovered:JSONObject?) {
         check(!ready)
         recovered?.optJSONArray("deleted")?.let { a ->

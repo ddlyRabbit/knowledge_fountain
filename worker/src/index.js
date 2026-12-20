@@ -373,7 +373,7 @@ async function handle(req, env, courses) {
     if (!privateCourse) return err(env, req, 404, "Unknown course.");
     const allowed = {
       id: privateCourse.id, status: "available", syncBooks: privateCourse.plan.booklist.map(book => book.id),
-      masters: p.includes("/books") ? await courseMasters(env, privateCourse) : [],
+      masters: p.includes("/books") && !p.endsWith("/ink") ? await courseMasters(env, privateCourse) : [],
     };
     const response = await handleCourseSync(env, req, user, p, [allowed]);
     return response ?? err(env, req, 404, "Not found.");

@@ -9,7 +9,7 @@ Live S Pen input uses Jetpack Ink. Completed strokes retain their page-relative 
 
 PDF files remain in account-scoped native storage. New ink stays separate. The reader stages edits in its local recovery journal and commits changes to IndexedDB after four idle seconds, on pause and on close. Editing does not change PDF generations or consume book upload bandwidth.
 
-The shared layer uses account, course, book and the SHA-256 digest of the PDF bytes. Guests stay local. The authenticated Worker stores individual strokes and erasures in D1. Reopening syncs the document, including pending offline changes. A different PDF in the same slot gets a different layer. Previously embedded test ink is not migrated.
+The shared layer uses account, course, book and the SHA-256 digest of the PDF bytes. Guests stay local. The authenticated Worker stores individual strokes and erasures in D1. Opening the document syncs pending offline changes. The foreground reader checks for edits on focus and every 30 seconds while idle. A different PDF in the same slot gets a different layer. Previously embedded test ink is not migrated.
 
 Export PDF makes a copy with standard Ink annotations, using the saved outlines as appearance streams. The offline export module is pdf-lib 1.17.1 (vendor/pdf-lib.mjs, MIT license in vendor/pdf-lib-LICENSE.md). Viewers that regenerate appearances can substitute their own strokes.
 

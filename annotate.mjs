@@ -68,7 +68,7 @@ export async function openReader(lib, blob, start, name, save, resume) {
   const strokes = [...(resume?.layer?.marks || [])];
   let tool = "pen", scale = 1, page = start, pdf, active, observer;
   let saved = strokes.length, busy = false, pointer, renderedWidth;
-  let db, draftKey, saveTimer, restore, journalFailed=false;
+  let unwatch, db, draftKey, saveTimer, restore, journalFailed=false;
   // Account sync never blocks the pen: it uploads a snapshot of the strokes
   // while drawing continues, and finishes in the background after closing.
   let syncing=null, syncCount=0, closed=false, retries=0;
@@ -94,7 +94,7 @@ export async function openReader(lib, blob, start, name, save, resume) {
       tx.oncomplete=()=>{
         journalFailed=false;
         if(!busy&&!syncing&&pending.length&&pending.length===strokes.length-saved)
-          say(save?"Saved on this device · Syncs to your account automatically.":"Draft saved on this device.");
+          say(resume?.layer&&!resume.layer.account?"Saved on this device.":save?"Saved on this device · Syncs to your account automatically.":"Draft saved on this device.");
       };
     }catch{storageError()}
     else storageError();
@@ -109,13 +109,13 @@ export async function openReader(lib, blob, start, name, save, resume) {
     syncDraft();
   }
   function syncDraft(){
-    if(navigator.onLine&&save&&strokes.length>saved&&!(active&&!closed))void sync();
+    if((navigator.onLine||resume?.layer)&&save&&strokes.length>saved&&!(active&&!closed))void sync();
   }
   async function sync(){
     if(syncing)return syncing;
-    if(!save||!pdf||strokes.length===saved)return;
+    if(!save||!pdf||strokes.length===saved||busy)return;
     clearTimeout(saveTimer);
-    const count=strokes.length, oldKey=draftKey;
+    const count=strokes.length;
     syncCount=count;
     syncing=(async()=>{
       let ok=false;
@@ -124,10 +124,9 @@ export async function openReader(lib, blob, start, name, save, resume) {
         const message=await save(strokes.slice(saved,count));
         saved=Math.max(saved,count);ok=true;retries=0;
         if(resume){
-          // The draft now belongs to the uploaded revision.
-          forget(db,oldKey);
-          draftKey=["ink-v2",resume.key,String(resume.revision()),pdf.fingerprints[0]];
+          // The original PDF and draft key stay fixed across ink saves.
           if(strokes.length>saved)checkpoint();
+          else forget(db,draftKey);
         }
         say(strokes.length===saved?(message||"Synced to your account."):"Saved on this device · Syncing newer marks soon.");
       }catch(e){
@@ -146,7 +145,7 @@ export async function openReader(lib, blob, start, name, save, resume) {
   }
 
   $("strong").textContent = name;
-  const hint = save ? "Marks save on this device and sync to your account automatically." : "Download to keep edits. Sign in before editing to save across devices.";
+  const hint = resume?.layer&&!resume.layer.account ? "Marks save on this device." : save ? "Marks save on this device and sync to your account automatically." : "Download to keep edits. Sign in before editing to save across devices.";
   document.body.append(dialog);
   dialog.showModal();
 
@@ -166,10 +165,10 @@ export async function openReader(lib, blob, start, name, save, resume) {
   }
   function paint(slot){
     if(!slot?.view)return;
-    const {ctx,ink,view,n}=slot;
+    const {ctx,ink,n}=slot;
     ctx.resetTransform();
     ctx.clearRect(0,0,ink.width,ink.height);
-    ctx.setTransform(...view.transform);
+
     for(const s of strokes)if(s.page===n)drawMark(ctx,s);
     if(active?.page===n)drawMark(ctx,active);
   }
@@ -361,7 +360,7 @@ export async function openReader(lib, blob, start, name, save, resume) {
     for(const slot of live)slot.ink?.classList.toggle("move",tool==="move");
   });
   function bindInk(slot){
-    const {ink,view,ctx}=slot;
+    const {ink,view}=slot;
     function append(e){
       const rect=ink.getBoundingClientRect();
       const events=e.getCoalescedEvents?.();
@@ -413,23 +412,19 @@ export async function openReader(lib, blob, start, name, save, resume) {
     if(strokes.length===saved)status.textContent=hint;
     checkpoint();
   };
-  async function write(download) {
-    if (!download) return sync();
+  async function exportPdf() {
     if (busy || active) return;
-    if (syncing) await syncing;
     busy = true;
     controls();
-    status.textContent = download ? "Preparing download…" : "Saving PDF to your account…";
+    status.textContent = "Preparing download…";
     try {
       const file=await writeTabletInk(lib,blob,strokes,name);
-      if (download) {
-        const link = document.createElement("a");
-        link.href = URL.createObjectURL(file);
-        link.download = name;
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-        status.textContent = "Download started. " + hint;
-      }
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(file);
+      link.download = name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+      status.textContent = "Download started. " + hint;
     } catch (e) {
       status.textContent = "Couldn’t download. " + e.message;
     } finally {
@@ -438,8 +433,8 @@ export async function openReader(lib, blob, start, name, save, resume) {
       if (renderedWidth !== scroll.clientWidth) relayout(scale,continuous);
     }
   }
-  $("#save").onclick = () => write(false);
-  $("#download").onclick = () => write(true);
+  $("#save").onclick = sync;
+  $("#download").onclick = exportPdf;
   function warn(e) {
     // Marks in the local draft survive the tab closing and sync on reopen.
     if (strokes.length !== saved && (journalFailed || !db || !resume)) { e.preventDefault(); e.returnValue = ""; }
@@ -454,6 +449,7 @@ export async function openReader(lib, blob, start, name, save, resume) {
     position();
     clearTimeout(saveTimer);
     closed=true;
+    unwatch?.();
     window.removeEventListener("beforeunload", warn);
     document.removeEventListener("visibilitychange", hidden);
     observer?.disconnect();
@@ -464,7 +460,7 @@ export async function openReader(lib, blob, start, name, save, resume) {
     const finish=()=>{ window.removeEventListener("online",reconnect); db?.close(); pdf?.destroy(); };
     if(save&&pdf&&(syncing||strokes.length>saved)){
       const key=resume?.key;
-      const done=(syncing||Promise.resolve()).then(()=>strokes.length>saved&&navigator.onLine?sync():null)
+      const done=(syncing||Promise.resolve()).then(()=>strokes.length>saved&&(navigator.onLine||resume?.layer)?sync():null)
         .catch(()=>{}).finally(()=>{ finish(); if(key&&background.get(key)===done)background.delete(key); });
       if(key)background.set(key,done);
     } else finish();
@@ -511,6 +507,18 @@ export async function openReader(lib, blob, start, name, save, resume) {
         scheduleSync(1500);
       }
     }catch{storageError()}
+    if(!dialog.open)return;
+    unwatch=resume?.layer?.watch(
+      ()=>!closed&&!active&&!busy&&!syncing&&strokes.length===saved,
+      (added,removed)=>{
+        const erased=new Set(removed);
+        for(let i=strokes.length-1;i>=0;i--)if(erased.has(strokes[i].inkId))strokes.splice(i,1);
+        strokes.push(...added);
+        strokes.sort((a,b)=>a.created-b.created||a.inkId.localeCompare(b.inkId));
+        saved=strokes.length;
+        for(const slot of live)paint(slot);
+        controls();
+      });
     observer = new ResizeObserver(() => {
       if(renderedWidth!==scroll.clientWidth)relayout(scale,continuous);
       else {fitLastPage();queueFrame();}
