@@ -22,6 +22,16 @@ import com.getcapacitor.annotation.CapacitorPlugin
 
 @CapacitorPlugin(name = "Tablet")
 class Tablet : Plugin() {
+    @PluginMethod
+    fun setBarSurfaces(call: PluginCall) {
+        val top = call.getInt("top") ?: return call.reject("Missing top color")
+        val bottom = call.getInt("bottom") ?: return call.reject("Missing bottom color")
+        activity.runOnUiThread {
+            (activity as MainActivity).setBarSurfaces(top, bottom)
+            call.resolve()
+        }
+    }
+
     /** Returns public HTML as data only. The bundled UI owns inert sanitization and display. */
     @PluginMethod
     fun fetchReadLesson(call: PluginCall) {

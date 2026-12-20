@@ -3,6 +3,11 @@ package co.societyofmind.learn
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.LayerDrawable
+import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import androidx.activity.addCallback
@@ -11,14 +16,70 @@ import com.getcapacitor.BridgeActivity
 import java.util.UUID
 
 class MainActivity : BridgeActivity() {
+    private val topBar = ColorDrawable(Color.TRANSPARENT)
+    private val bottomBar = ColorDrawable(Color.TRANSPARENT)
+    private val edges = LayerDrawable(arrayOf(bottomBar, topBar))
+    private var startX = 0f
+    private var startY = 0f
+    private var tracking = false
+
+    fun setBarSurfaces(top: Int, bottom: Int) {
+        topBar.color = top or Color.BLACK
+        bottomBar.color = bottom or Color.BLACK
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.isAppearanceLightStatusBars = Color.luminance(topBar.color) > 0.179f
+        controller.isAppearanceLightNavigationBars = Color.luminance(bottomBar.color) > 0.179f
+    }
+
+    // Sandboxed articles cannot send scroll events to the course shell.
+    // Observe completed one-finger swipes without intercepting WebView input.
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                startX = event.x
+                startY = event.y
+                tracking = true
+            }
+            MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_CANCEL -> tracking = false
+            MotionEvent.ACTION_UP -> if (tracking) {
+                tracking = false
+                val dy = event.y - startY
+                if (kotlin.math.abs(dy) > 36 * resources.displayMetrics.density &&
+                    kotlin.math.abs(dy) > kotlin.math.abs(event.x - startX)) {
+                    val web = bridge.webView
+                    val origin = IntArray(2)
+                    web.getLocationInWindow(origin)
+                    if (web.width > 0 && web.height > 0) {
+                        val x = (startX - origin[0]) / web.width
+                        val y = (startY - origin[1]) / web.height
+                        web.evaluateJavascript("window.tabletArticleSwipe?.($x,$y,${dy < 0})", null)
+                    }
+                }
+            }
+        }
+        return super.dispatchTouchEvent(event)
+    }
+
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         // Capacitor 8's SystemBars inset workaround is disabled in package-site.mjs.
         // Pad the common WebView/native reader parent exactly once, including IME.
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val content = findViewById<View>(android.R.id.content)
+        @Suppress("DEPRECATION")
+        window.apply {
+            statusBarColor = Color.TRANSPARENT
+            navigationBarColor = Color.TRANSPARENT
+            isNavigationBarContrastEnforced = false
+            isStatusBarContrastEnforced = false
+        }
+        edges.setLayerGravity(1, Gravity.TOP or Gravity.FILL_HORIZONTAL)
+        content.background = edges
         content.setOnApplyWindowInsetsListener { view, insets ->
             val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime())
+            edges.setLayerHeight(1, bars.top)
+            edges.setBounds(0, 0, 0, 0)
+            edges.setBounds(0, 0, view.width, view.height)
             view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             // Child WebViews must not subtract these same safe areas again.
             WindowInsets.CONSUMED
