@@ -131,7 +131,7 @@ Object.assign(pdfLesson, {title:"Annotatable slides",readOptions:[],readTitle:"S
     holdPdf = new Promise(resolve => { releasePdf = resolve; });
     await page.getByRole("button",{name:"Retry",exact:true}).click();
     await seen;
-    await page.getByText("Opening PDF…",{exact:true}).waitFor();
+    await page.getByText("Downloading PDF…",{exact:true}).waitFor();
     await page.getByRole("button",{name:"Close viewer",exact:true}).click();
     const finishedPdf = page.waitForResponse(r => r.url().endsWith("/books/" + pdfBook) && r.status() === 200);
     releasePdf();
@@ -149,6 +149,26 @@ Object.assign(pdfLesson, {title:"Annotatable slides",readOptions:[],readTitle:"S
     await reader.waitFor({state:"detached"});
     await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "Read Annotatable slides");
     assert.equal(await page.locator(".day.open").count(),0);
+    // Depth references the same file. Even when the download route is
+    // unavailable, a cached chapter needs only an enrollment check.
+    unavailable = true;
+    const downloads = () => requests.filter(([p]) => p.endsWith("/books/" + pdfBook)).length;
+    const before = downloads();
+    await page.evaluate(() => {
+      window.downloadUI = [];
+      new MutationObserver(records => {
+        for (const record of records) for (const node of record.addedNodes)
+          if (/Downloading PDF|^Retry$/.test(node.textContent)) window.downloadUI.push(node.textContent);
+      }).observe(document.body,{subtree:true,childList:true});
+    });
+    await page.getByRole("button",{name:"Open Depth item 1 here",exact:true}).click();
+    await reader.waitFor();
+    await page.waitForFunction(() => !document.querySelector(".day.open") &&
+      document.querySelector(".ink-reader input[type=number]")?.value === "1");
+    assert.equal(downloads(),before);
+    assert.deepEqual(await page.evaluate(() => window.downloadUI),[]);
+    await reader.getByRole("button",{name:"Close PDF editor",exact:true}).click();
+    await reader.waitFor({state:"detached"});
     const check = slide.locator("xpath=ancestor::li[1]").getByRole("checkbox");
     assert.equal(await check.isChecked(),false);
     await check.check();

@@ -810,7 +810,7 @@
       var epoch = openEpoch;
       var active = function () { return epoch === openEpoch && layout.isConnected; };
       setFullscreenRead(true);
-      pHead.replaceChildren(el("div", {"class":"p-title"}, esc(step.concept?.title || step.label)));
+      pHead.replaceChildren(el("div", {"class":"p-title"}, esc(step.ref ? depthLabel(step.ref) : step.concept?.title || step.label)));
       var tools = el("div", {"class":"p-tools"});
       var dismiss = el("button", {type:"button","class":"btn","aria-label":"Close viewer"}, "✕");
       dismiss.onclick = close;
@@ -829,7 +829,9 @@
         var source = (step.sourceButtons || []).find(function (entry) { return entry.url === href; });
         (source?.button || lis[step.id].querySelector(".open, .concept-routes button"))?.focus({preventScroll:true});
       };
-      openAnnotatedPdf(managed.id, managed.page, null, active).then(function () {
+      openAnnotatedPdf(managed.id, managed.page, null, active, function (message) {
+        if (active()) status.textContent = message;
+      }).then(function () {
         if (!active()) return;
         // The reader is already open. Closing it returns to the lesson's card,
         // not to a second "open PDF" screen.
@@ -840,6 +842,7 @@
       }).catch(function (error) {
         if (!active()) return;
         status.textContent = "Couldn’t open PDF. " + error.message;
+        if (!error.download) return;
         var retry = el("button", {type:"button","class":"btn"}, "Retry");
         retry.onclick = function () { open(cur, href); };
         panel.appendChild(retry);
@@ -987,34 +990,37 @@
     function open(k, href) {
       if (k < 0 || k >= steps.length) return;
       var epoch = ++openEpoch, step = steps[k], ref = step.ref;
-      if (ref && privateOwner) {
-        if (layout.classList.contains("open")) close();
-        var known = pageOf(ref.b,ref.k + ":" + ref.x);
-        inkButton(ref.b, known?.p || 1).click();
-        return;
-      }
-      if (ref) {
-        var key = ref.k + ":" + ref.x;
-        if (!pageOf(ref.b,key)) { location.hash = "#/books"; return; }
-        if (window.tabletReader) {
-          if (layout.classList.contains("open")) close();
-          openRef(ref.b,key);
-          return;
-        }
-      }
+      var chapter = ref && pageOf(ref.b, ref.k + ":" + ref.x);
+      if (ref && !privateOwner && !chapter) { location.hash = "#/books"; return; }
       cur = k;
       Object.keys(lis).forEach(function (id) { lis[id].classList.remove("current"); });
       var li = lis[steps[k].id];
       li.classList.add("current");
       revealViewer();
+      if (ref && (privateOwner || window.tabletReader)) {
+        showManagedPdf({id:ref.b, page:chapter?.p || 1}, null, step);
+        focusViewer();
+        return;
+      }
       show(href || (step.concept?step.concept.read:step.href));
       focusViewer();
       if (ref) {
-        pBody.innerHTML = '<div class="p-card">Opening your chapter…</div>';
+        var active = function () { return epoch === openEpoch && layout.isConnected; };
+        var panel = el("div", {"class":"p-card","data-opening-course-pdf":""});
+        var status = el("p", {role:"status"}, "Opening your chapter…");
+        panel.appendChild(status);
+        pBody.replaceChildren(panel);
         openRef(ref.b,ref.k + ":" + ref.x,function (url,f) {
-          if (epoch !== openEpoch || !layout.isConnected) return;
           openBook(k,url,depthLabel(ref),ref.b,f.p);
-        },function () { return epoch === openEpoch && layout.isConnected; });
+        }, active, function (message) {
+          if (active()) status.textContent = message;
+        }, function (error) {
+          status.textContent = "Couldn’t open chapter. " + error.message;
+          if (!error.download) return;
+          var retry = el("button", {type:"button","class":"btn"}, "Retry");
+          retry.onclick = function () { open(k); };
+          panel.appendChild(retry);
+        });
       }
     }
     // Show the visitor's own copy of a book at the found page.
@@ -1073,6 +1079,10 @@
       if (bc) {
         e.preventDefault();
         var bli = bc.closest("li[data-k]"), bk = bli ? parseInt(bli.getAttribute("data-k"), 10) : cur;
+        if (bli && steps[bk]?.ref?.b === bc.getAttribute("data-b") &&
+            steps[bk].ref.k + ":" + steps[bk].ref.x === bc.getAttribute("data-key")) {
+          open(bk); return;
+        }
         var blabel = bc.textContent.replace(/\s*\?$/, "");
         openRef(bc.getAttribute("data-b"), bc.getAttribute("data-key"), function (href, f) { openBook(bk, href, blabel, bc.getAttribute("data-b"), f.p); });
         return;
@@ -1184,6 +1194,7 @@
     var next = ownerFor(account);
     if (next === tabletScope) return;
     writeLocal();
+    warmPdf = null;
     Object.keys(urls).forEach(dropURL);
     tabletScope=next; baseScope=null; adoptHostedProgress(next);
     KEY=KEY_BASE+":"+next; BKEY=BKEY_BASE+":"+next;
@@ -1248,8 +1259,8 @@
       return st.put(blob, id);
     });
   }
-  async function bookURL(id) {
-    var scope=tabletScope,blob = await getBlob(id);
+  async function bookURL(id, progress) {
+    var scope=tabletScope,blob = (await readBook(id, false, false, progress)).blob;
     if(scope!==tabletScope)throw new Error("Account changed.");
     if (!blob) return null;
     dropURL(id);
@@ -1259,12 +1270,154 @@
     var scope=tabletScope,list = await (await api("/books", { cache: "no-store", signal: signal })).json();
     if(scope!==tabletScope)throw new Error("Account changed.");
     var row = list.books.find(function (b) { return b.book === id; });
-    if (row) cloudBooks[id] = row;
-    else delete cloudBooks[id];
+    list.books.forEach(function (entry) { cloudBooks[entry.book] = entry; });
+    if (!row) delete cloudBooks[id];
     return row;
   }
-  // Check the object revision even when a previous reader still has a blob URL.
-  async function readTabletBook(id, nativeReader) {
+  async function checkBook(id) {
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); },8000);
+    try { return await remoteBook(id,controller.signal); }
+    catch (error) {
+      if (error.name === "AbortError") throw Error("Checking PDF access timed out. Reopen the PDF.");
+      throw error;
+    } finally { clearTimeout(timer); }
+  }
+  // One speculative PDF, held in memory only. Never write ahead into a
+  // shelf that may acquire local edits while the download is in flight.
+  var warmPdf = null;
+  async function prefetchNext(id) {
+    var session = acct, connection = navigator.connection;
+    if (!signedIn() || navigator.onLine === false || connection?.saveData ||
+        /2g/.test(connection?.effectiveType) || connection?.type === "cellular") return;
+    var order = [];
+    for (var day of PLAN.days) {
+      for (var lesson of day.concepts || []) {
+        var doc = privateDocument(lesson.read);
+        if (doc) order.push(doc.id);
+      }
+      for (var ref of depthRefs(day)) order.push(ref.b);
+    }
+    var at = order.indexOf(id);
+    if (at < 0) return;
+    var next = order.slice(at + 1).find(function (key) { return key !== id; });
+    if (warmPdf?.ready && warmPdf.id !== next) warmPdf = null;
+    var row = cloudBooks[next];
+    if (!next || !row || !(row.size > 0 && row.size <= 16 * 1024 * 1024) || warmPdf) return;
+    try {
+      var present = tabletMode ? await window.tabletOffline.info(await tabletSession(),next) :
+        await idb("readonly", function (st) { return st.getKey(next); });
+      if (present || session !== acct || warmPdf || uploading[next]) return;
+      var slot = warmPdf = {session:session,id:next,revision:row.updated};
+      slot.promise = fetchPdf(next,row,function (message) { slot.notify?.(message); });
+      await slot.promise;
+      slot.ready = true;
+    } catch (_) {
+      if (slot && warmPdf === slot) warmPdf = null;
+    }
+  }
+  async function downloadBook(id, row, progress) {
+    var slot = warmPdf;
+    if (slot && slot.id === id && slot.session === acct && slot.revision === row.updated) {
+      warmPdf = null;
+      if (!slot.ready) {
+        slot.notify = progress;
+        progress?.("Downloading PDF…");
+      }
+      return slot.promise;
+    }
+    return fetchPdf(id,row,progress);
+  }
+  async function fetchPdf(id,row,progress) {
+    var controller = new AbortController(), timer;
+    function reset() {
+      clearTimeout(timer);
+      timer = setTimeout(function () { controller.abort(); }, 30000);
+    }
+    try {
+      progress?.("Downloading PDF…");
+      reset();
+      var response = await api("/books/" + id, {cache:"no-store",signal:controller.signal});
+      var total = Number(response.headers.get("Content-Length")) || row.size;
+      var reader = response.body?.getReader(), blob;
+      if (reader) {
+        var chunks = [], bytes = 0, last = "";
+        for (;;) {
+          var part = await reader.read();
+          if (part.done) break;
+          reset();
+          bytes += part.value.byteLength;
+          if (bytes > MAX_UPLOAD) { controller.abort(); throw Error("PDF exceeds 100 MB."); }
+          chunks.push(part.value);
+          var label = total ? Math.min(99,Math.floor(bytes * 100 / total)) + "%" :
+            (bytes / 1048576).toFixed(1) + " MB";
+          if (label !== last) progress?.("Downloading PDF… " + label);
+          last = label;
+        }
+        blob = new Blob(chunks,{type:"application/pdf"});
+      } else blob = await response.blob();
+      if (!blob.size || (row.size && row.size !== blob.size)) throw Error("PDF size changed or download incomplete.");
+      progress?.("Opening PDF…");
+      return blob;
+    } catch (error) {
+      if (controller.signal.aborted === false) controller.abort();
+      var failure = Error(error.name === "AbortError" ? "Download timed out." : error.message);
+      failure.download = ![401,403,404].includes(error.status);
+      throw failure;
+    } finally { clearTimeout(timer); }
+  }
+  // Private opens must verify enrollment even on cache hits. Start that request
+  // alongside local I/O and reuse its revision for the download decision.
+  async function readBook(id, editing, nativeReader, progress) {
+    var session = acct;
+    if (warmPdf && warmPdf.session !== session) warmPdf = null;
+    var access = privateOwner ? authorizePrivateBook(id) : null;
+    var local = tabletMode ? localTabletBook(id) : localWebBook(id);
+    var [authorized, cached] = await Promise.all([access, local]);
+    if (session !== acct) throw Error("Account changed.");
+    var remote = authorized;
+    if (!privateOwner && signedIn() && navigator.onLine !== false && (!cached.dirty || (editing && !tabletMode))) {
+      if (cached.present && !cached.dirty && (!cloudBooks[id] || cloudBooks[id].updated === cached.revision)) {
+        // Keep the revision actually opened for optimistic save checks. A
+        // background check can flag a newer copy for the next open.
+        checkBook(id).catch(function () {});
+      } else {
+        try { remote = await checkBook(id); }
+        catch (error) {
+          if (!cached.present || session !== acct || (editing && cached.dirty)) throw error;
+          toast("Offline copy · couldn’t check for updates.",5000);
+        }
+      }
+    }
+    if (session !== acct) throw Error("Account changed.");
+    if (cached.dirty && editing && !tabletMode && signedIn() && (remote || cloudBooks[id]))
+      throw Error("Sync your local replacement from Books before editing.");
+    if (warmPdf?.id === id && (cached.present || warmPdf.revision !== remote?.updated)) warmPdf = null;
+    if (remote && !cached.dirty && (!cached.present || cached.revision !== remote.updated)) {
+      var fresh = await downloadBook(id, remote, progress);
+      if (session !== acct) throw Error("Account changed.");
+      if (tabletMode) {
+        // A different device may have saved during a long native download.
+        var after = await checkBook(id);
+        if (session !== acct || !after || after.updated !== remote.updated)
+          throw Error("Account PDF changed during download; reopen to retry.");
+        cached.record = await window.tabletOffline.put(cached.owner,id,fresh,after.name || id+".pdf",
+          after.updated,"cache",cached.record && cached.record.generation);
+      } else {
+        await cacheBook(id, fresh, remote.updated);
+        cached.blob = fresh;
+        cached.revision = remote.updated;
+      }
+    }
+    if (session !== acct) throw Error("Account changed.");
+    if (!tabletMode) return {blob:cached.blob,revision:cached.dirty ? 0 : cached.revision || 0,
+      name:remote?.name || cloudBooks[id]?.name};
+    var record = cached.record;
+    if (!record) return {blob:null,revision:0};
+    var get = function () { return window.tabletOffline.blob(record); };
+    return {blob:nativeReader ? null : await get(),native:record,revision:record.base,name:record.name,loadBlob:get};
+  }
+  async function localTabletBook(id) {
     var account=acct, owner=await tabletSession(), record=await window.tabletOffline.info(owner,id);
     function sameAccount(){if(acct!==account || owner!==tabletScope) throw new Error("Account changed. Reopen the book.");}
     sameAccount();
@@ -1276,57 +1429,17 @@
         try { localStorage.setItem(old.marker,"1"); } catch(e) {}
       }
     }
-    if (signedIn() && (!record || (record.state==="clean"&&!record.inkJournal)) && navigator.onLine!==false) {
-      try {
-        var remote=await remoteBook(id,record && typeof AbortSignal.timeout==="function" ? AbortSignal.timeout(5000) : undefined);
-        if (remote && (!record || remote.updated!==record.base)) {
-          var fresh=await cloudGetBook(id);
-          sameAccount();
-          var after=await remoteBook(id);
-          if(!after || after.updated!==remote.updated) throw new Error("Account PDF changed during download; reopen to retry.");
-          sameAccount();
-          record=await window.tabletOffline.put(owner,id,fresh,after.name||id+".pdf",after.updated,"cache",record&&record.generation);
-        } else if (!remote && record) {
-          toast("The account no longer has this PDF. Your tablet copy is safe.",5000);
-        }
-      } catch(error) {
-        if(!record) throw error;
-        toast("Offline copy · couldn't check for updates.",5000);
-      }
-    }
     sameAccount();
-    if (!record) return {blob:null,revision:0};
-    var get=function(){return window.tabletOffline.blob(record)};
-    return {blob:nativeReader?null:await get(),native:record,revision:record.base,name:record.name,loadBlob:get};
+    return {owner:owner,record:record,present:!!record,revision:record?.base,
+      dirty:!!record && (record.state !== "clean" || !!record.inkJournal)};
   }
-  async function readBook(id, editing, nativeReader) {
-    if (tabletMode) return readTabletBook(id,!!nativeReader);
-    var scope=tabletScope,rev;
+  async function localWebBook(id) {
+    var rev;
     var blob = await idb("readonly", function (st) {
       rev = st.get("rev:" + id);
       return st.get(id);
     });
-    var remote;
-    if (signedIn()) {
-      try {
-        remote = await remoteBook(id);
-        if (remote && (!blob || rev.result !== remote.updated)) {
-          if (blob && rev.result === "local") {
-            if (editing) throw new Error("Sync your local replacement from Books before editing.");
-            return { blob: blob };
-          }
-          var fresh = await cloudGetBook(id);
-          if(scope!==tabletScope)throw new Error("Account changed.");
-          await cacheBook(id, fresh, remote.updated);
-          blob = fresh;
-        }
-      } catch (error) {
-        if (scope!==tabletScope||editing) throw error;
-        toast(blob ? "Offline copy · couldn’t check for updates." : error.message, 5000);
-      }
-    }
-    if(scope!==tabletScope)throw new Error("Account changed.");
-    return { blob: blob, revision: remote ? remote.updated : 0, name: remote && remote.name };
+    return {blob:blob,present:!!blob,revision:rev.result,dirty:!!blob && rev.result === "local"};
   }
   async function getBlob(id) { return (await readBook(id, false)).blob; }
 
@@ -1354,16 +1467,13 @@
   async function authorizePrivateBook(id) {
     if (!privateOwner) return;
     if (ownerFor(acct) !== privateOwner) throw Error("Sign in with the enrolled account.");
-    var controller = new AbortController();
-    var timer = setTimeout(function () { controller.abort(); }, 8000);
-    var remote;
-    try { remote = await remoteBook(id, controller.signal); }
-    finally { clearTimeout(timer); }
+    var remote = await checkBook(id);
     if (!remote || ownerFor(acct) !== privateOwner) throw Error("This PDF is unavailable for your account.");
     recognizePrivateBook(remote);
+    return remote;
   }
 
-  async function openAnnotatedPdf(id, page, refresh, active) {
+  async function openAnnotatedPdf(id, page, refresh, active, progress) {
     var session = acct;
     function current() {
       if (active && !active()) return false;
@@ -1371,13 +1481,13 @@
       return true;
     }
     if (uploading[id]) throw new Error("Wait for the upload to finish first.");
-    if (privateOwner) await authorizePrivateBook(id);
+    var [source, editor, lib] = await Promise.all([
+      readBook(id, !window.tabletReader, tabletMode && !!window.tabletReader, progress),
+      import("./annotate.mjs?v=35"),
+      window.tabletReader ? null : pdfjs()
+    ]);
     if (!current()) return;
-    var source = await readBook(id, !window.tabletReader, tabletMode && !!window.tabletReader);
     if (!source.blob && !source.native) throw new Error("Add the PDF again from Books.");
-    if (!current()) return;
-    var editor = await import("./annotate.mjs?v=35");
-    if (!current()) return;
     var savePdf = tabletMode ? async function(file,number) {
       var owner=await tabletSession();
       if (!source.native || source.native.owner!==owner || acct!==session) throw new Error("Account changed. Download your edits before reopening.");
@@ -1411,18 +1521,22 @@
     if (window.tabletReader) {
       await window.tabletReader({id: id, blob: source.blob, page: page, name: name, save: savePdf, pdfjs: pdfjs, editor: editor, stored:source.native, loadBlob:source.loadBlob});
     } else {
-      var lib = await pdfjs();
       if (current()) await editor.openReader(lib, source.blob, page, name, savePdf);
     }
+    if (session === acct) prefetchNext(id).catch(function () {});
   }
 
   function inkButton(id, page, refresh) {
     var button = el("button", { "class": "btn ink-launch" }, "Annotate");
     button.onclick = async function () {
       button.disabled = true;
-      try { await openAnnotatedPdf(id, page, refresh); }
-      catch (error) { toast("Couldn’t open PDF. " + error.message, 6500); }
-      finally { button.disabled = false; }
+      var label = button.textContent;
+      try {
+        await openAnnotatedPdf(id,page,refresh,null,function (message) {
+          button.textContent = message;
+        });
+      } catch (error) { toast("Couldn’t open PDF. " + error.message, 6500); }
+      finally { button.textContent = label; button.disabled = false; }
     };
     return button;
   }
@@ -1451,17 +1565,22 @@
   }
 
   // Open a book reference in a new tab (or hand it to the day pane through show).
-  function openRef(b, key, show, active) {
+  function openRef(b, key, show, active, progress, failure) {
     var f = pageOf(b, key);
     if (privateOwner) { inkButton(b, f?.p || 1).click(); return; }
     if (!bookMeta[b] || !f) { location.hash = "#/books"; return; }
     if (window.tabletReader) { inkButton(b, f.p).click(); return; }
-    bookURL(b).then(function (u) {
+    bookURL(b, progress).then(function (u) {
       if (active && !active()) return;
       if (!u) { location.hash = "#/books"; return; }
+      prefetchNext(b).catch(function () {});
       var href = u + "#page=" + f.p;
       if (show) show(href, f); else window.open(href, "_blank", "noopener");
-    }).catch(function(e) { if (!active || active()) toast("Couldn’t open chapter. " + e.message,6500); });
+    }).catch(function(e) {
+      if (active && !active()) return;
+      if (failure) failure(e);
+      else toast("Couldn’t open chapter. " + e.message,6500);
+    });
   }
   document.addEventListener("click", function (e) {
     var c = e.target.closest && e.target.closest(".bref");
