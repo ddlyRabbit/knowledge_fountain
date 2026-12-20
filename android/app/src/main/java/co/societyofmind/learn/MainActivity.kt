@@ -3,6 +3,7 @@ package co.societyofmind.learn
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.os.Message
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.LayerDrawable
@@ -10,9 +11,13 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import androidx.activity.addCallback
 import androidx.core.view.WindowCompat
 import com.getcapacitor.BridgeActivity
+import com.getcapacitor.BridgeWebChromeClient
 import java.util.UUID
 
 class MainActivity : BridgeActivity() {
@@ -106,6 +111,44 @@ class MainActivity : BridgeActivity() {
     override fun load() {
         registerPlugin(Tablet::class.java)
         super.load()
+        openNewWindowsOutside()
+    }
+
+    // Links that open a new window (target="_blank" or window.open), including
+    // those inside sandboxed viewer frames such as exercise pages, follow
+    // Capacitor's rule for top-level links: other sites open in the browser or
+    // their app, Learn's own pages load in place. Without this the WebView drops
+    // new windows from frames.
+    private fun openNewWindowsOutside() {
+        val web = bridge.webView
+        web.settings.setSupportMultipleWindows(true)
+        web.webChromeClient = object : BridgeWebChromeClient(bridge) {
+            override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
+                if (!isUserGesture) return false
+                val popup = WebView(view.context)
+                popup.webViewClient = object : WebViewClient() {
+                    private var done = false
+                    private fun handOff(target: WebView, url: Uri?) {
+                        if (done || url == null || url.toString() == "about:blank") return
+                        done = true
+                        target.stopLoading()
+                        target.post { target.destroy() }
+                        if (url.scheme != "https" && url.scheme != "http") return
+                        if (!bridge.launchIntent(url)) bridge.webView.loadUrl(url.toString())
+                    }
+                    override fun shouldOverrideUrlLoading(target: WebView, request: WebResourceRequest): Boolean {
+                        handOff(target, request.url)
+                        return true
+                    }
+                    override fun onPageStarted(target: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                        handOff(target, url?.let(Uri::parse))
+                    }
+                }
+                (resultMsg.obj as WebView.WebViewTransport).webView = popup
+                resultMsg.sendToTarget()
+                return true
+            }
+        }
     }
 
     private val courseIdPattern = Regex("[a-z][a-z0-9-]{0,39}")

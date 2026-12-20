@@ -270,6 +270,14 @@ export async function build() {
 
 const link = (href, label) => '<a href="' + esc(href) + '" target="_blank" rel="noopener">' + esc(label) + "</a>";
 
+// Shared with the database update that credits each hosted course (see README).
+export const CREDITS = { title: "Credits", chips: [], items: [
+  "Russ Tedrake, MIT 6.4210/6.4212 Robotic Manipulation, Fall 2023.",
+  "Course site and notes: " + link(BOOK, "manipulation.csail.mit.edu") + ". Lectures: " +
+    link("https://www.youtube.com/playlist?list=" + PLAYLIST, "Fall 2023 playlist") + ".",
+  "Learn organizes the course's original material.",
+] };
+
 export function manifest(chapters) {
   const lastLecture = {};
   LECTURES.forEach(([, , reading], i) => { if (reading?.ch) lastLecture[reading.ch] = i; });
@@ -303,7 +311,7 @@ export function manifest(chapters) {
   const all = Object.values(chapters).flatMap(ch => ch.exercises);
   const notebooks = new Set(all.flatMap(ex => ex.notebooks));
   return {
-    id: COURSE_ID, status: "available", mark: "RM", eyebrow: LECTURES.length + " lectures · private",
+    id: COURSE_ID, status: "available", mark: "RM", eyebrow: "MIT 6.4210 · Fall 2023 · Russ Tedrake",
     title: "Robotic Manipulation (MIT 6.4210)",
     tagline: "Russ Tedrake's MIT course, Fall 2023 lectures, with the live notes and every chapter exercise.",
     stats: [[String(LECTURES.length), "lectures"], [String(all.length), "exercises"], [String(notebooks.size), "notebooks"]],
@@ -313,15 +321,15 @@ export function manifest(chapters) {
     plan: {
       title: "Robotic Manipulation", lead: "MIT 6.4210/6.4212, Fall 2023, by Russ Tedrake.",
       days, legacy_start: "", booklist: [],
-      showcase: { head: ["Lecture", "Topic", "Reading", "Exercises"], intro: "",
+      showcase: { head: ["Lecture", "Topic", "Reading", "Problems"], intro: "",
         rows: [] },
       bank: { head: ["#", "Question", "Read"], rows: [] }, answers: {},
-      leadList: ["Read the matching section of the live notes or watch the Fall 2023 lecture.", "Exercises lists every exercise from the chapter, with MIT's full prompt. Each chapter's exercises appear with the last lecture that covers that chapter."],
+      leadList: ["Read the matching section of the live notes or watch the Fall 2023 lecture.", "Problems lists every exercise from the chapter, with MIT's full prompt. Each chapter's exercises appear with the last lecture that covers that chapter."],
       leadGroups: [{ title: "How to use this course", items: [
         "Learn concepts: Read opens the live MIT notes at the matching section; Watch plays the Fall 2023 lecture.",
-        "Exercises: every chapter exercise, in MIT's order, with its full original prompt.",
+        "Problems: every chapter exercise, in MIT's order, with its full original prompt.",
         "On the web, Set up my notebooks copies MIT's starter notebooks into your Google Drive once. Open my notebook in Colab then opens your copy.",
-      ], chips: ["MIT 6.4210", "Fall 2023", "Colab"] }],
+      ], chips: ["MIT 6.4210", "Fall 2023", "Colab"] }, CREDITS],
       books: { head: ["Reference", "Assignment"], rows: [[link(BOOK, "Robotic Manipulation (live notes)"), "Read sections linked from each lecture"]] },
       notes: "Note anything to revisit from the lecture or exercises.",
       migration: { version: "manipulation-v1", depth: {}, problems: {}, notes: {}, localProblems: {} },

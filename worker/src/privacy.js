@@ -7,7 +7,7 @@ export function privacyPage() {
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Learn privacy notice · Society of Mind</title>
 <link rel="icon" href="/c++/layers.svg">
-<link rel="stylesheet" href="/c++/learn.css?v=36">
+<link rel="stylesheet" href="/c++/learn.css?v=37">
 <style>
   .library .privacy-notice{box-sizing:border-box;width:min(91%,46rem);margin:clamp(24px,6vw,64px) auto;padding:clamp(20px,5vw,48px);background:var(--card);border:1px solid var(--line);border-radius:var(--radius);line-height:1.65}
   .library .privacy-notice h2{font-size:1.22rem;margin:1.6em 0 .35em}
@@ -31,7 +31,7 @@ export function privacyPage() {
   <p>Use Books to remove a book and check whether its synced copy has been removed. Older storage versions may remain under the storage provider’s lifecycle settings. Progress offers export and reset controls. Signing out ends your session but does not delete saved progress or PDFs. A file you downloaded is managed separately on your device.</p>
   <h2>Google Drive notebook copies</h2>
   <p>Some courses offer Set up my notebooks. If you choose it, Google asks you to let Learn create files in your Google Drive. Learn copies the course’s starter notebooks into a folder in your Drive and opens those copies in Google Colab. With this permission Learn can reach only the files it creates; it cannot see your other Drive files.</p>
-  <p>Learn labels each copy in your Drive with its course and notebook, so setup on another device finds your existing copies instead of making new ones. This browser remembers which copy to open. Learn’s servers store nothing from Google: not your access token, your notebook code, or its outputs. Learn’s use of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements. You can revoke access at any time in your Google Account’s third-party connections. Your notebook copies stay in your Drive until you delete them.</p>
+  <p>Learn labels each copy in your Drive with its course and notebook, so setup on another device finds your existing copies instead of making new ones. If you are signed in, Learn also saves the Drive file IDs of your copies with your account, so the website and Android app can open them on any device. Learn does not store your Google access token, your notebook code, or its outputs. Learn’s use of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements. You can revoke access at any time in your Google Account’s third-party connections. Your notebook copies stay in your Drive until you delete them.</p>
   <h2>External resources</h2>
   <p>Course links and embedded videos can take you to or load content from other providers. Those providers handle your interaction according to their own privacy policies.</p>
   <p><a href="/">Back to Learn</a> · <a href="https://societyofmind.co/privacy/">Blog privacy notice</a></p>

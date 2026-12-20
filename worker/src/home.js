@@ -7,7 +7,7 @@ function esc(s) {
 function card(c) {
   const tag = c.status === "coming-soon" ? "div" : "a";
   const attrs = c.status === "coming-soon" ? ' aria-disabled="true"' : ` href="${esc(c.path)}" data-key="${esc(c.progressKey || "")}"`;
-  const cta = c.status === "coming-soon" ? '<span class="go off">Coming soon</span>' : '<span class="go">Start the course</span><span class="prog"></span>';
+  const cta = c.status === "coming-soon" ? '<span class="go off">Coming soon</span>' : '<span class="go">Start the course</span>';
   return `
   <${tag} class="course${c.status === "coming-soon" ? " is-soon" : ""}${c.theme ? " t-" + esc(c.theme) : ""}"${attrs}>
     <div class="art" aria-hidden="true">
@@ -37,7 +37,7 @@ ${catalog.length && !preview ? '<link rel="manifest" href="/c++/learn.webmanifes
 <meta name="theme-color" content="#f6f5f1" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1218" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/c++/layers.svg">
-<link rel="stylesheet" href="/c++/learn.css?v=36">
+<link rel="stylesheet" href="/c++/learn.css?v=37">
 ${catalog.length ? `<style>
 .library header .home-nav{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:16px}
 .library .home-nav .brand{justify-self:start}
@@ -123,7 +123,6 @@ ${catalog.length ? '<footer class="wrap home-footer"><span>Progress saves in thi
       continued = Object.values(snapshot.checks || {}).some(Boolean);
     } catch (_) {}
     link.querySelector(".go").textContent = continued ? "Continue" : "Start the course";
-    link.querySelector(".prog").textContent = continued ? "View course progress" : "";
   }
   function clearAdmitted() {
     updateTools();

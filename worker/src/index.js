@@ -6,6 +6,7 @@ import { sha256Hex } from "./s3.js";
 import { BOOK_STORAGE_SCHEMA, bookHandlers, sweepBookStorage } from "./book-storage.js";
 import { COURSE_PROGRESS_SCHEMA, courseSync } from "./course-sync.js";
 import { enrolledCourses, isPrivateCourseId, courseMasters, PRIVATE_CATALOG_PATH, PRIVATE_COURSE_SCHEMA } from "./private-courses.mjs";
+import { NOTEBOOK_COPIES_SCHEMA, NOTEBOOK_PATH, notebookCopies } from "./notebook-copies.js";
 import { homePage } from "./home.js";
 import { privacyPage } from "./privacy.js";
 import { COURSE_CATALOG_PATH } from "../../course-catalog.mjs";
@@ -34,7 +35,8 @@ const SCHEMA = [
   ...BOOK_STORAGE_SCHEMA,
   COURSE_PROGRESS_SCHEMA,
   ...PRIVATE_COURSE_SCHEMA,
-  ...PRIVATE_MASTER_IMPORT_SCHEMA
+  ...PRIVATE_MASTER_IMPORT_SCHEMA,
+  NOTEBOOK_COPIES_SCHEMA
 ];
 let schemaReady = null;
 function ensureSchema(env) {
@@ -354,6 +356,15 @@ async function handle(req, env, courses) {
     return json(env, req, { schemaVersion: 1, courses: await enrolledCourses(env, user) });
   }
   const requestedCourse = /^\/courses\/([^/]+)\//.exec(p)?.[1];
+  const notebookCourse = NOTEBOOK_PATH.exec(p)?.[1];
+  if (notebookCourse) {
+    if (req.headers.has("Origin") && !webOrigin(req)) return err(env, req, 403, "Origin not allowed.");
+    const open = isPrivateCourseId(notebookCourse)
+      ? (await enrolledCourses(env, user, notebookCourse)).length > 0
+      : courses.some(course => course.status === "available" && course.id === notebookCourse && course.id !== "cpp");
+    if (!open) return err(env, req, 404, "Unknown course.");
+    return notebookCopies(env, req, user, notebookCourse, { json, err });
+  }
   if (isPrivateCourseId(requestedCourse)) {
     if (req.headers.has("Origin") && !webOrigin(req)) return err(env, req, 403, "Origin not allowed.");
     const [privateCourse] = await enrolledCourses(env, user, requestedCourse);

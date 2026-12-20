@@ -44,7 +44,7 @@ course.plan.days[1].slots = {};
       '<script type="module" src="/c++/course-web.mjs?app=$1"></script>');
   const browser = await chromium.launch({ ...(process.env.CHROMIUM_PATH && { executablePath: process.env.CHROMIUM_PATH }),
     args: ["--no-sandbox"] });
-  let driveFiles = [], uploads = 0, consents = 0, granted = true;
+  let driveFiles = [], uploads = 0, consents = 0, granted = true, accountCopies = {}, accountPuts = 0;
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
     await context.route("**/*", async route => {
@@ -93,7 +93,7 @@ course.plan.days[1].slots = {};
           assert.equal(meta.mimeType, "application/vnd.google.colaboratory");
           assert.equal(meta.parents.length, 1);
           uploads++;
-          const file = { id: "nb-" + uploads, mimeType: meta.mimeType, appProperties: meta.appProperties };
+          const file = { id: "1nbFixtureDriveId-" + uploads, mimeType: meta.mimeType, appProperties: meta.appProperties };
           driveFiles.push(file);
           return route.fulfill({ headers: cors, json: { id: file.id } });
         }
@@ -106,6 +106,11 @@ course.plan.days[1].slots = {};
       if (url.pathname === "/web-session") return route.fulfill({ headers, json: { enabled: true, user: owner } });
       if (url.pathname === "/private-course-catalog/v1.json")
         return route.fulfill({ headers, json: { schemaVersion: 1, courses: [course] } });
+      if (url.pathname === "/courses/private-manipulation/notebooks") {
+        assert.equal(req.headers()["x-learn-account"], "42");
+        if (req.method() === "PUT") { accountPuts++; accountCopies = JSON.parse(req.postData()).copies; return route.fulfill({ headers, json: { saved: 1 } }); }
+        return route.fulfill({ headers, json: { copies: accountCopies } });
+      }
       return route.fulfill({ headers, json: url.pathname.endsWith("/state") ? { data: null, updated: 0 } : { books: [] } });
     });
     const page = await context.newPage();
@@ -120,7 +125,7 @@ course.plan.days[1].slots = {};
     await panel.getByText("Copy all 2 starter notebooks into your Google Drive once.", { exact: false }).waitFor();
     await page.locator(".lesson summary").first().click();
     const resources = page.locator(".lesson").first().locator(".resources h4");
-    assert.deepEqual(await resources.allTextContents(), ["Learn concepts", "Exercises"]);
+    assert.deepEqual(await resources.allTextContents(), ["Learn concepts", "Problems"]);
     assert.deepEqual(await page.locator(".lesson").nth(1).locator(".resources h4").allTextContents(), ["Learn concepts"]);
 
     // Declined consent leaves everything unchanged.
@@ -143,30 +148,62 @@ course.plan.days[1].slots = {};
     assert.equal(uploads, 2);
 
     // A deleted copy is recreated; the other is kept.
-    driveFiles.find(f => f.id === "nb-1").trashed = true;
+    driveFiles.find(f => f.id === "1nbFixtureDriveId-1").trashed = true;
     await panel.getByRole("button", { name: "Check my notebooks" }).click();
     await panel.getByText("Copied 1 notebook to your Google Drive.").waitFor();
     assert.equal(uploads, 3);
 
-    // Day view: Exercises rows open the learner's copy; rows without a notebook get nothing.
+    // Day view: Problems rows open the learner's copy; rows without a notebook get nothing.
     await page.evaluate(() => location.hash = "#/day/1");
-    await page.getByRole("heading", { name: "Exercises", exact: true }).waitFor();
+    await page.getByRole("heading", { name: "Problems", exact: true }).waitFor();
     assert.equal(await page.getByRole("heading", { name: "Build", exact: true }).count(), 0);
     assert.equal(await page.getByRole("heading", { name: "Done when", exact: true }).count(), 0);
     const mine = page.getByRole("link", { name: "Open my notebook in Colab ↗" });
     await mine.first().waitFor();
     assert.equal(await mine.count(), 2);
     assert.deepEqual(await mine.evaluateAll(a => a.map(x => [x.href, x.target])),
-      [["https://colab.research.google.com/drive/nb-3", "_blank"], ["https://colab.research.google.com/drive/nb-2", "_blank"]]);
+      [["https://colab.research.google.com/drive/1nbFixtureDriveId-3", "_blank"], ["https://colab.research.google.com/drive/1nbFixtureDriveId-2", "_blank"]]);
     // The original MIT notebook opens in a new tab, not inside the viewer.
     const popup = page.waitForEvent("popup");
     await page.getByRole("link", { name: "MIT notebook" }).first().click();
     await (await popup).close();
     assert.equal(await page.locator(".p-body iframe").count(), 0);
     // The prompt opens in the viewer.
-    await page.getByRole("button", { name: "Open Exercises item 1 here" }).click();
+    await page.getByRole("button", { name: "Open Problems item 1 here" }).click();
     assert.equal(await page.locator(".p-body iframe").getAttribute("src"), prompt);
+    assert.equal(await page.getByRole("button", { name: "Jump to section" }).count(), 0);
+    assert.equal(await page.locator(".resume-link").count(), 0);
+
+    // Elsewhere in the course, the top bar leads back to the same task.
+    await page.evaluate(() => location.hash = "#/books");
+    const back = page.locator(".tabs .resume-link");
+    await back.waitFor();
+    assert.equal(await back.textContent(), "↩ Back to Day 1");
+    await back.click();
+    await page.getByRole("heading", { name: "Problems", exact: true }).waitFor();
+    await page.waitForFunction(src => document.querySelector(".p-body iframe")?.getAttribute("src") === src, prompt);
+    assert.equal(await page.locator(".items li.current").count(), 1);
+    assert.match(await page.locator(".items li.current").innerText(), /4\.6 Bunny ICP/);
     assert.deepEqual(errors, []);
+
+    // Setup saved the copies to the Learn account, so another browser with no
+    // local list (or the Android app) shows the same buttons without setup.
+    assert.ok(accountPuts >= 3);
+    assert.deepEqual(accountCopies, {
+      "RussTedrake/manipulation:book/pose/exercises/bunny_icp.ipynb": "1nbFixtureDriveId-3",
+      "RussTedrake/manipulation:book/pose/exercises/ransac.ipynb": "1nbFixtureDriveId-2",
+    });
+    const other = await context.newPage();
+    await other.goto(origin + "/c++/?course=private-manipulation");
+    await other.locator(".notebook-setup").waitFor();
+    await other.evaluate(() => localStorage.removeItem("som-notebooks-v1:private-manipulation:42"));
+    await other.reload();
+    await other.locator(".notebook-setup").waitFor();
+    await other.locator(".notebook-setup").getByText("All 2 notebooks are set up.", { exact: false }).waitFor();
+    await other.evaluate(() => location.hash = "#/day/1");
+    await other.getByRole("link", { name: "Open my notebook in Colab ↗" }).first().waitFor();
+    assert.equal(await other.getByRole("link", { name: "Open my notebook in Colab ↗" }).count(), 2);
+    await other.close();
 
     // C++ is unchanged: no notebook panel, original section names.
     const cpp = await context.newPage();

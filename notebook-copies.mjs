@@ -55,6 +55,18 @@ export function savedCopies(courseId, owner) {
 function saveCopies(courseId, owner, copies) {
   try { localStorage.setItem(storeKey(courseId, owner), JSON.stringify(copies)); } catch (_) {}
 }
+// Copies saved to the Learn account win over this device's list; copies only
+// this device knows about are kept.
+export function rememberCopies(courseId, owner, account) {
+  const copies = savedCopies(courseId, owner);
+  if (account && typeof account === "object" && !Array.isArray(account)) {
+    for (const [key, id] of Object.entries(account)) {
+      if (typeof id === "string" && /^[A-Za-z0-9_-]{10,200}$/.test(id)) copies[key] = id;
+    }
+  }
+  saveCopies(courseId, owner, copies);
+  return copies;
+}
 
 let gis;
 export function loadGoogle() {
