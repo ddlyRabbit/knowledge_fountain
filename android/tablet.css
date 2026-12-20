@@ -41,7 +41,6 @@
   .day-page .items>li,.day-page .sec-h{padding:12px;gap:10px}
   .day-page .items li .open{width:44px;height:44px;flex:none}
   .day-page .outline{padding:12px 14px}
-  .day-page .outline-toggle{min-height:44px}
   .tablet-reader :is(header,.ink-tools){padding:4px 6px}
   .tablet-reader .ink-tools{column-gap:8px;row-gap:4px;max-height:32dvh;overflow:auto}
   .tablet-reader .ink-tools>div{flex-wrap:wrap;justify-content:center;max-width:100%;min-width:0}

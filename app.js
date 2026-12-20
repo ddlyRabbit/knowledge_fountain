@@ -206,7 +206,7 @@
   // learner's Google Drive. Setup needs Google sign-in, so it runs on the Learn
   // website only. Signed-in learners' copies are also saved to their Learn
   // account, which lets the Android app open them.
-  var notebookTools = null, notebookAccount = null;
+  var notebookTools = null, notebookAccount = null, resumeNext = null;
   function notebookModule() {
     if (previewMode || !(canonicalWeb || tabletMode) || !PLAN.days.some(function (d) {
       return (d.problems || []).some(function (row) { return /colab\.research\.google\.com\/github\//.test(row); });
@@ -437,6 +437,15 @@
       if (l[0] === route) { a.className = "on"; a.setAttribute("aria-current", "page"); }
       tabs.appendChild(a);
     });
+    // Away from the day you were last working in, offer a way back to that task.
+    var last = window.learnStudy && window.learnStudy.saved && window.learnStudy.saved(tabletScope, courseId);
+    var lastDay = last && PLAN.days.find(function (day) { return day.num === last.day; });
+    if (lastDay && lastDay !== current) {
+      var back = el("a", { href: dayHref(lastDay), "class": "resume-link", title: "Back to " + lastDay.label + ": " + last.title });
+      back.textContent = "↩ Back to " + lastDay.label;
+      back.onclick = function () { resumeNext = last; };
+      tabs.appendChild(back);
+    }
     if (route !== "#/") {
       var switcher = el("div", { "class": "day-switch" });
       var picker = el("select", { "aria-label": "Jump to day" });
@@ -685,12 +694,6 @@
     var outline = el("nav", { "class": "outline", "aria-label": "Day sections" },
       '<div class="outline-head"><strong>Day progress</strong><b></b></div>' +
       '<div class="bar"><i></i></div><small aria-live="polite"></small>');
-    var toggle = el("button", { "class": "outline-toggle", type: "button", "aria-expanded": "false",
-      "aria-controls": "shortcuts" }, "Jump to section");
-    toggle.onclick = function () {
-      toggle.setAttribute("aria-expanded", toggle.getAttribute("aria-expanded") !== "true");
-    };
-    outline.appendChild(toggle);
     var shortcuts = el("div", { "class": "shortcuts", id: "shortcuts" });
     outline.appendChild(shortcuts);
     layout.append(outline, left, readerSplitter(), pane);
@@ -1234,7 +1237,13 @@
       if (e.key === "Escape" && !document.querySelector(".ink-reader") && layout.classList.contains("open")) close();
     }
     refresh();
-    if(window.learnStudy)Promise.resolve(firstSession).then(function(){
+    var back = resumeNext && resumeNext.day === d.num ? resumeNext : null;
+    resumeNext = null;
+    if (back) {
+      // Reopen the task (and the Read or Watch source) left from "Back to".
+      var bk = steps.findIndex(function (item) { return item.id === back.id; });
+      if (bk >= 0) open(bk, steps[bk].sourceButtons && steps[bk].sourceButtons[back.source] ? steps[bk].sourceButtons[back.source].url : null, true);
+    } else if(window.learnStudy)Promise.resolve(firstSession).then(function(){
       if(!layout.isConnected||cur!==-1)return;
       var target=window.learnStudy.target(tabletScope,courseId,d,steps);
       if(target) open(target.k,target.href,target.resume);

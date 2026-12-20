@@ -171,6 +171,19 @@ course.plan.days[1].slots = {};
     // The prompt opens in the viewer.
     await page.getByRole("button", { name: "Open Problems item 1 here" }).click();
     assert.equal(await page.locator(".p-body iframe").getAttribute("src"), prompt);
+    assert.equal(await page.getByRole("button", { name: "Jump to section" }).count(), 0);
+    assert.equal(await page.locator(".resume-link").count(), 0);
+
+    // Elsewhere in the course, the top bar leads back to the same task.
+    await page.evaluate(() => location.hash = "#/books");
+    const back = page.locator(".tabs .resume-link");
+    await back.waitFor();
+    assert.equal(await back.textContent(), "↩ Back to Day 1");
+    await back.click();
+    await page.getByRole("heading", { name: "Problems", exact: true }).waitFor();
+    await page.waitForFunction(src => document.querySelector(".p-body iframe")?.getAttribute("src") === src, prompt);
+    assert.equal(await page.locator(".items li.current").count(), 1);
+    assert.match(await page.locator(".items li.current").innerText(), /4\.6 Bunny ICP/);
     assert.deepEqual(errors, []);
 
     // Setup saved the copies to the Learn account, so another browser with no

@@ -139,6 +139,7 @@
 .plan-page .tabs{mask:none;padding-block:0;gap:28px}
 .plan-page .tabs a{margin:0;border:0;border-bottom:3px solid transparent;padding:8px 0 12px;font-size:15px;border-radius:0}
 .plan-page .tabs a:is(.on,:hover){background:none;color:var(--accent);border-color:var(--accent)}
+.plan-page .tabs a.resume-link{color:var(--accent);font-weight:650}
 .plan-page main.wrap{padding-block:32px 44px}
 .plan-hero{box-shadow:var(--raised),inset 0 1px 2px #ffffff52,inset 0 -12px 22px -12px #11113155;border-radius:var(--radius);padding:clamp(24px,3.4vw,44px);background:linear-gradient(90deg,#3a3289 0%,#35316be6 30%,transparent 57%),var(--cpp-cover),#35316b url(alpine.webp) right center/auto 100% no-repeat;color:#fffdf3}
 .plan-page .plan-hero h1{text-shadow:0 3px 10px #10114455;font-size:clamp(42px,4.3vw,56px)}
@@ -303,11 +304,6 @@
 :is(.day-page,.tools-page) .btn.primary{background:linear-gradient(#655ae1,#453ac1);box-shadow:0 2px #312989,0 5px 10px #473bc926}
 :is(.day-page,.tools-page) .btn:hover:not(:disabled){border-color:var(--accent);filter:brightness(1.04)}
 
-.outline-toggle{
-  display:none;width:100%;margin-top:10px;padding:10px 0 0;border:none;border-top:1px solid var(--line);
-  font:600 14px var(--sans);color:var(--accent);background:none;cursor:pointer
-}
-.outline-toggle:after{content:"⌄"}
 /* Resource viewer */
 .splitter,.day.open .outline,.day-page .p-head .drawer-toggle{display:none}
 .day-page .day.open .pane{box-shadow:var(--raised);min-width:0}
@@ -372,13 +368,9 @@
 }
 @media(max-width:900px){
   .day-page .day{display:flex;flex-direction:column;gap:18px;align-items:stretch}
-  .day-page .outline-toggle{display:flex;align-items:center;justify-content:space-between}
-  .outline-toggle[aria-expanded="false"] + .shortcuts{display:none}
-  .outline-toggle[aria-expanded="true"]:after{transform:rotate(180deg)}
   .outline{position:static;order:-1;margin:0;max-height:none;padding:16px 18px}
-  .shortcuts{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
-  .shortcuts button{margin:0;width:100%;padding:8px;background:var(--bg);font-size:14px}
-  .shortcuts small{white-space:nowrap;font-size:12px}
+  /* Narrow screens show day progress only; the section list is desktop-only. */
+  .shortcuts{display:none}
 }
 @media(max-width:760px){
   :is(.day-page,.tools-page) .tabs{flex-wrap:wrap}
@@ -394,8 +386,6 @@
   .day-page .items,.day-page .p-card{font-size:15px}
 }
 @media(max-width:620px){
-  .shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .shortcuts button{font-size:13px;gap:4px}
   .day-page .p-head{grid-template-columns:minmax(0,1fr);padding:10px 12px;gap:6px}
   .day-page .p-head>.p-tools{grid-column:1;grid-row:1;width:100%;justify-content:flex-end}
   .day-page .p-tools a{margin-right:auto}

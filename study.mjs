@@ -88,6 +88,11 @@ export const study={
     try{localStorage.setItem(key(owner),JSON.stringify({course,day:day.num,id:step.id,title:title(step),source,
       next:next?.id,nextTitle:next&&title(next)}))}catch{}
   },
+  // The last task opened in this course, for the course's own "back to" link.
+  saved(owner,course){
+    const s=read(owner);
+    return s?.course===course&&Number.isInteger(s.day)&&typeof s.id==="string"?s:null;
+  },
   target(owner,course,day,steps){
     if(consumed)return;
     consumed=true;
