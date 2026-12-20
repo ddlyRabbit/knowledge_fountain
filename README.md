@@ -15,6 +15,8 @@
 
 **Install the web app** by opening [Learn](https://learn.societyofmind.co/) online and choosing Install Learn when offered, or using your browser's install or Add to Home Screen option. The first visit saves the public app shell and validated catalog. Open Course downloads in a course plan to save eligible articles and PDFs by day, week or course. External sites, videos and private enrollment checks still need a connection.
 
+In the web PDF reader, use ↑ and ↓ to scroll, and ← and → or Page Up and Page Down to change pages. Toggle **Continuous** to read across page boundaries. Learn remembers the viewing mode on this browser.
+
 The library searches available plans and can reopen your last lesson. The PDF editor keeps local ink drafts by profile and document revision. Save or download important work before clearing browser data. The service worker refreshes public files in the background. Use View update after saving your work to switch to an available update.
 
 **On Android** the preview runs on phones and tablets with Android 13 or newer. Install the signed APK from [GitHub Releases](https://github.com/ddlyRabbit/knowledge_fountain/releases) or download the signed `android-preview-apk` archive from a successful [preview run on main](https://github.com/ddlyRabbit/knowledge_fountain/actions/workflows/android-preview.yml?query=branch%3Amain+is%3Asuccess). Use **App updates** for later versions. Save eligible hosted articles and PDFs from **Course downloads**. External websites, videos, enrollment checks and sync need a connection. See the [Android preview guide](android/README.md) for details.
