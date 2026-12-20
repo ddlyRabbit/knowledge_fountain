@@ -11,7 +11,7 @@
   --mono:ui-monospace,"SF Mono","Cascadia Code","JetBrains Mono",Menlo,Consolas,monospace;
 }
 @media (prefers-color-scheme:dark){:root{
-  --bg:#131419;--bg2:#18191F;--card:#1C1E26;--on-color:var(--on-color,#FFE5C8);--ink:#EDD7C3;--ink2:#CCBDB0;--mute:#ABA39F;--line:#34353F;--line2:#474953;
+  --bg:#131419;--bg2:#18191F;--card:#1C1E26;--on-color:#FFE5C8;--ink:#EDD7C3;--ink2:#CCBDB0;--mute:#ABA39F;--line:#34353F;--line2:#474953;
   --accent:#B29FC8;--accent-ink:#C6B7D8;--accent-soft:#2C2B3F;--accent-glow:rgba(178,159,200,.22);--btn:#514491;
   --ok:#4ade80;--ok-soft:#13291c;--warn:#f0a94b;--warn-soft:#2a2013;--code:#262833;--code-ink:#e6c9ad;
   --c-topics:#86a6d8;--c-videos:#dc8f99;--c-depth:#ab98d6;--c-build:#d3ad6b;--c-problems:#7fbcc2;--c-done:#8cc096;
@@ -77,7 +77,7 @@ main>h1:first-child+.sub{font-size:16.5px;line-height:1.65;color:var(--ink2);max
 .btn{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:14px;font-weight:600;padding:9px 16px;border-radius:10px;border:1px solid var(--line2);background:var(--card);color:var(--ink);text-decoration:none!important;cursor:pointer;box-shadow:var(--shadow);transition:transform .08s,border-color .15s,box-shadow .15s,background .15s}
 .btn:hover{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow)}
 .btn:active{transform:translateY(1px)}
-.btn.primary{background:linear-gradient(180deg,color-mix(in srgb,var(--btn),#fff 10%),var(--btn));border-color:color-mix(in srgb,var(--btn),#000 18%);color:#FFE5C8;box-shadow:0 1px 0 rgba(255,255,255,.2) inset,0 4px 14px color-mix(in srgb,var(--btn) 30%,transparent)}
+.btn.primary{background:linear-gradient(180deg,color-mix(in srgb,var(--btn),#fff 10%),var(--btn));border-color:color-mix(in srgb,var(--btn),#000 18%);color:var(--on-color);box-shadow:0 1px 0 rgba(255,255,255,.2) inset,0 4px 14px color-mix(in srgb,var(--btn) 30%,transparent)}
 .btn.primary:hover{box-shadow:0 1px 0 rgba(255,255,255,.2) inset,0 6px 20px color-mix(in srgb,var(--btn) 40%,transparent)}
 .btn.ok{border-color:var(--ok);color:var(--ok);background:var(--ok-soft)}
 .btn:disabled{opacity:.45;cursor:default;box-shadow:none}
