@@ -29,7 +29,7 @@ cpSync('../private-course-client.mjs',root+'private-course-client.mjs');
 for(const file of ['course-cache.mjs','course-shell.mjs','course-library.mjs'])cpSync(file,root+file);
 function bundle(html) {
   return html.replaceAll('/c++/#','/c++/index.html#').replaceAll('href="/c++/"','href="/c++/index.html"')
-    .replace('</head>','<link rel="stylesheet" href="/tablet.css"><script src="/tablet.js"></script></head>');
+    .replace('</head>','<meta name="color-scheme" content="light dark"><link rel="stylesheet" href="/tablet.css"><script src="/tablet.js"></script></head>');
 }
 writeFileSync(root+'index.html',bundle(homePage([])).replace('</head>','<script type="module" src="/course-library.mjs"></script></head>'));
 writeFileSync(course+'index.html',bundle(readFileSync('../index.html','utf8'))

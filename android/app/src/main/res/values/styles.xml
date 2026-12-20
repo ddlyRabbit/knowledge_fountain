@@ -1,0 +1,7 @@
+<resources>
+    <!-- BridgeActivity applies this resource to both the application and activity.
+         DayNight lets WebView use Learn's own prefers-color-scheme rules. -->
+    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+</resources>
