@@ -73,6 +73,7 @@ class PrivateCourseReaderTest {
                     sessionStorage.setItem('prior-private-test-account',JSON.stringify(previous));
                 if (mode==='guest') localStorage.removeItem('$authKey');
                 else localStorage.setItem('$authKey',JSON.stringify({token:'X'.repeat(43),user:{id:$owner,login:'synthetic-fixture'}}));
+                window.privateFixtureMode=mode;
                 window.privateFixtureCalls=[];
                 const original=Uint8Array.from(atob('$pdf64'),c=>c.charCodeAt(0));
                 const card=JSON.parse($privateJson);
@@ -197,12 +198,12 @@ class PrivateCourseReaderTest {
 
                 try {
                     open("guest")
-                    waitFor("document.querySelector('main h1')?.textContent==='Private course unavailable'")
+                    waitFor("window.privateFixtureMode==='guest' && document.querySelector('main h1')?.textContent==='Private course unavailable'")
                     assertEquals("0",js("window.privateFixtureCalls.length"))
                     assertEquals("undefined",js("typeof window.PLAN").trim('"'))
 
                     open("nonmember")
-                    waitFor("document.querySelector('main h1')?.textContent==='Private course unavailable'")
+                    waitFor("window.privateFixtureMode==='nonmember' && window.privateFixtureCalls.includes('catalog') && document.querySelector('main h1')?.textContent==='Private course unavailable'")
                     assertEquals("[\"catalog\"]",js("window.privateFixtureCalls"))
                     assertEquals("undefined",js("typeof window.PLAN").trim('"'))
 

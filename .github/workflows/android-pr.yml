@@ -161,8 +161,8 @@ jobs:
           device shell input keyevent 82
           args=()
           case "$SUITE" in
-            full) ;;
-            reader) args+=(-Pandroid.testInstrumentationRunnerArguments.class=co.societyofmind.learn.ScreenLayoutTest,co.societyofmind.learn.ReaderTest,co.societyofmind.learn.HostedCatalogTest,co.societyofmind.learn.PrivateCourseReaderTest) ;;
+            full) args+=(-Pandroid.testInstrumentationRunnerArguments.notClass=co.societyofmind.learn.PrivateCourseReaderTest) ;;
+            reader) args+=(-Pandroid.testInstrumentationRunnerArguments.class=co.societyofmind.learn.ScreenLayoutTest,co.societyofmind.learn.ReaderTest,co.societyofmind.learn.HostedCatalogTest) ;;
             layout) args+=(-Pandroid.testInstrumentationRunnerArguments.class=co.societyofmind.learn.ScreenLayoutTest) ;;
             *) exit 2 ;;
           esac
@@ -192,6 +192,15 @@ jobs:
             adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             adb shell am instrument -w -e class co.societyofmind.learn.ReleaseUpgradeTest -e upgradePhase verify "$runner" | tee "$RUNNER_TEMP/layout/upgrade-verify.txt"
             grep -Eq 'OK \(1 test\)' "$RUNNER_TEMP/layout/upgrade-verify.txt"
+          fi
+          if [ "$SUITE" = full ] || [ "$SUITE" = reader ]; then
+            # Run the synthetic private course in a clean process, separately
+            # from existing reader/layout tests and the upgrade seed/verify.
+            package=co.societyofmind.learn.preview
+            runner="$package.test/androidx.test.runner.AndroidJUnitRunner"
+            device shell am force-stop "$package"
+            timeout -k 10s 4m adb shell am instrument -w -e class co.societyofmind.learn.PrivateCourseReaderTest "$runner" | tee "$RUNNER_TEMP/layout/private-reader.txt"
+            grep -Eq 'OK \(1 test\)' "$RUNNER_TEMP/layout/private-reader.txt"
           fi
       - uses: actions/upload-artifact@v4
         if: always()
