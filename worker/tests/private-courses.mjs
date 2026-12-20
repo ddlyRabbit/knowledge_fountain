@@ -98,3 +98,63 @@ assert.throws(() => sqlite.prepare("UPDATE private_course_master_layout SET layo
 assert.equal((await req("/courses/private-fixture/books",null)).status,401);
 assert.equal((await req("/courses/private-fixture/books",b)).status,404);
 console.log("PASS: opt-in flat private master keys are scoped, stable, and not accessible anonymously");
+
+// The Stanford origin is an alternative master for this one course only.
+// Guest, other user, and malformed sources must never trigger an upstream fetch.
+const stanford = structuredClone(row);
+const stanfordId = "private-cs224r-sp25";
+Object.assign(stanford,{id:stanfordId,path:"/"+stanfordId+"/",progressKey:"som-"+stanfordId+"-progress-v1"});
+for (const day of stanford.plan.days) for (const concept of day.concepts) {
+  if (concept.slug) concept.read = concept.read.replace(newPath,"https://learn.societyofmind.co/"+stanfordId+"/");
+}
+const bookRoute = "/courses/"+stanfordId+"/books/"+shape.id;
+const url = "https://cs224r.stanford.edu/spring_2025/slides/01_cs224r_intro_2025.pdf";
+const data = new TextEncoder().encode("%PDF-1.7\nsource fixture");
+const digest = await sha256Hex(data);
+sqlite.prepare("INSERT INTO private_courses VALUES (?,?)").run(stanfordId,JSON.stringify(stanford));
+sqlite.prepare("INSERT INTO private_course_enrollment VALUES (1,?)").run(stanfordId);
+sqlite.prepare("INSERT INTO private_course_documents VALUES (?,?,?,?,?)").run(stanfordId,shape.id,data.length,"Stanford.pdf",1);
+const putSource = (u,h=digest) => sqlite.prepare("INSERT OR REPLACE INTO private_course_originals VALUES (?,?,?,?,?)").run(stanfordId,shape.id,1,u,h);
+const originalFetch = globalThis.fetch;
+let calls=0, reply;
+globalThis.fetch = async (target,init) => {
+  calls++;
+  assert.equal(target,url);
+  assert.equal(init.redirect,"error");
+  assert.equal(init.credentials,"omit");
+  assert.deepEqual(init.headers,{Accept:"application/pdf"});
+  return reply();
+};
+try {
+  putSource(url);
+  assert.equal((await req(bookRoute,null)).status,401);
+  assert.equal((await req(bookRoute,b)).status,404);
+  assert.equal((await req(bookRoute,a,"api.societyofmind.co","https://invalid.example")).status,403);
+  assert.equal(calls,0);
+  const listed = await (await req("/courses/"+stanfordId+"/books",a)).json();
+  assert.deepEqual(listed.books,[{book:shape.id,size:data.length,name:"Stanford.pdf",updated:1}]);
+  assert.equal(calls,0);
+  reply=()=>new Response(data,{headers:{"Content-Type":"application/pdf","Content-Length":String(data.length)}});
+  const ok=await req(bookRoute,a);
+  assert.equal(ok.status,200);
+  assert.equal(ok.headers.get("Cache-Control"),"private, no-store");
+  assert.deepEqual(new Uint8Array(await ok.arrayBuffer()),data);
+  for (const u of [url+"?other",url+"#anything","https://evil.example/f.pdf",url.replace("/slides/","/../slides/")]) {
+    putSource(u); assert.equal((await req(bookRoute,a)).status,404);
+  }
+  assert.equal(calls,1);
+  putSource(url);
+  for (const response of [
+    () => Response.redirect("https://evil.example/f.pdf"),
+    () => new Response(data,{headers:{"Content-Type":"text/html"}}),
+    () => new Response(new Uint8Array(data.length+1),{headers:{"Content-Type":"application/pdf"}}),
+    () => new Response(data.subarray(0,data.length-1),{headers:{"Content-Type":"application/pdf"}}),
+    () => new Response(new Uint8Array(data).fill(0,6),{headers:{"Content-Type":"application/pdf"}}),
+  ]) {
+    reply=response;
+    assert.equal((await req(bookRoute,a)).status,502);
+  }
+} finally {
+  globalThis.fetch = originalFetch;
+}
+console.log("PASS: owner-only Stanford original PDFs load without a mirror and reject redirects, invalid sources, and changed bytes");

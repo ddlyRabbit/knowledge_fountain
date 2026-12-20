@@ -1,5 +1,6 @@
 // The quotas measure current books + reserved positive changes, not retained B2 versions.
 import { signS3 } from "./s3.js";
+import { fetchOriginalCoursePDF } from "./original-course-pdf.mjs";
 
 export const MAX_BOOK_BYTES = 100 * 1024 * 1024;
 export const ACCOUNT_BOOK_BYTES = 150_000_000;
@@ -193,7 +194,13 @@ export function bookHandlers({ json, err, cors }) {
   async function getBook(env, req, user, book, master = null) {
     const row = await currentBook(env.DB,user.id,book);
     if (!row && !master) return err(env,req,404,"Not in your account.");
-    const r = await storage(env,"GET",row ? row.object_key || legacyKey(user.id,book) : master.objectKey);
+    let r;
+    if (!row && master.source) {
+      try { r = await fetchOriginalCoursePDF(master); }
+      catch (_) { return err(env,req,502,"The original course PDF is temporarily unavailable."); }
+    } else {
+      r = await storage(env,"GET",row ? row.object_key || legacyKey(user.id,book) : master.objectKey);
+    }
     if (!r.ok) return err(env,req,502,"Storage couldn't send the book ("+r.status+").");
     const h = Object.assign({"Content-Type":"application/pdf","Cache-Control":"private, no-store"},cors(env,req));
     const length = r.headers.get("Content-Length");

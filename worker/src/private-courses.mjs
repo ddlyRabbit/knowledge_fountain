@@ -2,6 +2,8 @@ import { validateHostedCourse } from "../../course-catalog.mjs";
 
 // These records are provisioned administratively in D1, not in the public
 // repository, Pages, the guest catalog, or the Android asset bundle.
+import { originalCoursePDF, ORIGINAL_PDF_COURSE } from "./original-course-pdf.mjs";
+
 export const PRIVATE_COURSE_SCHEMA = [
   `CREATE TABLE IF NOT EXISTS private_courses (
     id TEXT PRIMARY KEY, manifest TEXT NOT NULL
@@ -12,6 +14,10 @@ export const PRIVATE_COURSE_SCHEMA = [
   )`,
   // One explicit operator grant per course; existing private courses default to member-only.
   `CREATE TABLE IF NOT EXISTS private_course_signed_in_access (course TEXT PRIMARY KEY)`,
+  `CREATE TABLE IF NOT EXISTS private_course_originals (
+    course TEXT NOT NULL, book TEXT NOT NULL, revision INTEGER NOT NULL,
+    source TEXT NOT NULL, digest TEXT NOT NULL, PRIMARY KEY (course,book,revision)
+  )`,
   // Opt-in layout for operator bulk uploads; all existing course keys stay unchanged.
   `CREATE TABLE IF NOT EXISTS private_course_master_layout (
     course TEXT PRIMARY KEY, layout TEXT NOT NULL CHECK(layout IN ('flat-v1'))
@@ -58,8 +64,8 @@ export async function enrolledCourses(env, user, id = null) {
   return courses;
 }
 
-// Immutable masters are imported separately by the operator. Only stable
-// database IDs become object paths; no user-supplied storage URL is fetched.
+// Masters are provisioned by the operator. Existing courses use private object keys.
+// Stanford reads a pinned copy directly from its original publisher.
 export async function courseMasters(env, course) {
   if (!isPrivateCourseId(course?.id)) return [];
   const ids = new Set(course.plan.booklist.map(book => book.id));
@@ -67,13 +73,23 @@ export async function courseMasters(env, course) {
     "SELECT d.book,d.size,d.name,d.revision,l.layout FROM private_course_documents d " +
     "LEFT JOIN private_course_master_layout l ON l.course=d.course WHERE d.course=? ORDER BY d.book"
   ).bind(course.id).all();
+  const originals = course.id === ORIGINAL_PDF_COURSE
+    ? new Map((await env.DB.prepare(
+      "SELECT book,revision,source,digest FROM private_course_originals WHERE course=?"
+    ).bind(course.id).all()).results.map(row => [row.book + ":" + row.revision, row]))
+    : null;
   return (rows.results || []).filter(row =>
     ids.has(row.book) && /^[a-z][a-z0-9-]{0,39}$/.test(row.book) &&
     Number.isSafeInteger(row.size) && row.size > 0 && row.size <= 100 * 1024 * 1024 &&
     Number.isSafeInteger(row.revision) && row.revision > 0 &&
     typeof row.name === "string" && row.name.length <= 200
-  ).map(({layout,...row}) => ({
-    ...row, objectKey: "private-course-masters/" + course.id + "/" + row.book +
-      (layout === "flat-v1" ? "--" : "/") + row.revision + ".pdf",
-  }));
+  ).map(({layout,...row}) => {
+    const original = originals?.get(row.book + ":" + row.revision);
+    if (originals) {
+      if (!originalCoursePDF(original?.source,original?.digest,row.size)) return null;
+      return {...row, source:original.source, digest:original.digest};
+    }
+    return {...row, objectKey: "private-course-masters/" + course.id + "/" + row.book +
+      (layout === "flat-v1" ? "--" : "/") + row.revision + ".pdf"};
+  }).filter(Boolean);
 }
