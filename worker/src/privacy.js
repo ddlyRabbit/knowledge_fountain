@@ -6,8 +6,8 @@ export function privacyPage() {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Learn privacy notice · Society of Mind</title>
-<link rel="icon" href="/c++/layers.svg">
-<link rel="stylesheet" href="/c++/learn.css?v=38">
+<link rel="icon" href="/c++/layers.svg?v=2">
+<link rel="stylesheet" href="/c++/learn.css?v=41">
 <style>
   .library .privacy-notice{box-sizing:border-box;width:min(91%,46rem);margin:clamp(24px,6vw,64px) auto;padding:clamp(20px,5vw,48px);background:var(--card);border:1px solid var(--line);border-radius:var(--radius);line-height:1.65}
   .library .privacy-notice h2{font-size:1.22rem;margin:1.6em 0 .35em}

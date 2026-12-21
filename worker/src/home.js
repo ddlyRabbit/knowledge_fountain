@@ -36,8 +36,8 @@ ${catalog.length && !preview ? '<link rel="manifest" href="/c++/learn.webmanifes
 <meta name="description" content="Hands-on courses you work through day by day, with videos, builds and problems.">
 <meta name="theme-color" content="#F1E7DE" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#131419" media="(prefers-color-scheme: dark)">
-<link rel="icon" href="/c++/layers.svg">
-<link rel="stylesheet" href="/c++/learn.css?v=40">
+<link rel="icon" href="/c++/layers.svg?v=2">
+<link rel="stylesheet" href="/c++/learn.css?v=41">
 ${catalog.length ? `<style>
 .library header .home-nav{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:16px}
 .library .home-nav .brand{justify-self:start}
