@@ -84,13 +84,13 @@ const server=http.createServer((req,res)=>{
    assert.match(wordmark.family,/^Inter, system-ui,/);
    assert.ok(Math.abs(parseFloat(wordmark.spacing)+wordmarkSize*.035)<.001);
    assert.ok(await page.locator('.home-nav').evaluate(el=>el.scrollWidth<=el.clientWidth));
-   await page.goto('http://127.0.0.1:'+server.address().port+'/#/');
-   assert.equal(await page.locator('.plan-page .home-link b').evaluate(el=>getComputedStyle(el).fontWeight),'750');
    assert.equal(await page.locator('a.course[href="/c++/"] .eyebrow').textContent(),'21-day course · live');
    assert.equal(await page.locator('a.course[href="/python-robotics/"] .eyebrow').textContent(),'2-day course · live');
    for(const code of await page.locator('.course .code').all()){
     assert.ok(await code.evaluate(el=>el.scrollWidth<=el.clientWidth),`Code fits at ${width}px`);
    }
+   await page.goto('http://127.0.0.1:'+server.address().port+'/#/');
+   assert.equal(await page.locator('.plan-page .home-link b').evaluate(el=>getComputedStyle(el).fontWeight),'750');
    await page.goto('http://127.0.0.1:'+server.address().port+'/#/day/1');
    const quiz = page.getByRole('link',{name:'Concept Quiz',exact:true});
    assert.equal(await quiz.first().getAttribute('href'),'#/bank');
