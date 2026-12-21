@@ -21,6 +21,8 @@
 .library .brand,.plan-page .home-link{display:flex;align-items:center;gap:11px;font-weight:750;letter-spacing:-.035em;font-size:19px;color:var(--ink);padding:0;border:0}
 .library .brand:before,.plan-page .home-link:before{content:"";display:block;background:linear-gradient(145deg,#846dc8,var(--accent) 60%,#342566);mask:url(layers.svg) center/contain no-repeat;width:34px;height:34px}
 .library .brand span,.plan-page .brand{border-left:1px solid var(--line2);padding-left:15px;color:var(--mute);font-weight:500;font-size:16px;letter-spacing:0}
+/* Balance the 11px flex gap against the 15px inset after the divider. */
+.library .brand span{margin-left:4px}
 .library .acct,.plan-page .acct-btn{display:flex;align-items:center;gap:9px;background:var(--card);color:var(--ink);font-size:14px;font-weight:600;border:1px solid var(--line2);padding:8px 15px;border-radius:10px;white-space:nowrap}
 .library .acct span,.plan-page .acct-btn span{max-width:min(22vw,15ch);overflow:hidden;text-overflow:ellipsis}
 .library h1,.plan-page .plan-hero h1,.plan-page h2{font:750 clamp(36px,4vw,52px)/1.12 var(--sans);letter-spacing:-.045em;margin:0}

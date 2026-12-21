@@ -84,6 +84,13 @@ const server=http.createServer((req,res)=>{
    assert.match(wordmark.family,/^Inter, system-ui,/);
    assert.ok(Math.abs(parseFloat(wordmark.spacing)+wordmarkSize*.035)<.001);
    assert.ok(await page.locator('.home-nav').evaluate(el=>el.scrollWidth<=el.clientWidth));
+   if(width>850){
+    const divider=await page.locator('header a.brand span').evaluate(el=>{
+      const style=getComputedStyle(el);
+      return [parseFloat(getComputedStyle(el.parentElement).columnGap)+parseFloat(style.marginLeft),parseFloat(style.paddingLeft)];
+    });
+    assert.deepEqual(divider,[15,15]);
+   }
    assert.equal(await page.locator('a.course[href="/c++/"] .eyebrow').textContent(),'21-day course · live');
    assert.equal(await page.locator('a.course[href="/python-robotics/"] .eyebrow').textContent(),'2-day course · live');
    for(const code of await page.locator('.course .code').all()){
