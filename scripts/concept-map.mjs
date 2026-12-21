@@ -7,7 +7,8 @@
 //   node scripts/concept-map.mjs sql    <manifest.json> [map.json]               > update.sql
 //
 // A course ID means a public course (concept-maps/<id>.json) or the MIT
-// course (private-manipulation, built offline from the committed exercises).
+// course (private-manipulation, built offline from the committed exercises) or
+// Multi-robot planning (private-multi-robot-planning, from multi-robot-planning/).
 // A manifest path means a private course bundle; its map defaults to the
 // concept-map.json beside it.
 import { readFile } from "node:fs/promises";
@@ -25,6 +26,11 @@ async function mit(){
 }
 async function source(name, mapFile){
   if (name === "private-manipulation") return mit();
+  if (name === "private-multi-robot-planning") {
+    const tools = await import("../multi-robot-planning/tools/build-course.mjs");
+    const map = await json(new URL("multi-robot-planning/concept-map.json", root));
+    return { course: { ...tools.CARD, plan: await tools.plan() }, map };
+  }
   const known = catalog.courses.find(c => c.id === name);
   if (known) {
     const map = await json(new URL("concept-maps/" + name + ".json", root)).catch(() => null);
@@ -39,7 +45,7 @@ const [command, name, mapFile] = process.argv.slice(2);
 try {
   if (command === "check") {
     const errors = checkRegistry().map(e => "Concept list: " + e);
-    const all = [...catalog.courses.filter(c => c.status === "available").map(c => c.id), "private-manipulation"];
+    const all = [...catalog.courses.filter(c => c.status === "available").map(c => c.id), "private-manipulation", "private-multi-robot-planning"];
     for (const id of all) {
       const { course, map } = await source(id);
       if (!map) { errors.push(id + ": no concept map"); continue; }
@@ -62,7 +68,7 @@ try {
     const mapped = errors.length ? course : applyMap(course, map);
     if (errors.length) console.error("The map is not complete yet:\n  " + errors.join("\n  "));
     const others = [];
-    for (const id of [...catalog.courses.filter(c => c.status === "available").map(c => c.id), "private-manipulation"]) {
+    for (const id of [...catalog.courses.filter(c => c.status === "available").map(c => c.id), "private-manipulation", "private-multi-robot-planning"]) {
       if (id === course.id) continue;
       const other = await source(id);
       if (other.map && !checkMap(other.course, other.map).length) others.push(applyMap(other.course, other.map));

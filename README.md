@@ -6,7 +6,7 @@
 | --- | --- |
 | [C++ refresh](https://learn.societyofmind.co/c++/) | First course. A 21-day C++17/20 refresher for returning programmers, with general-purpose engineering practice and conceptual robotics readings. |
 | [Python for robotics](https://learn.societyofmind.co/python-robotics/) | Five independent Colab labs with 51 Python exercises covering files, NumPy, Gymnasium, PyTorch and reproducible experiments. |
-| [Multi-robot planning](https://learn.societyofmind.co/multi-robot-planning/) | A 25-day course that follows CMU 16-891's lecture order with public papers, videos and code, from multi-agent path finding to multi-agent learning. |
+| Multi-robot planning (signed-in learners) | A 25-day course that follows CMU 16-891's lecture order, from multi-agent path finding to multi-agent learning, with every paper as an annotatable PDF. See [multi-robot-planning/](multi-robot-planning/README.md). |
 
 [Society of Mind](https://societyofmind.co/) is the companion blog. The web library and Android preview are the current ways to use Learn; there is no iOS or Play Store release in this repository.
 
@@ -102,7 +102,7 @@ Keep the shared [design styles](learn.css), test light and dark modes and narrow
 1. Edit the course source and add any new Read files. Keep existing progress keys, lesson IDs, and Read URLs stable. If a lesson needs an incompatible rewrite, give it a new slug and keep the previous file until old snapshots no longer use it.
 2. Update the course's [concept map](CONCEPTS.md) in `concept-maps/<course-id>.json` for any added, removed or changed lesson item. A new course needs a new map. Publishing refuses a course whose map is missing, incomplete or uses an unknown concept.
 3. On Node.js 24, run `node scripts/publish-course.mjs cpp` or `node scripts/publish-course.mjs python-robotics`. You can name more than one course. Valid courses are promoted individually; if one fails validation, the command reports its location, leaves that course untouched, and exits nonzero. A failed new course stays unpublished.
-4. Review and commit the source, its concept map and the generated snapshot together. The publication workflow verifies changed entries are reproducible from their sources and checks that referenced Read files exist. Merge, then wait for the Learn Worker deployment. No APK installation is needed.
+4. Review and commit the source, its concept map and the generated snapshot together. To take a course out of the public catalog, list it with where it moved in `RETIRED_COURSES` in [`courses.mjs`](courses.mjs) and run `node scripts/publish-course.mjs --retire <course-id>`; publishing refuses to drop any other course. The publication workflow verifies changed entries are reproducible from their sources and checks that referenced Read files exist. Merge, then wait for the Learn Worker deployment. No APK installation is needed.
 
 C++ Build cards use one v1 link whose text is the problem statement. Keep the [brief pages](read/build/) static and script-free. The installed Android shell opens the GitHub Pages URL in its existing page viewer because its Learn origin serves bundled assets. The web shell resolves these links on its own origin so PR previews use the branch files. Check both the links and the published catalog when changing a brief.
 

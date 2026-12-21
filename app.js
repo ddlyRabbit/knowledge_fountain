@@ -376,7 +376,7 @@
   // MRP build briefs use a plain opening paragraph as their title. The
   // remaining paragraphs are the task, including any reference links.
   function buildBrief(day, section, html) {
-    if (courseId !== "multi-robot-planning" || section !== "build") return null;
+    if (!/^(private-)?multi-robot-planning$/.test(courseId) || section !== "build") return null;
     var match = /^<p>([^<>]{1,80})<\/p>(?=<p>)/.exec(html);
     // Older cached catalogues start directly with instructions.
     return match ? { title: plain(match[1]), body: html.slice(match[0].length) }
@@ -497,7 +497,7 @@
         return day ? el("a", { href: dayHref(day), "aria-label": label, title: day.label }, symbol)
           : el("span", { "aria-hidden": "true" }, symbol);
       }
-      var position = current && (courseId === "multi-robot-planning" ? "Day " + current.num : current.label);
+      var position = current && (/^(private-)?multi-robot-planning$/.test(courseId) ? "Day " + current.num : current.label);
       var choice = el("label", null, current ? position + " of " + PLAN.days.length + " ▾" : "Jump to day ▾");
       choice.appendChild(picker);
       if (current) switcher.appendChild(arrow(-1, "Previous day", "←"));
@@ -1223,19 +1223,19 @@
       if (k < 0 || k >= steps.length) return;
       var epoch = ++openEpoch, step = steps[k], ref = step.ref;
       var chapter = ref && pageOf(ref.b, ref.k + ":" + ref.x);
-      if (ref && !privateOwner && !chapter) { location.hash = "#/books"; return; }
+      if (ref && !hostedPrivate(ref.b) && !chapter) { location.hash = "#/books"; return; }
       window.learnStudy?.remember(tabletScope,courseId,d,step,href||step.concept?.read,steps[nextOpen(k+1)]||steps[nextOpen(0)]);
       cur = k;
       Object.keys(lis).forEach(function (id) { lis[id].classList.remove("current"); });
       var li = lis[steps[k].id];
       li.classList.add("current");
       revealViewer();
-      if (ref && window.learnStudy && !privateOwner && !window.tabletReader) {
+      if (ref && window.learnStudy && !hostedPrivate(ref.b) && !window.tabletReader) {
         showManagedPdf({id:ref.b,page:resume ? 0 : chapter.p},null,step);
         focusViewer();
         return;
       }
-      if (ref && (privateOwner || window.tabletReader)) {
+      if (ref && (hostedPrivate(ref.b) || window.tabletReader)) {
         showManagedPdf({id:ref.b, page:resume ? 0 : chapter?.p || 1}, null, step);
         focusViewer();
         return;
@@ -1366,7 +1366,7 @@
     } else if(window.learnStudy)Promise.resolve(firstSession).then(function(){
       if(!layout.isConnected||cur!==-1)return;
       var target=window.learnStudy.target(tabletScope,courseId,d,steps);
-      if(target?.mind && steps[target.k].ref && !privateOwner){
+      if(target?.mind && steps[target.k].ref && !hostedPrivate(steps[target.k].ref.b)){
         var ref=steps[target.k].ref;
         if(!pageOf(ref.b,ref.k+":"+ref.x)){
           // Keep a missing personal book on the requested day, with its setup link visible.
@@ -1443,6 +1443,11 @@
   var bookMeta = (function () { try { return JSON.parse(localStorage.getItem(BKEY)) || {}; } catch (e) { return {}; } })();
   function saveBooks() { try { localStorage.setItem(BKEY, JSON.stringify(bookMeta)); } catch (e) {} cloudDirty(); }
   function bookInfo(id) { return PLAN.booklist.filter(function (b) { return b.id === id; })[0]; }
+  // A private course hosts its PDFs, except books marked as the learner's own
+  // copy (see OWN_COPY_UNIT in course-catalog.mjs). Those work like a public
+  // course's Depth books: the learner adds a PDF, which syncs to their account.
+  function ownCopy(id) { var b = bookInfo(id); return !!(privateOwner && b && b.unit === "your copy"); }
+  function hostedPrivate(id) { return !!privateOwner && !ownCopy(id); }
   // Every reference to a book across the plan, once each, with the days that use it.
   function bookRefs(id) {
     var out = [], seen = {};
@@ -1640,12 +1645,12 @@
   async function readBook(id, editing, nativeReader, progress) {
     var session = acct;
     if (warmPdf && warmPdf.session !== session) warmPdf = null;
-    var access = privateOwner ? authorizePrivateBook(id) : null;
+    var access = hostedPrivate(id) ? authorizePrivateBook(id) : null;
     var local = tabletMode ? localTabletBook(id) : localWebBook(id);
     var [authorized, cached] = await Promise.all([access, local]);
     if (session !== acct) throw Error("Account changed.");
     var remote = authorized;
-    if (!privateOwner && signedIn() && navigator.onLine !== false && (!cached.dirty || (editing && !tabletMode))) {
+    if (!hostedPrivate(id) && signedIn() && navigator.onLine !== false && (!cached.dirty || (editing && !tabletMode))) {
       if (cached.present && !cached.dirty && (!cloudBooks[id] || cloudBooks[id].updated === cached.revision)) {
         // Keep the revision actually opened for optimistic save checks. A
         // background check can flag a newer copy for the next open.
@@ -1738,7 +1743,7 @@
       var match = /^\/courses\/([^/]+)\/books\/([a-z][a-z0-9-]{0,39})$/.exec(url.pathname);
       var page = /^#page=([1-9][0-9]{0,4})$/.exec(url.hash);
       if (url.origin === "https://api.societyofmind.co" && !url.username && !url.password &&
-          !url.search && match?.[1] === courseId && (!url.hash || page) && bookInfo(match[2])) {
+          !url.search && match?.[1] === courseId && (!url.hash || page) && bookInfo(match[2]) && !ownCopy(match[2])) {
         return {id: match[2], page: Number(page?.[1] || 1)};
       }
     } catch (_) {}
@@ -1851,7 +1856,7 @@
   // Open a book reference in a new tab (or hand it to the day pane through show).
   function openRef(b, key, show, active, progress, failure) {
     var f = pageOf(b, key);
-    if (privateOwner) { inkButton(b, f?.p || 1).click(); return; }
+    if (hostedPrivate(b)) { inkButton(b, f?.p || 1).click(); return; }
     if (!bookMeta[b] || !f) { location.hash = "#/books"; return; }
     if (window.tabletReader) { inkButton(b, f.p).click(); return; }
     bookURL(b, progress).then(function (u) {
@@ -1884,9 +1889,10 @@
     if (privateOwner) {
       // Provisioned course documents are already on the learner's shelf,
       // including those linked only from Read or Build. Fetch lazily on open.
+      var hostedDocs = PLAN.booklist.filter(function (b) { return !ownCopy(b.id); });
       toolHeader(v, "books", "Course PDFs", "Open a PDF to read and annotate your copy.",
-        PLAN.booklist.length + " course PDFs");
-      for (var doc of PLAN.booklist) {
+        hostedDocs.length + " course PDFs");
+      for (var doc of hostedDocs) {
         var shelfCard = el("section", {"class":"card book"});
         var shelfHead = el("div", {"class":"sec-h"}, "<h3>" + esc(doc.title) + "</h3>");
         shelfHead.prepend(el("span", {"class":"book-spine","aria-hidden":"true"}));
@@ -1901,11 +1907,12 @@
         shelfCard.append(shelfHead,shelfRow);
         v.appendChild(shelfCard);
       }
-      return;
+      if (!PLAN.booklist.some(function (b) { return ownCopy(b.id); })) return;
     }
-    var available = PLAN.booklist.filter(function (book) { return bookRefs(book.id).length; });
+    var available = PLAN.booklist.filter(function (book) { return bookRefs(book.id).length && (!privateOwner || ownCopy(book.id)); });
     var added = available.filter(function (book) { return bookMeta[book.id]; }).length;
-    toolHeader(v, "books", "Books for depth", "Add your PDFs to open the right chapter from each day’s Depth section.", added + " of " + available.length + " books added");
+    if (privateOwner) v.appendChild(el("div", { "class": "sec-h" }, "<h3>Your copies</h3><small>" + added + " of " + available.length + " added · Learn can’t host these, so add a PDF you have access to</small>"));
+    else toolHeader(v, "books", "Books for depth", "Add your PDFs to open the right chapter from each day’s Depth section.", added + " of " + available.length + " books added");
     v.appendChild(el("details", { "class": "guide book-guide" },
       '<summary>How PDF matching and storage work</summary>' +
       '<p>We check bookmarks first, then headings. If a title does not match, check the entry marked “?” and edit its PDF page number. Scans without text need bookmarks or manual page numbers.</p>' +

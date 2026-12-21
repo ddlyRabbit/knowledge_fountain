@@ -17,7 +17,7 @@ function link(c,hash,params={}){
 const defaultRole=kind=>({Reading:"i",Video:"i",Book:"d"})[kind]||"p";
 const clean=s=>String(s??"").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();
 function itemLabel(course, day, section, value){
-  if(course.id!=="multi-robot-planning" || section!=="build")return clean(value);
+  if(!/^(private-)?multi-robot-planning$/.test(course.id) || section!=="build")return clean(value);
   return /^<p>([^<>]{1,80})<\/p>(?=<p>)/.exec(value)?.[1] || day.theme;
 }
 // One destination for each resource. Indices mirror the deduplicated buttons

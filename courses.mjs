@@ -31,20 +31,11 @@ export const COURSES = [
     stats: [["5", "days"], ["51", "exercises"], ["5", "Colab notebooks"]],
     topics: ["Python and NumPy", "Gymnasium", "PyTorch", "Experiment scripts"],
     code: "for sensor, values in groups.items():\n    print(sensor, mean(values))"
-  },
-  {
-    id: "multi-robot-planning",
-    status: "available",
-    source: "multi-robot-planning/data.js",
-    path: "/multi-robot-planning/",
-    progressKey: "multi-robot-planning-progress-v1",
-    syncBooks: [],
-    mark: "MRP",
-    eyebrow: "25-day course · live",
-    title: "Multi-robot planning",
-    tagline: "Follow CMU 16-891's lecture order with public papers, videos and code, from multi-agent path finding to multi-agent learning.",
-    stats: [["25", "days"], ["21", "lectures"], ["22", "builds"], ["1", "capstone"]],
-    topics: ["Multi-agent path finding", "Conflict-based search", "PIBT and LaCAM", "Task allocation", "Robust execution", "Robot dynamics", "Decentralized planning", "Lifelong planning", "Multi-agent RL", "Learning and search"],
-    code: "paths = cbs(starts, goals)\nassert conflict_free(paths)"
   }
 ];
+
+// Courses removed from the public catalog, each with where it went. Publishing
+// refuses to drop any other published course: progress and links depend on it.
+export const RETIRED_COURSES = {
+  "multi-robot-planning": "Moved to the private course private-multi-robot-planning, which hosts its PDFs for annotation (multi-robot-planning/tools/build-course.mjs).",
+};

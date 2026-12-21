@@ -7,6 +7,7 @@ Concept Mind draws one map across every course a learner can open. Every course 
 | [`concept-registry.mjs`](concept-registry.mjs) | The shared concept list: subjects, topics, concepts, definitions and links. Public: names and definitions only. |
 | [`concept-maps/<course-id>.json`](concept-maps/) | The map for each public course. |
 | [`manipulation/concept-map.json`](manipulation/concept-map.json) | The map for the MIT 6.4210 course, applied by its generator. |
+| [`multi-robot-planning/concept-map.json`](multi-robot-planning/concept-map.json) | The map for the private Multi-robot planning course, applied by its generator. |
 | `concept-map.json` in a private bundle | The map for any other private course. It stays with the private bundle, not in this repository. |
 | [`concept-map-tools.mjs`](concept-map-tools.mjs) | Checking, applying, drafting and reviewing maps (Node only). |
 | [`scripts/concept-map.mjs`](scripts/concept-map.mjs) | The command-line tool for the above. |

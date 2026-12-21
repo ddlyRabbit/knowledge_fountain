@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { lstat, mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve, join, basename } from "node:path";
 import { fileURLToPath } from "node:url";
-import { validateHostedCourse } from "../../course-catalog.mjs";
+import { OWN_COPY_UNIT, validateHostedCourse } from "../../course-catalog.mjs";
 
 const courseId = /^private-[a-z0-9][a-z0-9-]{0,30}$/;
 const bookId = /^[a-z][a-z0-9-]{0,39}$/;
@@ -35,7 +35,8 @@ export async function preparePrivateCourse(bundle, output, uid, login) {
     throw Error("Invalid private course identity or manifest size");
   }
   const entries = await readJSON("documents.json");
-  const expected = new Set(course.plan.booklist.map(book => book.id));
+  // Books marked as the learner's own copy are never packaged or hosted.
+  const expected = new Set(course.plan.booklist.filter(book => book.unit !== OWN_COPY_UNIT).map(book => book.id));
   if (!Array.isArray(entries) || !expected.size || entries.length !== expected.size) throw Error("Document inventory does not match the bookshelf");
   const inspected = [];
   let total = 0;

@@ -92,7 +92,6 @@ const server=createServer(async(req,res)=>{
   await page.waitForFunction(()=>window.PLAN?.days[0].concepts[0].title==="Updated A");
   await page.locator(".checklist input").first().check();
   fixture=make("Updated B",true);await page.goto(url+"/");
-  await require("./mrp-briefs.cjs")(page,base.courses.find(c=>c.id==="multi-robot-planning").plan.days);
   await page.goto(url+"/");
   await page.locator(".course[href*=python-robotics]").click();
   await page.getByRole("heading",{name:"Python for robotics",exact:true}).waitFor();
