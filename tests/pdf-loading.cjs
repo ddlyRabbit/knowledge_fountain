@@ -13,7 +13,8 @@ function fixture() {
     Blob,AbortController,clearTimeout,setTimeout,MAX_UPLOAD:104857600,
     acct:{}, privateOwner:"42",tabletScope:"42",tabletMode:false,ownerFor:()=>"42",
     signedIn:()=>true,navigator:{onLine:true},cloudBooks:{},bookMeta:{},uploading:{},
-    bookInfo:()=>true,localStorage:{setItem(){}},toast(){},calls:[],rev:7,blob:pdf,
+    bookInfo:()=>true,localStorage:{setItem(){}},toast(){},calls:[],rev:7,blob:pdf,own:[],
+    hostedPrivate:id=>!!ctx.privateOwner&&!ctx.own.includes(id),
     PLAN:{days:[{refs:[{b:"a"},{b:"b"}]}]},depthRefs:d=>d.refs,
     api:async path=>{
       ctx.calls.push(path);
@@ -66,6 +67,11 @@ function fixture() {
     assert.equal((await t.readBook("a",false,true)).native,t.record);
   }
   assert.deepEqual(t.calls,["/books","/books","/books"]);
+  // A private course's own-copy book is the learner's PDF: no hosted-document
+  // check, so a listing without it still opens the cached copy.
+  const o=fixture();
+  o.own=["a"];o.denied=true;
+  assert.equal((await o.readBook("a",true,false)).blob,pdf);
   const p=fixture();
   p.privateOwner=null;
   let release;
@@ -73,5 +79,5 @@ function fixture() {
   const result=await Promise.race([p.readBook("a",true,false),new Promise(resolve=>setTimeout(()=>resolve(null),100))]);
   assert.equal(result?.blob,pdf);
   release(Response.json({books:[row]}));
-  console.log("PASS: cached, denied, interrupted, truncated, retry, prefetch, native edits and nonblocking Depth");
+  console.log("PASS: cached, denied, own copy, interrupted, truncated, retry, prefetch, native edits and nonblocking Depth");
 })().catch(error=>{console.error(error);process.exitCode=1;});
