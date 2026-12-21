@@ -57,7 +57,7 @@ test("Python labs use the existing per-course Drive copy path", async () => {
 
 test("Python lab Read examples match the check cells in their linked notebooks", async () => {
   const python = catalog.courses.find(c => c.id === "python-robotics");
-  for (const day of python.plan.days.slice(0, 2)) {
+  for (const day of python.plan.days) {
     const lab = day.concepts.find(c => c.readTitle === "Hands-on lab");
     const [notebook] = courseNotebooks([day]);
     const read = path => readFile(new URL("../../" + path, import.meta.url), "utf8");

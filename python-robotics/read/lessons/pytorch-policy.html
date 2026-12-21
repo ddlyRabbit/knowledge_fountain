@@ -1,8 +1,32 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fit a tiny policy and check it in replay | Python for robotics</title><style>body{font:1rem/1.55 system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem;color:#1C1E2A;background:#F1E7DE}pre{overflow:auto;padding:1rem;background:#EAD0B8;border-radius:.5rem}a{color:#4D418D}@media(prefers-color-scheme:dark){body{color:#EDD7C3;background:#131419}pre{background:#262833}a{color:#B29FC8}}</style></head><body><main><article><h1>Fit a tiny policy and check it in replay</h1><p><strong>Lab 3 · 2–3 hours</strong> · Open the Day 3 notebook and use its included logged steering as the target. Fit and verify a tiny CPU model. No reinforcement learning algorithm is required.</p><h2>1. Split and establish a baseline</h2><p>Use episodes 0–8 for training and 9–11 for testing. Concatenate each split with NumPy and convert it to float32 tensors. Do not randomly split individual rows. Predict the mean of training steering for every held-out row and save its mean absolute error as the baseline.</p><h2>2. Train an nn.Module</h2><p>Subclass <code>nn.Module</code> and call <code>super().__init__()</code>. Use a single <code>nn.Linear(2, 1)</code> layer for this intentionally linear fixture. In <code>forward</code>, pass observations through that layer. Set an explicit PyTorch seed. Start with Adam at 0.05 and 300 full-batch steps, using mean squared error for training.</p><pre><code>for _ in range(300):
-    prediction = model(x_train)
-    assert prediction.shape == y_train.shape  # (N, 1), not (N,)
-    loss = (prediction - y_train).square().mean()
-    optimizer.zero_grad()
-    loss.backward()
-    optimizer.step()</code></pre><h2>3. Evaluate, save and replay</h2><p>Use <code>model.eval()</code> and <code>torch.no_grad()</code> on episodes 9–11. Report model and baseline mean absolute error. Save the <code>state_dict()</code> to <code>policy.pt</code>, create a fresh model, and reload with <code>torch.load(..., map_location="cpu", weights_only=True)</code>. Compare predictions before and after saving with <code>torch.testing.assert_close</code>.</p><p>Feed 20 observations from a held-out episode to the reloaded model. Add a batch dimension, remove it from the output, and clip the predicted action to [-1, 1] then compare the resulting vector against a batched prediction. Report replay error against the logged steering. This is an interface check, not a claim about closed-loop steering.</p><p><strong>Done:</strong> the policy beats the constant on the fixture; the saved model reproduces its predictions; 20 single-observation predictions complete without a shape or dtype error.</p></article></main></body></html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fit a tiny policy and check it in replay | Python for robotics</title><style>body{font:1rem/1.55 system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem;color:#1C1E2A;background:#F1E7DE}code{overflow-wrap:anywhere}pre{overflow:auto;padding:1rem;background:#EAD0B8;border-radius:.5rem}a{color:#4D418D}@media(prefers-color-scheme:dark){body{color:#EDD7C3;background:#131419}pre{background:#262833}a{color:#B29FC8}}</style></head><body><main><article><h1>Fit a tiny policy and check it in replay</h1>
+<p><strong>Lab 3 · 2–3 hours</strong> · Train a small PyTorch model to predict the logged steering, then save it, reload it and run it one observation at a time.</p>
+<p>Open the Day 3 notebook under <strong>Problems</strong>. Run both setup cells above Exercise A. The first creates <code>rover_lab/episodes.csv</code> and <code>rover_lab/config.json</code>. The second seeds PyTorch, splits the log by episode (0–8 for training, 9–11 for testing) and builds <code>x_train</code>, <code>y_train</code>, <code>x_test</code> and <code>y_test</code> with <code>as_tensors</code>. Observations have shape (N, 2) and steering (N, 1). It also prints the error of always predicting the mean training steering, the baseline your model must beat. No earlier notebook is needed.</p>
+<h2>Exercise A · Implement and train a model</h2>
+<p><code>SteeringModel</code> already subclasses <code>nn.Module</code> and creates <code>self.linear = nn.Linear(2, 1)</code>. A single linear layer is enough because this fixture is intentionally linear.</p>
+<ol>
+<li>Complete <code>forward(observations)</code>: pass the observations through the layer and return the result.</li>
+<li>Complete <code>fit(model, x, y, steps=300)</code>. The Adam optimizer is created for you. Work with its <code>x</code> and <code>y</code> arguments, not the global tensors.</li>
+<li>Each step: clear the gradients with <code>optimizer.zero_grad()</code>, predict from <code>x</code>, assert that the prediction's shape equals <code>y.shape</code> (a (N,) result would broadcast silently), compute the mean squared error, call <code>backward()</code>, then <code>optimizer.step()</code>.</li>
+</ol>
+<p>Run the check cell below. It begins with these lines.</p>
+<pre><code>model = SteeringModel()
+fit(model, x_train, y_train)
+model.eval()
+with torch.no_grad():
+    expected = model(x_test)
+    assert expected.shape == y_test.shape</code></pre>
+<p>The check then requires the held-out mean absolute error to be under a tenth of the baseline and prints both.</p>
+<h2>Exercise B · Save and reload</h2>
+<p>Complete <code>restore_model(model, path)</code>.</p>
+<ol>
+<li>Save the trained weights with <code>torch.save(model.state_dict(), path)</code>.</li>
+<li>Create a new <code>SteeringModel()</code> and load the weights with <code>load_state_dict(torch.load(path, map_location="cpu", weights_only=True))</code>.</li>
+<li>Return the new model, not the one you were given.</li>
+</ol>
+<p>Run the final check cell. It begins with these lines.</p>
+<pre><code>weight_path = ROOT / "policy.pt"
+restored = restore_model(model, weight_path).eval()
+assert weight_path.is_file() and restored is not model</code></pre>
+<p>The rest of the cell needs no code from you. It checks that the reloaded model reproduces the original predictions. Then it feeds the 20 observations of held-out episode 9 to the model one at a time, adding a batch dimension so each output has shape (1, 1) and clipping it to [−1, 1]. It confirms these match one batched prediction and prints the replay error against the logged steering. This checks the model's interface, not how a rover would steer with it. Download <code>rover_lab/policy.pt</code> from Colab’s Files pane to keep it after the runtime resets.</p>
+</article></main></body></html>

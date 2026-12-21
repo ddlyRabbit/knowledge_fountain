@@ -26,7 +26,11 @@ const {courses}=JSON.parse(readFileSync(new URL("../worker/published/course-cata
 const publicGraph=buildGraph(records(courses,true));
 assert.ok(publicGraph.get("telemetry").courses.has("cpp"));
 assert.ok(publicGraph.get("telemetry").courses.has("python-robotics"));
-for (const [day, concepts] of [[2, ["class","arrays","testing"]], [3, ["learning","imitation","testing"]]]) {
+// A Python refresher: Day 3 uses neural networks and imitation learning, it does not introduce them.
+for (const item of ["dpy-telemetry-day-3-build-0","dpy-telemetry-day-3-problems-colab-lab-3"])
+  for (const id of ["networks","imitation"])
+    assert.ok(publicGraph.get(id).sources.filter(s=>s.item===item).every(s=>s.role==="u"),item+" should only use "+id);
+for (const [day, concepts] of [[2, ["class","arrays","testing"]], [3, ["networks","imitation","testing"]]]) {
   for (const slot of ["build-0", "problems-colab-lab-"+day]) {
     const item = "dpy-telemetry-day-"+day+"-"+slot;
     for (const id of concepts) {

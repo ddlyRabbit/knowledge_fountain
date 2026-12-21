@@ -4042,9 +4042,9 @@
               }
             ],
             "topics": [
-              "cm2|py-telemetry-pytorch-policy|learning|imitation|probability:u|testing:u",
-              "cm2|dpy-telemetry-day-3-build-0|learning|imitation|telemetry|testing:u",
-              "cm2|dpy-telemetry-day-3-problems-colab-lab-3|learning|imitation|testing"
+              "cm2|py-telemetry-pytorch-policy|networks:u|learning:u|imitation:u|probability:u|testing:u",
+              "cm2|dpy-telemetry-day-3-build-0|networks:u|imitation:u|telemetry|testing:u",
+              "cm2|dpy-telemetry-day-3-problems-colab-lab-3|networks:u|imitation:u|testing"
             ],
             "videos": [],
             "vk": [],
