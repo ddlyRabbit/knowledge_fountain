@@ -1,11 +1,27 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Clean a telemetry log with pandas | Python for robotics</title><style>body{font:1rem/1.55 system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem;color:#1C1E2A;background:#F1E7DE}pre{overflow:auto;padding:1rem;background:#EAD0B8;border-radius:.5rem}a{color:#4D418D}@media(prefers-color-scheme:dark){body{color:#EDD7C3;background:#131419}pre{background:#262833}a{color:#B29FC8}}</style></head><body><main><article><h1>Clean a telemetry log with pandas</h1><p><strong>Lab 1 · 2–3 hours</strong> · Produce <code>summary.csv</code> in the Day 1 Colab notebook. Follow the <a href="https://github.com/ddlyRabbit/knowledge_fountain/tree/main/python-robotics">setup instructions</a> to generate the lab files.</p><h2>1. Open, inspect and validate</h2><p>Use <code>pathlib.Path</code> and <code>json.loads</code> for the config. Read the CSV into a DataFrame. Write <code>load_log(path, max_cm)</code> to check the exact header and identify invalid rows. Keep row indices, so errors can point back into the input. Raise <code>ValueError</code> for duplicate valid episode/step pairs or incorrect headers. Return the clean rows and the number of rejected rows.</p><pre><code>from pathlib import Path
-import json
-import pandas as pd
-
-root = Path(&quot;rover_lab&quot;)
-config = json.loads((root / &quot;config.json&quot;).read_text(encoding=&quot;utf-8&quot;))
-raw = pd.read_csv(root / &quot;episodes.csv&quot;)
-front = pd.to_numeric(raw[&quot;front_cm&quot;], errors=&quot;coerce&quot;)
-valid_front = front.between(0, config[&quot;max_range_cm&quot;])
-print(front[valid_front].head())</code></pre><p>Apply the same checks to <code>left_cm</code>. Require integer, nonnegative episode and step numbers and steering in [-1, 1]. Keep valid ranges of 0. Inspect the cleaned values before summarizing. Day 2 comes with its own fixture.</p><h2>2. Group and export</h2><p>Write <code>summarize_log(rows)</code> separately from file I/O. Use <code>groupby</code> and <code>agg</code> to make one row per episode with sample count, mean front range and mean left range. Sort by episode. Write the summary file with <code>to_csv(index=False)</code> and reopen the summary to check it.</p><h2>3. Check your result</h2><ul><li>Original fixture: 240 accepted rows, zero rejected, 12 summary rows, 20 samples each.</li><li>On a copy, change one front range to <code>bad</code>. The count should become 239 accepted and 1 rejected. The unchanged <code>0</code> reading remains in the data.</li><li>Each later notebook generates its own data.</li></ul></article></main></body></html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Clean a telemetry log with pandas | Python for robotics</title><style>body{font:1rem/1.55 system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem;color:#1C1E2A;background:#F1E7DE}code{overflow-wrap:anywhere}pre{overflow:auto;padding:1rem;background:#EAD0B8;border-radius:.5rem}a{color:#4D418D}@media(prefers-color-scheme:dark){body{color:#EDD7C3;background:#131419}pre{background:#262833}a{color:#B29FC8}}</style></head><body><main><article><h1>Clean a telemetry log with pandas</h1>
+<p><strong>Lab 1 · 2–3 hours</strong> · Turn 240 rover readings into a CSV with one row per episode.</p>
+<p>Open the Day 1 notebook under <strong>Problems</strong>. Run both setup cells above Exercise A. The first creates <code>rover_lab/episodes.csv</code> and <code>rover_lab/config.json</code>. The second reads them into <code>raw</code> and <code>config</code>. You can start with an empty Colab runtime.</p>
+<h2>Exercise A · Validate files</h2>
+<p>Complete <code>load_log(path, max_cm)</code> in the starter. Read the file at <code>path</code> each time. The checks pass in different files and change the range limit.</p>
+<ol>
+<li>Require these five columns in order: <code>episode</code>, <code>step</code>, <code>front_cm</code>, <code>left_cm</code>, <code>steering</code>. Raise <code>ValueError</code> if the header differs.</li>
+<li>Use <code>pd.to_numeric</code> with <code>errors="coerce"</code> on each column. Exclude rows with missing or invalid numbers. Keep measured zeroes.</li>
+<li>Require nonnegative whole numbers for episode and step. Both ranges must be between 0 and <code>max_cm</code>, inclusive. Steering must be between −1 and 1, inclusive.</li>
+<li>Raise <code>ValueError</code> if two valid rows share an episode and step. Return the clean DataFrame and the count of rejected rows.</li>
+</ol>
+<p>Run the check cell below the function. It starts with the original log.</p>
+<pre><code>clean, rejected = load_log(LOG, config["max_range_cm"])
+assert len(clean) == 240 and rejected == 0
+assert (clean["front_cm"] == 0).any()</code></pre>
+<p>The next check changes one reading to <code>bad</code>. Expect 239 accepted rows and one rejection. The smaller test file uses a limit of 100 cm. A reading of 100 passes and 101 fails.</p>
+<h2>Exercise B · Group and export</h2>
+<p>Complete <code>summarize_log(rows)</code>. Use <code>groupby</code> and <code>agg</code> to count samples and average each sensor separately. Return a DataFrame sorted by episode with the four columns shown below. Keep <code>episode</code> as a column so it survives export.</p>
+<p>The final check cell handles the file operations for you.</p>
+<pre><code>summary = summarize_log(clean)
+summary_path = ROOT / "summary.csv"
+summary.to_csv(summary_path, index=False)
+readback = pd.read_csv(summary_path)
+assert list(readback.columns) == ["episode", "samples", "mean_front_cm", "mean_left_cm"]</code></pre>
+<p>Expect 12 episodes numbered 0 through 11, each with 20 samples. The check compares both means for every episode. Download <code>rover_lab/summary.csv</code> from Colab’s Files pane to keep it after the runtime resets.</p>
+</article></main></body></html>

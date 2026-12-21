@@ -1,13 +1,31 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Build episode objects and NumPy arrays | Python for robotics</title><style>body{font:1rem/1.55 system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem;color:#1C1E2A;background:#F1E7DE}pre{overflow:auto;padding:1rem;background:#EAD0B8;border-radius:.5rem}a{color:#4D418D}@media(prefers-color-scheme:dark){body{color:#EDD7C3;background:#131419}pre{background:#262833}a{color:#B29FC8}}</style></head><body><main><article><h1>Build episode objects and NumPy arrays</h1><p><strong>Lab 2 · 2–3 hours</strong> · Open the Day 2 notebook, load its included log, inspect one episode, then replay it through a standard environment interface.</p><h2>1. Load an episode and plot it</h2><p>Group the notebook’s <code>episodes.csv</code> by episode and sort by step. Check for contiguous steps starting at zero. Store each record in an <code>Episode</code> dataclass with an ID, observations and controls. Use <code>to_numpy(dtype="float32")</code>, select front and left with column names and divide ranges by 500. Use two brackets when selecting steering so its array is (N, 1), not (N,). Plot steering against <code>step * sample_period_s</code> with Matplotlib and label both axes. Older homework may use legacy Gym: one-value reset and four-value step. Follow the current Gymnasium signatures here.</p><pre><code>from dataclasses import dataclass
-import numpy as np
-
-@dataclass
-class Episode:
-    episode_id: int
-    observation: np.ndarray
-    steering: np.ndarray
-
-ep = load_episode(rows, 0, config[&quot;max_range_cm&quot;])
-assert ep.observation.shape == (20, 2)
-assert ep.steering.shape == (20, 1)</code></pre><h2>2. Implement a replay interface</h2><p>Write <code>class RoverReplayEnv(gymnasium.Env)</code>. Pass an Episode into the constructor; the environment has an episode rather than inheriting from it. Set a float32 <code>Box(0, 1, shape=(2,))</code> observation space and <code>Box(-1, 1, shape=(1,))</code> action space.</p><p>In <code>reset(self, *, seed=None, options=None)</code>, call <code>super().reset(seed=seed)</code>, rewind the starting step and return a copy of the first observation and an empty info dict. In <code>step(action)</code>, raise <code>ValueError</code> for actions outside their space. Score the action against the current logged steering using negative absolute error, then move to the next row. Return <code>obs, reward, terminated, truncated, info</code>. Set <code>terminated=False</code> and <code>truncated=True</code> on action 20, returning a copy of the final logged observation on that last transition. Raise <code>RuntimeError</code> for steps before reset or after truncation.</p><h2>3. Prove it works</h2><ul><li>Two calls to <code>reset(seed=7)</code> give equal observations inside the declared space.</li><li>The first 19 actions do not end the episode. The 20th truncates. Reset lets you start again.</li><li>Passing recorded steering step by step scores zero error. Your action does not change the next observation; this is replay, not a dynamic simulator.</li></ul></article></main></body></html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Build episode objects and NumPy arrays | Python for robotics</title><style>body{font:1rem/1.55 system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem;color:#1C1E2A;background:#F1E7DE}code{overflow-wrap:anywhere}pre{overflow:auto;padding:1rem;background:#EAD0B8;border-radius:.5rem}a{color:#4D418D}@media(prefers-color-scheme:dark){body{color:#EDD7C3;background:#131419}pre{background:#262833}a{color:#B29FC8}}</style></head><body><main><article><h1>Build episode objects and NumPy arrays</h1>
+<p><strong>Lab 2 · 2–3 hours</strong> · Replay one recorded episode and score steering commands against the log.</p>
+<p>Open the Day 2 notebook under <strong>Problems</strong>. Run all three setup cells above Exercise A. They install Gymnasium, generate this lab’s own files, and define <code>rows</code>, <code>config</code> and the <code>Episode</code> dataclass. No Day 1 files are needed.</p>
+<h2>Exercise A · Assemble one episode</h2>
+<p>Complete <code>load_episode(rows, episode_id, max_cm)</code>. Select the requested episode, sort by <code>step</code> and return one <code>Episode</code> containing the full sequence.</p>
+<ul>
+<li><code>episode_id</code> holds the requested ID.</li>
+<li><code>observation</code> holds two columns in order, <code>front_cm</code> and <code>left_cm</code>. Convert them with <code>to_numpy(dtype=np.float32)</code> and divide by <code>max_cm</code>.</li>
+<li><code>steering</code> holds one column. Select <code>[["steering"]]</code> to keep both dimensions, convert to float32 and keep the original steering values.</li>
+</ul>
+<p>Run the next cell to check episode 0 and plot steering against elapsed seconds. It begins with these checks.</p>
+<pre><code>ep = load_episode(rows, 0, config["max_range_cm"])
+assert ep.episode_id == 0
+assert ep.observation.shape == (20, 2) and ep.steering.shape == (20, 1)
+assert ep.observation.dtype == ep.steering.dtype == np.float32</code></pre>
+<h2>Exercise B · Implement the replay interface</h2>
+<p>The notebook imports <code>gymnasium as gym</code> and supplies <code>class RoverReplayEnv(gym.Env)</code>. Its constructor already stores the episode, declares the spaces and sets <code>self.index</code> to <code>None</code>. Fill in the two methods.</p>
+<ol>
+<li><strong>Reset.</strong> Keep <code>super().reset(seed=seed)</code>. Set the index to zero and return a copy of the first observation and an empty info dictionary.</li>
+<li><strong>Step.</strong> Raise <code>RuntimeError</code> before reset or after truncation. Raise <code>ValueError</code> for an action outside <code>self.action_space</code>. Score the action against the current logged steering using negative absolute error, then advance one sample.</li>
+</ol>
+<p>Return <code>obs, reward, terminated, truncated, info</code>. Copy the next observation so the caller cannot change the recording. On the 20th action, return a copy of the last observation again and set <code>truncated=True</code>. Keep <code>terminated=False</code> throughout.</p>
+<p>Run the final check cell. After creating <code>env</code>, it tries a command that differs from the first recorded steering value of zero.</p>
+<pre><code>env.reset(seed=7)
+action = np.array([0.5], dtype=np.float32)
+obs, reward, terminated, truncated, _ = env.step(action)
+np.testing.assert_allclose(reward, -0.5)
+np.testing.assert_array_equal(obs, ep.observation[1])</code></pre>
+<p>The command changes the reward. The next observation still comes from the log. Replaying the recorded actions should give zero error for all 20 steps.</p>
+</article></main></body></html>

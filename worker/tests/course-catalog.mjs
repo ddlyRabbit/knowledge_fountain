@@ -55,6 +55,25 @@ test("Python labs use the existing per-course Drive copy path", async () => {
   }
 });
 
+test("Python lab Read examples match the check cells in their linked notebooks", async () => {
+  const python = catalog.courses.find(c => c.id === "python-robotics");
+  for (const day of python.plan.days.slice(0, 2)) {
+    const lab = day.concepts.find(c => c.readTitle === "Hands-on lab");
+    const [notebook] = courseNotebooks([day]);
+    const read = path => readFile(new URL("../../" + path, import.meta.url), "utf8");
+    const page = await read(new URL(lab.read).pathname.slice(1));
+    const { cells } = JSON.parse(await read(notebook.path));
+    const examples = [...page.matchAll(/<pre><code>([\s\S]*?)<\/code><\/pre>/g)];
+    const checks = cells.filter((cell, i) => cell.cell_type === "code" &&
+      cells[i - 1]?.source.join("").includes("# TODO"));
+    assert.equal(examples.length, 2);
+    assert.equal(checks.length, examples.length);
+    examples.forEach(([, example], i) => {
+      assert.ok(checks[i].source.join("").includes(example.trim()), lab.slug + " exercise " + (i + 1));
+    });
+  }
+});
+
 test("Watch-only concepts use the common schema; legacy public v1 stays compatible", async () => {
   const edited = structuredClone(catalog);
   const concept = edited.courses[1].plan.days[0].concepts[0];
