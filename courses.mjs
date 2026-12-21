@@ -25,11 +25,11 @@ export const COURSES = [
     syncBooks: ["think-python"],
     theme: "py",
     mark: "Py",
-    eyebrow: "2-day course · live",
+    eyebrow: "5-day course · live",
     title: "Python for robotics",
-    tagline: "Use Python to inspect simulated rover telemetry and build a tested CSV report.",
-    stats: [["2", "days"], ["4", "Read/Watch pairs"], ["2", "problems"]],
-    topics: ["Functions and dictionaries", "CSV validation", "Small automated tests"],
+    tagline: "Debug array shapes, collect trajectories and train models in five independent Python labs.",
+    stats: [["5", "days"], ["51", "exercises"], ["5", "Colab notebooks"]],
+    topics: ["Python and NumPy", "Gymnasium", "PyTorch", "Experiment scripts"],
     code: "for sensor, values in groups.items():\n    print(sensor, mean(values))"
   },
   {

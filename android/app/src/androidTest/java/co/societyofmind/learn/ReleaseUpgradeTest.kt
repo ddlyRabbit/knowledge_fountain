@@ -44,7 +44,7 @@ class ReleaseUpgradeTest {
                     }
                     fail("Upgrade state not reached: "+js("window.upgradeError || location.href"))
                 }
-                for ((course,book,days) in listOf(Triple("cpp","emc",21),Triple("python-robotics","think-python",2))) {
+                for ((course,book,days) in listOf(Triple("cpp","emc",CatalogTestData.days("cpp")),Triple("python-robotics","think-python",CatalogTestData.days("python-robotics")))) {
                     val query = if(course=="cpp") "" else "?course=$course"
                     scenario.onActivity { activity->activity.bridge.webView.loadUrl("https://learn.societyofmind.co/c++/index.html"+query+"#/day/1") }
                     waitFor("window.hostedCourse?.id==='$course' && window.PLAN?.days.length===$days && document.querySelector('.checklist input')")

@@ -17,6 +17,12 @@ const pages = "https://ddlyrabbit.github.io";
 const prompt = pages + "/knowledge_fountain/manipulation/exercises/pose-06.html";
 
 const course = structuredClone(published.courses.find(c => c.id === "python-robotics"));
+// Keep fixture notebooks independent of edits to the public Python course.
+course.plan.days = course.plan.days.slice(0, 2);
+for (const day of course.plan.days) {
+  day.problems = [];
+  day.slots = {};
+}
 Object.assign(course, { id: "private-manipulation", path: "/private-manipulation/", title: "Notebook fixture",
   progressKey: "som-private-manipulation-progress-v1" });
 course.plan.booklist = [];

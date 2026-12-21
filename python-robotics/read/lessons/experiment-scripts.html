@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Run reproducible Python experiments | Python for robotics</title><style>body{font:1rem/1.55 system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem;color:#1C1E2A;background:#F1E7DE}code{overflow-wrap:anywhere}pre{overflow:auto;padding:1rem;background:#EAD0B8;border-radius:.5rem}a{color:#4D418D}@media(prefers-color-scheme:dark){body{color:#EDD7C3;background:#131419}pre{background:#262833}a{color:#B29FC8}}</style></head><body><main><article>
+
+
+<h1>Run reproducible Python experiments</h1>
+<p><strong>Lab 5 · 2–3 hours</strong> · Build a two-file experiment, run it from the command line and inspect TensorBoard logs.</p>
+<p>Open Day 5 under Problems. Work in your Drive copy or use File → Save a copy in Drive. A fresh CPU runtime is enough. Run the setup cells. Work in the current Colab directory. Each %%writefile cell replaces one practice file. Rerun it after editing. A !python command starts a fresh interpreter that cannot see notebook variables. Replace each TODO, then run its check cell before moving on. Rerun setup after a runtime reset.</p>
+<p>Each example below comes from the check cell directly after that exercise. Try predicting its result before you run it.</p>
+<h2>1. Reproduce a draw</h2>
+<p>Create a local torch.Generator seeded with seed. Return n standard normal samples using torch.randn. Keep the global generator unchanged.</p>
+<pre><code>before = torch.get_rng_state()
+assert torch.equal(draw(8,7),draw(8,7))</code></pre>
+<h2>2. Sample a distribution</h2>
+<p>Construct Normal(loc, scale). Return a tensor of count samples and their elementwise log_prob values. The sample dimension comes first. For six samples and two features, expect (6,2).</p>
+<pre><code>loc = torch.tensor([0.,1.])
+x, logp = sample_log(loc,0.5,6)</code></pre>
+<h2>3. Debug the reduction</h2>
+<p>Return one sum per sample, adding the log probabilities across features. Which axis currently mixes independent samples?</p>
+<pre><code>assert per_sample(logp).shape==(6,)
+torch.testing.assert_close(per_sample(logp),logp[:,0]+logp[:,1])</code></pre>
+<h2>4. Ask for a derivative</h2>
+<p>Use torch.autograd.grad on the mean squared difference of scalar w and vector target. Return the gradient tensor without populating w.grad.</p>
+<pre><code>w = torch.tensor(3.,requires_grad=True)
+g = gradient(w,torch.tensor([1.,3.]))</code></pre>
+<h2>5. Keep the computation graph</h2>
+<p>Repair the detached update. Compute a gradient with create_graph=True and return w minus lr times that gradient. The check differentiates through this update.</p>
+<pre><code>next_w = update(w,torch.tensor([1.,3.]),0.1)
+torch.testing.assert_close(next_w,torch.tensor(2.8))</code></pre>
+<h2>6. Parse arguments</h2>
+<p>Use argparse.ArgumentParser inside the function. Accept integer --seed and --steps with defaults 7 and 5 plus a required --out string. Return parse_args(argv). Passing an explicit list avoids the notebook kernel flags.</p>
+<pre><code>opts = options(["--out","trial"])
+assert (opts.seed,opts.steps,opts.out)==(7,5,"trial")</code></pre>
+<h2>7. Write a scalar series</h2>
+<p>Open SummaryWriter with log_dir=str(folder) in a with block. Call add_scalar with tag loss and a zero-based step for each value. Closing the writer flushes the events.</p>
+<pre><code>trial = Path(mkdtemp())
+log_losses(trial,[4.,2.,1.])</code></pre>
+<h2>8. Build an importable module</h2>
+<p>Implement losses(seed, steps) in lab_metrics.py. Draw 16 seeded targets with torch.randn using a local generator. Start a scalar at zero with gradients enabled. For each step record MSE as a float before updating with learning rate 0.1. Detach and re-enable gradients between steps. Return the list. Importing the module must be silent.</p>
+<pre><code>assert run("-c","import lab_metrics")==""
+sample = json.loads(run("-c","import lab_metrics,json; print(json.dumps(lab_metrics.losses(7,5)))"))</code></pre>
+<h2>9. Wire up the script</h2>
+<p>Complete lab_run.py. Bring options and log_losses into this file, including their imports. Import losses from lab_metrics, call options(None) for command-line arguments, create the output directory, log losses there and save the same list as losses.json. Use if __name__ == "__main__" to call main() only when executed as a script.</p>
+<pre><code>assert run("-c","import lab_run")==""
+folder = ROOT / "smoke"</code></pre>
+<h2>10. Reproduce and compare</h2>
+<p>Run !python lab_run.py --seed 7 --steps 5 --out lab_preview in the supplied cell. Then implement a launcher using the supplied run helper. Pass seed, steps and out as flags to lab_run.py, then return the JSON list from that folder. Compare two identical runs with a run using a different seed.</p>
+<pre><code>assert json.loads(Path("lab_preview/losses.json").read_text())==sample
+runs = Path(mkdtemp())</code></pre>
+<h2>Finish</h2><p>Run the final TensorBoard cell in Colab. In Scalars, inspect loss for a, b and c. The two seed-7 curves should overlap. Download lab_metrics.py and lab_run.py if you want to keep them outside the notebook.</p>
+</article></main></body></html>

@@ -8,6 +8,7 @@ import { createHostedCourseCatalogResponse, publishedRuntimeCourses } from "../s
 import worker from "../src/index.js";
 import catalog from "../published/course-catalog-v1.json" with { type: "json" };
 import { homePage } from "../src/home.js";
+import { courseNotebooks } from "../../notebook-copies.mjs";
 
 const sources=new Map(await Promise.all(["data.js","python-robotics/data.js","multi-robot-planning/data.js"].map(async file=>
   [file,await readFile(new URL("../../"+file,import.meta.url),"utf8")])));
@@ -19,20 +20,61 @@ const readEdited = (edits = {}) => async file => {
   edits[file]?.(value);
   return "window.PLAN=" + JSON.stringify(value) + ";";
 };
-test("shared web and offline snapshot loads C++ and the real two-day Python course", () => {
+test("shared web and offline snapshot loads C++ and the real five-day Python course", () => {
   const [cpp, python] = catalog.courses;
   assert.equal(cpp.id, "cpp");
   assert.equal(cpp.plan.days.length, 21);
   assert.equal(cpp.progressKey, "cpp-refresh-progress-v1");
   assert.ok(!Object.hasOwn(cpp.plan, "curriculumEvidence"));
   assert.equal(python.status, "available");
-  assert.equal(python.plan.days.length,2);
+  assert.equal(python.plan.days.length,5);
   assert.ok(!Object.hasOwn(cpp,"syncBooks")&&!Object.hasOwn(python,"syncBooks"));
   const html = homePage(publishedRuntimeCourses);
   assert.match(html, /href="\/c\+\+\/".*data-key="cpp-refresh-progress-v1"/);
   assert.match(html, /Python for robotics/);
   assert.match(html, /href="\/python-robotics\/"/);
   assert.equal(validateHostedCourseCatalog(catalog), catalog);
+});
+
+test("Python labs use the existing per-course Drive copy path", async () => {
+  const python = catalog.courses.find(c => c.id === "python-robotics");
+  assert.equal(python.progressKey, "python-robotics-progress-v1");
+  assert.deepEqual(python.plan.days.map(d => d.n),
+    ["py-telemetry-day-1", "py-telemetry-day-2", "py-telemetry-day-3", "py-telemetry-day-4", "py-telemetry-day-5"]);
+  const notebooks = courseNotebooks(python.plan.days);
+  assert.deepEqual(notebooks.map(n => n.name),
+    ["01-python-files.ipynb", "02-numpy-arrays.ipynb", "03-environment-loops.ipynb", "04-pytorch-training.ipynb", "05-experiment-scripts.ipynb"]);
+  assert.equal(new Set(notebooks.map(n => n.ref)).size, 1);
+  for (const notebook of notebooks) {
+    assert.match(notebook.ref, /^[a-f0-9]{40}$/);
+    const starter = JSON.parse(await readFile(new URL("../../" + notebook.path, import.meta.url), "utf8"));
+    assert.equal(starter.nbformat, 4);
+    const cells = starter.cells.map(cell => cell.source.join(""));
+    if (notebook.name.startsWith("05-")) {
+      assert.ok(cells.some(cell => cell.startsWith("%%writefile lab_run.py")));
+      assert.ok(cells.some(cell => cell.startsWith("!python lab_run.py")));
+    } else assert.ok(cells.some(cell => cell.includes("episodes.csv") && cell.includes("config.json")));
+    assert.ok(cells.some(cell => cell.includes("raise NotImplementedError")));
+  }
+});
+
+test("Python lab Read examples match the check cells in their linked notebooks", async () => {
+  const python = catalog.courses.find(c => c.id === "python-robotics");
+  for (const day of python.plan.days) {
+    const lab = day.concepts.find(c => c.readTitle === "Hands-on lab");
+    const [notebook] = courseNotebooks([day]);
+    const read = path => readFile(new URL("../../" + path, import.meta.url), "utf8");
+    const page = await read(new URL(lab.read).pathname.slice(1));
+    const { cells } = JSON.parse(await read(notebook.path));
+    const examples = [...page.matchAll(/<pre><code>([\s\S]*?)<\/code><\/pre>/g)];
+    const checks = cells.filter((cell, i) => cell.cell_type === "code" &&
+      cells[i - 1]?.source.join("").includes("# TODO"));
+    assert.equal(examples.length, day.num === 4 ? 11 : 10);
+    assert.equal(checks.length, examples.length);
+    examples.forEach(([, example], i) => {
+      assert.ok(checks[i].source.join("").includes(example.trim().replaceAll("&lt;","<").replaceAll("&gt;",">").replaceAll("&amp;","&")), lab.slug + " exercise " + (i + 1));
+    });
+  }
 });
 
 test("Watch-only concepts use the common schema; legacy public v1 stays compatible", async () => {

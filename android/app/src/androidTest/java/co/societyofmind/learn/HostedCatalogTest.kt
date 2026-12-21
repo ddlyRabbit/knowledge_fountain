@@ -24,6 +24,7 @@ class HostedCatalogTest {
         val context=InstrumentationRegistry.getInstrumentation().targetContext
         val base=CatalogTestData.json()
         val expected=JSONObject(base).getJSONArray("courses").length()+1
+        val pythonDays=CatalogTestData.days("python-robotics")
         fun fixture(title:String,second:Boolean):String {
             val snapshot=JSONObject(base)
             val courses=snapshot.getJSONArray("courses")
@@ -144,9 +145,9 @@ class HostedCatalogTest {
                 load("index.html")
                 waitFor("document.querySelector('.course[href*=python-robotics]')")
                 js("document.querySelector('.course[href*=python-robotics]').click()")
-                waitFor("window.hostedCourse?.id==='python-robotics' && document.querySelectorAll('.lesson').length===2")
+                waitFor("window.hostedCourse?.id==='python-robotics' && document.querySelectorAll('.lesson').length===$pythonDays")
                 js("location.hash='#/day/2'")
-                waitFor("document.querySelector('.sec-problems input') && window.PLAN.days.length===2")
+                waitFor("document.querySelector('.sec-problems input') && window.PLAN.days.length===$pythonDays")
                 assertEquals("true",js("document.documentElement.scrollWidth<=innerWidth+1"))
                 assertEquals("false",js("document.querySelector('.day-meta').textContent.includes('12-hour window')"))
                 js("(()=>{const c=document.querySelector('.sec-problems input');if(!c.checked)c.click();})()")

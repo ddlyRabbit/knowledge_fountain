@@ -56,6 +56,12 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
     }
     assert.equal(req.headers()['x-learn-account'],'42');
     if(url.pathname.endsWith('/books'))return route.fulfill({status:200,headers,json:{books:[]}});
+    if (url.pathname === '/courses/python-robotics/notebooks') {
+     assert.equal(req.method(), 'GET');
+     return route.fulfill({status:200,headers,json:{copies:{
+      'ddlyRabbit/knowledge_fountain:python-robotics/notebooks/03-environment-loops.ipynb':'fixture_py_day3_drive'
+     }}});
+    }
     assert.ok(['/state','/courses/python-robotics/state'].includes(url.pathname));
     const current=states.get(url.pathname)||{updated:0,data:null,conditional:true};
     if(req.method()==='PUT'){
@@ -80,6 +86,7 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    await mind.getByLabel("Python for robotics",{exact:true}).check();
    await mind.getByLabel("Hide courses").click();
    const search=mind.getByLabel("Find a concept");
+   await require("./python-lab-links.cjs")(mind,false);
    await search.fill("Telemetry");
    await search.press("Enter");
    await mind.locator('.cm-source[href^="/python-robotics/"]').first().waitFor();
@@ -103,7 +110,7 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    await page.getByRole('link',{name:'Back to Learn',exact:true}).click();
    await page.getByRole('link',{name:/Python for robotics/}).click();
    await page.getByRole('heading',{name:'Python for robotics',exact:true}).waitFor();
-   assert.equal(await page.locator('.lesson').count(),2);
+   assert.equal(await page.locator('.lesson').count(),5);
    assert.equal(await page.locator('.top-left .brand').getAttribute('data-course-mark'),'Py');
    assert.doesNotMatch(await page.locator('.plan-hero').innerText(),/C\+\+|Waypoint|12.hour/);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -126,11 +133,23 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    await page.reload();
    assert.equal(await problem.isChecked(),true);
    await page.goto(ORIGIN+'/python-robotics/#/day/2');
-   await page.getByRole('heading',{name:/CSV/}).first().waitFor();
-   assert.equal(await page.locator('.sec-problems input').count(),1);
-   assert.equal(await page.locator('.sec-problems input').isChecked(),false);
+   await page.getByRole('heading',{name:/Shape and debug NumPy arrays/}).first().waitFor();
+   assert.equal(await page.locator('.sec-problems input').count(),2);
+   assert.equal(await page.locator('.sec-problems input').first().isChecked(),false);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    assert.equal(await page.locator('.sec-build a[href*="/read/build/"]').count(),0);
+   for (const day of courses.find(c=>c.id==='python-robotics').plan.days) {
+    await page.goto(ORIGIN+'/python-robotics/#/day/'+day.num);
+    const lab = day.concepts.find(c=>c.readTitle==='Hands-on lab');
+    await page.getByRole('button',{name:'Read '+lab.title+' · '+lab.readTitle,exact:true}).click();
+    await page.waitForFunction(()=>document.querySelector('.p-body iframe')?.srcdoc?.includes('10. '));
+    assert.ok((await page.locator('.p-body iframe').getAttribute('srcdoc')).includes(lab.title));
+    await page.locator('.p-tools [aria-label="Close viewer"]').click();
+   }
+   await page.goto(ORIGIN+'/python-robotics/#/day/3');
+   const myNotebook = page.getByRole('link',{name:/Open my notebook in Colab/});
+   await myNotebook.waitFor();
+   assert.equal(await myNotebook.getAttribute('href'),'https://colab.research.google.com/drive/fixture_py_day3_drive');
    await page.goto(ORIGIN+'/');
    await page.locator('.course[data-key="cpp-refresh-progress-v1"]').click();
    await page.getByRole('heading',{name:'C++ refresh',exact:true}).waitFor();
@@ -177,6 +196,6 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    await context.close();
   }
   await require("./web-pwa.cjs")(browser,worker);
-  console.log('PASS: real catalog and Worker web shell, 2-day Python and 21-day C++, Python lesson, dates, legacy local migration, per-course cloud routes and notes, responsive layouts.');
+  console.log('PASS: real catalog and Worker web shell, 5-day Python and 21-day C++, Python lesson, dates, legacy local migration, per-course cloud routes and notes, responsive layouts.');
  }finally{global.fetch=oldFetch;await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
