@@ -1,12 +1,17 @@
 import { sha256Hex, signS3 } from "./s3.js";
+import multiRobotSources from "../../multi-robot-planning/sources.json" with { type: "json" };
 
-const MAX_ITEMS = 100;
-const MAX_TOTAL = 256 * 1024 * 1024;
-const MAX_FILE = 16 * 1024 * 1024;
+const MAX_ITEMS = 200;
+const MAX_TOTAL = 512 * 1024 * 1024;
+// GCBF+ (Multi-robot planning) is 19.8 MB, the largest approved source.
+const MAX_FILE = 24 * 1024 * 1024;
 const RUN_ITEMS = 6;
 const RUN_BYTES = 48 * 1024 * 1024;
 const LEASE_MS = 10 * 60_000;
 const SOURCE = /^https:\/\/rail\.eecs\.berkeley\.edu\/deeprlcourse-sp26\/static\/(?:homeworks|misc|sections|slides)\/[A-Za-z0-9_-][A-Za-z0-9_.-]*\.pdf$/;
+// Exact, reviewed open-access sources for Multi-robot planning; each import
+// row also pins the size and SHA-256 that sources.json records for it.
+const EXACT_SOURCES = new Set(Object.values(multiRobotSources).map(row => row.source));
 const COURSE = /^private-[a-z0-9][a-z0-9-]{0,30}$/;
 const BOOK = /^[a-z][a-z0-9-]{0,39}$/;
 
@@ -26,7 +31,7 @@ export const PRIVATE_MASTER_IMPORT_SCHEMA = [
 const identity = row => [row.course,row.book,row.revision];
 const typedPDF = value => /^application\/pdf(?:\s*;|\s*$)/i.test(value || "");
 function simpleSource(value) {
-  return typeof value === "string" && SOURCE.test(value) && new URL(value).href === value;
+  return typeof value === "string" && (SOURCE.test(value) || EXACT_SOURCES.has(value)) && new URL(value).href === value;
 }
 function valid(row) {
   return COURSE.test(row.course) && BOOK.test(row.book) &&
@@ -134,7 +139,9 @@ export async function runPrivateMasterImport(env,{fetchResource=(...args)=>fetch
         cancel(existing);
         code="source_verification_failed";
         const source=await fetchResource(claimed.source,{
-          method:"GET",redirect:"manual",credentials:"omit",headers:{Accept:"application/pdf"},
+          method:"GET",redirect:"manual",credentials:"omit",
+          // Some publishers refuse requests without a User-Agent.
+          headers:{Accept:"application/pdf","User-Agent":"Mozilla/5.0 (compatible; Learn private course importer)"},
           signal:AbortSignal.timeout(20_000),
         });
         if (source.url && source.url!==claimed.source) { cancel(source); return error(code); }

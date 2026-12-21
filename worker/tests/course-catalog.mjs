@@ -10,7 +10,7 @@ import catalog from "../published/course-catalog-v1.json" with { type: "json" };
 import { homePage } from "../src/home.js";
 import { courseNotebooks } from "../../notebook-copies.mjs";
 
-const sources=new Map(await Promise.all(["data.js","python-robotics/data.js","multi-robot-planning/data.js"].map(async file=>
+const sources=new Map(await Promise.all(["data.js","python-robotics/data.js"].map(async file=>
   [file,await readFile(new URL("../../"+file,import.meta.url),"utf8")])));
 const request = method => new Request("https://learn.societyofmind.co" + COURSE_CATALOG_PATH, { method });
 const readEdited = (edits = {}) => async file => {

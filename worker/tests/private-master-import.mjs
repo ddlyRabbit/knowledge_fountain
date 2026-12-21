@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { PRIVATE_MASTER_IMPORT_SCHEMA, runPrivateMasterImport } from "../src/private-master-import.mjs";
 import { sha256Hex } from "../src/s3.js";
+import multiRobotSources from "../../multi-robot-planning/sources.json" with { type: "json" };
 
 const sqlite=new DatabaseSync(":memory:");
 for (const sql of PRIVATE_MASTER_IMPORT_SCHEMA) sqlite.exec(sql);
@@ -18,6 +19,8 @@ const env={DB,B2_ENDPOINT:"https://s3.test-region.backblazeb2.com",B2_BUCKET:"mo
   B2_REGION:"test-region",B2_KEY_ID:"only-test",B2_APP_KEY:"synthetic-key-not-a-secret"};
 const course="private-fixture";
 const source="https://rail.eecs.berkeley.edu/deeprlcourse-sp26/static/misc/fixture-test.pdf";
+// One exact Multi-robot planning source, and an arXiv PDF that isn't listed.
+const listed=multiRobotSources["stern-2019"].source, unlisted="https://arxiv.org/pdf/9999.99999v1";
 const PDF="%PDF-1.4\n%%EOF\n";
 const digest=await sha256Hex(PDF);
 const acl='<AccessControlPolicy><Owner><ID>abc123</ID><DisplayName></DisplayName></Owner>'+
@@ -32,9 +35,14 @@ const fetchResource=async(url,init)=>{
   calls.push([init.method,u.hostname,u.pathname]);
   assert.equal(init.redirect,"manual");
   assert.equal(init.credentials,"omit");
+  if(url===listed){
+    assert.equal(init.headers["User-Agent"].includes("Learn"),true);
+    return pdf(PDF);
+  }
+  assert.notEqual(u.hostname,"arxiv.org","an unlisted source is never fetched");
   if(u.hostname==="rail.eecs.berkeley.edu"){
     assert.equal(url,source);
-    assert.deepEqual(init.headers,{Accept:"application/pdf"});
+    assert.deepEqual(init.headers,{Accept:"application/pdf","User-Agent":"Mozilla/5.0 (compatible; Learn private course importer)"});
     if(sourceMode==="redirect")return new Response(null,{status:302,headers:{Location:"https://other.example.test/file.pdf"}});
     if(sourceMode==="changed")return pdf(PDF.replace("1.4","1.5"));
     if(sourceMode==="large")return pdf(PDF+"!");
@@ -131,4 +139,11 @@ await run();
 assert.equal(row("readback").state,"failed");
 assert.equal(row("readback").error,"storage_readback_failed");
 assert.equal(writes(),before+1);
-console.log("PASS: cron staging only, private bucket verified, no credential forwarding, bounded verification, immutable and idempotent lease, read-back before completion");
+// Exact allowlisted sources import; any other URL on the same host is refused unfetched.
+storageMode="ok";
+stage("listed",listed);ready("listed");
+stage("unlisted",unlisted);ready("unlisted");
+await run();
+assert.equal(row("listed").state,"verified");
+assert.deepEqual({...row("unlisted")},{state:"failed",error:"invalid_stage"});
+console.log("PASS: cron staging only, exact allowlisted sources, private bucket verified, no credential forwarding, bounded verification, immutable and idempotent lease, read-back before completion");

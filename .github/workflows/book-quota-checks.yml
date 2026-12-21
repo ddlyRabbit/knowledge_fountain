@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'worker/**'
+      - 'multi-robot-planning/sources.json'
       - 'concept-*.mjs'
       - 'concept-maps/**'
       - 'study.mjs'
@@ -13,6 +14,7 @@ on:
     branches: [main]
     paths:
       - 'worker/**'
+      - 'multi-robot-planning/sources.json'
       - 'concept-*.mjs'
       - 'concept-maps/**'
       - 'study.mjs'

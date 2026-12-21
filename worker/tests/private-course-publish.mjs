@@ -106,5 +106,15 @@ try {
   await assert.rejects(preparePrivateCourse(bundle,join(staging,"bad-digest"),"41","verified-owner"),/digest mismatch/);
   await writeFile(inventory,JSON.stringify(docs.map(d=>({...d,pages:1}))));
   await assert.rejects(preparePrivateCourse(bundle,join(staging,"bad-page"),"41","verified-owner"),/Invalid private Read route/);
+  // A book marked as the learner's own copy has no PDF and is never hosted.
+  await writeFile(inventory,JSON.stringify(docs));
+  const withOwn=structuredClone(course);
+  withOwn.plan.booklist.push({id:"handbook",title:"Handbook: your copy",unit:"your copy"});
+  await writeFile(manifest,JSON.stringify(withOwn));
+  const ownOut=join(staging,"own-copy");
+  await preparePrivateCourse(bundle,ownOut,"--all-signed-in");
+  const ownMasters=JSON.parse(await readFile(join(ownOut,"masters.json"),"utf8"));
+  assert.deepEqual(ownMasters.documents.map(d=>d.book),docs.map(d=>d.book));
+  assert.doesNotMatch(await readFile(join(ownOut,"initial-import.sql"),"utf8"),/private_course_documents[^;]*'handbook'/);
   console.log("PASS: offline PDF packaging, concept map gate and tag-only update, private paths, page range, checksum, and single-account enrollment");
 } finally { await rm(staging,{recursive:true,force:true}); }

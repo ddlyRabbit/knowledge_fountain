@@ -1,4 +1,7 @@
 export const COURSE_CATALOG_PATH = "/course-catalog/v1.json";
+// A private course's booklist entry with this unit is not hosted: each
+// learner adds their own copy, which syncs like a public course's book.
+export const OWN_COPY_UNIT = "your copy";
 export const COURSE_CATALOG_VERSION = 1;
 export const OPTIONAL_READ_CATALOG_PATH = COURSE_CATALOG_PATH + "?cap=optional-read";
 export const MAX_CATALOG_BYTES = 2 * 1024 * 1024;

@@ -1,0 +1,194 @@
+{
+ "stern-2019": {
+  "source": "https://arxiv.org/pdf/1906.08291v1",
+  "size": 782141,
+  "sha256": "4ad2e43c6e62fae0acc317e36bb4423bc8e75cd247aa92bc0d489718c5ae5cd1",
+  "pages": 8
+ },
+ "mapf-tutorial-overview": {
+  "source": "https://mapf.info/index.php/Tutorial/Start?action=download&upname=tutorial-sven-part1.pdf",
+  "size": 2218547,
+  "sha256": "78b3c066daaa04ecce04d504e9e620186e67ff10179d3e3e7b4d8ed3ca872e66",
+  "pages": 15
+ },
+ "mapf-tutorial-robust": {
+  "source": "https://mapf.info/index.php/Tutorial/Start?action=download&upname=tutorial-sven-part2.pdf",
+  "size": 1300741,
+  "sha256": "d32af6b136c2295244b5e9ae8b63cfae2a009c9f18649d8220e1228fe24c13b4",
+  "pages": 14
+ },
+ "mapf-tutorial-astar": {
+  "source": "https://mapf.info/index.php/Tutorial/Start?action=download&upname=tutorial-ariel.pdf",
+  "size": 1063466,
+  "sha256": "ca7431b111ea2256f06c9f38dfa98199328022b4ed5ec70437cdd20e15edd49a",
+  "pages": 39
+ },
+ "mapf-tutorial-cbs": {
+  "source": "https://mapf.info/index.php/Tutorial/Start?action=download&upname=tutorial-jiaoyang.pdf",
+  "size": 1485931,
+  "sha256": "b1721c934bf533d09a97b756d78cd20562a66fa65e183d287e477d63aa80b22f",
+  "pages": 27
+ },
+ "mapf-tutorial-lns": {
+  "source": "https://mapf.info/index.php/Tutorial/Start?action=download&upname=tutorial-lns.pdf",
+  "size": 1096120,
+  "sha256": "41d52b3a12159ae117ffd4559f042ed00d19f395ae783600c60dabd6f4e42311",
+  "pages": 19
+ },
+ "sharon-2015": {
+  "source": "https://people.engr.tamu.edu/guni/papers/CBS-AIJ15.pdf",
+  "size": 2315588,
+  "sha256": "38045d3afbf3df9de2259fe7bb8fcc5833fd558c5a7f9117253b20663519c7f8",
+  "pages": 27
+ },
+ "ma-2019": {
+  "source": "https://arxiv.org/pdf/1812.06356v1",
+  "size": 4578631,
+  "sha256": "b1fb5e662aa5a4d3fb9069d5512854d592a7eff2b67410d486cafab06657087e",
+  "pages": 9
+ },
+ "okumura-2019": {
+  "source": "https://arxiv.org/pdf/1901.11282v5",
+  "size": 2816290,
+  "sha256": "47f27f86ea96e2be6ddcd9348d7a72537cd70677528b66b0592341c005eaa35f",
+  "pages": 32
+ },
+ "okumura-2023": {
+  "source": "https://arxiv.org/pdf/2211.13432v1",
+  "size": 16965870,
+  "sha256": "0088eb0fedd0b2b5e37de4be31a95f7b7d0199c4147d53480df01ecf3b862a36",
+  "pages": 8
+ },
+ "alirezazadeh-2024": {
+  "source": "https://arxiv.org/pdf/2303.12876v3",
+  "size": 2181668,
+  "sha256": "1dfe629d7a565571295ce6785f2ec1f2af4fd3c6680473ffd6e4592ee1e3f36d",
+  "pages": 43
+ },
+ "wang-2020": {
+  "source": "https://arxiv.org/pdf/1912.02059v2",
+  "size": 1225578,
+  "sha256": "32add2224a8ef1055582ffef2b59f12884336748c4a56168849ac9c876352e61",
+  "pages": 7
+ },
+ "ma-2016": {
+  "source": "https://arxiv.org/pdf/1612.05693v1",
+  "size": 755673,
+  "sha256": "6d007a793ed80fed811d49253e3208fadd5c7b73f47d88b474b0b298f61bb659",
+  "pages": 9
+ },
+ "atzmon-2018": {
+  "source": "https://cdn.aaai.org/ojs/18445/18445-77-21961-1-2-20210717.pdf",
+  "size": 1469900,
+  "sha256": "63160bc65c853a08192ab4e4c017f19bce19758ed4442cd5bfd5a4e90dc79c35",
+  "pages": 8
+ },
+ "okumura-2021": {
+  "source": "https://arxiv.org/pdf/2005.13187v3",
+  "size": 536064,
+  "sha256": "9d0663bcdb99a31311a3ced5ff0e4a741fc169845d9d177c48db78011aaa6986",
+  "pages": 10
+ },
+ "okumura-2022": {
+  "source": "https://arxiv.org/pdf/2105.07132v3",
+  "size": 1288095,
+  "sha256": "e3290b862a99494a3feaccd5f86ae0fe26564265d0895f2498aeeb5b673dcf6c",
+  "pages": 14
+ },
+ "hoenig-2019": {
+  "source": "https://whoenig.github.io/publications/2019_RA-L_Hoenig.pdf",
+  "size": 1188912,
+  "sha256": "3b82372d6c6c67aaac6b67eaf91d1bc86529c2671f50dbabbf80e560a9fdb849",
+  "pages": 7
+ },
+ "moldagalieva-2024": {
+  "source": "https://arxiv.org/pdf/2309.16445v4",
+  "size": 770798,
+  "sha256": "ae7b60d9ebe62e6a9d958165a7eb1a376068d66880564a61e9eadcdbb23bf08c",
+  "pages": 7
+ },
+ "le-2019": {
+  "source": "https://jair.org/index.php/jair/article/download/11244/26443",
+  "size": 7340582,
+  "sha256": "908e8e395e79d12e9e5b8eedc8e3732bd5a6241510ec4bc336cb1762e4138fd8",
+  "pages": 30
+ },
+ "vandenberg-2011": {
+  "source": "https://gamma.cs.unc.edu/ORCA/publications/ORCA.pdf",
+  "size": 1675999,
+  "sha256": "3738db18ea5d24aca1e483241db3cce1a068a7adbea4489d59b3ea542335a19a",
+  "pages": 16
+ },
+ "zhang-2025": {
+  "source": "https://arxiv.org/pdf/2401.14554v4",
+  "size": 19812908,
+  "sha256": "1c7b8f847b6ecc9319a3099bfe54b2682a5c015cca2d9e4204992371dda5df1d",
+  "pages": 20
+ },
+ "cap-2015": {
+  "source": "https://arxiv.org/pdf/1409.2399v1",
+  "size": 3430651,
+  "sha256": "a05cf8630aa1fda09fab742f00940226d3f66bc55a206051c3f3d501b8385728",
+  "pages": 16
+ },
+ "patwardhan-2023": {
+  "source": "https://arxiv.org/pdf/2203.11618v3",
+  "size": 646127,
+  "sha256": "e6326806f0c4e4a06a51c57d179edef7733251573af9fa5335386a78c3b35dcb",
+  "pages": 8
+ },
+ "li-2021": {
+  "source": "https://arxiv.org/pdf/2005.07371v2",
+  "size": 2997584,
+  "sha256": "89dc4585239c24625851832ea9728c10f6560c3bfe50fcc7da4054dbc3c7c690",
+  "pages": 10
+ },
+ "ma-2017": {
+  "source": "https://arxiv.org/pdf/1705.10868v1",
+  "size": 1147606,
+  "sha256": "9d873ea912486f47579875a64df11e7eaa4430d9389514190fff3bbb7822e75a",
+  "pages": 9
+ },
+ "feng-2024": {
+  "source": "https://arxiv.org/pdf/2403.18145v1",
+  "size": 1795637,
+  "sha256": "1ddf3f96f844c6b65679874b51528c5b8bdce5da91f316173634f6a059dac933",
+  "pages": 9
+ },
+ "albrecht-2024": {
+  "source": "https://www.marl-book.com/download/",
+  "size": 8014861,
+  "sha256": "3117fd57185ab95ba081188dd549ce211649d47003b7ce5667a670d986a70bab",
+  "pages": 395
+ },
+ "sartoretti-2019": {
+  "source": "https://arxiv.org/pdf/1809.03531v3",
+  "size": 1847864,
+  "sha256": "ca194b8aec88ebd43e11f41540214ab93a1a6a501d137bdfded018e8877cae1a",
+  "pages": 9
+ },
+ "huang-2021": {
+  "source": "https://arxiv.org/pdf/2012.06005v1",
+  "size": 6402242,
+  "sha256": "8f4444ca16a618e5fe01fd588cb9861d33015ccf12649c710e3670a57b6f40f7",
+  "pages": 17
+ },
+ "shaoul-2024": {
+  "source": "https://arxiv.org/pdf/2404.00143v1",
+  "size": 12041039,
+  "sha256": "42959860d705316a3dca6aa39e1531edb24a76f7cbcf8dea5483f6288586cb6f",
+  "pages": 9
+ },
+ "li-2021-eecbs": {
+  "source": "https://arxiv.org/pdf/2010.01367v2",
+  "size": 2474814,
+  "sha256": "1317134a0fa9cd19efe14ca318acbf2cdbe80ff6181e49b993261c77761732fe",
+  "pages": 10
+ },
+ "li-2020-gnn": {
+  "source": "https://arxiv.org/pdf/1912.06095v2",
+  "size": 3108492,
+  "sha256": "2112a59f098037cea127213c5ed1287a05780be962fe6d0c60f56299d2d61520",
+  "pages": 8
+ }
+}

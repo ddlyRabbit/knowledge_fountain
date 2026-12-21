@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { readFile, rename, writeFile, unlink, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { buildHostedCourseCatalog, checkPublishedCatalog, promoteCourses, retainLegacyCourses } from "../course-catalog-build.mjs";
+import { COURSES, RETIRED_COURSES } from "../courses.mjs";
 
 const root = new URL("../", import.meta.url);
 const artifactPath = "worker/published/course-catalog-v1.json";
@@ -38,6 +39,7 @@ async function checkReadFiles(snapshot,index=false) {
   }
 }
 const indexReadFiles=snapshot=>checkReadFiles(snapshot,true);
+const retired = id => Object.hasOwn(RETIRED_COURSES, id) && !COURSES.some(c => c.id === id);
 
 if (args.length === 1 && args[0] === "--check") {
   await checkReadFiles(previous);
@@ -54,19 +56,32 @@ if (args.length === 1 && args[0] === "--check") {
   } else {
     const prior = checkPublishedCatalog(JSON.parse(git("show", base + ":" + artifactPath)));
     const active = new Map(previous.courses.map(c => [c.id, c]));
-    for (const course of prior.courses) assert.ok(active.has(course.id), "Published course removal requires a migration: " + course.id);
+    for (const course of prior.courses) assert.ok(active.has(course.id) || retired(course.id), "Published course removal requires a migration: " + course.id);
+    // A retired course leaves the catalog; everything else must still promote unchanged.
+    const kept = { ...prior, courses: prior.courses.filter(c => active.has(c.id)) };
     const old = new Map(prior.courses.map(c => [c.id, c]));
     const changed = previous.courses.filter(c => JSON.stringify(c) !== JSON.stringify(old.get(c.id))).map(c => c.id);
-    const result = await promoteCourses(prior, changed, readSource,undefined,indexReadFiles);
+    const result = await promoteCourses(checkPublishedCatalog(kept), changed, readSource,undefined,indexReadFiles);
     assert.deepEqual(result.rejected, [], "A changed snapshot must come from a valid course promotion");
     assert.deepEqual(previous, result.catalog, "Publish using node scripts/publish-course.mjs <course-id>; don't edit the generated catalog");
     const legacyTree = git("ls-tree",base,"--",legacyPath);
     const legacyBefore = legacyTree ? JSON.parse(git("show",base+":"+legacyPath)) : [];
-    assert.deepEqual(legacy,retainLegacyCourses(prior,result.catalog,legacyBefore),"Legacy records must come from previous reviewed snapshots");
+    assert.deepEqual(legacy,retainLegacyCourses(kept,result.catalog,legacyBefore),"Legacy records must come from previous reviewed snapshots");
   }
   console.log("Published changes match validated source promotions.");
+} else if (args.length === 2 && args[0] === "--retire") {
+  // Remove a published course listed in RETIRED_COURSES. Its learners keep
+  // their local progress; the replacement course is named there.
+  const id = args[1];
+  assert.ok(retired(id), "List " + id + " in RETIRED_COURSES (courses.mjs) with where it moved before retiring it");
+  assert.ok(previous.courses.some(c => c.id === id), id + " is not in the published catalog");
+  const catalog = checkPublishedCatalog({ ...previous, courses: previous.courses.filter(c => c.id !== id) });
+  const compatible = retainLegacyCourses(catalog, catalog, legacy);
+  await writeFile(output, JSON.stringify(catalog, null, 2) + "\n");
+  await writeFile(legacyOutput, JSON.stringify(compatible, null, 2) + "\n");
+  console.log("Retired:", id, "·", RETIRED_COURSES[id]);
 } else if (!args.length || args.some(id => !/^[a-z][a-z0-9-]{0,39}$/.test(id))) {
-  console.error("Usage: node scripts/publish-course.mjs <course-id> [more-course-ids] | --check");
+  console.error("Usage: node scripts/publish-course.mjs <course-id> [more-course-ids] | --check | --retire <course-id>");
   process.exitCode = 1;
 } else {
   const result = await promoteCourses(previous, args, readSource, undefined, indexReadFiles);
