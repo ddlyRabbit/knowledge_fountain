@@ -1,25 +1,17 @@
 # Python for robotics
 
-Two sessions, about 60–90 minutes each. The goal is a small, repeatable report for **simulated** rover range data. No robotics hardware, ROS installation, or third-party Python packages are needed. Use Python 3.10 or newer.
+Three independent hands-on labs, about 2–3 hours each. Each uses the same synthetic rover setting but supplies its own files. No local setup, robotics hardware, ROS installation or GPU is required.
 
-1. Day 1: Return values from functions, represent samples as pairs, and aggregate repeated sensor names in a dictionary.
-2. Day 2: Read a validated CSV, report per-sensor sample counts and average ranges, and test valid, empty, and malformed input.
+| Day | Build | Tools |
+| --- | --- | --- |
+| 1 | Validate rover telemetry and export an episode summary | `pathlib`, `csv`, `json`, functions, pandas |
+| 2 | Build a tested replay environment and plot one episode | Dataclasses, composition and inheritance, NumPy, Matplotlib, Gymnasium |
+| 3 | Fit a tiny steering policy and verify saved weights | PyTorch tensors, `nn.Module`, optimizer steps, test split by episode |
 
-In the `examples` directory:
+Start at [Python for robotics on Learn](https://learn.societyofmind.co/python-robotics/). On the **web**, choose **Set up my notebooks** while signed in. Learn creates one private Google Drive copy of each Colab starter. Then open the exercise and use **Open my notebook in Colab**. Existing copies are not overwritten; after sync they can also be opened from Android. You can instead open the public starter and choose **File → Save a copy in Drive** in Colab.
 
-```sh
-python3 rover_report.py telemetry.csv
-python3 -m unittest -v
-```
+The copied notebooks contain the dataset generator. Run the first code cell after any environment setup to create `rover_lab/episodes.csv` and `rover_lab/config.json` in that notebook's Colab runtime. No Drive mount, separate permission, or result from another notebook is required. Colab runtime files do not persist when the runtime resets; download exports separately if wanted. Work in the TODO cells and run the checks below them.
 
-Expected demo:
+Gymnasium is used for the replay exercise, with a note explaining the older Gym API found in some coursework. PyTorch is used instead of TensorFlow because the robotics learning assignments use PyTorch. Drake is introduced in MIT's own course, not installed for these labs. Pandas is a convenient log-processing tool, not a requirement of every robotics course.
 
-```text
-front: 2 samples, mean 100.0 cm
-left: 2 samples, mean 80.0 cm
-```
-
-The CSV format is exactly `sensor,range_cm`. Sensor names cannot be blank. Values are integer centimeters in the exercise range 0–500 cm. A malformed input fails without emitting a partial report. These simulated measurements are not a sensor model or control system.
-
-Optional depth: Allen B. Downey’s [Think Python, 3rd edition](https://allendowney.github.io/ThinkPython/), chapters 10 (Dictionaries) and 13 (Files and Databases). The linked text is freely available online; you don’t need to purchase or upload a book to finish the course.
-
+The earlier standard-library CSV example is still in `examples`. Run it with `python3 rover_report.py telemetry.csv` and its tests with `python3 -m unittest -v` from that directory.

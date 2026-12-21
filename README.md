@@ -5,7 +5,7 @@
 | Course | Status |
 | --- | --- |
 | [C++ refresh](https://learn.societyofmind.co/c++/) | First course. A 21-day C++17/20 refresher for returning programmers, with general-purpose engineering practice and conceptual robotics readings. |
-| Python for robotics | In development. The library card is visible; the course is not yet available. |
+| [Python for robotics](https://learn.societyofmind.co/python-robotics/) | Three independent Colab labs: telemetry files and pandas, a Python replay environment, and a tiny PyTorch policy. |
 
 [Society of Mind](https://societyofmind.co/) is the companion blog. The web library and Android preview are the current ways to use Learn; there is no iOS or Play Store release in this repository.
 

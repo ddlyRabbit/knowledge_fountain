@@ -94,7 +94,7 @@ const server=createServer(async(req,res)=>{
   fixture=make("Updated B",true);await page.goto(url+"/");
   await page.locator(".course[href*=python-robotics]").click();
   await page.getByRole("heading",{name:"Python for robotics",exact:true}).waitFor();
-  assert.equal(await page.locator(".lesson").count(),2);
+  assert.equal(await page.locator(".lesson").count(),3);
   await page.evaluate(()=>location.hash="#/day/2");
   await page.locator(".day-hero").waitFor();
   assert.doesNotMatch(await page.locator(".day-meta").textContent(),/12.hour/);

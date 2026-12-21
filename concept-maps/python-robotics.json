@@ -7,11 +7,17 @@
     "dpy-telemetry-day-1-depth-think-python:chapter:10": "hash",
     "dpy-telemetry-day-1-build-0": "aggregation functions telemetry estimation",
     "dpy-telemetry-day-1-problems-leetcode-1480": "arrays",
-
     "py-telemetry-read-validate-csv": "strings validation telemetry",
     "py-telemetry-test-the-report": "testing",
     "dpy-telemetry-day-2-depth-think-python:chapter:13": "strings",
     "dpy-telemetry-day-2-build-0": "strings validation exceptions testing:u",
-    "dpy-telemetry-day-2-problems-leetcode-125": "strings arrays"
+    "dpy-telemetry-day-2-problems-leetcode-125": "strings arrays",
+    "py-telemetry-files-and-pandas": "telemetry validation aggregation",
+    "py-telemetry-classes-and-arrays": "class arrays testing",
+    "py-telemetry-pytorch-policy": "learning imitation probability:u testing:u",
+    "dpy-telemetry-day-3-build-0": "telemetry testing:u",
+    "dpy-telemetry-day-1-problems-colab-lab-1": "telemetry validation aggregation",
+    "dpy-telemetry-day-2-problems-colab-lab-2": "class arrays",
+    "dpy-telemetry-day-3-problems-colab-lab-3": "testing"
   }
 }

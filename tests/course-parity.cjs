@@ -56,6 +56,12 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
     }
     assert.equal(req.headers()['x-learn-account'],'42');
     if(url.pathname.endsWith('/books'))return route.fulfill({status:200,headers,json:{books:[]}});
+    if (url.pathname === '/courses/python-robotics/notebooks') {
+     assert.equal(req.method(), 'GET');
+     return route.fulfill({status:200,headers,json:{copies:{
+      'ddlyRabbit/knowledge_fountain:python-robotics/notebooks/03-pytorch-policy.ipynb':'fixture_py_day3_drive'
+     }}});
+    }
     assert.ok(['/state','/courses/python-robotics/state'].includes(url.pathname));
     const current=states.get(url.pathname)||{updated:0,data:null,conditional:true};
     if(req.method()==='PUT'){
@@ -103,7 +109,7 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    await page.getByRole('link',{name:'Back to Learn',exact:true}).click();
    await page.getByRole('link',{name:/Python for robotics/}).click();
    await page.getByRole('heading',{name:'Python for robotics',exact:true}).waitFor();
-   assert.equal(await page.locator('.lesson').count(),2);
+   assert.equal(await page.locator('.lesson').count(),3);
    assert.equal(await page.locator('.top-left .brand').getAttribute('data-course-mark'),'Py');
    assert.doesNotMatch(await page.locator('.plan-hero').innerText(),/C\+\+|Waypoint|12.hour/);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -127,10 +133,14 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    assert.equal(await problem.isChecked(),true);
    await page.goto(ORIGIN+'/python-robotics/#/day/2');
    await page.getByRole('heading',{name:/CSV/}).first().waitFor();
-   assert.equal(await page.locator('.sec-problems input').count(),1);
-   assert.equal(await page.locator('.sec-problems input').isChecked(),false);
+   assert.equal(await page.locator('.sec-problems input').count(),2);
+   assert.equal(await page.locator('.sec-problems input').first().isChecked(),false);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
    assert.equal(await page.locator('.sec-build a[href*="/read/build/"]').count(),0);
+   await page.goto(ORIGIN+'/python-robotics/#/day/3');
+   const myNotebook = page.getByRole('link',{name:/Open my notebook in Colab/});
+   await myNotebook.waitFor();
+   assert.equal(await myNotebook.getAttribute('href'),'https://colab.research.google.com/drive/fixture_py_day3_drive');
    await page.goto(ORIGIN+'/');
    await page.locator('.course[data-key="cpp-refresh-progress-v1"]').click();
    await page.getByRole('heading',{name:'C++ refresh',exact:true}).waitFor();
