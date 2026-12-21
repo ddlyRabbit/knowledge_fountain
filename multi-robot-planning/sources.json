@@ -190,5 +190,59 @@
   "size": 3108492,
   "sha256": "2112a59f098037cea127213c5ed1287a05780be962fe6d0c60f56299d2d61520",
   "pages": 8
+ },
+ "marl-ch1": {
+  "source": "https://raw.githubusercontent.com/marl-book/slides/b3ca17ba879c35a3ff49762ed5f3386012ea2099/marl-book-ch1-ch2-intro-rl.pdf",
+  "size": 3226021,
+  "sha256": "d2c5d104f42e558ffc861000f8e043b35068aa532205f1ed122e42fed6c36ee0",
+  "pages": 59
+ },
+ "marl-ch3": {
+  "source": "https://raw.githubusercontent.com/marl-book/slides/b3ca17ba879c35a3ff49762ed5f3386012ea2099/marl-book-ch3-games.pdf",
+  "size": 738392,
+  "sha256": "6d016d686c6b3f883c2105494b0aaa23e2cce6ff4c3fdea2a3cab674360b0a9a",
+  "pages": 58
+ },
+ "marl-ch4": {
+  "source": "https://raw.githubusercontent.com/marl-book/slides/b3ca17ba879c35a3ff49762ed5f3386012ea2099/marl-book-ch4-solution-concepts.pdf",
+  "size": 523242,
+  "sha256": "3ad951ccca68e8dacd667bd5443ce7862c6014c3cbd9a89ed64747819f17c813",
+  "pages": 52
+ },
+ "marl-ch5": {
+  "source": "https://raw.githubusercontent.com/marl-book/slides/b3ca17ba879c35a3ff49762ed5f3386012ea2099/marl-book-ch5-marl-in-games.pdf",
+  "size": 728518,
+  "sha256": "83d1d5a8e5d277e1406e2c050b50f49cf8e8a7487eebeb868ba41beebe018b80",
+  "pages": 45
+ },
+ "marl-ch6": {
+  "source": "https://raw.githubusercontent.com/marl-book/slides/b3ca17ba879c35a3ff49762ed5f3386012ea2099/marl-book-ch6-marl-algorithms.pdf",
+  "size": 1868391,
+  "sha256": "020107973d406c1c268c2e789af2206b992e93cfca380e1be95f3c4a39eeff78",
+  "pages": 68
+ },
+ "marl-ch7": {
+  "source": "https://raw.githubusercontent.com/marl-book/slides/b3ca17ba879c35a3ff49762ed5f3386012ea2099/marl-book-ch7-deep-learning.pdf",
+  "size": 790182,
+  "sha256": "cc9016185451d6fc0d367667f3441059dacbff21e1d41229be12ec263cc08ad3",
+  "pages": 51
+ },
+ "marl-ch8": {
+  "source": "https://raw.githubusercontent.com/marl-book/slides/b3ca17ba879c35a3ff49762ed5f3386012ea2099/marl-book-ch8-deep-rl.pdf",
+  "size": 948599,
+  "sha256": "1d77885a6e93ef9a965bc17b4e651c695a6f225e411a408eace071f497670bfd",
+  "pages": 80
+ },
+ "marl-ch9-part1": {
+  "source": "https://raw.githubusercontent.com/marl-book/slides/b3ca17ba879c35a3ff49762ed5f3386012ea2099/marl-book-ch9-part1-deep-marl.pdf",
+  "size": 852478,
+  "sha256": "02e8d5c7debd832c5d1d426225fc394d6d8e396c85430f0f5fb5bbcce469b7b2",
+  "pages": 88
+ },
+ "marl-ch9-part2": {
+  "source": "https://raw.githubusercontent.com/marl-book/slides/b3ca17ba879c35a3ff49762ed5f3386012ea2099/marl-book-ch9-part2-deep-marl.pdf",
+  "size": 1856415,
+  "sha256": "3bf3db615933e73d8f579f31009eb148a2dde9d851166e70a4b3a46a8e1f2aff",
+  "pages": 123
  }
 }

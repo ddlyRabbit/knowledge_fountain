@@ -163,12 +163,15 @@
   function depthLabel(r) { return bookInfo(r.b).title + " · " + r.l; }
   function depthText(r) {
     var f = pageOf(r.b,r.k + ":" + r.x);
-    var status = !bookMeta[r.b] ? "Add PDF in Books" : !f ? "Set chapter page in Books" :
+    var shelf = ownCopy(r.b) ? "Course PDFs" : "Books";
+    var status = !bookMeta[r.b] ? "Add PDF in " + shelf : !f ? "Set chapter page in " + shelf :
       "p. " + (f.label || f.p) + (f.ok ? "" : " · check page");
     return '<strong>' + esc(depthLabel(r)) + '</strong><br>' +
       (r.t ? esc(r.t) + ' · ' : '') + '<small>' + esc(status) + '</small>';
   }
   function depthNotes(d) {
+    if (d.refs?.some(function (r) { return ownCopy(r.b); }))
+      return '<p class="muted depth-note">' + esc(plain(d.depth)) + '</p>';
     return depthRefs(d).length && /<a\b|\bskim\b|paper above/i.test(d.depth) ?
       '<p class="muted depth-note">' + d.depth + '</p>' : "";
   }
@@ -311,6 +314,7 @@
       });
     });
   }
+  function isMRP() { return /^(private-)?multi-robot-planning$/.test(courseId); }
   function badgeText(d, long) {
     if (d.kind === "warmup") return "Warm-up";
     return d.kind === "project" ? (long ? "Project module" : "Project") : "Practice";
@@ -376,7 +380,7 @@
   // MRP build briefs use a plain opening paragraph as their title. The
   // remaining paragraphs are the task, including any reference links.
   function buildBrief(day, section, html) {
-    if (!/^(private-)?multi-robot-planning$/.test(courseId) || section !== "build") return null;
+    if (!isMRP() || section !== "build") return null;
     var match = /^<p>([^<>]{1,80})<\/p>(?=<p>)/.exec(html);
     // Older cached catalogues start directly with instructions.
     return match ? { title: plain(match[1]), body: html.slice(match[0].length) }
@@ -465,7 +469,7 @@
     var tabs = document.getElementById("tabs"), t = todayN();
     tabs.innerHTML = "";
     var current = route.startsWith("#/day/") && byNum(route.split("/").pop());
-    var links = [["#/", "Full plan"], ["#/bank", "Concept Quiz"], ["#/books", "Books"], ["#/settings", "Progress"]];
+    var links = [["#/", "Full plan"], ["#/bank", "Concept Quiz"], ["#/books", isMRP() ? "Course PDFs" : "Books"], ["#/settings", "Progress"]];
     links.forEach(function (l) {
       var a = el("a", { href: l[0] }, l[1]);
       if (l[0] === route) { a.className = "on"; a.setAttribute("aria-current", "page"); }
@@ -497,7 +501,7 @@
         return day ? el("a", { href: dayHref(day), "aria-label": label, title: day.label }, symbol)
           : el("span", { "aria-hidden": "true" }, symbol);
       }
-      var position = current && (/^(private-)?multi-robot-planning$/.test(courseId) ? "Day " + current.num : current.label);
+      var position = current && (isMRP() ? "Day " + current.num : current.label);
       var choice = el("label", null, current ? position + " of " + PLAN.days.length + " ▾" : "Jump to day ▾");
       choice.appendChild(picker);
       if (current) switcher.appendChild(arrow(-1, "Previous day", "←"));
@@ -513,7 +517,7 @@
   // ---------- full plan ----------
   function lesson(d) {
     var pct = dayPct(d), date = dateFor(d);
-    var details = el("details", { "class": "lesson" });
+    var details = el("details", { "class": isMRP() ? "lesson mrp-lesson" : "lesson" });
     var sections = SECTIONS.map(function (s) {
       var key = s[0];
       if (emptySection(d, key)) return "";
@@ -531,7 +535,7 @@
     });
     details.innerHTML = '<summary><span class="day-label">' + d.label + '</span>' +
       '<span class="day-theme">' + d.theme + (date ? '<small>' + date + '</small>' : '') + '</span>' +
-      '<span class="day-kind">' + badgeText(d) + '</span>' +
+      (!isMRP() ? '<span class="day-kind">' + badgeText(d) + '</span>' : '') +
       '<span class="completion"><span class="bar"><i style="width:' + pct + '%"></i></span>' + pct + '%</span></summary>' +
       '<div class="resources">' + sections.join("") + '</div>';
     var row = el("div", { "class": "plan-row" });
@@ -727,7 +731,7 @@
 
     var date = dateFor(d);
     var hero = el("section", { "class": "plan-hero day-hero" },
-      '<div class="day-meta">' + d.label + ' · ' + badgeText(d, true) +
+      '<div class="day-meta">' + d.label + (!isMRP() ? ' · ' + badgeText(d, true) : '') +
       (date ? ' · ' + date : '') + (todayN() === d.n ? ' · Today' : '') + '</div><h1>' + d.theme + '</h1>');
     var startBtn = el("button", { type: "button", "class": "plan-action" });
     hero.appendChild(startBtn);
@@ -1223,7 +1227,7 @@
       if (k < 0 || k >= steps.length) return;
       var epoch = ++openEpoch, step = steps[k], ref = step.ref;
       var chapter = ref && pageOf(ref.b, ref.k + ":" + ref.x);
-      if (ref && !hostedPrivate(ref.b) && !chapter) { location.hash = "#/books"; return; }
+      if (ref && !hostedPrivate(ref.b) && !chapter) { showBookSlot(ref.b); return; }
       window.learnStudy?.remember(tabletScope,courseId,d,step,href||step.concept?.read,steps[nextOpen(k+1)]||steps[nextOpen(0)]);
       cur = k;
       Object.keys(lis).forEach(function (id) { lis[id].classList.remove("current"); });
@@ -1834,6 +1838,8 @@
       return blob.arrayBuffer().then(function (buf) { return lib.getDocument({ data: new Uint8Array(buf) }).promise; });
     }).then(function (pdf) {
       var refs = bookRefs(id), sections = {}, scope=tabletScope, storageKey=BKEY;
+      if (ownCopy(id) && refs.length === 1 && (pdf.numPages === 1 || refs[0].l === "Full paper"))
+        return {numPages:pdf.numPages, pages:{[refs[0].key]:{p:1,ok:true,how:"start"}}};
       return BookIndex.locate(pdf, refs, onProgress, sections).then(function (found) {
         // Optional device-only index. Don't add headings to synced PDF/progress metadata.
         if(window.learnStudy && Object.keys(sections).length){
@@ -1857,7 +1863,7 @@
   function openRef(b, key, show, active, progress, failure) {
     var f = pageOf(b, key);
     if (hostedPrivate(b)) { inkButton(b, f?.p || 1).click(); return; }
-    if (!bookMeta[b] || !f) { location.hash = "#/books"; return; }
+    if (!bookMeta[b] || !f) { showBookSlot(b); return; }
     if (window.tabletReader) { inkButton(b, f.p).click(); return; }
     bookURL(b, progress).then(function (u) {
       if (active && !active()) return;
@@ -1884,6 +1890,11 @@
     saveBooks();
     // Indexing can finish after the reader has already opened a lesson.
     if (location.hash === "#/books") render();
+  }
+  var pendingBook;
+  function showBookSlot(id) {
+    if (ownCopy(id)) pendingBook = id;
+    location.hash = "#/books";
   }
   function books(v) {
     if (privateOwner) {
@@ -1933,6 +1944,15 @@
       var file = el("input", { type: "file", accept: "application/pdf,.pdf", hidden: "" });
       var add = el("button", { "class": "btn" + (m ? "" : " primary"), "aria-label": (m ? "Replace PDF for " : "Add your PDF for ") + b.title }, m ? "Replace PDF" : "Add your PDF");
       var status = el("span", { "class": "muted", role: "status" });
+      if (pendingBook === b.id) {
+        pendingBook = null;
+        requestAnimationFrame(function () {
+          if (!card.isConnected) return;
+          if (m && card.classList.contains("shut")) head.click();
+          (card.querySelector("input[type=number]") || add).focus({preventScroll:true});
+          card.scrollIntoView({block:"center"});
+        });
+      }
       add.addEventListener("click", function () { file.click(); });
       file.addEventListener("change", function () {
         var f = file.files[0]; if (!f) return;
@@ -2018,7 +2038,7 @@
           td.appendChild(inp);
           if (f && f.label) td.appendChild(el("span", { "class": "muted" }, " printed p. " + esc(f.label)));
           tr.appendChild(td);
-          tr.appendChild(el("td", null, f ? ({ bookmark: "Bookmark", text: "Heading", manual: "You" }[f.how] || f.how) + (f.ok ? "" : " · check") : "Not found"));
+          tr.appendChild(el("td", null, f ? ({ bookmark: "Bookmark", text: "Heading", manual: "You", start: "First page" }[f.how] || f.how) + (f.ok ? "" : " · check") : "Not found"));
           var o = el("td");
           if (f) {
             var ob = el("button", { "class": "btn" }, "Open");

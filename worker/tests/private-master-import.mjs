@@ -35,6 +35,8 @@ const fetchResource=async(url,init)=>{
   calls.push([init.method,u.hostname,u.pathname]);
   assert.equal(init.redirect,"manual");
   assert.equal(init.credentials,"omit");
+  if(url===multiRobotSources["marl-ch1"].source)
+    return response(PDF,{"Content-Type":"application/octet-stream"});
   if(url===listed){
     assert.equal(init.headers["User-Agent"].includes("Learn"),true);
     return pdf(PDF);
@@ -141,9 +143,43 @@ assert.equal(row("readback").error,"storage_readback_failed");
 assert.equal(writes(),before+1);
 // Exact allowlisted sources import; any other URL on the same host is refused unfetched.
 storageMode="ok";
+stage("slides",multiRobotSources["marl-ch1"].source);ready("slides");
+stage("badslides",multiRobotSources["marl-ch1"].source,"0".repeat(64));ready("badslides");
 stage("listed",listed);ready("listed");
 stage("unlisted",unlisted);ready("unlisted");
 await run();
+assert.equal(row("slides").state,"verified");
+assert.equal(row("badslides").error,"source_verification_failed");
 assert.equal(row("listed").state,"verified");
 assert.deepEqual({...row("unlisted")},{state:"failed",error:"invalid_stage"});
 console.log("PASS: cron staging only, exact allowlisted sources, private bucket verified, no credential forwarding, bounded verification, immutable and idempotent lease, read-back before completion");
+
+// Start with the 32-document installation. No partial slide list should be
+// visible, and re-running the activation must not duplicate resource links.
+const {manifest,slideUpdate,revisionOf} = await import("../../multi-robot-planning/tools/build-course.mjs");
+const {PRIVATE_COURSE_SCHEMA} = await import("../src/private-courses.mjs");
+for (const sql of PRIVATE_COURSE_SCHEMA) sqlite.exec(sql);
+const target = await manifest(), prior = structuredClone(target);
+const decks = target.plan.booklist.filter(b => b.id.startsWith("marl-"));
+prior.plan.booklist = prior.plan.booklist.filter(b => !b.id.startsWith("marl-"));
+prior.plan.books.rows.pop();
+prior.stats[2][0] = "32";
+for (const d of prior.plan.days) for (const c of d.concepts)
+  c.readOptions = c.readOptions.filter(o => !o.url.includes("/books/marl-"));
+sqlite.prepare("INSERT INTO private_courses VALUES(?,?)").run(prior.id,JSON.stringify(prior));
+for (const [book,r] of Object.entries(multiRobotSources)) {
+  if (book.startsWith("marl-"))
+    sqlite.prepare("INSERT INTO private_master_import(course,book,revision,source,size,sha256) VALUES(?,?,?,?,?,?)")
+      .run(prior.id,book,revisionOf(r.sha256),r.source,r.size,r.sha256);
+  else sqlite.prepare("INSERT INTO private_course_documents VALUES(?,?,?,?,?)")
+    .run(prior.id,book,r.size,book+".pdf",revisionOf(r.sha256));
+}
+const activate = slideUpdate(target,multiRobotSources,decks);
+const current = () => JSON.parse(sqlite.prepare("SELECT manifest FROM private_courses WHERE id=?").get(prior.id).manifest);
+sqlite.exec(activate);
+assert.deepEqual(current(),prior);
+sqlite.prepare("UPDATE private_master_import SET state='verified' WHERE course=?").run(prior.id);
+sqlite.exec(activate);
+sqlite.exec(activate);
+assert.deepEqual(current(),target);
+console.log("PASS: verified MARL slide upgrade is gated and idempotent");

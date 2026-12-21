@@ -76,7 +76,7 @@ window.PLAN = {
    "videos": [],
    "vk": [],
    "build": "<p>Load and draw a MovingAI map</p><p>Download one map and its scenario file from the <a href=\"https://movingai.com/benchmarks/mapf.html\" target=\"_blank\" rel=\"noopener\">MovingAI MAPF benchmarks</a>. Write a loader that prints the grid size, the number of free cells and the first ten start and goal pairs, then draws the map with those starts and goals marked.</p><p>In the starter, write it in <code>mapf/io.py</code> and draw with <code>mapf/viz.py</code>; <code>./mrp test</code> checks it.</p>",
-   "depth": "<p>Optional: Chapter 53, Multiple Mobile Robot Systems, by Parker, Rus and Sukhatme in the Springer Handbook of Robotics (2nd edition, 2016). Learn can’t host the handbook: add your own copy, the whole book or just the chapter, under Course PDFs, then open it here to read and annotate.</p>",
+   "depth": "Optional. Add the full handbook or just Chapter 53 under Course PDFs. You can correct the starting page after upload.",
    "refs": [
     {
      "b": "springer-handbook",
@@ -432,7 +432,7 @@ window.PLAN = {
    "videos": [],
    "vk": [],
    "build": "<p>Assign eight robots to eight tasks</p><p>Place 8 robots and 8 tasks on a MovingAI map and use your space-time A* distances as costs. Solve the assignment optimally with the Hungarian method (<code>scipy.optimize.linear_sum_assignment</code>), then with a greedy single-item auction. Compare total cost and the worst single trip.</p>",
-   "depth": "<p>Optional: Korsah, Stentz and Dias, A comprehensive taxonomy for multi-robot task allocation (IJRR 2013), the taxonomy most MRTA papers use. Learn can’t host it: add a copy from your library under Course PDFs, then open it here.</p>",
+   "depth": "<p>Optional. Add your copy of the paper under Course PDFs.</p>",
    "refs": [
     {
      "b": "korsah-2013",
@@ -933,13 +933,33 @@ window.PLAN = {
      "id": "mrp-l17-marl",
      "title": "Multi-agent RL foundations",
      "read": "https://api.societyofmind.co/courses/private-multi-robot-planning/books/albrecht-2024#page=30",
-     "readTitle": "Albrecht, Christianos and Schäfer, Multi-Agent Reinforcement Learning (MIT Press 2024), chapters 1 to 5: introduction, RL, games, solution concepts, and first steps and challenges. Sessions 1 and 2 of the lectures follow these chapters",
+     "readTitle": "MARL book · Chapters 1–5 · Foundations of multi-agent reinforcement learning",
      "fallback": null,
      "fallbackTitle": null,
      "readOptions": [
       {
        "title": "Optional: MARL book chapter 6: foundational algorithms (joint-action learning, agent modelling, policy-based learning)",
        "url": "https://api.societyofmind.co/courses/private-multi-robot-planning/books/albrecht-2024#page=144"
+      },
+      {
+       "title": "Slides · Ch. 1–2 · Introduction and reinforcement learning",
+       "url": "https://api.societyofmind.co/courses/private-multi-robot-planning/books/marl-ch1"
+      },
+      {
+       "title": "Slides · Ch. 3 · Games",
+       "url": "https://api.societyofmind.co/courses/private-multi-robot-planning/books/marl-ch3"
+      },
+      {
+       "title": "Slides · Ch. 4 · Solution concepts",
+       "url": "https://api.societyofmind.co/courses/private-multi-robot-planning/books/marl-ch4"
+      },
+      {
+       "title": "Slides · Ch. 5 · MARL in games",
+       "url": "https://api.societyofmind.co/courses/private-multi-robot-planning/books/marl-ch5"
+      },
+      {
+       "title": "Slides · Ch. 6 · Foundational algorithms",
+       "url": "https://api.societyofmind.co/courses/private-multi-robot-planning/books/marl-ch6"
       }
      ],
      "watch": "https://www.youtube.com/watch?v=QfYx5q0Q75M",
@@ -985,13 +1005,25 @@ window.PLAN = {
      "id": "mrp-l18-deep-marl",
      "title": "Deep MARL and centralized training",
      "read": "https://api.societyofmind.co/courses/private-multi-robot-planning/books/albrecht-2024#page=212",
-     "readTitle": "Albrecht et al., Multi-Agent Reinforcement Learning, chapter 8 (deep RL) and sections 9.1 to 9.4 of chapter 9 (training modes, independent learners and multi-agent policy gradients with centralized critics). Session 3 follows these",
+     "readTitle": "MARL book · Chapter 8 and sections 9.1–9.4 · Deep RL and centralized training",
      "fallback": null,
      "fallbackTitle": null,
      "readOptions": [
       {
        "title": "Optional: MARL book chapter 7: deep learning, if you need the neural-network basics first",
        "url": "https://api.societyofmind.co/courses/private-multi-robot-planning/books/albrecht-2024#page=190"
+      },
+      {
+       "title": "Slides · Ch. 7 · Deep learning",
+       "url": "https://api.societyofmind.co/courses/private-multi-robot-planning/books/marl-ch7"
+      },
+      {
+       "title": "Slides · Ch. 8 · Deep reinforcement learning",
+       "url": "https://api.societyofmind.co/courses/private-multi-robot-planning/books/marl-ch8"
+      },
+      {
+       "title": "Slides · Ch. 9 · Deep MARL, part 1",
+       "url": "https://api.societyofmind.co/courses/private-multi-robot-planning/books/marl-ch9-part1"
       }
      ],
      "watch": "https://www.youtube.com/watch?v=P1M1wCOxxEk",
@@ -1051,10 +1083,15 @@ window.PLAN = {
      "id": "mrp-l18b-value-decomp",
      "title": "Value decomposition: VDN and QMIX",
      "read": "https://api.societyofmind.co/courses/private-multi-robot-planning/books/albrecht-2024#page=271",
-     "readTitle": "Albrecht et al., Multi-Agent Reinforcement Learning, section 9.5 (value decomposition: VDN and QMIX), sections 9.6 to 9.7 (agent modelling and parameter sharing) and chapter 10 (MARL in practice, from page 334 of the PDF). Session 4 follows these",
+     "readTitle": "MARL book · Sections 9.5–9.7 and Chapter 10 · Value decomposition and MARL in practice",
      "fallback": null,
      "fallbackTitle": null,
-     "readOptions": [],
+     "readOptions": [
+      {
+       "title": "Slides · Ch. 9 · Deep MARL, part 2",
+       "url": "https://api.societyofmind.co/courses/private-multi-robot-planning/books/marl-ch9-part2"
+      }
+     ],
      "watch": "https://www.youtube.com/watch?v=wdJeN8-Upwg",
      "watchTitle": "Stefano Albrecht, IIIA-CSIC MARL course, Session 4 (2:33:52): value decomposition, VDN and QMIX in the first 36 minutes, then agent modelling, parameter sharing and self-play",
      "watchStatus": "curated",
@@ -1391,6 +1428,51 @@ window.PLAN = {
   {
    "id": "shaoul-2024",
    "title": "Shaoul et al., Accelerating search-based planning for multi-robot manipulation (ICAPS 2024)",
+   "unit": "PDF"
+  },
+  {
+   "id": "marl-ch1",
+   "title": "MARL Slides · Ch. 1–2 · Introduction and reinforcement learning",
+   "unit": "PDF"
+  },
+  {
+   "id": "marl-ch3",
+   "title": "MARL Slides · Ch. 3 · Games",
+   "unit": "PDF"
+  },
+  {
+   "id": "marl-ch4",
+   "title": "MARL Slides · Ch. 4 · Solution concepts",
+   "unit": "PDF"
+  },
+  {
+   "id": "marl-ch5",
+   "title": "MARL Slides · Ch. 5 · MARL in games",
+   "unit": "PDF"
+  },
+  {
+   "id": "marl-ch6",
+   "title": "MARL Slides · Ch. 6 · Foundational algorithms",
+   "unit": "PDF"
+  },
+  {
+   "id": "marl-ch7",
+   "title": "MARL Slides · Ch. 7 · Deep learning",
+   "unit": "PDF"
+  },
+  {
+   "id": "marl-ch8",
+   "title": "MARL Slides · Ch. 8 · Deep reinforcement learning",
+   "unit": "PDF"
+  },
+  {
+   "id": "marl-ch9-part1",
+   "title": "MARL Slides · Ch. 9 · Deep MARL, part 1",
+   "unit": "PDF"
+  },
+  {
+   "id": "marl-ch9-part2",
+   "title": "MARL Slides · Ch. 9 · Deep MARL, part 2",
    "unit": "PDF"
   },
   {
@@ -1732,6 +1814,10 @@ window.PLAN = {
    [
     "Korsah et al., MRTA taxonomy (your copy)",
     "Optional, Lecture 6"
+   ],
+   [
+    "<a href=\"https://github.com/marl-book/slides\" target=\"_blank\" rel=\"noopener\">Original slides</a> for Multi-Agent Reinforcement Learning by Stefano V. Albrecht, Filippos Christianos and Lukas Schäfer",
+    "Lecture 17 and both parts of Lecture 18"
    ]
   ]
  },

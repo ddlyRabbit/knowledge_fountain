@@ -166,6 +166,7 @@
 .plan-row.current{box-shadow:inset 4px 0 var(--accent)}
 .plan-row>a{position:absolute;right:24px;top:16px;font-size:14px;font-weight:600;padding:5px 0}
 .lesson summary{display:grid;grid-template-columns:14px 68px 1fr 115px 120px;gap:16px;align-items:center;cursor:pointer;padding:19px 126px 19px 24px;min-height:64px;list-style:none}
+.mrp-lesson summary{grid-template-columns:14px minmax(108px,auto) 1fr 120px}
 .lesson summary::-webkit-details-marker{display:none}
 .lesson summary:before{content:"";width:7px;height:7px;border:solid var(--mute);border-width:0 1.8px 1.8px 0;transform:rotate(-45deg)}
 .lesson[open] summary:before{transform:rotate(45deg)}
@@ -190,6 +191,7 @@
 .plan-page .wm-step{box-shadow:var(--control)}
 @media(max-width:1100px){
   .plan-page .overall{min-width:88px}
+  .mrp-lesson.lesson summary{grid-template-columns:12px 110px 1fr 54px}
   .lesson summary{grid-template-columns:12px 60px 1fr 88px 54px;padding-right:100px;gap:12px}
   .completion .bar{display:none}
   .resources{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -216,7 +218,8 @@
   .plan-hero .plan-action,.plan-page .plan-hero button{font-size:14px}
   .plan-hero .plan-action{padding-inline:12px}
   .phase h3,.week-band{padding:14px;font-size:16px;flex-wrap:wrap;gap:4px 12px}
-  .lesson summary{grid-template-columns:12px auto 1fr;gap:5px 10px;padding:14px}
+  .mrp-lesson.lesson summary,.lesson summary{grid-template-columns:12px auto 1fr;gap:5px 10px;padding:14px}
+  .mrp-lesson .completion{margin-right:65px}
   .day-theme{grid-column:2/-1;grid-row:2;font-size:15px}
   .completion{grid-column:3;grid-row:1}
   .day-kind{grid-column:3;grid-row:1;margin-left:48px;font-size:13px;justify-self:start}.completion{justify-self:start}

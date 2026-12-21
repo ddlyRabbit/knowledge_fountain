@@ -27,6 +27,10 @@ const pdf = blankPdf();
   const scope = "/courses/" + course.id;
   const hosted = course.plan.booklist.filter(b => b.unit !== "your copy");
   const own = course.plan.booklist.filter(b => b.unit === "your copy");
+  const deckIds = hosted.filter(b => b.id.startsWith("marl-")).map(b => b.id);
+  assert.equal(deckIds.length, 9);
+  assert.deepEqual(course.plan.days.slice(18,21).flatMap(d => d.concepts.flatMap(c => c.readOptions))
+    .filter(o => o.title.startsWith("Slides")).map(o => o.url), deckIds.map(id => api + scope + "/books/" + id));
   assert.deepEqual(own.map(b => b.id), ["springer-handbook", "korsah-2013"]);
   assert.ok(!published.courses.some(c => c.id === "multi-robot-planning"), "the public course is retired");
   // Every Read is a hosted, annotatable course PDF.
@@ -99,20 +103,40 @@ const pdf = blankPdf();
     await reader.getByRole("button", { name: "Close PDF editor", exact: true }).click();
     await reader.waitFor({ state: "detached" });
 
-    // Course PDFs: hosted documents, then the learner's own copies.
-    await page.evaluate(() => location.hash = "#/books");
+    await page.setViewportSize({width:360,height:800});
+    for (const [day, id] of [[19,"marl-ch1"], [20,"marl-ch9-part1"], [21,"marl-ch9-part2"]]) {
+      await page.evaluate(n => location.hash = "#/day/" + n, day);
+      await page.waitForFunction(n => document.querySelector(".day-switch label")?.textContent.startsWith("Day "+n+" of"),day);
+      assert.doesNotMatch(await page.locator(".day-meta").innerText(), /Practice|lab/i);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth+1));
+      const title = course.plan.days[day-1].concepts[0].readOptions.find(o => o.url.endsWith("/"+id)).title;
+      await page.getByRole("button", {name:"Read " + title}).click();
+      await reader.waitFor();
+      assert.ok(requests.some(([m,p]) => m === "GET" && p === scope + "/books/" + id));
+      await reader.getByRole("button", { name:"Close PDF editor" }).click();
+      await reader.waitFor({ state:"detached" });
+    }
+    // Day 2 takes the learner directly to the handbook upload.
+    await page.evaluate(() => location.hash = "#/day/2");
+    await page.locator(".sec-depth .open").click();
     await page.getByRole("heading", { name: "Course PDFs", exact: true }).waitFor();
     assert.equal(await page.getByRole("button", { name: /^Read and annotate / }).count(), hosted.length);
     await page.getByRole("heading", { name: "Your copies", exact: true }).waitFor();
     assert.equal(await page.locator('input[type="file"]').count(), own.length);
     const add = page.getByRole("button", { name: "Add your PDF for " + own[0].title, exact: true });
     await add.waitFor();
+    await page.waitForFunction(() => document.activeElement.getAttribute("aria-label")?.includes("Springer Handbook"));
+    assert.ok(await add.evaluate(el => el.getBoundingClientRect().top < innerHeight));
     const chooser = page.waitForEvent("filechooser");
     await add.click();
     await (await chooser).setFiles({ name: "handbook-chapter-53.pdf", mimeType: "application/pdf", buffer: pdf });
     await page.getByRole("button", { name: "Replace PDF for " + own[0].title, exact: true }).waitFor();
     // Own copies never go through the hosted-document check.
     assert.ok(!requests.some(([m, p]) => m === "GET" && p === scope + "/books/springer-handbook"));
+    await page.waitForFunction(() => document.querySelector(".book .refs input")?.value === "1");
+    await page.evaluate(() => location.hash = "#/day/2");
+    await page.locator(".sec-depth .open").click();
+    await reader.waitFor();
     assert.deepEqual(errors, []);
     console.log("PASS: private Multi-robot planning: 25 days and briefs, labels, hosted PDFs in the reader, learner copies for unhostable books");
   } finally { await browser.close(); }

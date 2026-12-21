@@ -69,7 +69,12 @@ async function readBounded(response, max, exact = false, code = "read_failed") {
 }
 
 async function verifiedPDF(response, row, code) {
-  if (!typedPDF(response.headers.get("Content-Type"))) { cancel(response); return error(code); }
+  // GitHub Raw labels pinned MARL PDFs as binary. Only accept that type for
+  // the reviewed source download. Storage reads must still be application/pdf.
+  const type = response.headers.get("Content-Type");
+  const deck = code === "source_verification_failed" && row.source.startsWith("https://raw.githubusercontent.com/marl-book/slides/") &&
+    EXACT_SOURCES.has(row.source) && /^application\/octet-stream(?:\s*;|\s*$)/i.test(type);
+  if (!deck && !typedPDF(type)) { cancel(response); return error(code); }
   const bytes = await readBounded(response,row.size,true,code);
   if (![37,80,68,70,45].every((x,i)=>bytes[i]===x) || await sha256Hex(bytes) !== row.sha256)
     return error(code);
