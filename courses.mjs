@@ -2,6 +2,7 @@
 export const COURSES = [
   {
     id: "cpp",
+    theme: "py",
     status: "available",
     source: "data.js",
     syncBooks: ["emc", "tour", "ccia", "pr", "labbe", "lav", "mr"],
