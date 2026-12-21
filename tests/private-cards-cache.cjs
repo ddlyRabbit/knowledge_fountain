@@ -27,7 +27,7 @@ for (const day of course.plan.days) for (const concept of day.concepts)
     await context.route("**/*", async route => {
       const req = route.request(), url = new URL(req.url());
       if (url.origin === origin) {
-        if (url.pathname === "/") return route.fulfill({ contentType: "text/html", body: homePage(published.courses) });
+        if (url.pathname === "/") return route.fulfill({ contentType: "text/html", body: homePage(published.courses,{summaries:[{path:"/courses/fixture/",title:course.title,description:course.tagline}]}) });
         if (url.pathname === "/course-catalog/v1.json") return route.fulfill({ json: published });
         const full = path.resolve(ROOT, url.pathname.replace(/^\/c\+\+\//, ""));
         if (!full.startsWith(ROOT + path.sep) || !fs.existsSync(full) || !fs.statSync(full).isFile()) return route.fulfill({ status: 404 });
@@ -49,12 +49,14 @@ for (const day of course.plan.days) for (const concept of day.concepts)
       return route.fulfill({ headers, json: {} });
     });
     const page = await context.newPage();
-    const card = page.locator(".courses .course", { hasText: "Fixture private course" });
+    const listing = page.locator(".listing");
+    const card = page.locator(".courses .course[data-key]", { hasText: "Fixture private course" });
     const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("learn-private-courses-v1") || "null"));
 
     // 1. First visit: the card arrives from the server and is saved for this account.
     await page.goto(origin + "/");
     await card.waitFor();
+    assert.equal(await listing.isVisible(),false);
     assert.equal((await saved()).owner, "42");
 
     // 2. Saved card shows at once while the server is still answering.
@@ -77,11 +79,12 @@ for (const day of course.plan.days) for (const concept of day.concepts)
     // 4. Server says no access: the card and the saved list are removed.
     mode = "denied";
     await page.reload();
-    await page.waitForFunction(() => !document.querySelector(".courses .course h2") ||
-      ![...document.querySelectorAll(".courses .course h2")].some(h => h.textContent === "Fixture private course"));
+    await page.waitForFunction(() => !document.querySelector(".courses .course[data-key] h2") ||
+      ![...document.querySelectorAll(".courses .course[data-key] h2")].some(h => h.textContent === "Fixture private course"));
     await page.waitForTimeout(300);
     assert.equal(await card.count(), 0);
     assert.deepEqual((await saved()).courses, []);
+    assert.ok(await listing.isVisible());
 
     // 5. Another account never sees this account's saved cards.
     mode = "ok";
@@ -110,6 +113,8 @@ for (const day of course.plan.days) for (const concept of day.concepts)
     await page.waitForTimeout(500);
     assert.equal(await page.evaluate(() => localStorage.getItem("learn-private-courses-v1")), null, "a late list request saved cards after sign-out");
     assert.equal(await card.count(), 0);
+    assert.ok(await listing.isVisible());
+    assert.equal(await listing.getAttribute("href"),"/courses/fixture/");
     console.log("PASS: saved private cards show at once, survive outages, follow refusals and accounts, and clear on sign-out.");
   } finally {
     await browser.close();

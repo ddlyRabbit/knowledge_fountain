@@ -101,3 +101,32 @@ test("Learn privacy notice is public, linked from sign-in, and does not contact 
   assert.equal(await head.text(), "");
   assert.equal(fetched.length, before);
 });
+
+test("public discovery covers both course plans and all hosted lessons",async()=>{
+  const {readFile} = await import("node:fs/promises");
+  const {publishedRuntimeCourses} = await import("../src/course-catalog.js");
+  const {publicCourseHTML} = await import("../src/discovery.js");
+  const shell = await readFile(new URL("../../index.html",import.meta.url),"utf8");
+  const robots = await (await worker.fetch(req("/robots.txt"),{})).text();
+  assert.ok(robots.includes("Sitemap: "+learn+"/sitemap.xml"));
+  const xml = await (await worker.fetch(req("/sitemap.xml"),{})).text();
+  const links = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1]);
+  assert.equal(links.length,new Set(links).size);
+  assert.ok(links.length>=49);
+  for (const url of links) {
+    assert.ok(url.startsWith(learn+"/") && !url.includes("?") && !url.includes("#"));
+    if(url.endsWith(".html")){
+      const path = new URL(url).pathname.replace(/^\/c\+\+\//,"/").slice(1);
+      assert.ok((await readFile(new URL("../../"+path,import.meta.url),"utf8")).includes("<title>"));
+    }
+  }
+  for(const c of publishedRuntimeCourses.filter(x=>x.status==="available")) {
+    const html = publicCourseHTML(shell,c);
+    assert.ok(html.includes('rel="canonical" href="'+learn+c.path+'"'));
+    assert.ok(html.includes('<h1>'+c.title+'</h1>'));
+    assert.equal(JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]).name,c.title);
+    assert.equal(html.match(/<li>/g).length,c.plan.days.length);
+  }
+  const privateShell=await worker.fetch(req("/c++/?course=private-example"),{});
+  assert.equal(privateShell.headers.get("X-Robots-Tag"),"noindex, nofollow");
+});

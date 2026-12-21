@@ -1,3 +1,4 @@
+import {libraryHead} from "./discovery.js";
 // The home page at learn.societyofmind.co: one card per course.
 
 function esc(s) {
@@ -25,20 +26,22 @@ function card(c) {
   </${tag}>`;
 }
 
-export function homePage(catalog=[], { preview = false } = {}) {
+export function homePage(catalog=[], { preview = false, summaries = [] } = {}) {
   const html = `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 ${catalog.length && !preview ? '<link rel="manifest" href="/c++/learn.webmanifest"><link rel="apple-touch-icon" href="/c++/learn-192.png"><link rel="stylesheet" href="/c++/study.css"><link rel="stylesheet" href="/c++/concept-mind.css">' : ''}
-<title>Learn · Society of Mind</title>
-<meta name="description" content="Hands-on courses you work through day by day, with videos, builds and problems.">
+${catalog.length && !preview ? libraryHead(catalog,summaries) : '<title>Learn · Society of Mind</title>'}
 <meta name="theme-color" content="#F1E7DE" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#131419" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/c++/layers.svg?v=2">
 <link rel="stylesheet" href="/c++/learn.css?v=41">
 ${catalog.length ? `<style>
+.library .course[hidden]{display:none}
+.library .listing .body{padding-top:var(--inset)}
+.library .listing .tag{overflow-wrap:anywhere}
 .library header .home-nav{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:16px}
 .library .home-nav .brand{justify-self:start}
 .library .home-nav .acct{justify-self:end}
@@ -63,6 +66,10 @@ ${catalog.length ? `<style>
   </section>
   <section class="courses" aria-label="Courses">
     ${catalog.map(card).join("")}
+    ${summaries.map(c=>`<a class="course listing" href="${esc(c.path)}">
+      <div class="body"><div class="eyebrow">Sign-in and course access required</div>
+      <h2>${esc(c.title)}</h2><p class="tag">${esc(c.description)}</p>
+      <div class="cta"><span class="go">View course details</span></div></div></a>`).join("")}
   </section>
 ${catalog.length ? `<template id="enrolled-course-card">${card({status:"available",path:"#",mark:"",code:"",eyebrow:"",title:"",tagline:"",stats:[],topics:[]})}</template>` : ""}
 ${catalog.length ? '' : '  <p class="blog-nudge">More from Society of Mind: <a href="https://societyofmind.co/" target="_blank" rel="noopener noreferrer">visit the blog</a>.</p>\n'}</main>
@@ -100,6 +107,7 @@ ${catalog.length ? '<footer class="wrap home-footer"><span>Progress saves in thi
   }
   const grid = document.querySelector(".courses");
   const cardTemplate = document.getElementById("enrolled-course-card");
+  const listings = grid.querySelectorAll(".listing");
   const publicLinks = grid.querySelectorAll(".course[data-key]");
   let admittedNodes = [], admittedOwner = null, admittedSignature = "";
   let catalogRequest = null, sessionReady = false;
@@ -126,6 +134,7 @@ ${catalog.length ? '<footer class="wrap home-footer"><span>Progress saves in thi
   }
   function clearAdmitted() {
     updateTools();
+    listings.forEach(link => link.hidden = false);
     admittedNodes.forEach(node => node.remove());
     admittedNodes = []; admittedOwner = null; admittedSignature = "";
   }
@@ -158,6 +167,8 @@ ${catalog.length ? '<footer class="wrap home-footer"><span>Progress saves in thi
     if (admittedOwner !== owner || signature !== admittedSignature) {
       clearAdmitted();
       admittedNodes = courses.map(course => enrolledCard(course, owner));
+      const admittedPaths = new Set(courses.map(c => "/courses/" + c.id.slice(8) + "/"));
+      listings.forEach(link => link.hidden = admittedPaths.has(link.pathname));
       grid.append(...admittedNodes);
       admittedOwner = owner; admittedSignature = signature;
     } else admittedNodes.forEach(link => paintProgress(link, owner));
