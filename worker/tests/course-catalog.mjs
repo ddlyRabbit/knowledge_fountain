@@ -9,7 +9,7 @@ import worker from "../src/index.js";
 import catalog from "../published/course-catalog-v1.json" with { type: "json" };
 import { homePage } from "../src/home.js";
 
-const sources=new Map(await Promise.all(["data.js","python-robotics/data.js"].map(async file=>
+const sources=new Map(await Promise.all(["data.js","python-robotics/data.js","multi-robot-planning/data.js"].map(async file=>
   [file,await readFile(new URL("../../"+file,import.meta.url),"utf8")])));
 const request = method => new Request("https://learn.societyofmind.co" + COURSE_CATALOG_PATH, { method });
 const readEdited = (edits = {}) => async file => {
@@ -46,7 +46,7 @@ test("Watch-only concepts use the common schema; legacy public v1 stays compatib
   const fallback = retainLegacyCourses(catalog, edited);
   assert.deepEqual(fallback,[catalog.courses[1]]);
   assert.deepEqual(compatibleHostedCourseCatalog(edited,fallback), catalog);
-  assert.equal(compatibleHostedCourseCatalog(edited,[]).courses.length,1);
+  assert.equal(compatibleHostedCourseCatalog(edited,[]).courses.length,catalog.courses.length-1);
   assert.throws(()=>compatibleHostedCourseCatalog({...edited,courses:[{...edited.courses[1],id:"cpp",path:"/c++/",progressKey:"cpp-refresh-progress-v1"}]}),/C\+\+ missing/);
   assert.equal(createHostedCourseCatalogResponse(edited,{requireRead:false})(request("GET")).status,200);
   const capable = await worker.fetch(new Request("https://learn.societyofmind.co"+OPTIONAL_READ_CATALOG_PATH),{});

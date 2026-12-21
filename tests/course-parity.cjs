@@ -162,13 +162,13 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    await started;
    loggedIn={id:7,login:'ordinary-fixture'};
    await other.evaluate(({accountKey,loggedIn})=>localStorage.setItem(accountKey,JSON.stringify({cookie:true,user:loggedIn})),{accountKey,loggedIn});
-   await page.waitForFunction(()=>document.querySelectorAll('.courses>.course').length===3 &&
-     document.querySelector('.courses h2:last-of-type'));
+   await page.waitForFunction(count=>document.querySelectorAll('.courses>.course').length===count &&
+     document.querySelector('.courses h2:last-of-type'),courses.length+1);
    await assertGrid(page,admitted.slice(0,1));
    releasePaused(); // A delayed old-account response must not reinsert the restricted card.
    loggedIn=null;
    await other.evaluate(k=>localStorage.removeItem(k),accountKey);
-   await page.waitForFunction(()=>document.querySelectorAll('.courses>.course').length===2);
+   await page.waitForFunction(count=>document.querySelectorAll('.courses>.course').length===count,courses.length);
    await assertGrid(page,[]);
    assert.equal(await page.locator('#acct').innerText(),'Sign in');
    await page.reload();
