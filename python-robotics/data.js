@@ -1,11 +1,11 @@
 window.PLAN = {
  "title": "Python for robotics",
- "lead": "Three independent Colab labs: clean a simulated rover log, build a replay environment, and train a tiny policy.",
+ "lead": "Five independent Colab labs for Python practice. Start on any day with a fresh CPU runtime.",
  "days": [
   {
    "n": "py-telemetry-day-1",
    "num": 1,
-   "theme": "Files, functions and telemetry tables",
+   "theme": "Clean a telemetry log with Python",
    "week": 0,
    "label": "Day 1",
    "short": "Day 1",
@@ -67,7 +67,7 @@ window.PLAN = {
     },
     {
      "id": "py-telemetry-files-and-pandas",
-     "title": "Clean a telemetry log with pandas",
+     "title": "Clean a telemetry log with Python",
      "slug": "files-and-pandas",
      "read": "https://learn.societyofmind.co/python-robotics/read/lessons/files-and-pandas.html",
      "readTitle": "Hands-on lab",
@@ -88,7 +88,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Open the Day 1 notebook under Problems. Implement <code>load_log(path, max_cm)</code> and <code>summarize_log(rows)</code> with the included CSV and JSON. Validate numeric fields, preserve measured zeroes, and export per-episode summaries.</p>",
+   "build": "<p>Open the Day 1 notebook under Problems. Validate a log, compare two summaries and export a report.</p>",
    "depth": "Optional: read Chapter 10 of <a href=\"https://allendowney.github.io/ThinkPython/\" target=\"_blank\" rel=\"noopener\">Think Python, 3rd edition</a>. The book is available online; no PDF upload is required.",
    "refs": [
     {
@@ -101,9 +101,9 @@ window.PLAN = {
    ],
    "problems": [
     "<p>Optional warm-up: <a href=\"https://leetcode.com/problems/running-sum-of-1d-array/\" target=\"_blank\" rel=\"noopener\">1480 Running Sum of 1d Array</a></p>",
-    "<p>Clean a rover log. Includes starter code, its own CSV and JSON fixture, and output checks.</p><p><a href=\"https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/621144f9e9d4db44ccb78c6b138ff7f78045c22a/python-robotics/notebooks/01-files-and-pandas.ipynb\" target=\"_blank\" rel=\"noopener\">Open starter in Colab</a></p>"
+    "<p>Clean a telemetry log with Python · 10 exercises with checks.</p><p><a href=\"https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/74eb873fe663b9e21dc721c9b45b64c729fabb3d/python-robotics/notebooks/01-python-files.ipynb\" target=\"_blank\" rel=\"noopener\">Open starter in Colab</a></p>"
    ],
-   "done": "<p>The clean fixture has 240 rows in 12 episodes. The malformed test input produces 239 accepted rows and 1 rejected row. Reopening your summary shows 12 rows and 20 samples per episode for the clean fixture.</p>",
+   "done": "<p>The standard Python and pandas summaries agree for 12 episodes. Invalid inputs and measured zeroes pass the checks.</p>",
    "slots": {
     "problems": [
      "leetcode-1480",
@@ -115,7 +115,7 @@ window.PLAN = {
   {
    "n": "py-telemetry-day-2",
    "num": 2,
-   "theme": "CSV to rover episodes: classes and arrays",
+   "theme": "Shape and debug NumPy arrays",
    "week": 0,
    "label": "Day 2",
    "short": "Day 2",
@@ -176,10 +176,10 @@ window.PLAN = {
      ]
     },
     {
-     "id": "py-telemetry-classes-and-arrays",
-     "title": "Build episode objects and NumPy arrays",
-     "slug": "classes-and-arrays",
-     "read": "https://learn.societyofmind.co/python-robotics/read/lessons/classes-and-arrays.html",
+     "id": "py-telemetry-numpy-arrays",
+     "title": "Shape and debug NumPy arrays",
+     "slug": "numpy-arrays",
+     "read": "https://learn.societyofmind.co/python-robotics/read/lessons/numpy-arrays.html",
      "readTitle": "Hands-on lab",
      "fallback": "https://numpy.org/doc/stable/user/absolute_beginners.html",
      "fallbackTitle": "NumPy: the absolute basics",
@@ -198,7 +198,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Open the Day 2 notebook under Problems. Use its own CSV to define an <code>Episode</code> dataclass, produce paired NumPy arrays and plot steering. Derive <code>RoverReplayEnv</code> from <code>gymnasium.Env</code> and implement <code>reset</code> and <code>step</code> to replay one episode.</p>",
+   "build": "<p>Open the Day 2 notebook under Problems. Turn a flat CSV into a batch of episodes and verify a vectorised calculation.</p>",
    "depth": "Optional: read Chapter 13 of <a href=\"https://allendowney.github.io/ThinkPython/\" target=\"_blank\" rel=\"noopener\">Think Python, 3rd edition</a>. The book is available online; no PDF upload is required.",
    "refs": [
     {
@@ -211,9 +211,9 @@ window.PLAN = {
    ],
    "problems": [
     "<p>Optional warm-up: <a href=\"https://leetcode.com/problems/valid-palindrome/\" target=\"_blank\" rel=\"noopener\">125 Valid Palindrome</a></p>",
-    "<p>Build an episode replay. Includes starter code, its own CSV and JSON fixture, and output checks.</p><p><a href=\"https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/621144f9e9d4db44ccb78c6b138ff7f78045c22a/python-robotics/notebooks/02-classes-and-replay.ipynb\" target=\"_blank\" rel=\"noopener\">Open starter in Colab</a></p>"
+    "<p>Shape and debug NumPy arrays · 10 exercises with checks.</p><p><a href=\"https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/74eb873fe663b9e21dc721c9b45b64c729fabb3d/python-robotics/notebooks/02-numpy-arrays.ipynb\" target=\"_blank\" rel=\"noopener\">Open starter in Colab</a></p>"
    ],
-   "done": "<p>One episode produces observations shaped (20, 2) and controls shaped (20, 1). Resetting twice with the same seed gives the same starting observation. A 20-step replay truncates and requires a reset. The plot has units on both axes.</p>",
+   "done": "<p>Your batch has shape (12, 20, 2). A seeded sample gives repeatable results and your predictions match all 240 targets.</p>",
    "slots": {
     "problems": [
      "leetcode-125",
@@ -225,15 +225,61 @@ window.PLAN = {
   {
    "n": "py-telemetry-day-3",
    "num": 3,
-   "theme": "Train and run a tiny PyTorch policy",
+   "theme": "Collect and replay trajectories",
    "week": 0,
    "label": "Day 3",
    "short": "Day 3",
    "kind": "practice",
    "concepts": [
     {
+     "id": "py-telemetry-classes-and-arrays",
+     "title": "Collect and replay trajectories",
+     "slug": "classes-and-arrays",
+     "read": "https://learn.societyofmind.co/python-robotics/read/lessons/classes-and-arrays.html",
+     "readTitle": "Hands-on lab",
+     "fallback": "https://gymnasium.farama.org/api/env/",
+     "fallbackTitle": "Gymnasium environment API",
+     "readOptions": [
+      {
+       "title": "Gymnasium environment API",
+       "url": "https://gymnasium.farama.org/api/env/"
+      }
+     ],
+     "watch": "",
+     "watchTitle": "",
+     "watchStatus": "none",
+     "watchSteps": []
+    }
+   ],
+   "topics": [],
+   "videos": [],
+   "vk": [],
+   "build": "<p>Open the Day 3 notebook under Problems. Collect an action-dependent Gymnasium trajectory and compare it with a fixed recording.</p>",
+   "depth": "",
+   "refs": [],
+   "problems": [
+    "<p>Collect and replay trajectories · 10 exercises with checks.</p><p><a href=\"https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/74eb873fe663b9e21dc721c9b45b64c729fabb3d/python-robotics/notebooks/03-environment-loops.ipynb\" target=\"_blank\" rel=\"noopener\">Open starter in Colab</a></p>"
+   ],
+   "done": "<p>Changing an action changes the next Pendulum observation. Replay follows the log, scores each command and truncates at step 20.</p>",
+   "slots": {
+    "problems": [
+     "colab-lab-3"
+    ]
+   },
+   "oldNoteKeys": []
+  },
+  {
+   "n": "py-telemetry-day-4",
+   "num": 4,
+   "theme": "Train and reload a PyTorch model",
+   "week": 0,
+   "label": "Day 4",
+   "short": "Day 4",
+   "kind": "practice",
+   "concepts": [
+    {
      "id": "py-telemetry-pytorch-policy",
-     "title": "Fit a tiny policy and check it in replay",
+     "title": "Train and reload a PyTorch model",
      "slug": "pytorch-policy",
      "read": "https://learn.societyofmind.co/python-robotics/read/lessons/pytorch-policy.html",
      "readTitle": "Hands-on lab",
@@ -254,16 +300,62 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Open the Day 3 notebook under Problems. Train a CPU PyTorch <code>nn.Module</code> to predict steering from its included rover log. Split by complete episode, compare against a constant predictor, save and reload the model, and try single observations from a held-out run.</p>",
+   "build": "<p>Open the Day 4 notebook under Problems. Fit a linear baseline, train a nonlinear model in minibatches and verify its saved weights.</p>",
    "depth": "",
    "refs": [],
    "problems": [
-    "<p>Train a tiny steering policy. Includes starter code, its own CSV and JSON fixture, and output checks.</p><p><a href=\"https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/621144f9e9d4db44ccb78c6b138ff7f78045c22a/python-robotics/notebooks/03-pytorch-policy.ipynb\" target=\"_blank\" rel=\"noopener\">Open starter in Colab</a></p>"
+    "<p>Train and reload a PyTorch model · 11 exercises with checks.</p><p><a href=\"https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/74eb873fe663b9e21dc721c9b45b64c729fabb3d/python-robotics/notebooks/04-pytorch-training.ipynb\" target=\"_blank\" rel=\"noopener\">Open starter in Colab</a></p>"
    ],
-   "done": "<p>No held-out episodes are used for training. The model beats a constant baseline, reproduces its predictions after reload, and handles 20 single-observation inputs. The replay checks the interface, not closed-loop steering.</p>",
+   "done": "<p>Both models beat their own baselines. The loss plot and the CPU checkpoint checks pass.</p>",
    "slots": {
     "problems": [
-     "colab-lab-3"
+     "colab-lab-4"
+    ]
+   },
+   "oldNoteKeys": []
+  },
+  {
+   "n": "py-telemetry-day-5",
+   "num": 5,
+   "theme": "Run reproducible Python experiments",
+   "week": 0,
+   "label": "Day 5",
+   "short": "Day 5",
+   "kind": "practice",
+   "concepts": [
+    {
+     "id": "py-telemetry-experiment-scripts",
+     "title": "Run reproducible Python experiments",
+     "slug": "experiment-scripts",
+     "read": "https://learn.societyofmind.co/python-robotics/read/lessons/experiment-scripts.html",
+     "readTitle": "Hands-on lab",
+     "fallback": "https://docs.python.org/3/howto/argparse.html",
+     "fallbackTitle": "Python argparse tutorial",
+     "readOptions": [
+      {
+       "title": "Python argparse tutorial",
+       "url": "https://docs.python.org/3/howto/argparse.html"
+      }
+     ],
+     "watch": "",
+     "watchTitle": "",
+     "watchStatus": "none",
+     "watchSteps": []
+    }
+   ],
+   "topics": [],
+   "videos": [],
+   "vk": [],
+   "build": "<p>Open the Day 5 notebook under Problems. Build a two-file experiment, run it from the command line and inspect TensorBoard logs.</p>",
+   "depth": "",
+   "refs": [],
+   "problems": [
+    "<p>Run reproducible Python experiments · 10 exercises with checks.</p><p><a href=\"https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/74eb873fe663b9e21dc721c9b45b64c729fabb3d/python-robotics/notebooks/05-experiment-scripts.ipynb\" target=\"_blank\" rel=\"noopener\">Open starter in Colab</a></p>"
+   ],
+   "done": "<p>The two scripts run in a new process. Matching seeds give identical logged losses and changing the seed changes the curve.</p>",
+   "slots": {
+    "problems": [
+     "colab-lab-5"
     ]
    },
    "oldNoteKeys": []
@@ -287,24 +379,36 @@ window.PLAN = {
   "rows": [
    [
     1,
-    "Clean telemetry",
-    "Files, functions and pandas",
-    "A validated log and a per-episode CSV report"
+    "Clean a telemetry log with Python",
+    "Files, collections, dataclasses and pandas",
+    "Validate a log, compare two summaries and export a report."
    ],
    [
     2,
-    "Replay an episode",
-    "Dataclasses, NumPy and Gymnasium",
-    "A tested replay environment and a plot"
+    "Shape and debug NumPy arrays",
+    "Broadcasting, indexing and matrix operations",
+    "Turn a flat CSV into a batch of episodes and verify a vectorised calculation."
    ],
    [
     3,
-    "Fit a tiny policy",
-    "PyTorch training and evaluation",
-    "A saved model and held-out error comparison"
+    "Collect and replay trajectories",
+    "Gymnasium, NumPy and Matplotlib",
+    "Collect an action-dependent Gymnasium trajectory and compare it with a fixed recording."
+   ],
+   [
+    4,
+    "Train and reload a PyTorch model",
+    "PyTorch minibatches, evaluation and checkpoints",
+    "Fit a linear baseline, train a nonlinear model in minibatches and verify its saved weights."
+   ],
+   [
+    5,
+    "Run reproducible Python experiments",
+    "Modules, argparse, autograd and TensorBoard",
+    "Build a two-file experiment, run it from the command line and inspect TensorBoard logs."
    ]
   ],
-  "intro": "Use the same rover theme in three independent coding labs. Each starter notebook includes its own synthetic fixture, so start on any day. No hardware, ROS setup or GPU."
+  "intro": "Five independent Colab labs for Python practice. Start on any day with a fresh CPU runtime."
  },
  "bank": {
   "head": [
@@ -327,29 +431,47 @@ window.PLAN = {
     "3",
     "Why split by whole episode before training instead of shuffling individual rows?",
     "<a href=\"https://learn.societyofmind.co/python-robotics/read/lessons/pytorch-policy.html\" target=\"_blank\" rel=\"noopener\">Fit a tiny policy</a>"
+   ],
+   [
+    "4",
+    "Why can subtracting a vector of shape (N,) from a column of shape (N,1) produce N squared values?",
+    "<a href=\"https://learn.societyofmind.co/python-robotics/read/lessons/numpy-arrays.html\" target=\"_blank\" rel=\"noopener\">Shape and debug NumPy arrays</a>"
+   ],
+   [
+    "5",
+    "When should a Gymnasium loop reset?",
+    "<a href=\"https://learn.societyofmind.co/python-robotics/read/lessons/classes-and-arrays.html\" target=\"_blank\" rel=\"noopener\">Collect and replay trajectories</a>"
+   ],
+   [
+    "6",
+    "Why protect main with a name guard?",
+    "<a href=\"https://learn.societyofmind.co/python-robotics/read/lessons/experiment-scripts.html\" target=\"_blank\" rel=\"noopener\">Run reproducible Python experiments</a>"
    ]
   ]
  },
  "answers": {
   "1": "A sensor may validly report 0 cm. None preserves the distinction between an empty series and a measured zero.",
   "2": "CSV cells are read as strings. Convert the range with int and reject invalid or out-of-range text before aggregation.",
-  "3": "Adjacent observations in the same episode are correlated. Keeping an entire episode on one side of the split tests performance on a held-out run rather than one held-out row."
+  "3": "Adjacent observations in the same episode are correlated. Keeping an entire episode on one side of the split tests performance on a held-out run rather than one held-out row.",
+  "4": "Broadcasting aligns trailing axes. Reshape the vector into a column before subtracting.",
+  "5": "Reset after either terminated or truncated becomes true.",
+  "6": "Importing the module should define functions without parsing arguments or launching a run."
  },
  "leadList": [
-  "Three independent 2–3 hour Colab labs. Each notebook generates its own practice files. No GPU, hardware or local setup required."
+  "Five independent labs, 2–3 hours each. Complete 51 exercises in a browser with no hardware or GPU requirements."
  ],
  "leadGroups": [
   {
    "title": "How to use this course",
    "items": [
-    "On Learn web, choose Set up my notebooks to copy all three starters into your Google Drive. Then use Open my notebook in Colab from each exercise, including on Android after sync.",
-    "Each notebook generates its own CSV and JSON in the Colab runtime. You do not need another notebook, an upload, or a Google Drive mount.",
-    "Start with the exercise and code as you read. Reference material and the old warm-up clips are optional. We use PyTorch to match the robotics-learning assignments."
+    "Sign in on Learn web and choose Set up my notebooks to copy all five starters to Google Drive. Open your personal copies on web or Android after sync.",
+    "Start on any day. Each notebook supplies its own data. Work through the numbered tasks in order and run the check after each change.",
+    "Use the Hands-on lab reading alongside the notebook. Earlier clips and warm-ups are optional. Download any generated files you want to keep before resetting Colab."
    ],
    "chips": [
-    "Three independent labs",
+    "51 exercises",
     "Colab and Google Drive",
-    "CPU only"
+    "CPU compatible"
    ]
   }
  ],

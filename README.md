@@ -5,7 +5,7 @@
 | Course | Status |
 | --- | --- |
 | [C++ refresh](https://learn.societyofmind.co/c++/) | First course. A 21-day C++17/20 refresher for returning programmers, with general-purpose engineering practice and conceptual robotics readings. |
-| [Python for robotics](https://learn.societyofmind.co/python-robotics/) | Three independent Colab labs: telemetry files and pandas, a Python replay environment, and a tiny PyTorch policy. |
+| [Python for robotics](https://learn.societyofmind.co/python-robotics/) | Five independent Colab labs with 51 Python exercises covering files, NumPy, Gymnasium, PyTorch and reproducible experiments. |
 | [Multi-robot planning](https://learn.societyofmind.co/multi-robot-planning/) | A 25-day course that follows CMU 16-891's lecture order with public papers, videos and code, from multi-agent path finding to multi-agent learning. |
 
 [Society of Mind](https://societyofmind.co/) is the companion blog. The web library and Android preview are the current ways to use Learn; there is no iOS or Play Store release in this repository.

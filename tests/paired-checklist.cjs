@@ -92,7 +92,7 @@ const server=http.createServer((req,res)=>{
     assert.deepEqual(divider,[15,15]);
    }
    assert.equal(await page.locator('a.course[href="/c++/"] .eyebrow').textContent(),'21-day course · live');
-   assert.equal(await page.locator('a.course[href="/python-robotics/"] .eyebrow').textContent(),'3-day course · live');
+   assert.equal(await page.locator('a.course[href="/python-robotics/"] .eyebrow').textContent(),'5-day course · live');
    for(const code of await page.locator('.course .code').all()){
     assert.ok(await code.evaluate(el=>el.scrollWidth<=el.clientWidth),`Code fits at ${width}px`);
    }

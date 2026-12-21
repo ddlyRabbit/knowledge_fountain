@@ -1,17 +1,17 @@
 # Python for robotics
 
-Three independent hands-on labs, about 2–3 hours each. Each uses the same synthetic rover setting but supplies its own files. No local setup, robotics hardware, ROS installation or GPU is required.
+[Open the five-day course on Learn](https://learn.societyofmind.co/python-robotics/). Each lab takes about 2–3 hours in a fresh Colab CPU session. Start on any day. Every notebook creates its own inputs, and the exercises within it build on each other.
 
-| Day | Build | Tools |
-| --- | --- | --- |
-| 1 | Validate rover telemetry and export an episode summary | `pathlib`, `csv`, `json`, functions, pandas |
-| 2 | Build a tested replay environment and plot one episode | Dataclasses, composition and inheritance, NumPy, Matplotlib, Gymnasium |
-| 3 | Fit a tiny steering policy and verify saved weights | PyTorch tensors, `nn.Module`, optimizer steps, test split by episode |
+| Day | Exercises | Practice | Check your result |
+| --- | ---: | --- | --- |
+| 1 | 10 | Files, exceptions, dataclasses, grouping and pandas | Compare Python and pandas summaries of 240 readings. |
+| 2 | 10 | NumPy broadcasting, masks, reductions and indexing | Fit a sampled batch and verify the full set of predictions. |
+| 3 | 10 | Gymnasium loops and trajectory arrays | Compare action-dependent transitions with recorded playback. |
+| 4 | 11 | PyTorch minibatches, devices and checkpoints | Beat the baselines and reload both models on CPU. |
+| 5 | 10 | Distributions, gradients, scripts, arguments and TensorBoard | Reproduce two runs and inspect the effect of changing the seed. |
 
-Start at [Python for robotics on Learn](https://learn.societyofmind.co/python-robotics/). On the **web**, choose **Set up my notebooks** while signed in. Learn creates one private Google Drive copy of each Colab starter. Then open the exercise and use **Open my notebook in Colab**. Existing copies are not overwritten; after sync they can also be opened from Android. You can instead open the public starter and choose **File → Save a copy in Drive** in Colab.
+On Learn web, sign in and select **Set up my notebooks**. Learn creates private Google Drive copies. On web or Android after sync, select **Open my notebook in Colab** under Problems. The expanded labs have distinct filenames, so existing three-lab copies remain in Drive. Run setup again to create the five new copies. You can also open a public starter and use **File → Save a copy in Drive**.
 
-The copied notebooks contain the dataset generator. Run the first code cell after any environment setup to create `rover_lab/episodes.csv` and `rover_lab/config.json` in that notebook's Colab runtime. No Drive mount, separate permission, or result from another notebook is required. Colab runtime files do not persist when the runtime resets; download exports separately if wanted. Work in the TODO cells and run the checks below them.
+Keep the Hands-on lab reading open as you work. Run setup, edit each TODO and run its check before continuing. Some cells intentionally contain incorrect code. Predict the failure before fixing it. Download generated files you want to keep before Colab resets the runtime.
 
-Gymnasium is used for the replay exercise, with a note explaining the older Gym API found in some coursework. PyTorch is used instead of TensorFlow because the robotics learning assignments use PyTorch. Drake is introduced in MIT's own course, not installed for these labs. Pandas is a convenient log-processing tool, not a requirement of every robotics course.
-
-The earlier standard-library CSV example is still in `examples`. Run it with `python3 rover_report.py telemetry.csv` and its tests with `python3 -m unittest -v` from that directory.
+The original standard-library CSV example remains in `examples`. Run `python3 rover_report.py telemetry.csv` and `python3 -m unittest -v` from that directory.
