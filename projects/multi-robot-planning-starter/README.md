@@ -117,3 +117,9 @@ Write every LSMART option as `--name=value`. With a space instead of `=`, LSMART
 git pull
 docker compose pull dev
 ```
+
+## What has been tested
+
+On 21 December 2026, on a fresh Ubuntu 24.04 machine (x86-64), `./setup.sh --build` built the course container, downloaded LSMART and passed all twelve checks. The container also built and ran the lab tools on ARM Linux, which is what Docker runs on Apple silicon. The repository's CI repeats both on every change to this folder.
+
+Not yet tested: `setup.sh` on a Mac (the Colima and Docker Desktop steps), and downloading the published container image, which is published once this starter has its own repository.
