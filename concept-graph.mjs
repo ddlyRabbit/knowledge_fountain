@@ -7,10 +7,11 @@ export const normalize = text => text.normalize("NFKC").toLowerCase()
 const ids=text=>(text||"").split(" ").filter(Boolean);
 export const registry = new Map();
 const terms = new Map();
-for(const [id,name,topic,definition,synonyms="",requires="",partOf="",related=""] of concepts){
+for(const [id,name,topic,definition,synonyms="",requires="",partOf="",related="",includes=""] of concepts){
   const [topicName,field]=topics[topic];
-  const aliases = [name,...synonyms.split("|").filter(Boolean)];
-  registry.set(id,{id,name,field,topic:topicName,definition,aliases,
+  const covers=includes.split("|").filter(Boolean);
+  const aliases = [...new Set([name,...synonyms.split("|").filter(Boolean),...covers])];
+  registry.set(id,{id,name,field,topic:topicName,definition,aliases,covers,
     requires:ids(requires),partOf:ids(partOf),links:ids(related)});
   for(const alias of aliases){
     const key = normalize(alias);
@@ -127,10 +128,10 @@ export function buildGraph(rows){
       }
       continue;
     }
-    // A mapped course's Day rows add nothing: every lesson item is mapped.
-    // Its remaining rows (quizzes) may only name concepts from the list.
+    // In a mapped course every lesson item was reviewed; an item without
+    // concepts has none. Only its quizzes are matched against the list.
     if(row.mapped){
-      if(row.kind!=="Day")for(const [id,term] of matches(row.heading+" | "+row.detail))add(id,row,term,defaultRole(row.kind));
+      if(row.kind==="Quiz")for(const [id,term] of matches(row.heading+" | "+row.detail))add(id,row,term,defaultRole(row.kind));
       continue;
     }
     const found=new Map([...identify(row.detail),...identify(row.heading)]);

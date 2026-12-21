@@ -45,7 +45,7 @@ export function openMind(initial,owner,records){
         <div class="cm-row"><h3>Courses</h3><button aria-label="Hide courses" type="button">‹</button></div>
         <div class="cm-all"></div><div class="cm-courses"></div>
         <h3>Subjects</h3><div class="cm-key"></div>
-        <div class="cm-legend"><span>→</span> Prerequisite<br><span>⇢</span> Part of<br><span>━</span> Related<br><span>┄</span> Inferred (unmapped course)</div>
+        <div class="cm-legend"><div data-type="requires"><span>→</span> Prerequisite</div><div data-type="part"><span>⇢</span> Part of</div><div data-type="related"><span>━</span> Related</div><div data-type="inferred"><span>┄</span> Inferred (unmapped course)</div></div>
       </aside>
       <div class="cm-stage">
         <div class="cm-graph" role="group" aria-label="Concept map"></div>
@@ -192,6 +192,7 @@ export function openMind(initial,owner,records){
     top.append(el("small","",discipline(n)+(n.topic?" · "+n.topic:"")),close);
     drawer.append(top,el("h3","",n.name),el("small","",count(n.courses.size,"course")+" · "+count(n.sources.length,"resource")));
     if(n.definition)drawer.append(el("p","cm-definition",n.definition));
+    if(n.covers?.length)drawer.append(el("p","cm-covers","Covers "+n.covers.join(", ")));
     const intro=courses.filter(c=>n.courses.has(c.id)).map(c=>{
       const own=n.sources.filter(s=>s.course===c.id);
       return (own.find(s=>s.role==="i")||own[0]).dayLabel+" of "+c.title;
@@ -299,6 +300,8 @@ export function openMind(initial,owner,records){
       return row;
     }));
     $(".cm-count").textContent=count(graph.size,"concept")+" · "+count(edges.length,"link");
+    const kinds=new Set(edges.map(e=>e.type));
+    for(const row of dialog.querySelectorAll(".cm-legend [data-type]"))row.hidden=!kinds.has(row.dataset.type);
     $(".cm-empty").hidden=!!graph.size;
     $(".cm-empty").textContent=selected.length?"No concepts identified in the available resources.":"Select a course to see its concepts.";
     const found=ranking.find(id=>key(id)===restoring);

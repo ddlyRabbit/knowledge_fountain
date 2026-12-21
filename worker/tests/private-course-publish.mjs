@@ -8,6 +8,7 @@ import { preparePrivateCourse } from "../scripts/prepare-private-course.mjs";
 import { PRIVATE_COURSE_SCHEMA } from "../src/private-courses.mjs";
 import publicCatalog from "../published/course-catalog-v1.json" with {type:"json"};
 import pythonMap from "../../concept-maps/python-robotics.json" with {type:"json"};
+import { mapUpdateSQL } from "../../concept-map-tools.mjs";
 
 const staging = await mkdtemp(join(tmpdir(),"private-course-publish-"));
 try {
@@ -80,10 +81,30 @@ try {
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM private_course_signed_in_access").get().n,0);
     assert.throws(()=>db.exec(statements),/UNIQUE/);
   } finally { db.close(); }
+  // Updating the map of a course already in D1 rewrites only its concept tags.
+  {
+    const live={...structuredClone(course),tagline:"edited directly in D1"};
+    for(const day of live.plan.days)day.topics=[];
+    const update=mapUpdateSQL(course,{...map,items:{...map.items,"py-telemetry-test-the-report":"testing validation"}});
+    const d1=new DatabaseSync(":memory:");
+    try{
+      d1.exec("CREATE TABLE private_courses(id TEXT PRIMARY KEY, manifest TEXT)");
+      d1.prepare("INSERT INTO private_courses VALUES(?,?)").run(course.id,JSON.stringify(live));
+      d1.exec(update);
+      const after=JSON.parse(d1.prepare("SELECT manifest FROM private_courses").get().manifest);
+      assert.equal(after.tagline,"edited directly in D1");
+      assert.ok(after.plan.days[1].topics.includes("cm2|py-telemetry-test-the-report|testing|validation"));
+      assert.deepEqual({...after,plan:{...after.plan,days:after.plan.days.map(d=>({...d,topics:[]}))}},live);
+      const moved={...live,plan:{...live.plan,days:live.plan.days.slice(0,1)}};
+      d1.prepare("UPDATE private_courses SET manifest=?").run(JSON.stringify(moved));
+      d1.exec(update);
+      assert.deepEqual(JSON.parse(d1.prepare("SELECT manifest FROM private_courses").get().manifest),moved);
+    }finally{d1.close()}
+  }
   await assert.rejects(preparePrivateCourse(bundle,out,"41","verified-owner"),/EEXIST/);
   await writeFile(inventory,JSON.stringify(docs.map(d=>({...d,sha256:"0".repeat(64)}))));
   await assert.rejects(preparePrivateCourse(bundle,join(staging,"bad-digest"),"41","verified-owner"),/digest mismatch/);
   await writeFile(inventory,JSON.stringify(docs.map(d=>({...d,pages:1}))));
   await assert.rejects(preparePrivateCourse(bundle,join(staging,"bad-page"),"41","verified-owner"),/Invalid private Read route/);
-  console.log("PASS: offline PDF packaging, concept map gate, private paths, page range, checksum, and single-account enrollment");
+  console.log("PASS: offline PDF packaging, concept map gate and tag-only update, private paths, page range, checksum, and single-account enrollment");
 } finally { await rm(staging,{recursive:true,force:true}); }

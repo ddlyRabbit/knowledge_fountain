@@ -21,7 +21,11 @@ export function mapItems(course){
   return [...seen.values()];
 }
 
+// "-" marks an item reviewed as having no concept, such as a placeholder
+// ("No Build today") or project logistics. It adds nothing to the map.
+export const NONE="-";
 export function parseEntry(text){
+  if(String(text).trim()===NONE)return [];
   return String(text).trim().split(/\s+/).filter(Boolean).map(entry=>{
     const [id,role,...rest]=entry.split(":");
     return {id,role,ok:!rest.length};
@@ -39,7 +43,7 @@ export function checkMap(course,map){
   for(const [item,text] of entries){
     if(!items.has(item)){errors.push("Not an item of "+course.id+": "+item);continue}
     const parsed=parseEntry(text);
-    if(!parsed.length)errors.push(item+": no concepts");
+    if(!parsed.length&&String(text).trim()!==NONE)errors.push(item+": no concepts (write \"-\" if it has none)");
     if(parsed.length>MAX_CONCEPTS)errors.push(item+": more than "+MAX_CONCEPTS+" concepts");
     const ids=new Set();
     for(const {id,role,ok} of parsed){
@@ -64,6 +68,7 @@ export function applyMap(course,map){
     day.topics=(day.topics||[]).filter(t=>!/^cm[12]\|/.test(t));
   }
   for(const [item,text] of Object.entries(map.items)){
+    if(!parseEntry(text).length)continue;
     const day=result.plan.days.find(d=>d.num===byDay.get(item));
     const tag=["cm2",item,...parseEntry(text).map(({id,role})=>role?id+":"+role:id)].join("|");
     if(day.topics.length>=300)throw Error("Too many concept tags on "+day.label);
@@ -79,27 +84,32 @@ export function draftMap(course){
   for(const day of bare.plan.days)day.topics=(day.topics||[]).filter(t=>!/^cm[12]\|/.test(t));
   const graph=buildGraph(records([bare],true));
   const items={},proposals=new Map();
-  for(const {item} of mapItems(bare))items[item]=[];
+  const placeholder=new Set();
+  for(const {item,title} of mapItems(bare)){
+    items[item]=[];
+    if(/^no (new )?(build|assignment|homework)\b/i.test(title))placeholder.add(item);
+  }
   for(const node of graph.values())for(const source of node.sources){
     if(!(source.item in items))continue;
     if(registry.has(node.id)){if(!items[source.item].includes(node.id))items[source.item].push(node.id)}
     else proposals.set(node.name,[...(proposals.get(node.name)||[]),source.item]);
   }
   return {
-    map:{version:1,course:course.id,items:Object.fromEntries(Object.entries(items).map(([k,v])=>[k,v.slice(0,MAX_CONCEPTS).join(" ")]))},
+    map:{version:1,course:course.id,items:Object.fromEntries(Object.entries(items).map(([k,v])=>[k,placeholder.has(k)?NONE:v.slice(0,MAX_CONCEPTS).join(" ")]))},
     proposals:[...proposals].map(([name,where])=>({name,items:[...new Set(where)]})),
   };
 }
 
 // A Markdown review sheet: what the course teaches, how it connects to the
 // other courses and what still needs a decision.
-export function reviewSheet(course,others=[]){
+export function reviewSheet(course,others=[],map=null){
+  const reviewedNone=new Set(Object.entries(map?.items||{}).filter(([,v])=>String(v).trim()===NONE).map(([k])=>k));
   const lines=[], items=mapItems(course);
   const rows=records([course],true);
   const graph=buildGraph(rows), edges=connections(graph);
   const all=buildGraph(records([course,...others],true));
   lines.push("# Concept map review: "+course.title,"");
-  const unmapped=items.filter(x=>!rows.some(r=>r.item===x.item&&r.concepts));
+  const unmapped=items.filter(x=>!rows.some(r=>r.item===x.item&&r.concepts)&&!reviewedNone.has(x.item));
   lines.push(graph.size+" concepts · "+edges.length+" links · "+items.length+" items · "+unmapped.length+" unmapped","");
   if(unmapped.length){
     lines.push("## Unmapped items","");
@@ -116,7 +126,7 @@ export function reviewSheet(course,others=[]){
     if(x.dayLabel!==day){day=x.dayLabel;lines.push("","### "+day)}
     const row=rows.find(r=>r.item===x.item&&r.concepts);
     const names=(row?.concepts||[]).map(([id,role])=>(registry.get(resolve(id))?.name||"⚠ "+id)+" ("+ROLES[role].toLowerCase()+")");
-    lines.push("- "+x.kind+": "+x.title+" → "+(names.join(", ")||"⚠ unmapped"));
+    lines.push("- "+x.kind+": "+x.title.slice(0,110)+" → "+(names.join(", ")||(reviewedNone.has(x.item)?"no concept":"⚠ unmapped")));
   }
   lines.push("","## Bridges to other courses","");
   let bridges=0;
@@ -166,3 +176,25 @@ export function checkRegistry(){
   return errors;
 }
 
+
+// A D1 statement that writes a private course's map into its live manifest
+// without touching anything else. It changes 0 rows unless the live course
+// still has the same days in the same order.
+export function mapUpdateSQL(course,map){
+  const bare=structuredClone(course);
+  for(const day of bare.plan.days)day.topics=(day.topics||[]).filter(t=>!/^cm[12]\|/.test(t));
+  const days=applyMap(bare,map).plan.days;
+  const q=x=>"'"+String(x).replaceAll("'","''")+"'";
+  const tags=days.flatMap(d=>d.topics).filter(t=>t.startsWith("cm2|")).length;
+  return ["-- Concept map for "+course.id+": "+days.length+" days, "+tags+" concept tags. Changes only each day's topics.",
+    "UPDATE private_courses SET manifest = json_set(manifest,",
+    days.map((d,i)=>"  "+q("$.plan.days["+i+"].topics")+", json("+q(JSON.stringify(d.topics))+")").join(",\n"),
+    ")",
+    "WHERE id = "+q(course.id),
+    "  AND json_array_length(manifest, '$.plan.days') = "+days.length,
+    days.map((d,i)=>"  AND json_extract(manifest, "+q("$.plan.days["+i+"].n")+") = "+q(d.n)).join("\n")+";",
+    "-- Expect "+tags+" for this course; 0 means its days changed and nothing was written.",
+    "SELECT id, (SELECT COUNT(*) FROM json_each(manifest, '$.plan.days') d, json_each(d.value, '$.topics') t"+
+      " WHERE t.value LIKE 'cm2|%') AS concept_tags FROM private_courses WHERE id = "+q(course.id)+";",
+    ""].join("\n");
+}

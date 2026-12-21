@@ -101,3 +101,4 @@ body:has(#concept-mind[open]){overflow:hidden}
 #concept-mind .cm-chip{font-size:13px;padding:4px 10px;min-height:32px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink);cursor:pointer}
 #concept-mind .cm-chip:hover{border-color:var(--accent)}
 #concept-mind .cm-path{border:1px solid var(--accent)!important;color:var(--accent)}
+#concept-mind .cm-covers{font-size:13px;color:var(--mute);margin:2px 0 6px;line-height:1.45}

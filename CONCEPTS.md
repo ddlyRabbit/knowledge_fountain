@@ -17,14 +17,16 @@ Concept Mind draws one map across every course a learner can open. Every course 
 Each concept is one row:
 
 ```js
-["ekf","Extended Kalman filter","estimation","A Kalman filter for nonlinear models, linearised with Jacobians.",
- "ekf|extended kalman filtering", "kalman jacobian", "", ""]
-// id, name, topic, definition, aliases (|), requires, part of, related (space-separated IDs)
+["kalman","Kalman filters","estimation","Recursive estimation by predicting and updating with a gain, including the extended and unscented filters.",
+ "Extended Kalman filter|ekf|Unscented Kalman filter|ukf|…", "estimation gaussian space jacobian", "", "bayes",
+ "Extended Kalman filter|Unscented Kalman filter"]
+// id, name, topic, definition, aliases (|), requires, part of, related (space-separated IDs), covers (|)
 ```
 
 - **Subject and topic.** The topic (for example *State estimation*) belongs to a subject (*Perception & estimation*). The subject sets the node's colour, and nodes in the same topic sit together on the map.
 - **Definition.** One sentence of at most 200 characters, shown in the drawer.
 - **Aliases.** Alternative names. Search uses them. They also let the keyword fallback (below) recognise the concept.
+- **Covers.** The narrower ideas the concept includes, shown in its drawer ("Covers Extended Kalman filter, Unscented Kalman filter") and also searchable, so a search for EKF still finds *Kalman filters*.
 - **Requires.** Concepts a learner needs first. These links draw as arrows and drive **Show learning path**. They must never form a loop.
 - **Part of.** The broader concept this one belongs to, for example *Extended Kalman filter* part of *Kalman filter*. These links draw as dotted arrows.
 - **Related.** Reviewed associations that are neither of the above. They draw as solid lines and show as chips in both concepts' drawers.
@@ -34,8 +36,8 @@ A concept appears on the map only when a selected course teaches it. Where a pre
 ### Rules for changing the list
 
 - **IDs are permanent.** They key saved map positions and every course map. To rename a concept, change its name and keep the old name as an alias.
-- **Merging or retiring a concept.** Delete its row and add `oldId: "newId"` to `moved`. Old maps and caches then resolve to the new concept.
-- **Choose the right size.** A concept is one idea a learner can study and check, such as *Manipulator Jacobian*. Not *Lecture 4*, not *Robotics*.
+- **Merging or retiring a concept.** Delete its row, add its name to the broader concept's covers and aliases, and add `oldId: "newId"` to `moved`. Old maps, published tags and caches then resolve to the new concept, but `check` asks for committed maps to use the new ID.
+- **Keep concepts broad.** A concept is roughly what one lecture or chapter teaches, such as *Kalman filters* or *Sampling-based planning*. It is not a single technique (*RRT\**), not *Lecture 4*, and not a whole field (*Robotics*). List the narrower techniques under **covers**. The list holds 128 concepts; with all six courses selected, the map shows about 120.
 - **Reuse before adding.** Check whether an existing concept or alias already covers the idea.
 - **Only link with a reason.** Add a *requires* link only when a learner truly needs the other concept first. A *related* link should help someone studying either concept.
 
@@ -63,7 +65,7 @@ A map assigns each lesson item one to six concepts, each with an optional role:
 | `p` | Practises it | Project, Exercise, Notebook |
 
 - **Item keys** are the lesson item IDs: concept IDs (`concept-16-1`), Depth book references (`dv2-16-depth-pr:section:3.3`), Build projects (`dv2-16-build-0`) and Problems (`dv2-16-problems-leetcode-1232`). The draft command lists them all.
-- **Every item must be mapped.** Quizzes are the exception: they are matched against the concept list by keyword.
+- **Every item must be mapped.** Write `"-"` for an item reviewed as teaching no concept, such as "No Build today" or project logistics; it is left off the map. The draft fills `"-"` in for obvious placeholders. Quizzes are the exception: they are matched against the concept list by keyword.
 - **Map what the item actually teaches.** Use its content (the lesson, chapter, problem statement or video), not just its title. Mark a concept `:u` when the item relies on it without teaching it.
 
 When a course is published, its map is written into the course itself as `cm2|<item>|<id>[:role]|…` tags in the days' `topics`. So the map travels with the course, private access control is unchanged, and the app needs no update. Courses still published without a map (older private courses) fall back to keyword matching against the concept list. Their map can then also show *inferred* links (dashed) from repeated co-occurrence.
@@ -97,13 +99,17 @@ When a course is published, its map is written into the course itself as `cm2|<i
 
 - **Changing a course's content.** Update its map in the same change. Publishing reports new items as unmapped and removed items as no longer in the course.
 - **Changing only a map.** Republish the course. CI fails if a public course's published map differs from `concept-maps/<course-id>.json`.
-- **Private courses.** Their manifests live in D1, so update the manifest there. For MIT 6.4210 that means rebuilding the manifest and applying an `UPDATE private_courses …` statement.
+- **Private courses already in D1.** Generate a statement that rewrites only the course's concept tags and keeps every other part of the live course:
+  ```sh
+  node scripts/concept-map.mjs sql /private/input/manifest.json /private/input/concept-map.json > concept-map-update.sql
+  ```
+  It writes nothing unless the live course still has the same days in the same order, and its closing `SELECT` shows how many tags were written. Back up the live manifest first, then apply it with `npx wrangler d1 execute cpp-refresh --remote --file=concept-map-update.sql` from `worker/`. For MIT 6.4210, use the manifest the generator writes.
 
 ## Checks
 
 | Where | What runs |
 |---|---|
-| `node scripts/concept-map.mjs check` | Concept list valid: unique IDs, known topics, definitions, no unknown links, no loops. Every committed map complete and valid. |
+| `node scripts/concept-map.mjs check` | Concept list valid: unique IDs, known topics, definitions, no unknown links, no loops, every moved ID pointing at a concept. Every committed map complete and valid. |
 | `node tests/concept-graph.mjs` | Every published item mapped. Each course one connected map. No invented concepts. Expected bridges between courses. The fallback for unmapped courses. Layout performance. |
 | `scripts/publish-course.mjs`, MIT generator, `prepare-private-course.mjs` | Refuse to publish an incomplete or invalid map. |
 | CI | *Course publishing checks* runs all of the above. *Book quota checks* runs the private packaging test. *Android development checks* runs the graph test. |

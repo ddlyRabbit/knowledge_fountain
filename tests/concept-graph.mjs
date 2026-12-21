@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {layout} from "../concept-layout.mjs";
 import {concepts} from "../concept-registry.mjs";
-import {buildGraph,connections,prerequisites,registry,sectionTerms} from "../concept-graph.mjs";
+import {buildGraph,connections,prerequisites,registry,resolve,sectionTerms} from "../concept-graph.mjs";
 import {applyMap,checkMap,checkRegistry,mapItems} from "../concept-map-tools.mjs";
 import {records} from "../study.mjs";
 import {manifest,offlineChapters,plainManifest,CONCEPT_MAP} from "../manipulation/tools/build-course.mjs";
@@ -14,7 +14,7 @@ await globalThis.BookIndex.locate({
     {title:"Chapter 2",dest:[1],items:[{title:"Kalman filter"}]}],
   getPageLabels:async()=>null,numPages:2
 },[{k:"chapter",x:"1",t:""}],null,outlines);
-assert.deepEqual(sectionTerms(outlines["chapter:1"]),["Jacobian matrix","Partial derivatives"]);
+assert.deepEqual(sectionTerms(outlines["chapter:1"]),["Derivatives and Jacobians"]);
 
 assert.deepEqual(checkRegistry(),[]);
 const ids=new Set(concepts.map(([id])=>id));
@@ -26,10 +26,11 @@ const {courses}=JSON.parse(readFileSync(new URL("../worker/published/course-cata
 const publicGraph=buildGraph(records(courses,true));
 assert.ok(publicGraph.get("telemetry").courses.has("cpp"));
 assert.ok(publicGraph.get("telemetry").courses.has("python-robotics"));
-assert.ok(publicGraph.get("ekf").before.includes("kalman"));
+assert.ok(publicGraph.get("kalman").before.includes("gaussian"));
 assert.ok(publicGraph.get("jacobian").sources.some(r=>r.day===16));
-assert.ok(publicGraph.get("astar").sources.some(s=>s.href.includes("item=")));
-assert.ok(publicGraph.get("rrtstar").before.includes("rrt"));
+assert.ok(publicGraph.get("graph").sources.some(s=>s.href.includes("item=")));
+assert.ok(publicGraph.get("sampling").before.includes("planning"));
+assert.ok(!publicGraph.has("ekf")&&!publicGraph.has("rrt"));
 assert.ok(!publicGraph.has("robotjac"));
 
 // The real MIT outline and exercises, with its reviewed map.
@@ -38,7 +39,7 @@ assert.deepEqual(checkMap(plainManifest(await offlineChapters()),CONCEPT_MAP),[]
 const joined=buildGraph(records([...courses,enrolled],true));
 assert.ok(joined.get("frames").courses.has("cpp"));
 assert.ok(joined.get("frames").sources.some(s=>s.href.includes("course=private-manipulation&item=")));
-assert.ok(joined.has("differential"));
+assert.ok(joined.has("robotjac")&&!joined.has("differential"));
 assert.ok(joined.get("planning").courses.size>=2);
 
 // Coherence: every published item is mapped, each course reads as one
@@ -68,15 +69,30 @@ for(const course of [...courses,enrolled]){
 assert.equal(components(joined),1);
 for(const [id,a,b] of [["telemetry","cpp","python-robotics"],["testing","cpp","python-robotics"],["validation","cpp","python-robotics"],
   ["hash","cpp","python-robotics"],["frames","cpp","private-manipulation"],["rotation","cpp","private-manipulation"],
-  ["transform","cpp","private-manipulation"],["pid","cpp","private-manipulation"],["rrt","cpp","private-manipulation"],
-  ["simulation","cpp","private-manipulation"],["configuration","cpp","private-manipulation"]])
+  ["feedback","cpp","private-manipulation"],["sampling","cpp","private-manipulation"],
+  ["simulation","cpp","private-manipulation"],["planning","cpp","private-manipulation"]])
   assert.ok(joined.get(id).courses.has(a)&&joined.get(id).courses.has(b),"missing bridge "+id);
 // A prerequisite one course teaches links to a concept another course teaches.
 assert.ok(joined.get("robotjac").before.includes("jacobian"));
-assert.ok(prerequisites(joined,"ekf").includes("jacobian"));
-// Concepts no selected course teaches are skipped: EKF still reaches Gaussians.
-const kalmanOnly=buildGraph(records([applyMap(courses[0],{version:1,course:"cpp",items:Object.fromEntries(mapItems(courses[0]).map(({item})=>[item,item==="concept-16-1"?"ekf":"gaussian"]))})],true));
-assert.ok(kalmanOnly.get("ekf").before.includes("gaussian"));
+assert.ok(prerequisites(joined,"kalman").includes("jacobian"));
+// Concepts no selected course teaches are skipped: Kalman filters still reach
+// Probability through the absent State estimation.
+const kalmanOnly=buildGraph(records([applyMap(courses[0],{version:1,course:"cpp",items:Object.fromEntries(mapItems(courses[0]).map(({item})=>[item,item==="concept-16-1"?"kalman":"probability"]))})],true));
+assert.ok(kalmanOnly.get("kalman").before.includes("probability"));
+// Broader concepts: merged ideas stay searchable, and retired IDs still resolve.
+assert.ok(registry.get("kalman").covers.includes("Extended Kalman filter"));
+assert.ok(registry.get("kalman").aliases.includes("ekf"));
+assert.equal(resolve("ekf"),"kalman");
+const legacy=structuredClone(courses[0]);
+for(const day of legacy.plan.days)day.topics=day.topics.map(t=>t.replace(/^cm2\|concept-16-1\|.*$/,"cm2|concept-16-1|ekf|ukf"));
+assert.ok(buildGraph(records([legacy],true)).get("kalman").sources.some(s=>s.item==="concept-16-1"));
+// "-" marks an item reviewed as having no concept; it adds nothing and needs no tag.
+const placeholder=Object.fromEntries(mapItems(courses[1]).map(({item})=>[item,item==="dpy-telemetry-day-1-build-0"?"-":"testing"]));
+assert.deepEqual(checkMap(courses[1],{version:1,course:"python-robotics",items:placeholder}),[]);
+const none=applyMap(courses[1],{version:1,course:"python-robotics",items:placeholder});
+assert.ok(!none.plan.days.flatMap(d=>d.topics).some(t=>t.startsWith("cm2|dpy-telemetry-day-1-build-0|")));
+assert.ok(!buildGraph(records([none],true)).get("testing").sources.some(s=>s.item==="dpy-telemetry-day-1-build-0"));
+assert.match(checkMap(courses[1],{version:1,course:"python-robotics",items:{...placeholder,"py-telemetry-test-the-report":""}}).join(),/no concepts/);
 assert.equal(checkMap(courses[0],{version:1,course:"cpp",items:{}}).filter(e=>e.startsWith("Unmapped item")).length,mapItems(courses[0]).length);
 assert.throws(()=>applyMap(courses[0],{version:1,course:"cpp",items:{"concept-1-1":"no-such-concept"}}),/unknown concept no-such-concept/);
 // Old clients and unknown IDs: a tag naming a concept the list lacks is ignored.
@@ -107,11 +123,11 @@ assert.ok(!publicGraph.has("topic:byte order concept"));
 for(const label of ["Lecture 1","Chapter 3","Chapter IV","Assignments","Part II","Day 14","Course topics","Chapter 5: New models","Watch lecture","Overview","Lesson 01","Chapter 3: Advanced navigation"]){
   assert.equal(buildGraph([lesson("a",label)]).size,0,label);
 }
-const chapter=buildGraph([lesson("a","Chapter 3","Rotation matrices | Quaternions")]);
-assert.deepEqual([...chapter.keys()],["rotmat","quaternion"]);
-assert.equal(connections(chapter).length,1);
+const chapter=buildGraph([lesson("a","Chapter 3","Rotation matrices | Quaternions | Kalman filter")]);
+assert.deepEqual([...chapter.keys()].sort(),["kalman","rotation"]);
+assert.equal(connections(chapter).length,0);
 assert.ok(!buildGraph([lesson("a","Chapter 3")]).size);
-assert.deepEqual(sectionTerms(["3.1 Covariance","3.2 Variance"]),["Covariance","Variance"]);
+assert.deepEqual(sectionTerms(["3.1 Covariance","3.2 Variance"]),["Gaussians and covariance","Probability and random variables"]);
 for(const n of joined.values())assert.ok(n.sources.every(s=>s.href&&s.title)&&n.sources.length>0);
 const same={course:"a",day:1,item:"a",kind:"Reading",heading:"SVD and CSV",detail:""};
 assert.equal(connections(buildGraph([same,{...same,kind:"Video"}])).length,0);
