@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {layout} from "../concept-layout.mjs";
-import {fields} from "../concept-registry.mjs";
-import {buildGraph,connections,sectionTerms} from "../concept-graph.mjs";
+import {concepts} from "../concept-registry.mjs";
+import {buildGraph,connections,prerequisites,registry,sectionTerms} from "../concept-graph.mjs";
+import {applyMap,checkMap,checkRegistry,mapItems} from "../concept-map-tools.mjs";
 import {records} from "../study.mjs";
-import {CHAPTERS,LECTURES,manifest} from "../manipulation/tools/build-course.mjs";
+import {manifest,offlineChapters,plainManifest,CONCEPT_MAP} from "../manipulation/tools/build-course.mjs";
 
 import "../books.js";
 const outlines={};
@@ -15,21 +16,11 @@ await globalThis.BookIndex.locate({
 },[{k:"chapter",x:"1",t:""}],null,outlines);
 assert.deepEqual(sectionTerms(outlines["chapter:1"]),["Jacobian matrix","Partial derivatives"]);
 
-const definitions=Object.values(fields).flat();
-const ids=new Set(definitions.map(([id])=>id));
-assert.equal(ids.size,definitions.length);
-const all=buildGraph(definitions.map(([,heading])=>({course:"sample",kind:"lesson",heading,detail:""})));
-for(const id of ids){
-  assert.ok(all.get(id)?.sources.length,id);
-  const visit=(id,seen)=>{
-    assert.ok(!seen.has(id),"cycle at "+id);
-    for(const parent of definitions.find(row=>row[0]===id)[3]?.split(" ")||[]){
-      assert.ok(ids.has(parent),"missing "+parent);
-      visit(parent,new Set([...seen,id]));
-    }
-  };
-  visit(id,new Set());
-}
+assert.deepEqual(checkRegistry(),[]);
+const ids=new Set(concepts.map(([id])=>id));
+const all=buildGraph(concepts.map(([,heading])=>({course:"sample",kind:"lesson",heading,detail:""})));
+for(const id of ids)assert.ok(all.get(id)?.sources.length,id);
+for(const node of registry.values())assert.ok(node.definition&&node.topic&&node.field,node.id);
 
 const {courses}=JSON.parse(readFileSync(new URL("../worker/published/course-catalog-v1.json",import.meta.url)));
 const publicGraph=buildGraph(records(courses,true));
@@ -41,27 +32,65 @@ assert.ok(publicGraph.get("astar").sources.some(s=>s.href.includes("item=")));
 assert.ok(publicGraph.get("rrtstar").before.includes("rrt"));
 assert.ok(!publicGraph.has("robotjac"));
 
-// Use the actual manipulation lecture outline with synthetic anchors for its external readings.
-const chapters=Object.fromEntries(CHAPTERS.map(([ch,number,title])=>[ch,{number,title,exercises:[],
-  anchors:LECTURES.filter(([, ,r])=>r?.ch===ch&&r.heading).map(([, ,r],i)=>({id:String(i),heading:r.heading}))}]));
-chapters.pick.exercises.push({id:"pick-01",number:"3.1",title:"Spatial frames and positions",notebooks:[],url:"https://example.org"});
-const enrolled=manifest(chapters);
+// The real MIT outline and exercises, with its reviewed map.
+const enrolled=manifest(await offlineChapters());
+assert.deepEqual(checkMap(plainManifest(await offlineChapters()),CONCEPT_MAP),[]);
 const joined=buildGraph(records([...courses,enrolled],true));
 assert.ok(joined.get("frames").courses.has("cpp"));
 assert.ok(joined.get("frames").sources.some(s=>s.href.includes("course=private-manipulation&item=")));
 assert.ok(joined.has("differential"));
 assert.ok(joined.get("planning").courses.size>=2);
 
+// Coherence: every published item is mapped, each course reads as one
+// connected map, and the courses meet where they teach the same thing.
+function components(graph){
+  const adjacent=new Map([...graph.keys()].map(id=>[id,[]]));
+  for(const e of connections(graph)){adjacent.get(e.source).push(e.target);adjacent.get(e.target).push(e.source)}
+  const seen=new Set();let count=0;
+  for(const id of adjacent.keys()){
+    if(seen.has(id))continue;
+    count++;
+    const stack=[id];seen.add(id);
+    while(stack.length)for(const next of adjacent.get(stack.pop()))if(!seen.has(next)){seen.add(next);stack.push(next)}
+  }
+  return count;
+}
+for(const course of [...courses,enrolled]){
+  const rows=records([course],true);
+  for(const {item} of mapItems(course))assert.ok(rows.some(r=>r.item===item&&r.concepts?.length),course.id+" "+item);
+  const graph=buildGraph(rows);
+  assert.equal(components(graph),1,course.id+" splits into separate maps");
+  for(const node of graph.values()){
+    assert.notEqual(node.field,"Other",course.id+" invented "+node.name);
+    assert.ok(node.sources.every(s=>s.role),node.id);
+  }
+}
+assert.equal(components(joined),1);
+for(const [id,a,b] of [["telemetry","cpp","python-robotics"],["testing","cpp","python-robotics"],["validation","cpp","python-robotics"],
+  ["hash","cpp","python-robotics"],["frames","cpp","private-manipulation"],["rotation","cpp","private-manipulation"],
+  ["transform","cpp","private-manipulation"],["pid","cpp","private-manipulation"],["rrt","cpp","private-manipulation"],
+  ["simulation","cpp","private-manipulation"],["configuration","cpp","private-manipulation"]])
+  assert.ok(joined.get(id).courses.has(a)&&joined.get(id).courses.has(b),"missing bridge "+id);
+// A prerequisite one course teaches links to a concept another course teaches.
+assert.ok(joined.get("robotjac").before.includes("jacobian"));
+assert.ok(prerequisites(joined,"ekf").includes("jacobian"));
+// Concepts no selected course teaches are skipped: EKF still reaches Gaussians.
+const kalmanOnly=buildGraph(records([applyMap(courses[0],{version:1,course:"cpp",items:Object.fromEntries(mapItems(courses[0]).map(({item})=>[item,item==="concept-16-1"?"ekf":"gaussian"]))})],true));
+assert.ok(kalmanOnly.get("ekf").before.includes("gaussian"));
+assert.equal(checkMap(courses[0],{version:1,course:"cpp",items:{}}).filter(e=>e.startsWith("Unmapped item")).length,mapItems(courses[0]).length);
+assert.throws(()=>applyMap(courses[0],{version:1,course:"cpp",items:{"concept-1-1":"no-such-concept"}}),/unknown concept no-such-concept/);
+// Old clients and unknown IDs: a tag naming a concept the list lacks is ignored.
+const odd=structuredClone(courses[1]);
+odd.plan.days[0].topics=odd.plan.days[0].topics.map(t=>t.startsWith("cm2|py-telemetry-functions-and-returns|")?t+"|from-the-future":t);
+assert.ok(!buildGraph(records([odd],true)).has("from-the-future"));
+
 const lesson=(course,heading,detail="")=>({course,heading,kind:"lesson",detail});
 const extra=[lesson("a","Centroidal dynamics"),lesson("b","Centroidal Dynamics"),
   lesson("b","Singular value decomposition"),lesson("c","SVD"),
-  lesson("b","Force control","Force control requires matrix rank"),
   lesson("b","Manipulator Jacobian"),lesson("b","RRT*")];
 const graph=buildGraph(extra);
 assert.deepEqual(graph.get("topic:centroidal dynamics").courses,new Set(["a","b"]));
 assert.equal(graph.get("svd").courses.size,2);
-assert.ok(graph.get("force").suggestions.has("rank"));
-assert.ok(!graph.get("force").before.includes("rank"));
 assert.ok(!graph.has("jacobian"));
 assert.ok(!graph.has("rrt"));
 assert.ok(!buildGraph(extra.slice(2)).has("topic:centroidal dynamics"));
@@ -96,4 +125,4 @@ for(const size of [100,500,1000,2000]){
   for(const p of positions.values())assert.ok(Number.isFinite(p.x)&&Number.isFinite(p.y));
   console.log("Layout",size,Math.round(performance.now()-start),"ms");
 }
-console.log("PASS: registry, prerequisite ordering, public plans, MIT outline, new subjects, alias and evidence isolation");
+console.log("PASS: concept list, course maps, coherence and bridges, unmapped-course fallback, alias and evidence isolation");

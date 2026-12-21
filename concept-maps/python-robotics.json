@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "course": "python-robotics",
+  "items": {
+    "py-telemetry-functions-and-returns": "functions",
+    "py-telemetry-aggregate-samples": "dict aggregation",
+    "dpy-telemetry-day-1-depth-think-python:chapter:10": "dict hash",
+    "dpy-telemetry-day-1-build-0": "aggregation functions telemetry sensors",
+    "dpy-telemetry-day-1-problems-leetcode-1480": "prefix arrays",
+
+    "py-telemetry-read-validate-csv": "csv validation telemetry",
+    "py-telemetry-test-the-report": "testing",
+    "dpy-telemetry-day-2-depth-think-python:chapter:13": "csv",
+    "dpy-telemetry-day-2-build-0": "csv validation error testing:u",
+    "dpy-telemetry-day-2-problems-leetcode-125": "strings two-pointers"
+  }
+}

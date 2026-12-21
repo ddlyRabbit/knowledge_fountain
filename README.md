@@ -66,6 +66,7 @@ Days 8–21 build one simulated indoor rover. You start with a room and test fix
 | Course web app | [`index.html`](index.html), [`app.js`](app.js), [`data.js`](data.js), and [`read/`](read/). Static HTML, CSS and JavaScript, with no root build step. GitHub Pages serves the course files. |
 | Library, accounts and API | [`worker/`](worker/README.md). The Cloudflare Worker serves the Learn homepage, routes `/c++/` to the GitHub Pages course, handles GitHub sign-in, stores progress in Cloudflare D1, and uses private Backblaze B2 storage for eligible book PDFs. |
 | Android preview | [`android/`](android/README.md). Capacitor packages the shared course shell. Native code provides a PDF shelf and reader, annotation and queued sync, and fetches allowlisted first-party Read pages from the Learn host. |
+| Concept Mind | [`concept-registry.mjs`](concept-registry.mjs) (the shared concept list), [`concept-maps/`](concept-maps/) (one map per course) and [`concept-graph.mjs`](concept-graph.mjs). See [CONCEPTS.md](CONCEPTS.md). |
 | Shared reading and progress | [`books.js`](books.js), [`annotate.mjs`](annotate.mjs), [`progress-sync.mjs`](progress-sync.mjs), and [PDF.js 4.10.38](vendor/pdfjs/). Browser guest progress is local; signed-in sync depends on the API. |
 
 ## Contribute
@@ -76,6 +77,7 @@ Days 8–21 build one simulated indoor rover. You start with a room and test fix
 
 ```sh
 node --check app.js && node --check data.js
+node scripts/concept-map.mjs check && node tests/concept-graph.mjs
 node tests/depth-progress.cjs
 node tests/progress-sync.mjs
 node tests/paired-progress.mjs
@@ -97,8 +99,9 @@ Keep the shared [design styles](learn.css), test light and dark modes and narrow
 `data.js`, each course’s `data.js`, and `courses.mjs` are editable sources. The public Learn catalog serves the reviewed [v1 publication snapshot](worker/published/course-catalog-v1.json), not the latest unreviewed source. This keeps a bad edit to one course from blocking every course. Android and the web use the same published snapshot.
 
 1. Edit the course source and add any new Read files. Keep existing progress keys, lesson IDs, and Read URLs stable. If a lesson needs an incompatible rewrite, give it a new slug and keep the previous file until old snapshots no longer use it.
-2. On Node.js 24, run `node scripts/publish-course.mjs cpp` or `node scripts/publish-course.mjs python-robotics`. You can name more than one course. Valid courses are promoted individually; if one fails validation, the command reports its location, leaves that course untouched, and exits nonzero. A failed new course stays unpublished.
-3. Review and commit the source and generated snapshot together. The publication workflow verifies changed entries are reproducible from their sources and checks that referenced Read files exist. Merge, then wait for the Learn Worker deployment. No APK installation is needed.
+2. Update the course's [concept map](CONCEPTS.md) in `concept-maps/<course-id>.json` for any added, removed or changed lesson item. A new course needs a new map. Publishing refuses a course whose map is missing, incomplete or uses an unknown concept.
+3. On Node.js 24, run `node scripts/publish-course.mjs cpp` or `node scripts/publish-course.mjs python-robotics`. You can name more than one course. Valid courses are promoted individually; if one fails validation, the command reports its location, leaves that course untouched, and exits nonzero. A failed new course stays unpublished.
+4. Review and commit the source, its concept map and the generated snapshot together. The publication workflow verifies changed entries are reproducible from their sources and checks that referenced Read files exist. Merge, then wait for the Learn Worker deployment. No APK installation is needed.
 
 C++ Build cards use one v1 link whose text is the problem statement. Keep the [brief pages](read/build/) static and script-free. The installed Android shell opens the GitHub Pages URL in its existing page viewer because its Learn origin serves bundled assets. The web shell resolves these links on its own origin so PR previews use the branch files. Check both the links and the published catalog when changing a brief.
 
@@ -112,10 +115,10 @@ Simple `<br>`, `<br/>`, and `<br />` in plain Build, Depth, Done, and Problems c
 
 ## Concept Mind
 
-Open **Concept Mind** beside library search. Tick courses to combine their concepts on one map. Search for a concept or acronym and press Enter, or tap a node. The resource drawer groups direct links by course and day. Back restores the map. Course selections persist locally per profile. Pinch or scroll to zoom, drag to pan or reposition a node and use **Fit** to recenter.
+Open **Concept Mind** beside library search. Tick courses to combine their concepts on one map. Search for a concept or acronym and press Enter, or tap a node. Back restores the map. Course selections persist locally per profile. Pinch or scroll to zoom, drag to pan or reposition a node, and use **Fit** to recenter.
 
-- Larger nodes occur in more selected courses. Arrows indicate prerequisites. Solid lines show academic associations. Dashed lines indicate inferred connections, based on explicit dependency language or repeated mentions across distinct activities.
-- The map only uses available plans. New courses appear on catalog refresh, including offline after caching. Previously excluded courses stay unchecked. The graph runs locally using bundled Cytoscape.js 3.33.1 (MIT, see vendor/cytoscape-LICENSE.txt).
-- Academic terms come from resource metadata, the registry, descriptive technical phrases and explicit acronyms. Lecture numbers, chapter containers and course navigation labels are never promoted as concepts. Standalone quizzes open their bank entry. Unmapped books stay on the referenced day.
-- Publishing public courses indexes local lesson sections and project briefs. Private PDF preparation can use local Poppler for assigned page ranges. Personal books contribute nested bookmark terms at import or **Find pages again**. Cached section terms are device-specific and separate from progress. No raw book text is added to a plan. Unavailable text, scans and video-only material with generic metadata may yield no concepts.
-- To improve recognition, add a permanent ID, display name, optional pipe-separated aliases and optional space-separated prerequisite IDs to `concept-registry.mjs`. Run `node tests/concept-graph.mjs` and the normal publication workflow. The `cm1|` prefix in day topics is reserved for generated resource-specific section terms.
+- **Nodes.** Each node is a concept from the shared [concept list](concept-registry.mjs), coloured by subject. Concepts in the same topic sit together. Larger nodes appear in more of the selected courses.
+- **Links.** Arrows are prerequisites, dotted arrows point to a broader concept ("part of") and solid lines are reviewed associations. Dashed lines appear only for courses published without a concept map: they are inferred from repeated mentions.
+- **Drawer.** Shows the concept's subject, topic and definition, and where each course first teaches it. **Show learning path** highlights every prerequisite on the map. Chips jump to the concepts it needs first, belongs to, includes, relates to and leads to. Resources are grouped by course and day, each labelled with what it does for the concept: introduces, uses, deepens or practises.
+- **Where the concepts come from.** Every course is mapped by hand onto the shared list, and the map is published inside the course. See **[CONCEPTS.md](CONCEPTS.md)**, including what to do when adding a course. Courses without a map, and the concept quizzes, fall back to matching the list's names and aliases.
+- **Offline.** The map only uses available plans. New courses appear on catalog refresh, including offline after caching. Previously excluded courses stay unchecked. The graph runs locally using bundled Cytoscape.js 3.33.1 (MIT, see vendor/cytoscape-LICENSE.txt).
