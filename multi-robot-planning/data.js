@@ -155,7 +155,7 @@ window.PLAN = {
        "url": "https://www.youtube.com/watch?v=zBmNa0sMduc"
       },
       {
-       "title": "Optional: Keisuke Okumura's talk (watched in full on Lecture 5), from the part on A*, (E)CBS, PP and LNS2",
+       "title": "Optional: Preview Okumura's talk, watched in full on Lecture 5: A*, (E)CBS, PP and LNS2 at 11:24–19:50",
        "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=684s",
        "start": 684,
        "end": 1190,
@@ -277,11 +277,11 @@ window.PLAN = {
      "fallbackTitle": null,
      "readOptions": [],
      "watch": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=1868s",
-     "watchTitle": "Keisuke Okumura's talk (watched in full on Lecture 5), from the part on solution quality, LNS and congestion",
+     "watchTitle": "Optional: Preview Okumura's talk, watched in full on Lecture 5: solution quality, LNS and congestion at 31:08–38:58",
      "watchStatus": "partial",
      "watchSteps": [
       {
-       "title": "Keisuke Okumura's talk (watched in full on Lecture 5), from the part on solution quality, LNS and congestion",
+       "title": "Optional: Preview Okumura's talk, watched in full on Lecture 5: solution quality, LNS and congestion at 31:08–38:58",
        "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=1868s",
        "start": 1868,
        "end": 2338,
@@ -520,11 +520,11 @@ window.PLAN = {
       }
      ],
      "watch": "https://www.youtube.com/watch?v=EkfmFfDh9N0&t=6735s",
-     "watchTitle": "IROS 2026 MAPF tutorial: the LSMART hands-on part (LSMART executes plans with action dependency graphs)",
+     "watchTitle": "Optional: Preview the LSMART part of the IROS 2026 tutorial, watched on Lecture 15 (LSMART executes plans with action dependency graphs)",
      "watchStatus": "partial",
      "watchSteps": [
       {
-       "title": "IROS 2026 MAPF tutorial: the LSMART hands-on part (LSMART executes plans with action dependency graphs)",
+       "title": "Optional: Preview the LSMART part of the IROS 2026 tutorial, watched on Lecture 15 (LSMART executes plans with action dependency graphs)",
        "url": "https://www.youtube.com/watch?v=EkfmFfDh9N0&t=6735s",
        "start": 6735,
        "end": 7418,
@@ -562,11 +562,11 @@ window.PLAN = {
      "fallbackTitle": null,
      "readOptions": [],
      "watch": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=3170s",
-     "watchTitle": "Keisuke Okumura's talk (watched in full on Lecture 5), from the part on multi-robot planning and control (LF, db-LaCAM)",
+     "watchTitle": "Optional: Revisit Okumura's talk, watched in full on Lecture 5: multi-robot planning and control (LF, db-LaCAM) at 52:50–1:02:46",
      "watchStatus": "partial",
      "watchSteps": [
       {
-       "title": "Keisuke Okumura's talk (watched in full on Lecture 5), from the part on multi-robot planning and control (LF, db-LaCAM)",
+       "title": "Optional: Revisit Okumura's talk, watched in full on Lecture 5: multi-robot planning and control (LF, db-LaCAM) at 52:50–1:02:46",
        "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=3170s",
        "start": 3170,
        "end": 3766,
@@ -760,7 +760,7 @@ window.PLAN = {
        "url": "https://www.youtube.com/watch?v=j28zE3kPiNY"
       },
       {
-       "title": "Optional: Thomas Nobes: Prioritised Planning (the centralized version that distributed PP splits up)",
+       "title": "Optional: Revisit Thomas Nobes on prioritised planning from Lecture 4, the centralized version that distributed PP splits up",
        "url": "https://www.youtube.com/watch?v=9XIPCn4CzOA"
       }
      ]
@@ -800,18 +800,18 @@ window.PLAN = {
       }
      ],
      "watch": "https://www.youtube.com/watch?v=EkfmFfDh9N0&t=6735s",
-     "watchTitle": "IROS 2026 MAPF tutorial: the LSMART hands-on part",
+     "watchTitle": "IROS 2026 MAPF tutorial: the LSMART hands-on part (1:52:15 to the end)",
      "watchStatus": "partial",
      "watchSteps": [
       {
-       "title": "IROS 2026 MAPF tutorial: the LSMART hands-on part",
+       "title": "IROS 2026 MAPF tutorial: the LSMART hands-on part (1:52:15 to the end)",
        "url": "https://www.youtube.com/watch?v=EkfmFfDh9N0&t=6735s",
        "start": 6735,
        "end": 7418,
        "range": "1:52:15–2:03:38"
       },
       {
-       "title": "Optional: Hang Ma: Target Assignment and Path Planning for Teams of Agents (includes pickup and delivery)",
+       "title": "Optional: Revisit Hang Ma's talk from Lecture 7 for pickup and delivery",
        "url": "https://www.youtube.com/watch?v=wwY_7PyL2IY"
       }
      ]
@@ -846,11 +846,11 @@ window.PLAN = {
      "fallbackTitle": null,
      "readOptions": [],
      "watch": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=439s",
-     "watchTitle": "Keisuke Okumura's talk (watched in full on Lecture 5), from the part on the feedback loop between planner and robots",
+     "watchTitle": "Optional: Revisit Okumura's talk, watched in full on Lecture 5: the feedback loop between planner and robots at 7:19–11:24",
      "watchStatus": "partial",
      "watchSteps": [
       {
-       "title": "Keisuke Okumura's talk (watched in full on Lecture 5), from the part on the feedback loop between planner and robots",
+       "title": "Optional: Revisit Okumura's talk, watched in full on Lecture 5: the feedback loop between planner and robots at 7:19–11:24",
        "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=439s",
        "start": 439,
        "end": 684,
@@ -1018,11 +1018,11 @@ window.PLAN = {
      "fallbackTitle": null,
      "readOptions": [],
      "watch": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=2338s",
-     "watchTitle": "Keisuke Okumura's talk (watched in full on Lecture 5), from the part on learning and search (GNN, LaGAT, HMAGAT)",
+     "watchTitle": "Optional: Revisit Okumura's talk, watched in full on Lecture 5: learning and search (GNN, LaGAT, HMAGAT) at 38:58–52:50",
      "watchStatus": "partial",
      "watchSteps": [
       {
-       "title": "Keisuke Okumura's talk (watched in full on Lecture 5), from the part on learning and search (GNN, LaGAT, HMAGAT)",
+       "title": "Optional: Revisit Okumura's talk, watched in full on Lecture 5: learning and search (GNN, LaGAT, HMAGAT) at 38:58–52:50",
        "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=2338s",
        "start": 2338,
        "end": 3170,
@@ -1092,11 +1092,11 @@ window.PLAN = {
      "fallbackTitle": null,
      "readOptions": [],
      "watch": "https://www.youtube.com/watch?v=EkfmFfDh9N0&t=6735s",
-     "watchTitle": "IROS 2026 MAPF tutorial: the LSMART hands-on part",
+     "watchTitle": "Optional: Revisit the LSMART part of the IROS 2026 tutorial, watched on Lecture 15",
      "watchStatus": "partial",
      "watchSteps": [
       {
-       "title": "IROS 2026 MAPF tutorial: the LSMART hands-on part",
+       "title": "Optional: Revisit the LSMART part of the IROS 2026 tutorial, watched on Lecture 15",
        "url": "https://www.youtube.com/watch?v=EkfmFfDh9N0&t=6735s",
        "start": 6735,
        "end": 7418,
@@ -1452,7 +1452,7 @@ window.PLAN = {
    "title": "Known gaps",
    "items": [
     "The IROS 2026 tutorial recording has no chapters. The course links only its LSMART part, which starts at 1:52:15 according to LSMART's own page.",
-    "Watch for Lectures 8, 11, 14, 16 and 19 covers only part of the topic, and the multi-arm assembly day has no video. Use Read for the rest.",
+    "Each long video is watched in full once. Other days that touch the same material only offer an optional pointer back (or ahead) to that part, so Lectures 9, 10, 16 and 19 and Capstone 1 are reading-led. Watch for Lectures 8, 11 and 14 covers only part of the topic, and the multi-arm assembly day has no video.",
     "The LSMART commands come from its install page and source code. The capstone path has not yet been run end to end for this course."
    ],
    "chips": []
