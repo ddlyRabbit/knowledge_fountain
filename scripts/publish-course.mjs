@@ -1,4 +1,4 @@
-import {sectionTerms} from "../concept-graph.mjs";
+import {applyMap} from "../concept-map-tools.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFile, rename, writeFile, unlink, stat } from "node:fs/promises";
@@ -14,12 +14,12 @@ const legacy = JSON.parse(await readFile(legacyOutput, "utf8"));
 const args = process.argv.slice(2);
 const previous = checkPublishedCatalog(JSON.parse(await readFile(output, "utf8")));
 const readSource = file => readFile(new URL(file, root), "utf8");
-async function indexHeadings(day,id,path){
-  const html=await readSource(path);
-  const headings=[...html.matchAll(/<(?:h[1-6]|dt|strong)\b[^>]*>([\s\S]*?)<\/(?:h[1-6]|dt|strong)>/gi)]
-    .map(match=>match[1].replace(/<[^>]+>/g," "));
-  const words=sectionTerms(headings);
-  if(words.length&&day.topics.length<300)day.topics.push(["cm1",id,...words].join("|"));
+// Every public course needs a reviewed concept map before it can publish.
+// See CONCEPTS.md. The map is written into the course as cm2 day tags.
+async function conceptMap(course){
+  const file="concept-maps/"+course.id+".json";
+  const text=await readSource(file).catch(()=>{throw Error("Missing "+file+": every published course needs a concept map (see CONCEPTS.md)")});
+  return applyMap(course,JSON.parse(text));
 }
 async function checkReadFiles(snapshot,index=false) {
   for (const course of snapshot.courses) {
@@ -30,12 +30,11 @@ async function checkReadFiles(snapshot,index=false) {
       const path = folder + "read/lessons/" + concept.slug + ".html";
       const info = await stat(new URL(path, root)).catch(() => null);
       assert.ok(info?.isFile() && info.size > 0, "Course " + course.id + " day " + day.num + ": missing Read file " + path);
-      if(index)await indexHeadings(day,concept.id,path);
     }
-    if(index)for(const day of course.plan.days){
-      const build=day.build.match(/href="https:\/\/ddlyrabbit\.github\.io\/knowledge_fountain\/(read\/build\/[a-z0-9_-]+\.html)"/);
-      if(build)await indexHeadings(day,"d"+day.n+"-build-"+(day.slots?.build?.[0]??0),build[1]);
-    }
+    const mapped=await conceptMap(course);
+    if(index)course.plan.days.forEach((day,i)=>{day.topics=mapped.plan.days[i].topics});
+    else assert.deepEqual(course.plan.days.map(d=>d.topics),mapped.plan.days.map(d=>d.topics),
+      "Course "+course.id+": its concept map changed since it was published. Run node scripts/publish-course.mjs "+course.id);
   }
 }
 const indexReadFiles=snapshot=>checkReadFiles(snapshot,true);

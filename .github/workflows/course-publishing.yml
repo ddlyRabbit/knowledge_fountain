@@ -11,6 +11,14 @@ on:
       - 'worker/published/**'
       - 'worker/src/course-catalog.js'
       - 'worker/tests/course-catalog.mjs'
+      - 'concept-*.mjs'
+      - 'concept-maps/**'
+      - 'manipulation/concept-map.json'
+      - 'manipulation/tools/**'
+      - 'manipulation/exercises/**'
+      - 'study.mjs'
+      - 'scripts/concept-map.mjs'
+      - 'tests/concept-graph.mjs'
       - '.github/workflows/course-publishing.yml'
   push:
     branches: [main]
@@ -23,6 +31,14 @@ on:
       - 'worker/published/**'
       - 'worker/src/course-catalog.js'
       - 'worker/tests/course-catalog.mjs'
+      - 'concept-*.mjs'
+      - 'concept-maps/**'
+      - 'manipulation/concept-map.json'
+      - 'manipulation/tools/**'
+      - 'manipulation/exercises/**'
+      - 'study.mjs'
+      - 'scripts/concept-map.mjs'
+      - 'tests/concept-graph.mjs'
       - '.github/workflows/course-publishing.yml'
 permissions:
   contents: read
@@ -41,3 +57,4 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
       - run: node --test worker/tests/course-catalog.mjs
+      - run: node scripts/concept-map.mjs check && node tests/concept-graph.mjs

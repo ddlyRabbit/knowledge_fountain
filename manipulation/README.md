@@ -15,8 +15,10 @@ npm install --prefix /tmp/mj mathjax-full@3.2.2
 node manipulation/tools/build-course.mjs --mathjax /tmp/mj/node_modules/mathjax-full --manifest /private/out/manifest.json
 ```
 
+The manifest includes the course's concept map, [`concept-map.json`](concept-map.json) (see [CONCEPTS.md](../CONCEPTS.md)). The build fails if any lecture or exercise is unmapped. A new exercise in the live notes therefore needs a map entry first. Its key is `dmanip-lecture-NN-problems-<chapter>-<n>`. To check or review the map without the network, run `node scripts/concept-map.mjs review private-manipulation`.
+
 This rewrites `exercises/` from the live notes. Review the diff before committing. The manifest is private course data, so keep it out of the repository.
 
 ## Publish
 
-Private courses are stored in Learn's D1 database. They are not in this repository. Apply the manifest with `private_courses`, then add each authorised learner to `private_course_enrollment`, as described in [PRIVATE_COURSE_PREPARATION.md](../worker/scripts/PRIVATE_COURSE_PREPARATION.md). This course has no PDFs, so there are no masters to upload and no documents to register.
+Private courses are stored in Learn's D1 database. They are not in this repository. For a new manifest of an existing course, update the row in place: `UPDATE private_courses SET manifest='<manifest JSON>' WHERE id='private-manipulation';`. Otherwise, apply the manifest with `private_courses`, then add each authorised learner to `private_course_enrollment`, as described in [PRIVATE_COURSE_PREPARATION.md](../worker/scripts/PRIVATE_COURSE_PREPARATION.md). This course has no PDFs, so there are no masters to upload and no documents to register.

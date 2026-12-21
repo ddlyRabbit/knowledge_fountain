@@ -14,6 +14,7 @@ function link(c,hash,params={}){
   const query=new URLSearchParams(publicWeb?params:{course:c.id,...params}).toString();
   return path+(query?"?"+query:"")+"#/"+hash;
 }
+const defaultRole=kind=>({Reading:"i",Video:"i",Book:"d"})[kind]||"p";
 const clean=s=>String(s??"").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();
 // One destination for each resource. Indices mirror the deduplicated buttons
 // built by the day viewer. Never put a resource URL into a navigation query.
@@ -21,8 +22,11 @@ function materials(courses){
   const rows=[];
   for(const c of courses){
     if(c.status!=="available"||!c.plan)continue;
+    const start=rows.length;
+    // A reviewed course map (cm2 tags) replaces keyword guessing for the course.
+    const mapped=c.plan.days.some(day=>(day.topics||[]).some(t=>t.startsWith("cm2|")));
     for(const day of c.plan.days){
-      const first=new Map();
+      const first=new Map(),all=new Map();
       const add=(kind,item,title,heading,detail="",source)=>{
         const params={item,mind:1};
         if(source!==undefined)params.source=source;
@@ -30,6 +34,8 @@ function materials(courses){
           title:clean(title),heading:clean(heading),detail:clean(detail),
           href:link(c,"day/"+day.num,params)});
         if(!first.has(item))first.set(item,rows.at(-1));
+        if(!all.has(item))all.set(item,[]);
+        all.get(item).push(rows.at(-1));
       };
       for(const x of day.concepts){
         const read=new Map();
@@ -59,7 +65,17 @@ function materials(courses){
       // Published section keywords are attached to the exact reading, never
       // distributed to every resource on the same day.
       for(const tag of day.topics||[]){
-        if(!tag.startsWith("cm1|"))continue;
+        if(tag.startsWith("cm2|")){
+          const [,item,...entries]=tag.split("|");
+          const concepts=entries.map(entry=>{
+            const [id,role]=entry.split(":");
+            return [id,/^[iudp]$/.test(role)?role:undefined];
+          });
+          for(const resource of all.get(item)||[])
+            resource.concepts=concepts.map(([id,role])=>[id,role||defaultRole(resource.kind)]);
+          continue;
+        }
+        if(mapped||!tag.startsWith("cm1|"))continue;
         const [,item,...words]=tag.split("|");
         const resource=first.get(item);
         if(resource)resource.detail+=" | "+words.join(" | ");
@@ -67,12 +83,13 @@ function materials(courses){
       // Day-level academic terms are useful even on plans whose lesson titles
       // are only lecture numbers. Avoid duplicating terms found in actual items.
       if(first.size){
-        const topics=(day.topics||[]).filter(t=>!t.startsWith("cm1|"));
+        const topics=(day.topics||[]).filter(t=>!/^cm[12]\|/.test(t));
         if(day.theme||topics.length)add("Day","",day.theme||day.label,day.theme,topics.join(" | "));
       }
     }
+    if(mapped)for(const row of rows.slice(start))row.mapped=true;
     for(const [question,q] of (c.plan.bank?.rows||[]).entries()){
-      rows.push({kind:"Quiz",course:c.id,dayLabel:"Concept quiz",item:"quiz-"+question,
+      rows.push({kind:"Quiz",course:c.id,dayLabel:"Concept quiz",item:"quiz-"+question,mapped,
         title:clean(q[1]),heading:clean(q[1]),detail:clean(q[2]),href:link(c,"bank",{question,mind:1})});
     }
   }

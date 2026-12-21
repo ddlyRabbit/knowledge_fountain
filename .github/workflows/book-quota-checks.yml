@@ -5,11 +5,17 @@ on:
     branches: [main]
     paths:
       - 'worker/**'
+      - 'concept-*.mjs'
+      - 'concept-maps/**'
+      - 'study.mjs'
       - '.github/workflows/book-quota-checks.yml'
   push:
     branches: [main]
     paths:
       - 'worker/**'
+      - 'concept-*.mjs'
+      - 'concept-maps/**'
+      - 'study.mjs'
       - '.github/workflows/book-quota-checks.yml'
 
 permissions:

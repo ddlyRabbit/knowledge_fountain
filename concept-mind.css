@@ -93,3 +93,11 @@ body:has(#concept-mind[open]){overflow:hidden}
 @media(max-height:500px){
   #concept-mind .cm-drawer{max-height:65%;padding-top:5px}
 }
+#concept-mind .cm-definition{font-size:15px;line-height:1.5;margin:12px 0 4px;color:var(--ink)}
+#concept-mind .cm-intro{font-size:13px;color:var(--mute);margin:4px 0 10px}
+#concept-mind .cm-path{margin:6px 0 10px;font-size:14px}
+#concept-mind .cm-related{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+#concept-mind .cm-related small{width:100%;font-weight:650;color:var(--mute);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+#concept-mind .cm-chip{font-size:13px;padding:4px 10px;min-height:32px;border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--ink);cursor:pointer}
+#concept-mind .cm-chip:hover{border-color:var(--accent)}
+#concept-mind .cm-path{border:1px solid var(--accent)!important;color:var(--accent)}

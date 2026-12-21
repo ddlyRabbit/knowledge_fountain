@@ -11,7 +11,9 @@
 // converted from TeX to MathML so the pages need no script. The manifest is
 // private course data: write it outside the repository.
 import { createRequire } from "node:module";
-import { mkdir, readFile, writeFile, rm, access } from "node:fs/promises";
+import { mkdir, readFile, readdir, writeFile, rm, access } from "node:fs/promises";
+import { readFileSync } from "node:fs";
+import { applyMap } from "../../concept-map-tools.mjs";
 import { join, resolve, dirname, basename } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -268,6 +270,26 @@ export async function build() {
   return chapters;
 }
 
+// The chapters as the committed exercise pages describe them, without the
+// network. Section anchors are synthetic, so use this only to check and
+// review the course map, never to publish.
+export async function offlineChapters() {
+  const files = (await readdir(OUT)).filter(f => /^[a-z_]+-\d+\.html$/.test(f)).sort();
+  const chapters = Object.fromEntries(CHAPTERS.map(([slug, number, title]) => [slug, { number, title, exercises: [],
+    anchors: LECTURES.filter(([, , r]) => r?.ch === slug && r.heading).map(([, , r], i) => ({ id: "s" + i, heading: r.heading })) }]));
+  for (const file of files) {
+    const html = await readFile(join(OUT, file), "utf8");
+    const [, slug, n] = /^([a-z_]+)-(\d+)\.html$/.exec(file);
+    const [, number, title] = /<title>Exercise ([\d.]+): ([^<]*)<\/title>/.exec(html);
+    const notebooks = [...html.matchAll(/\/book\/([^"]+)\.ipynb/g)].map(m => decode(m[1]));
+    chapters[slug].exercises.push({ id: slug + "-" + Number(n), number, title: decode(title), url: PAGES + file, notebooks: [...new Set(notebooks)] });
+  }
+  return chapters;
+}
+
+// The reviewed concept map. Publishing fails until it covers every item.
+export const CONCEPT_MAP = JSON.parse(readFileSync(join(ROOT, "manipulation/concept-map.json"), "utf8"));
+
 const link = (href, label) => '<a href="' + esc(href) + '" target="_blank" rel="noopener">' + esc(label) + "</a>";
 
 // Shared with the database update that credits each hosted course (see README).
@@ -279,6 +301,11 @@ export const CREDITS = { title: "Credits", chips: [], items: [
 ] };
 
 export function manifest(chapters) {
+  return applyMap(plainManifest(chapters), CONCEPT_MAP);
+}
+
+// The course without its concept map, for tests and map drafts.
+export function plainManifest(chapters) {
   const lastLecture = {};
   LECTURES.forEach(([, , reading], i) => { if (reading?.ch) lastLecture[reading.ch] = i; });
   const days = LECTURES.map(([video, title, reading, extra = []], i) => {

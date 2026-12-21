@@ -4,6 +4,8 @@ This tool is for the authenticated private-course feature. It is an offline prep
 
 Keep the input in a separate private directory. Use a hosted-course-shaped `manifest.json` with a `private-` ID, matching path and progress key. Put each PDF at `pdfs/<book-id>.pdf`. The `documents.json` array records `book`, `name`, exact byte `size`, `pages` verified with a PDF parser, and optionally the expected `sha256`. Every bookshelf entry needs one distinct PDF. Pin media titles and URLs to the source offering; link material that is not being hosted.
 
+Add `concept-map.json` beside `manifest.json`: the course's reviewed map onto the shared concept list. Every lesson item must be mapped, or the tool refuses the course. Draft one with `node scripts/concept-map.mjs draft /private/input/manifest.json > /private/input/concept-map.json`, then edit and review it as described in [CONCEPTS.md](../../CONCEPTS.md). The map is written into the manifest as `cm2|…` day tags, so it is only visible to people who can open the course.
+
 From the repository root, run:
 
 ```sh

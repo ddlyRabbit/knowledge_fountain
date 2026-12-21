@@ -3,12 +3,11 @@
 export const colors={
   Mathematics:"#7461ce", Programming:"#397fc1", Robotics:"#158e84",
   "Control theory":"#ca8121", "Perception & estimation":"#c3587c",
-  "Planning & control":"#568c48", "Machine learning":"#128ca8", Other:"#9a6e53"
+  Planning:"#568c48", "Machine learning":"#128ca8", "Reinforcement learning":"#a3449b", Other:"#9a6e53"
 };
+// Subjects come from the shared concept list; discovered topics are Other.
 export function discipline(node){
-  if(["feedback","pid","mpc","force","hybrid","control","position","lqr","pd","impedance","space","transfer","stability"].includes(node.id))return "Control theory";
-  if(["rl","networks","learning","cloning"].includes(node.id))return "Machine learning";
-  return node.field;
+  return colors[node.field]?node.field:"Other";
 }
 export function layout(nodes,edges,aspect,saved){
   const groups=new Map(),positions=new Map();
@@ -34,7 +33,8 @@ export function layout(nodes,edges,aspect,saved){
       }
       return;
     }
-    const group=parts[0],cols=Math.max(1,Math.round(Math.sqrt(group.length*w/h)));
+    // Neighbours in a topic sit next to each other within their subject.
+    const group=parts[0].slice().sort((a,b)=>(a.topic||"~").localeCompare(b.topic||"~")),cols=Math.max(1,Math.round(Math.sqrt(group.length*w/h)));
     const rows=Math.ceil(group.length/cols);
     group.forEach(({id},i)=>{
       const point=saved.get(id);

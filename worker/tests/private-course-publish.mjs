@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import { PDFDocument } from "../../vendor/pdf-lib.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -8,6 +7,7 @@ import { DatabaseSync } from "node:sqlite";
 import { preparePrivateCourse } from "../scripts/prepare-private-course.mjs";
 import { PRIVATE_COURSE_SCHEMA } from "../src/private-courses.mjs";
 import publicCatalog from "../published/course-catalog-v1.json" with {type:"json"};
+import pythonMap from "../../concept-maps/python-robotics.json" with {type:"json"};
 
 const staging = await mkdtemp(join(tmpdir(),"private-course-publish-"));
 try {
@@ -30,16 +30,25 @@ try {
   await writeFile(manifest,JSON.stringify(course));
   await writeFile(inventory,JSON.stringify(docs));
   const out=join(staging,"approved");
+  // A course without a complete concept map is never packaged.
+  await assert.rejects(preparePrivateCourse(bundle,out,"41","verified-owner"),/concept-map\.json/);
+  const map={...structuredClone(pythonMap),course:course.id};
+  delete map.items["py-telemetry-test-the-report"];
+  await writeFile(join(bundle,"concept-map.json"),JSON.stringify(map));
+  await assert.rejects(preparePrivateCourse(bundle,out,"41","verified-owner"),/Unmapped item: py-telemetry-test-the-report/);
+  map.items["py-telemetry-test-the-report"]="testing not-a-concept";
+  await writeFile(join(bundle,"concept-map.json"),JSON.stringify(map));
+  await assert.rejects(preparePrivateCourse(bundle,out,"41","verified-owner"),/unknown concept not-a-concept/);
+  map.items["py-telemetry-test-the-report"]="testing";
+  await writeFile(join(bundle,"concept-map.json"),JSON.stringify(map));
   const report=await preparePrivateCourse(bundle,out,"41","verified-owner");
   assert.equal(report.count,docs.length);
   const masters=JSON.parse(await readFile(join(out,"masters.json"),"utf8"));
   assert.match(masters.documents[0].objectKey,/^private-course-masters\/private-fixture\/[a-z-]+\/\d+\.pdf$/);
   assert.match(masters.documents[0].sha256,/^[0-9a-f]{64}$/);
   const statements=await readFile(join(out,"initial-import.sql"),"utf8");
-  if(spawnSync("pdftotext",["-v"]).status===0){
-    assert.match(statements,/cm1\|py-telemetry-functions-and-returns\|Rotation matrices/);
-    assert.doesNotMatch(statements,/Eigenvalues|cm1\|[^"]*Chapter 2/);
-  }
+  assert.match(statements,/cm2\|py-telemetry-test-the-report\|testing/);
+  assert.doesNotMatch(statements,/cm1\|/);
   const enroll=await readFile(join(out,"enroll-one-account.sql"),"utf8");
   const signed = join(staging,"signed-in");
   await preparePrivateCourse(bundle,signed,"--all-signed-in");
@@ -76,5 +85,5 @@ try {
   await assert.rejects(preparePrivateCourse(bundle,join(staging,"bad-digest"),"41","verified-owner"),/digest mismatch/);
   await writeFile(inventory,JSON.stringify(docs.map(d=>({...d,pages:1}))));
   await assert.rejects(preparePrivateCourse(bundle,join(staging,"bad-page"),"41","verified-owner"),/Invalid private Read route/);
-  console.log("PASS: offline PDF packaging, private paths, page range, checksum, and single-account enrollment");
+  console.log("PASS: offline PDF packaging, concept map gate, private paths, page range, checksum, and single-account enrollment");
 } finally { await rm(staging,{recursive:true,force:true}); }

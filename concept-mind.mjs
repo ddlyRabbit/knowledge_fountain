@@ -1,5 +1,5 @@
 import cytoscape from "/c++/vendor/cytoscape-3.33.1.mjs";
-import {buildGraph,connections,normalize} from "./concept-graph.mjs";
+import {buildGraph,connections,normalize,prerequisites,ROLES} from "./concept-graph.mjs";
 import {colors,discipline,layout} from "./concept-layout.mjs";
 
 function el(tag,cls,text){
@@ -45,7 +45,7 @@ export function openMind(initial,owner,records){
         <div class="cm-row"><h3>Courses</h3><button aria-label="Hide courses" type="button">‹</button></div>
         <div class="cm-all"></div><div class="cm-courses"></div>
         <h3>Subjects</h3><div class="cm-key"></div>
-        <div class="cm-legend"><span>→</span> Prerequisite<br><span>━</span> Related<br><span>┄</span> Inferred</div>
+        <div class="cm-legend"><span>→</span> Prerequisite<br><span>⇢</span> Part of<br><span>━</span> Related<br><span>┄</span> Inferred (unmapped course)</div>
       </aside>
       <div class="cm-stage">
         <div class="cm-graph" role="group" aria-label="Concept map"></div>
@@ -66,7 +66,7 @@ export function openMind(initial,owner,records){
   const saved=history.state?.conceptMap===owner?history.state.viewport:null;
   const offsets=new Map(saved?.positions||[]),positions=new Map();
   let graph=new Map(),courses=[],active,ranking=[],pending,observer,restoring=saved?.active;
-  let lastTap=0,lastId,disposed=false;
+  let lastTap=0,lastId,disposed=false,pathIds=null;
   function showFilters(visible){
     filters.hidden=!visible;
     $(".cm-toggle").setAttribute("aria-expanded",String(visible));
@@ -84,8 +84,10 @@ export function openMind(initial,owner,records){
       {selector:"node",style:{"background-color":"data(color)",width:"data(size)",height:"data(size)",
         "border-width":2,"border-color":"#fff","border-opacity":.7,"overlay-opacity":0}},
       {selector:"edge",style:{width:1.8,"line-color":"#928b9a","curve-style":"straight",opacity:.67,"events":"no"}},
-      {selector:'edge[type="requires"],edge[type="suggested"]',style:{"target-arrow-shape":"triangle","target-arrow-color":"#8978bf","line-color":"#8978bf","curve-style":"bezier","arrow-scale":.95}},
-      {selector:'edge[type="inferred"],edge[type="suggested"]',style:{"line-style":"dashed","line-dash-pattern":[5,5],opacity:.55}},
+      {selector:'edge[type="requires"]',style:{"target-arrow-shape":"triangle","target-arrow-color":"#8978bf","line-color":"#8978bf","curve-style":"bezier","arrow-scale":.95}},
+      {selector:'edge[type="part"]',style:{"target-arrow-shape":"vee","target-arrow-color":"#928b9a","line-style":"dotted","curve-style":"bezier","arrow-scale":.8}},
+      {selector:'edge[type="inferred"]',style:{"line-style":"dashed","line-dash-pattern":[5,5],opacity:.55}},
+      {selector:"node.path",style:{"border-width":4,"border-color":"#a193e4","border-opacity":.9}},
       {selector:".dim",style:{opacity:.15}},
       {selector:"edge.lit",style:{width:3,opacity:1,"line-color":"#9581db","target-arrow-color":"#9581db"}},
       {selector:"node.focus",style:{"border-width":5,"border-color":"#a193e4","border-opacity":1}}
@@ -101,6 +103,7 @@ export function openMind(initial,owner,records){
     if(disposed)return;
     const labels=$(".cm-labels"),w=stage.clientWidth,h=stage.clientHeight;
     const used=[],neighbors=active?new Set(cy.getElementById(active).neighborhood("node").map(n=>n.id())):null;
+    if(pathIds)for(const id of pathIds)neighbors.add(id);
     const ordered=neighbors?[active,...neighbors,...ranking.filter(id=>id!==active&&!neighbors.has(id))]:ranking;
     const visible=new Set();
     const dots=ordered.map(id=>{
@@ -138,19 +141,46 @@ export function openMind(initial,owner,records){
     const height=stage.clientHeight-(compact.matches?drawer.offsetHeight:0);
     cy.pan({x:width/2-pos.x*z,y:height/2-pos.y*z});
   }
+  // Fit elements into the part of the stage the drawer leaves visible.
+  function fitVisible(eles){
+    const box=eles.boundingBox(),pad=56;
+    const width=stage.clientWidth-(compact.matches?0:drawer.offsetWidth);
+    const height=stage.clientHeight-(compact.matches?drawer.offsetHeight:0);
+    const zoom=Math.min(1.6,(width-2*pad)/Math.max(1,box.w),(height-2*pad)/Math.max(1,box.h));
+    cy.animate({zoom,pan:{x:width/2-(box.x1+box.w/2)*zoom,y:height/2-(box.y1+box.h/2)*zoom}},{duration:250});
+  }
+  function highlight(id,path){
+    pathIds=path?new Set(path):null;
+    cy.batch(()=>{
+      cy.elements().removeClass("lit focus dim path");
+      if(!id)return;
+      const n=cy.getElementById(id);
+      if(path){
+        // The learning path: every prerequisite on the map, and the links between them.
+        const chain=cy.collection([n,...path.map(p=>cy.getElementById(p))]);
+        cy.elements().difference(chain.union(chain.edgesWith(chain))).addClass("dim");
+        chain.edgesWith(chain).filter('[type="requires"]').addClass("lit");
+        chain.difference(n).addClass("path");
+      }else{
+        cy.elements().difference(n.closedNeighborhood()).addClass("dim");
+        n.connectedEdges().addClass("lit");
+      }
+      n.addClass("focus");
+    });
+  }
+  function chips(title,ids){
+    if(!ids.length)return;
+    const box=el("div","cm-related");
+    box.append(el("small","",title));
+    for(const other of ids.slice().sort((a,b)=>graph.get(a).name.localeCompare(graph.get(b).name)))
+      box.append(button(graph.get(other).name,()=>choose(other,true),"cm-chip"));
+    drawer.append(box);
+  }
   function choose(id,center=false){
     restoring=null;
     active=id;
     results.hidden=true;
-    cy.batch(()=>{
-      cy.elements().removeClass("lit focus dim");
-      if(id){
-        const n=cy.getElementById(id);
-        cy.elements().difference(n.closedNeighborhood()).addClass("dim");
-        n.addClass("focus");
-        n.connectedEdges().addClass("lit");
-      }
-    });
+    highlight(id);
     drawer.hidden=!id;
     dialog.classList.toggle("cm-selected",!!id);
     drawer.replaceChildren();
@@ -159,8 +189,32 @@ export function openMind(initial,owner,records){
     const n=graph.get(id),top=el("div","cm-row");
     const close=button("✕",()=>choose(null));
     close.setAttribute("aria-label","Close resources");
-    top.append(el("small","",discipline(n)),close);
+    top.append(el("small","",discipline(n)+(n.topic?" · "+n.topic:"")),close);
     drawer.append(top,el("h3","",n.name),el("small","",count(n.courses.size,"course")+" · "+count(n.sources.length,"resource")));
+    if(n.definition)drawer.append(el("p","cm-definition",n.definition));
+    const intro=courses.filter(c=>n.courses.has(c.id)).map(c=>{
+      const own=n.sources.filter(s=>s.course===c.id);
+      return (own.find(s=>s.role==="i")||own[0]).dayLabel+" of "+c.title;
+    });
+    if(intro.length)drawer.append(el("p","cm-intro","First met in "+intro.join("; ")));
+    const path=prerequisites(graph,id);
+    if(path.length){
+      const show=button("Show learning path ("+count(path.length,"concept")+")",()=>{
+        const on=show.getAttribute("aria-pressed")!=="true";
+        show.setAttribute("aria-pressed",String(on));
+        show.textContent=on?"Hide learning path":"Show learning path ("+count(path.length,"concept")+")";
+        highlight(id,on?path:null);
+        if(on)fitVisible(cy.collection([id,...path].map(p=>cy.getElementById(p))));
+        schedule();
+      },"cm-path");
+      show.setAttribute("aria-pressed","false");
+      drawer.append(show);
+    }
+    chips("Needs first",n.before);
+    chips("Part of",n.broader);
+    chips("Includes",n.narrower);
+    chips("Related",[...new Set([...n.links,...n.related.keys()])]);
+    chips("Leads to",n.after);
     drawer.scrollTop=0;
     for(const c of courses){
       if(!n.courses.has(c.id))continue;
@@ -173,7 +227,7 @@ export function openMind(initial,owner,records){
         }
         const a=el("a","cm-source");
         a.href=source.href;
-        a.append(el("small","",source.kind+" ↗"),el("strong","",source.kind==="Day"?"Open day overview":source.title||source.heading));
+        a.append(el("small","",source.kind+(source.role&&source.kind!=="Day"?" · "+ROLES[source.role]:"")+" ↗"),el("strong","",source.kind==="Day"?"Open day overview":source.title||source.heading));
         if(source.heading!==source.title&&source.heading&&["Reading","Video"].includes(source.kind))a.append(el("span","",source.heading));
         a.onclick=()=>{
           const state={active:key(id),filters:!filters.hidden,pan:cy.pan(),zoom:cy.zoom(),
