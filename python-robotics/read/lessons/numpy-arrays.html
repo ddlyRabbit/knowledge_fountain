@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shape and debug NumPy arrays | Python for robotics</title><style>body{font:1rem/1.55 system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem;color:#1C1E2A;background:#F1E7DE}code{overflow-wrap:anywhere}pre{overflow:auto;padding:1rem;background:#EAD0B8;border-radius:.5rem}a{color:#4D418D}@media(prefers-color-scheme:dark){body{color:#EDD7C3;background:#131419}pre{background:#262833}a{color:#B29FC8}}</style></head><body><main><article>
+
+
+<h1>Shape and debug NumPy arrays</h1>
+<p><strong>Lab 2 · 2–3 hours</strong> · Turn a flat CSV into a batch of episodes and verify a vectorised calculation.</p>
+<p>Open Day 2 under Problems. Work in your Drive copy or use File → Save a copy in Drive. A fresh CPU runtime is enough. Run setup to create your own 12 episodes of 20 samples. The columns in <code>a</code> are episode, step, front range, left range and steering. Replace each TODO, then run its check cell before moving on. Rerun setup after a runtime reset.</p>
+<p>Each example below comes from the check cell directly after that exercise. Try predicting its result before you run it.</p>
+<h2>1. Predict the slice</h2>
+<p>Return the two range columns in their original order using a slice. Check whether the output shares memory with the input.</p>
+<pre><code>x = ranges(a)
+assert x.shape==(240,2) and np.shares_memory(a,x)</code></pre>
+<h2>2. Repair a shape bug</h2>
+<p>Keep steering as a column. Subtracting a vector of shape (N,) from (N,1) allocates an (N,N) result. Predict the shape before fixing the slice.</p>
+<pre><code>y = target(a)
+assert (y-y[:,:1]).shape==(240,1)</code></pre>
+<h2>3. Vectorise a loop</h2>
+<p>Replace the loop with broadcasting. Subtract a two-element offset from each row and divide each column by its own scale. Leave the original array unchanged.</p>
+<pre><code>z = scale(x,np.array([1,2]),np.array([2,4]))
+np.testing.assert_allclose(z[1],[6,1.25])</code></pre>
+<h2>4. Combine conditions</h2>
+<p>Select rows where both ranges are between 0 and 100 inclusive. Use a Boolean mask and reduce across columns.</p>
+<pre><code>probe = np.array([[0,100],[-1,2],[99,101],[4,6]])
+np.testing.assert_array_equal(inside(probe),probe[[0,3]])</code></pre>
+<h2>5. Gather repeated rows</h2>
+<p>A list of indices selects a copy, while a basic slice usually shares storage. Use integer array indexing to gather rows in the requested order, keeping duplicates. Return an independent array.</p>
+<pre><code>sample = gather(x,[3,1,3])
+np.testing.assert_array_equal(sample,[[39,21],[13,7],[39,21]])</code></pre>
+<h2>6. Create a batch axis</h2>
+<p>Use np.stack to turn a list of (20,2) arrays into (episodes,20,2). Which axis did you add?</p>
+<pre><code>episodes = batch(np.split(x,12))
+assert episodes.shape==(12,20,2)</code></pre>
+<h2>7. Join features</h2>
+<p>Concatenate the ranges and steering along the last axis. Preserve episode and time axes.</p>
+<pre><code>combined = join(episodes,y.reshape(12,20,1))
+assert combined.shape==(12,20,3)</code></pre>
+<h2>8. Fix the reduction axis</h2>
+<p>Compute one mean per episode and sensor by reducing time. The broken code averages different episodes together.</p>
+<pre><code>assert means(episodes).shape == (12,2)
+np.testing.assert_allclose(means(episodes),episodes.sum(1)/20)</code></pre>
+<h2>9. Reproduce a minibatch</h2>
+<p>Create a local np.random.default_rng(seed) and draw k distinct indices from range(n) with choice. Keep the draw order. Recreating a generator with the same seed should reproduce the indices.</p>
+<pre><code>ids = indices(240,32,7)
+np.testing.assert_array_equal(ids,np.random.default_rng(7).choice(240,32,replace=False))</code></pre>
+<h2>10. Fit and check dimensions</h2>
+<p>Use np.linalg.lstsq with rcond=None to fit x to y. Return the coefficient column and predictions computed with @. Validate on rows outside the sampled batch.</p>
+<pre><code>w, fitted = solve(x[ids],y[ids])
+assert w.shape==(2,1) and fitted.shape==(32,1)</code></pre>
+<h2>Finish</h2><p>Explain how (240,2) becomes (12,20,2), why the time axis disappears in the mean and why the target must stay two-dimensional.</p>
+</article></main></body></html>

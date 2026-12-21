@@ -1,27 +1,49 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Clean a telemetry log with pandas | Python for robotics</title><style>body{font:1rem/1.55 system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem;color:#1C1E2A;background:#F1E7DE}code{overflow-wrap:anywhere}pre{overflow:auto;padding:1rem;background:#EAD0B8;border-radius:.5rem}a{color:#4D418D}@media(prefers-color-scheme:dark){body{color:#EDD7C3;background:#131419}pre{background:#262833}a{color:#B29FC8}}</style></head><body><main><article><h1>Clean a telemetry log with pandas</h1>
-<p><strong>Lab 1 · 2–3 hours</strong> · Turn 240 rover readings into a CSV with one row per episode.</p>
-<p>Open the Day 1 notebook under <strong>Problems</strong>. Run both setup cells above Exercise A. The first creates <code>rover_lab/episodes.csv</code> and <code>rover_lab/config.json</code>. The second reads them into <code>raw</code> and <code>config</code>. You can start with an empty Colab runtime.</p>
-<h2>Exercise A · Validate files</h2>
-<p>Complete <code>load_log(path, max_cm)</code> in the starter. Read the file at <code>path</code> each time. The checks pass in different files and change the range limit.</p>
-<ol>
-<li>Require these five columns in order: <code>episode</code>, <code>step</code>, <code>front_cm</code>, <code>left_cm</code>, <code>steering</code>. Raise <code>ValueError</code> if the header differs.</li>
-<li>Use <code>pd.to_numeric</code> with <code>errors="coerce"</code> on each column. Exclude rows with missing or invalid numbers. Keep measured zeroes.</li>
-<li>Require nonnegative whole numbers for episode and step. Both ranges must be between 0 and <code>max_cm</code>, inclusive. Steering must be between −1 and 1, inclusive.</li>
-<li>Raise <code>ValueError</code> if two valid rows share an episode and step. Return the clean DataFrame and the count of rejected rows.</li>
-</ol>
-<p>Run the check cell below the function. It starts with the original log.</p>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Clean a telemetry log with Python | Python for robotics</title><style>body{font:1rem/1.55 system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem;color:#1C1E2A;background:#F1E7DE}code{overflow-wrap:anywhere}pre{overflow:auto;padding:1rem;background:#EAD0B8;border-radius:.5rem}a{color:#4D418D}@media(prefers-color-scheme:dark){body{color:#EDD7C3;background:#131419}pre{background:#262833}a{color:#B29FC8}}</style></head><body><main><article>
+
+
+<h1>Clean a telemetry log with Python</h1>
+<p><strong>Lab 1 · 2–3 hours</strong> · Validate a log, compare two summaries and export a report.</p>
+<p>Open Day 1 under Problems. Work in your Drive copy or use File → Save a copy in Drive. A fresh CPU runtime is enough. Run the two setup cells to create the CSV and JSON in <code>rover_lab</code> and import pandas. Use standard Python through exercise 8. Replace each TODO, then run its check cell before moving on. Rerun setup after a runtime reset.</p>
+<p>Each example below comes from the check cell directly after that exercise. Try predicting its result before you run it.</p>
+<h2>1. Read a setting</h2>
+<p>Use <code>Path.read_text</code> and <code>json.loads</code> to return the sample interval in seconds from the supplied path. Which key would raise a KeyError if absent?</p>
+<pre><code>assert period(CONFIG) == 0.1</code></pre>
+<h2>2. Open a CSV safely</h2>
+<p>Use a context manager with <code>newline=""</code> and <code>csv.DictReader</code>. Return a list of dictionaries. Inspect the type of the first step before converting it.</p>
+<pre><code>items = read_rows(LOG)
+assert len(items) == 240 and items[0]["step"] == "0"</code></pre>
+<h2>3. Debug a lost zero</h2>
+<p>Fix the truthiness bug. Convert a string to a float, keep zero and raise ValueError outside the closed interval from zero to the limit.</p>
+<pre><code>assert distance("0", 500) == 0
+assert distance("500", 500) == 500</code></pre>
+<h2>4. Define a record</h2>
+<p>Use <code>@dataclass</code> to define <code>Reading</code> with integer episode and step fields and a float front_cm field in that order.</p>
+<pre><code>r = Reading(0, 1, 13.0)
+assert r == Reading(episode=0, step=1, front_cm=13.0)</code></pre>
+<h2>5. Parse one record</h2>
+<p>Convert a dictionary to a Reading using <code>int</code> and your distance function. Pass the limit through.</p>
+<pre><code>assert parse(items[1],500) == r
+assert parse(items[20],500) == Reading(1,0,17.0)</code></pre>
+<h2>6. Partition a stream</h2>
+<p>Loop over the rows. Return a list of valid Reading objects and a rejection count. Catch ValueError and KeyError around each parse.</p>
+<pre><code>valid, skipped = partition([{}, *items, dict(items[0],front_cm="bad")],500)
+assert len(valid)==240 and skipped==2 and valid[1]==r</code></pre>
+<h2>7. Group without shared lists</h2>
+<p>Fix a dictionary whose keys all point to the same list. Group front readings by episode in input order. Try <code>setdefault</code>.</p>
+<pre><code>groups = group(valid)
+assert len(groups)==12 and groups[0][:2]==[0,13]</code></pre>
+<h2>8. Handle an empty series</h2>
+<p>Return the arithmetic mean or None for an empty list. Why would returning zero hide missing data?</p>
+<pre><code>assert average([]) is None and average([0]) == 0
+assert abs(average(groups[0])-83.3)&lt;1e-6</code></pre>
+<h2>9. Validate the complete table</h2>
+<p>Write <code>load_log(path, max_cm)</code>. Check the five expected headers in order. Convert the columns with <code>pd.to_numeric(errors="coerce")</code>. Reject bad numeric values, fractional or negative episode/step values, ranges outside 0–max_cm or steering outside [-1, 1]. Return the clean DataFrame and a rejection count. Reject duplicate valid episode/step pairs and invalid headers with <code>ValueError</code>. The headers are <code>episode, step, front_cm, left_cm, steering</code> in order. Read the given path each time. The checks change the limit to 100 and inject malformed rows.</p>
 <pre><code>clean, rejected = load_log(LOG, config["max_range_cm"])
-assert len(clean) == 240 and rejected == 0
-assert (clean["front_cm"] == 0).any()</code></pre>
-<p>The next check changes one reading to <code>bad</code>. Expect 239 accepted rows and one rejection. The smaller test file uses a limit of 100 cm. A reading of 100 passes and 101 fails.</p>
-<h2>Exercise B · Group and export</h2>
-<p>Complete <code>summarize_log(rows)</code>. Use <code>groupby</code> and <code>agg</code> to count samples and average each sensor separately. Return a DataFrame sorted by episode with the four columns shown below. Keep <code>episode</code> as a column so it survives export.</p>
-<p>The final check cell handles the file operations for you.</p>
+assert len(clean) == 240 and rejected == 0</code></pre>
+<h2>10. Compare and export</h2>
+<p>Implement <code>summarize_log(rows)</code> using groupby and agg. Return columns <code>episode, samples, mean_front_cm, mean_left_cm</code> sorted by episode. The check writes summary.csv with index=False and reads it back.</p>
 <pre><code>summary = summarize_log(clean)
-summary_path = ROOT / "summary.csv"
-summary.to_csv(summary_path, index=False)
-readback = pd.read_csv(summary_path)
-assert list(readback.columns) == ["episode", "samples", "mean_front_cm", "mean_left_cm"]</code></pre>
-<p>Expect 12 episodes numbered 0 through 11, each with 20 samples. The check compares both means for every episode. Download <code>rover_lab/summary.csv</code> from Colab’s Files pane to keep it after the runtime resets.</p>
+summary_path = ROOT / "summary.csv"</code></pre>
+<h2>Finish</h2><p>Compare the Python and pandas results for episode 0. You should have 12 groups of 20 samples. Download <code>rover_lab/summary.csv</code> to keep it after the runtime resets.</p>
 </article></main></body></html>
