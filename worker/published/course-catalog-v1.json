@@ -4144,16 +4144,13 @@
                 "fallback": null,
                 "fallbackTitle": null,
                 "readOptions": [],
-                "watch": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=96s",
-                "watchTitle": "Keisuke Okumura: Upgrading MAPF for the Real World — motivation and the feedback loop",
+                "watch": "https://www.youtube.com/watch?v=XeZTyUS8ZF0",
+                "watchTitle": "Keisuke Okumura: Upgrading MAPF for the Real World — motivation and the feedback loop (full video; this topic is at 1:36–11:24)",
                 "watchStatus": "partial",
                 "watchSteps": [
                   {
-                    "title": "Keisuke Okumura: Upgrading MAPF for the Real World — motivation and the feedback loop",
-                    "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=96s",
-                    "start": 96,
-                    "end": 684,
-                    "range": "1:36–11:24"
+                    "title": "Keisuke Okumura: Upgrading MAPF for the Real World — motivation and the feedback loop (full video; this topic is at 1:36–11:24)",
+                    "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0"
                   }
                 ]
               }
@@ -4269,11 +4266,8 @@
                     "url": "https://www.youtube.com/watch?v=zBmNa0sMduc"
                   },
                   {
-                    "title": "Optional: Keisuke Okumura: quick summary of A*, (E)CBS, PP and LNS2",
-                    "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=684s",
-                    "start": 684,
-                    "end": 1190,
-                    "range": "11:24–19:50"
+                    "title": "Optional: Keisuke Okumura: quick summary of A*, (E)CBS, PP and LNS2 (full video; this topic is at 11:24–19:50)",
+                    "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0"
                   }
                 ]
               },
@@ -4397,16 +4391,13 @@
                 "fallback": null,
                 "fallbackTitle": null,
                 "readOptions": [],
-                "watch": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=1868s",
-                "watchTitle": "Keisuke Okumura: improving solution quality, LNS and congestion",
+                "watch": "https://www.youtube.com/watch?v=XeZTyUS8ZF0",
+                "watchTitle": "Keisuke Okumura: improving solution quality, LNS and congestion (full video; this topic is at 31:08–38:58)",
                 "watchStatus": "partial",
                 "watchSteps": [
                   {
-                    "title": "Keisuke Okumura: improving solution quality, LNS and congestion",
-                    "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=1868s",
-                    "start": 1868,
-                    "end": 2338,
-                    "range": "31:08–38:58"
+                    "title": "Keisuke Okumura: improving solution quality, LNS and congestion (full video; this topic is at 31:08–38:58)",
+                    "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0"
                   }
                 ]
               }
@@ -4448,16 +4439,13 @@
                     "url": "https://arxiv.org/abs/2211.13432"
                   }
                 ],
-                "watch": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=1190s",
-                "watchTitle": "Keisuke Okumura: ultra-lightweight methods, PIBT and LaCAM",
+                "watch": "https://www.youtube.com/watch?v=XeZTyUS8ZF0",
+                "watchTitle": "Keisuke Okumura: ultra-lightweight methods, PIBT and LaCAM (full video; this topic is at 19:50–31:08)",
                 "watchStatus": "curated",
                 "watchSteps": [
                   {
-                    "title": "Keisuke Okumura: ultra-lightweight methods, PIBT and LaCAM",
-                    "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=1190s",
-                    "start": 1190,
-                    "end": 1868,
-                    "range": "19:50–31:08"
+                    "title": "Keisuke Okumura: ultra-lightweight methods, PIBT and LaCAM (full video; this topic is at 19:50–31:08)",
+                    "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0"
                   }
                 ]
               }
@@ -4494,11 +4482,11 @@
                 "fallbackTitle": null,
                 "readOptions": [],
                 "watch": "https://www.youtube.com/watch?v=pWPZfmqcJA4",
-                "watchTitle": "Amanda Prorok, Cambridge Mobile Robot Systems, Lecture 8: Multi-Robot Assignment Methods",
+                "watchTitle": "Amanda Prorok, Cambridge Mobile Robot Systems, Lecture 8: Multi-Robot Assignment Methods (1:03:08)",
                 "watchStatus": "curated",
                 "watchSteps": [
                   {
-                    "title": "Amanda Prorok, Cambridge Mobile Robot Systems, Lecture 8: Multi-Robot Assignment Methods",
+                    "title": "Amanda Prorok, Cambridge Mobile Robot Systems, Lecture 8: Multi-Robot Assignment Methods (1:03:08)",
                     "url": "https://www.youtube.com/watch?v=pWPZfmqcJA4"
                   }
                 ]
@@ -4511,16 +4499,13 @@
                 "fallback": null,
                 "fallbackTitle": null,
                 "readOptions": [],
-                "watch": "https://www.youtube.com/watch?v=3I_5MXsDgls&t=2414s",
-                "watchTitle": "Matthew Gombolay, GNNs for Multi-Robot Teaming (AAMAS 2022): GNN for robot scheduling",
+                "watch": "https://www.youtube.com/watch?v=3I_5MXsDgls",
+                "watchTitle": "Matthew Gombolay, GNNs for Multi-Robot Teaming (AAMAS 2022), 1:30:07 (full video; this topic is at 40:14–1:11:40)",
                 "watchStatus": "partial",
                 "watchSteps": [
                   {
-                    "title": "Matthew Gombolay, GNNs for Multi-Robot Teaming (AAMAS 2022): GNN for robot scheduling",
-                    "url": "https://www.youtube.com/watch?v=3I_5MXsDgls&t=2414s",
-                    "start": 2414,
-                    "end": 4300,
-                    "range": "40:14–1:11:40"
+                    "title": "Matthew Gombolay, GNNs for Multi-Robot Teaming (AAMAS 2022), 1:30:07 (full video; this topic is at 40:14–1:11:40)",
+                    "url": "https://www.youtube.com/watch?v=3I_5MXsDgls"
                   },
                   {
                     "title": "Optional: Shinkyu Park: Multi-Robot Task Allocation Games in Dynamically Changing Environments",
@@ -4708,16 +4693,13 @@
                 "fallback": null,
                 "fallbackTitle": null,
                 "readOptions": [],
-                "watch": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=3170s",
-                "watchTitle": "Keisuke Okumura: multi-robot planning and control (LF, db-LaCAM)",
+                "watch": "https://www.youtube.com/watch?v=XeZTyUS8ZF0",
+                "watchTitle": "Keisuke Okumura: multi-robot planning and control (LF, db-LaCAM) (full video; this topic is at 52:50–1:02:46)",
                 "watchStatus": "partial",
                 "watchSteps": [
                   {
-                    "title": "Keisuke Okumura: multi-robot planning and control (LF, db-LaCAM)",
-                    "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=3170s",
-                    "start": 3170,
-                    "end": 3766,
-                    "range": "52:50–1:02:46"
+                    "title": "Keisuke Okumura: multi-robot planning and control (LF, db-LaCAM) (full video; this topic is at 52:50–1:02:46)",
+                    "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0"
                   }
                 ]
               }
@@ -4818,11 +4800,11 @@
                 "fallbackTitle": null,
                 "readOptions": [],
                 "watch": "https://www.youtube.com/watch?v=abVLo_yTJ8s",
-                "watchTitle": "Amanda Prorok, Cambridge Mobile Robot Systems, Lecture 7: Multi-Robot Systems and Collective Motion",
+                "watchTitle": "Amanda Prorok, Cambridge Mobile Robot Systems, Lecture 7: Multi-Robot Systems and Collective Motion (1:06:59)",
                 "watchStatus": "partial",
                 "watchSteps": [
                   {
-                    "title": "Amanda Prorok, Cambridge Mobile Robot Systems, Lecture 7: Multi-Robot Systems and Collective Motion",
+                    "title": "Amanda Prorok, Cambridge Mobile Robot Systems, Lecture 7: Multi-Robot Systems and Collective Motion (1:06:59)",
                     "url": "https://www.youtube.com/watch?v=abVLo_yTJ8s"
                   }
                 ]
@@ -5011,16 +4993,13 @@
                 "fallback": null,
                 "fallbackTitle": null,
                 "readOptions": [],
-                "watch": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=439s",
-                "watchTitle": "Keisuke Okumura: the feedback control loop between planner and robots",
+                "watch": "https://www.youtube.com/watch?v=XeZTyUS8ZF0",
+                "watchTitle": "Keisuke Okumura: the feedback control loop between planner and robots (full video; this topic is at 7:19–11:24)",
                 "watchStatus": "partial",
                 "watchSteps": [
                   {
-                    "title": "Keisuke Okumura: the feedback control loop between planner and robots",
-                    "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=439s",
-                    "start": 439,
-                    "end": 684,
-                    "range": "7:19–11:24"
+                    "title": "Keisuke Okumura: the feedback control loop between planner and robots (full video; this topic is at 7:19–11:24)",
+                    "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0"
                   }
                 ]
               }
@@ -5056,20 +5035,21 @@
                 "fallback": null,
                 "fallbackTitle": null,
                 "readOptions": [],
-                "watch": "https://www.youtube.com/watch?v=qgb0gyrpiGk",
-                "watchTitle": "MATLAB Tech Talks: Introduction to Multi-Agent Reinforcement Learning",
+                "watch": "https://www.youtube.com/watch?v=QfYx5q0Q75M",
+                "watchTitle": "Stefano Albrecht, IIIA-CSIC MARL course, Session 1 (3:06:23): MARL applications and concepts, then RL basics",
                 "watchStatus": "curated",
                 "watchSteps": [
                   {
-                    "title": "MATLAB Tech Talks: Introduction to Multi-Agent Reinforcement Learning",
-                    "url": "https://www.youtube.com/watch?v=qgb0gyrpiGk"
+                    "title": "Stefano Albrecht, IIIA-CSIC MARL course, Session 1 (3:06:23): MARL applications and concepts, then RL basics",
+                    "url": "https://www.youtube.com/watch?v=QfYx5q0Q75M"
                   },
                   {
-                    "title": "Optional: Stefano Albrecht, IIIA-CSIC MARL course, Session 1: applications, concepts, overview and challenges",
-                    "url": "https://www.youtube.com/watch?v=QfYx5q0Q75M&t=806s",
-                    "start": 806,
-                    "end": 2100,
-                    "range": "13:26–35:00"
+                    "title": "Optional: Stefano Albrecht, IIIA-CSIC MARL course, Session 2 (2:35:47)",
+                    "url": "https://www.youtube.com/watch?v=uYKYb2iqcYY"
+                  },
+                  {
+                    "title": "Optional: MATLAB Tech Talks: Introduction to Multi-Agent Reinforcement Learning (14:44, a short overview)",
+                    "url": "https://www.youtube.com/watch?v=qgb0gyrpiGk"
                   }
                 ]
               }
@@ -5105,23 +5085,21 @@
                 "fallback": null,
                 "fallbackTitle": null,
                 "readOptions": [],
-                "watch": "https://www.youtube.com/watch?v=wdJeN8-Upwg&t=64s",
-                "watchTitle": "Stefano Albrecht, IIIA-CSIC MARL course, Session 4: value decomposition, VDN and QMIX",
+                "watch": "https://www.youtube.com/watch?v=P1M1wCOxxEk",
+                "watchTitle": "Stefano Albrecht, IIIA-CSIC MARL course, Session 3 (2:42:05): deep RL, then deep MARL from 1:24:00 (independent learners, centralized critics)",
                 "watchStatus": "curated",
                 "watchSteps": [
                   {
-                    "title": "Stefano Albrecht, IIIA-CSIC MARL course, Session 4: value decomposition, VDN and QMIX",
-                    "url": "https://www.youtube.com/watch?v=wdJeN8-Upwg&t=64s",
-                    "start": 64,
-                    "end": 2156,
-                    "range": "1:04–35:56"
+                    "title": "Stefano Albrecht, IIIA-CSIC MARL course, Session 3 (2:42:05): deep RL, then deep MARL from 1:24:00 (independent learners, centralized critics)",
+                    "url": "https://www.youtube.com/watch?v=P1M1wCOxxEk"
                   },
                   {
-                    "title": "Optional: Stefano Albrecht, IIIA-CSIC MARL course, Session 3: training modes, independent learners and centralized critics",
-                    "url": "https://www.youtube.com/watch?v=P1M1wCOxxEk&t=5700s",
-                    "start": 5700,
-                    "end": 8106,
-                    "range": "1:35:00–2:15:06"
+                    "title": "Optional: Stefano Albrecht, IIIA-CSIC MARL course, Session 4 (2:33:52): value decomposition, VDN and QMIX in the first 36 minutes, then agent modelling, parameter sharing and self-play",
+                    "url": "https://www.youtube.com/watch?v=wdJeN8-Upwg"
+                  },
+                  {
+                    "title": "Optional: Christopher Amato: A Short Introduction to Cooperative Multi-Agent RL (2025, 1:33:16)",
+                    "url": "https://www.youtube.com/watch?v=OQmJwBmwBzY"
                   }
                 ]
               },
@@ -5176,16 +5154,13 @@
                 "fallback": null,
                 "fallbackTitle": null,
                 "readOptions": [],
-                "watch": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=2338s",
-                "watchTitle": "Keisuke Okumura: learning and search for MAPF (GNN, LaGAT, HMAGAT)",
+                "watch": "https://www.youtube.com/watch?v=XeZTyUS8ZF0",
+                "watchTitle": "Keisuke Okumura: learning and search for MAPF (GNN, LaGAT, HMAGAT) (full video; this topic is at 38:58–52:50)",
                 "watchStatus": "partial",
                 "watchSteps": [
                   {
-                    "title": "Keisuke Okumura: learning and search for MAPF (GNN, LaGAT, HMAGAT)",
-                    "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=2338s",
-                    "start": 2338,
-                    "end": 3170,
-                    "range": "38:58–52:50"
+                    "title": "Keisuke Okumura: learning and search for MAPF (GNN, LaGAT, HMAGAT) (full video; this topic is at 38:58–52:50)",
+                    "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0"
                   }
                 ]
               }
@@ -5405,7 +5380,7 @@
             "title": "How this course works",
             "items": [
               "Each day follows one lecture of CMU 16-891 (Spring 2026) in CMU's order. CMU's slides, recordings and assignments are not public, so every Read, Watch and Build here comes from other public sources.",
-              "Each topic has one core Read and one core Watch, listed first. Anything marked Optional is extra. Read is a free paper or slide deck. Watch is the closest public recording; timed parts start and stop at the video's own chapters.",
+              "Each topic has one core Read and one core Watch, listed first. Anything marked Optional is extra. Read is a free paper or slide deck. Watch links the full public lecture or talk; where only part of it is on the topic, the title gives that part's time range.",
               "Build uses public starter code or libraries. Lectures 11 and 14 and the multi-arm assembly day have no ready exercise, so spend that time on Read.",
               "Paper discussions and guest lectures are left out because none of them are public."
             ],
