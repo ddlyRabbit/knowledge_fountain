@@ -1301,6 +1301,16 @@
     } else if(window.learnStudy)Promise.resolve(firstSession).then(function(){
       if(!layout.isConnected||cur!==-1)return;
       var target=window.learnStudy.target(tabletScope,courseId,d,steps);
+      if(target?.mind && steps[target.k].ref && !privateOwner){
+        var ref=steps[target.k].ref;
+        if(!pageOf(ref.b,ref.k+":"+ref.x)){
+          // Keep a missing personal book on the requested day, with its setup link visible.
+          var entry=lis[steps[target.k].id];
+          entry.scrollIntoView({block:"center"});
+          entry.querySelector("button,input")?.focus({preventScroll:true});
+          return;
+        }
+      }
       if(target) open(target.k,target.href,target.resume);
     });
   }
@@ -1753,8 +1763,19 @@
     return pdfjs().then(function (lib) {
       return blob.arrayBuffer().then(function (buf) { return lib.getDocument({ data: new Uint8Array(buf) }).promise; });
     }).then(function (pdf) {
-      var refs = bookRefs(id);
-      return BookIndex.locate(pdf, refs, onProgress).then(function (found) {
+      var refs = bookRefs(id), sections = {}, scope=tabletScope, storageKey=BKEY;
+      return BookIndex.locate(pdf, refs, onProgress, sections).then(function (found) {
+        // Optional device-only index. Don't add headings to synced PDF/progress metadata.
+        if(window.learnStudy && Object.keys(sections).length){
+          import(tabletMode?"/concept-graph.mjs":"/c++/concept-graph.mjs").then(function (graph) {
+            if(scope!==tabletScope)return;
+            var terms={};
+            Object.keys(sections).forEach(function (key) {
+              terms[key]={page:found[key].p,words:graph.sectionTerms(sections[key])};
+            });
+            localStorage.setItem("learn-map-book:"+storageKey+":"+id,JSON.stringify({size:blob.size,terms:terms}));
+          }).catch(function(){});
+        }
         var old = (bookMeta[id] && bookMeta[id].pages) || {};
         Object.keys(old).forEach(function (k) { if (old[k].how === "manual" && bookMeta[id].size === blob.size) found[k] = old[k]; });
         return { numPages: pdf.numPages, pages: found };
@@ -1881,12 +1902,12 @@
               if(signedIn()) { var remote=await remoteBook(b.id); if(remote) await api("/books/"+b.id,{method:"DELETE"}); delete cloudBooks[b.id]; }
               if(entry) await window.tabletOffline.discard(entry);
               try{if(!localCourse)localStorage.setItem("cpp-tablet-v1-migrated:"+owner+":"+b.id,"1");}catch(e){}
-              dropURL(b.id);delete bookMeta[b.id];saveBookChanges();
+              dropURL(b.id);delete bookMeta[b.id];try{localStorage.removeItem("learn-map-book:"+BKEY+":"+b.id)}catch(_){}saveBookChanges();
             })().catch(function(e){toast("Couldn't remove PDF: "+e.message,6000)});
             return;
           }
           idb("readwrite", function (st) { st.delete("rev:" + b.id); return st.delete(b.id); }).then(function () {
-            dropURL(b.id); delete bookMeta[b.id]; saveBookChanges();
+            dropURL(b.id); delete bookMeta[b.id];try{localStorage.removeItem("learn-map-book:"+BKEY+":"+b.id)}catch(_){} saveBookChanges();
             if (signedIn() && cloudBooks[b.id]) cloudDeleteBook(b.id);
           });
         });

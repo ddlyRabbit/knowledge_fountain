@@ -85,6 +85,7 @@ export async function promoteCourses(previous, ids, readSource, registry = COURS
       else courses[index] = next;
       const candidate = checkPublishedCatalog({ ...catalog, courses });
       await checkAssets({ ...candidate, courses: [next] });
+      checkPublishedCatalog(candidate); // Authoring may have added section terms.
       catalog = candidate;
       published.push(id);
     } catch (error) {

@@ -15,7 +15,7 @@ function make(title,extra=false){
     n.plan.days=n.plan.days.slice(0,1);
     n.plan.days[0].week=4;
     n.plan.showcase.rows=[];
-    n.plan.days[0].concepts[0].title="Different course lesson";
+    n.plan.days[0].concepts[0].title="Centroidal dynamics";
     for(const day of n.plan.days)for(const concept of day.concepts)if(concept.slug)concept.read=concept.read.replace("/c++/","/fixture-course/");
     b.courses.push(n);
   }
@@ -104,8 +104,16 @@ const server=createServer(async(req,res)=>{
   await page.goto(url+"/");
   await page.waitForSelector(".course[href*=fixture-course]");
   await page.locator(".mind-launch").click();
-  await page.getByLabel("Find a concept").fill("Different course lesson");
-  assert.match(await page.locator(".cm-sources a").first().getAttribute("href"),/course=fixture-course&item=concept-1-1/);
+  await page.getByLabel("Find a concept").fill("Centroidal dynamics");
+  await page.getByLabel("Find a concept").press("Enter");
+  assert.match(await page.locator(".cm-source").first().getAttribute("href"),/course=fixture-course&item=concept-1-1/);
+  const clip=page.locator('.cm-source').filter({hasText:"Video"}).last();
+  await clip.click();
+  await page.locator('.day.open .current [data-source-kind="watch"][aria-pressed="true"]').waitFor({state:"attached"});
+  assert.equal(new URL(page.url()).hash,"#/day/1");
+  await page.goBack();
+  await page.locator(".cm-drawer h3").getByText("Centroidal dynamics").waitFor();
+  assert.equal(await page.evaluate(()=>window.tabletBack()),true);
   assert.equal(await page.evaluate(()=>window.tabletBack()),true);
   await page.click(".course[href*=fixture-course]");
   await page.waitForFunction(()=>window.hostedCourse?.id==="fixture-course");
@@ -124,13 +132,15 @@ const server=createServer(async(req,res)=>{
   assert.equal(await page.locator(".catalog-refresh-button").count(),0);
   await page.locator(".mind-launch").click();
   await page.getByLabel("Find a concept").fill("Legged locomotion");
-  await page.getByText(/No concepts match/).waitFor();
+  await page.getByText(/No matching concepts/).waitFor();
   const later=make("Updated B",true);
   later.courses[0].plan.days[0].concepts[0].title="Legged locomotion";
   later.courses[0].title="Refreshed in foreground";
   fixture=later;
   await page.evaluate(()=>window.dispatchEvent(new Event("som-catalog-resume")));
-  await page.locator(".cm-center strong").getByText("Legged locomotion").waitFor();
+  await page.locator(".cm-results").getByText("Legged locomotion").waitFor();
+  await page.getByLabel("Find a concept").press("Enter");
+  await page.locator(".cm-drawer h3").getByText("Legged locomotion").waitFor();
   await page.getByLabel("Close Concept Mind").click();
   await page.getByRole("heading",{name:"Refreshed in foreground",exact:true}).waitFor();
   fixture=make("Updated B",true);
@@ -145,7 +155,7 @@ const server=createServer(async(req,res)=>{
   assert.equal(await newer.evaluate(async()=>{const m=await import("/course-cache.mjs");try{await m.refreshCatalog();return false;}catch(e){return e.message.includes("transfer order");}}),true);
   fixture=null;
   await page.goto(url+"/c++/index.html?course=fixture-course&cache-delay=1#/day/1");
-  await page.waitForFunction(()=>window.PLAN?.days[0].concepts[0].title==="Different course lesson");
+  await page.waitForFunction(()=>window.PLAN?.days[0].concepts[0].title==="Centroidal dynamics");
   await page.goto(url+"/c++/index.html#/day/1");
   await page.waitForFunction(()=>window.PLAN?.days[0].concepts[0].title==="Updated B");
   assert.equal(await page.locator(".checklist input").first().isChecked(),true);

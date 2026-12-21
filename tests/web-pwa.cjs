@@ -75,10 +75,9 @@ module.exports=async function checkPwa(browser,worker){
     await page.locator(".study-results a").first().waitFor();
     await page.locator(".mind-launch").click();
     await page.getByLabel("Find a concept").fill("EKF");
-    await page.locator(".cm-center").getByText("Extended Kalman filter").waitFor();
-    await page.getByRole("button",{name:"Study path"}).click();
-    assert.match(await page.locator(".cm-path").innerText(),/Partial derivatives/);
-    await page.keyboard.press("Escape");
+    await page.getByLabel("Find a concept").press("Enter");
+    await page.locator(".cm-drawer h3").getByText("Extended Kalman filter").waitFor();
+    await page.getByLabel("Close Concept Mind").click();
     const keys=await page.evaluate(async()=>Promise.all((await caches.keys()).map(async name=>(await (await caches.open(name)).keys()).map(k=>k.url))));
     assert.ok(keys.flat().every(k=>k.startsWith("https://learn.societyofmind.co/c++/read/lessons/")||(k.startsWith(origin+"/")&&!k.includes("private-course-catalog/")&&!k.includes("web-session?"))));
     await page.goto(origin+"/c++/?course=private-example");

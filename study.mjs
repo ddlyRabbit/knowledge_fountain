@@ -15,28 +15,91 @@ function link(c,hash,params={}){
   return path+(query?"?"+query:"")+"#/"+hash;
 }
 const clean=s=>String(s??"").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();
-export function records(courses,forMap=false){
+// One destination for each resource. Indices mirror the deduplicated buttons
+// built by the day viewer. Never put a resource URL into a navigation query.
+function materials(courses){
   const rows=[];
   for(const c of courses){
     if(c.status!=="available"||!c.plan)continue;
-    const add=(label,href,more="",heading="",kind="")=>{
-      if(forMap)rows.push({course:c.id,label:clean(label),href,heading:clean(heading),detail:clean(more),kind});
-      else rows.push({label,href,terms:clean([c.title,label,more].join(" ")).toLowerCase()});
+    for(const day of c.plan.days){
+      const first=new Map();
+      const add=(kind,item,title,heading,detail="",source)=>{
+        const params={item,mind:1};
+        if(source!==undefined)params.source=source;
+        rows.push({kind,course:c.id,day:day.num,dayLabel:day.label,item,
+          title:clean(title),heading:clean(heading),detail:clean(detail),
+          href:link(c,"day/"+day.num,params)});
+        if(!first.has(item))first.set(item,rows.at(-1));
+      };
+      for(const x of day.concepts){
+        const read=new Map();
+        if(x.read)read.set(x.read,x.readTitle);
+        for(const r of x.readOptions||[])if(!read.has(r.url))read.set(r.url,r.title);
+        const watch=x.watchSteps?.length?x.watchSteps:x.watch?[{title:x.watchTitle}]:[];
+        let source=0;
+        for(const title of read.values()){
+          add("Reading",x.id,title||x.title,x.title,title,source++);
+        }
+        for(const part of watch)add("Video",x.id,part.title||x.title,x.title,part.title,source++);
+      }
+      for(const r of day.refs||[]){
+        const book=c.plan.booklist.find(b=>b.id===r.b);
+        add("Book","d"+day.n+"-depth-"+r.b+":"+r.k+":"+r.x,
+          [book?.title,r.l,r.t].filter(Boolean).join(" · "),r.t,r.l);
+      }
+      for(const section of ["build","problems"]){
+        const items=[day[section]].flat();
+        items.forEach((value,i)=>{
+          if(!value)return;
+          const title=clean(value).split(" · MIT notebook")[0];
+          add(section==="build"?"Project":/colab\.research/.test(value)?"Notebook":"Exercise",
+            "d"+day.n+"-"+section+"-"+(day.slots?.[section]?.[i]??i),title.slice(0,130),title);
+        });
+      }
+      // Published section keywords are attached to the exact reading, never
+      // distributed to every resource on the same day.
+      for(const tag of day.topics||[]){
+        if(!tag.startsWith("cm1|"))continue;
+        const [,item,...words]=tag.split("|");
+        const resource=first.get(item);
+        if(resource)resource.detail+=" | "+words.join(" | ");
+      }
+      // Day-level academic terms are useful even on plans whose lesson titles
+      // are only lecture numbers. Avoid duplicating terms found in actual items.
+      if(first.size){
+        const topics=(day.topics||[]).filter(t=>!t.startsWith("cm1|"));
+        if(day.theme||topics.length)add("Day","",day.theme||day.label,day.theme,topics.join(" | "));
+      }
+    }
+    for(const [question,q] of (c.plan.bank?.rows||[]).entries()){
+      rows.push({kind:"Quiz",course:c.id,dayLabel:"Concept quiz",item:"quiz-"+question,
+        title:clean(q[1]),heading:clean(q[1]),detail:clean(q[2]),href:link(c,"bank",{question,mind:1})});
+    }
+  }
+  return rows;
+}
+export function records(courses,forMap=false){
+  if(forMap)return materials(courses);
+  const rows=[];
+  for(const c of courses){
+    if(c.status!=="available"||!c.plan)continue;
+    const add=(label,href,more="")=>{
+      rows.push({label,href,terms:clean([c.title,label,more].join(" ")).toLowerCase()});
     };
-    add(c.title,link(c,""),forMap?(c.topics||[]).join(" · "):"",c.title,"course");
+    add(c.title,link(c,""));
     for(const d of c.plan.days){
       const path="day/"+d.num;
       const title=c.title+" · "+d.label;
-      add(title+" · "+clean(d.theme),link(c,path),"",d.theme,"day");
+      add(title+" · "+clean(d.theme),link(c,path));
       for(const x of d.concepts||[])add(title+" · "+x.title,link(c,path,{item:x.id}),
-        [x.readTitle,x.watchTitle,...(x.readOptions||[]).map(r=>r.title),...(x.watchSteps||[]).map(r=>r.title)].join(" "),x.title,"lesson");
-      for(const r of d.refs||[])add(title+" · "+r.l,link(c,path,{item:"d"+d.n+"-depth-"+r.b+":"+r.k+":"+r.x}),r.b+" "+(r.t||""),r.t||r.l,"reading");
+        [x.readTitle,x.watchTitle,...(x.readOptions||[]).map(r=>r.title),...(x.watchSteps||[]).map(r=>r.title)].join(" "));
+      for(const r of d.refs||[])add(title+" · "+r.l,link(c,path,{item:"d"+d.n+"-depth-"+r.b+":"+r.k+":"+r.x}),r.b+" "+(r.t||""));
       for(const section of ["build","problems","done"]){
         const items=[d[section]].flat().filter(Boolean);
-        items.forEach((v,i)=>add(title+" · "+clean(v).slice(0,120),link(c,path,{item:"d"+d.n+"-"+section+"-"+(d.slots?.[section]?.[i]??i)}),v,v,section));
+        items.forEach((v,i)=>add(title+" · "+clean(v).slice(0,120),link(c,path,{item:"d"+d.n+"-"+section+"-"+(d.slots?.[section]?.[i]??i)}),v));
       }
     }
-    for(const [i,q] of (c.plan.bank?.rows||[]).entries())add(c.title+" · Quiz "+q[0]+" · "+clean(q[1]).slice(0,90),link(c,"bank",{question:i}),q.join(" "),q[1],"quiz");
+    for(const [i,q] of (c.plan.bank?.rows||[]).entries())add(c.title+" · Quiz "+q[0]+" · "+clean(q[1]).slice(0,90),link(c,"bank",{question:i}),q.join(" "));
   }
   return rows;
 }
@@ -97,6 +160,9 @@ export function libraryTools(anchor,courses,owner){
   const mind=document.getElementById("concept-mind");
   try{mind?.refreshMap?.(available,owner)}
   catch{mind?.close()} // A map error must never block a catalog or account change.
+  if(!mind&&available.length&&history.state?.conceptMap===owner){
+    queueMicrotask(()=>{if(panel.isConnected)panel.querySelector(".mind-launch")?.click()});
+  }
   const old=prev?.querySelector("input"), focused=old===document.activeElement;
   input.value=old?.value||"";
   if(prev)prev.replaceWith(panel);else anchor.before(panel);
@@ -124,7 +190,11 @@ export const study={
     const resume=query.get("resume")==="1", saved=read(owner);
     if(resume&&(saved?.course!==course||saved.day!==day.num))return;
     const k=steps.findIndex(x=>x.id===(resume?saved.id:query.get("item")));
-    if(k>=0)return {k,resume,href:resume?steps[k].sourceButtons?.[saved.source]?.url:null};
+    if(k>=0){
+      const source=resume?saved.source:query.get("source");
+      const href=/^\d+$/.test(source)?steps[k].sourceButtons?.[Number(source)]?.url:null;
+      return {k,resume,href,mind:query.get("mind")==="1"};
+    }
   },
   quiz(list){
     if(consumed||!query.has("question"))return;

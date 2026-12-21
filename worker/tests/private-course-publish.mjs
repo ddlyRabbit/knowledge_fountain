@@ -1,3 +1,5 @@
+import { spawnSync } from "node:child_process";
+import { PDFDocument } from "../../vendor/pdf-lib.mjs";
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -19,7 +21,9 @@ try {
   course.plan.days[0].concepts[0].read =
     "https://api.societyofmind.co/courses/private-fixture/books/"+course.plan.booklist[0].id+"#page=2";
   delete course.plan.days[0].concepts[0].slug;
-  const pdf=Buffer.from("%PDF-1.7\nfixture");
+  const book=await PDFDocument.create();
+  for(const heading of ["Eigenvalues","Chapter 2","Rotation matrices"])book.addPage().drawText(heading);
+  const pdf=Buffer.from(await book.save());
   const docs=course.plan.booklist.map(b=>({book:b.id,name:"Writer's handout.pdf",size:pdf.length,pages:3}));
   for (const d of docs) await writeFile(join(pdfs,d.book+".pdf"),pdf);
   const manifest=join(bundle,"manifest.json"), inventory=join(bundle,"documents.json");
@@ -32,6 +36,10 @@ try {
   assert.match(masters.documents[0].objectKey,/^private-course-masters\/private-fixture\/[a-z-]+\/\d+\.pdf$/);
   assert.match(masters.documents[0].sha256,/^[0-9a-f]{64}$/);
   const statements=await readFile(join(out,"initial-import.sql"),"utf8");
+  if(spawnSync("pdftotext",["-v"]).status===0){
+    assert.match(statements,/cm1\|py-telemetry-functions-and-returns\|Rotation matrices/);
+    assert.doesNotMatch(statements,/Eigenvalues|cm1\|[^"]*Chapter 2/);
+  }
   const enroll=await readFile(join(out,"enroll-one-account.sql"),"utf8");
   const signed = join(staging,"signed-in");
   await preparePrivateCourse(bundle,signed,"--all-signed-in");
