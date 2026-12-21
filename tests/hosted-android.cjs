@@ -115,6 +115,7 @@ const server=createServer(async(req,res)=>{
   await page.goto(url+"/");
   await page.waitForSelector(".course[href*=fixture-course]");
   await page.locator(".mind-launch").click();
+  await require("./python-lab-links.cjs")(page.locator("#concept-mind"),true);
   await page.getByLabel("Find a concept").fill("Centroidal dynamics");
   await page.getByLabel("Find a concept").press("Enter");
   assert.match(await page.locator(".cm-source").first().getAttribute("href"),/course=fixture-course&item=concept-1-1/);

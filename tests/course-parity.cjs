@@ -86,6 +86,7 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    await mind.getByLabel("Python for robotics",{exact:true}).check();
    await mind.getByLabel("Hide courses").click();
    const search=mind.getByLabel("Find a concept");
+   await require("./python-lab-links.cjs")(mind,false);
    await search.fill("Telemetry");
    await search.press("Enter");
    await mind.locator('.cm-source[href^="/python-robotics/"]').first().waitFor();
