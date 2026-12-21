@@ -4131,7 +4131,7 @@
                     "url": "https://www.youtube.com/watch?v=L1BxmQYzkMg"
                   },
                   {
-                    "title": "Thomas Nobes: Classical MAPF Defined",
+                    "title": "Optional: Thomas Nobes: Classical MAPF Defined",
                     "url": "https://www.youtube.com/watch?v=Ror724rtsUA"
                   }
                 ]
@@ -4191,7 +4191,7 @@
                 "fallbackTitle": null,
                 "readOptions": [
                   {
-                    "title": "Stern et al., MAPF definitions and benchmarks",
+                    "title": "Optional: Stern et al., MAPF definitions and benchmarks",
                     "url": "https://arxiv.org/abs/1906.08291"
                   }
                 ],
@@ -4222,7 +4222,7 @@
                     "url": "https://www.youtube.com/watch?v=Iu60H4m9Z10"
                   },
                   {
-                    "title": "Thomas Nobes: Independence Detection (ID)",
+                    "title": "Optional: Thomas Nobes: Independence Detection (ID)",
                     "url": "https://www.youtube.com/watch?v=WTjYnPOsxVE"
                   }
                 ]
@@ -4269,7 +4269,7 @@
                     "url": "https://www.youtube.com/watch?v=zBmNa0sMduc"
                   },
                   {
-                    "title": "Keisuke Okumura: quick summary of A*, (E)CBS, PP and LNS2",
+                    "title": "Optional: Keisuke Okumura: quick summary of A*, (E)CBS, PP and LNS2",
                     "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=684s",
                     "start": 684,
                     "end": 1190,
@@ -4286,7 +4286,7 @@
                 "fallbackTitle": null,
                 "readOptions": [
                   {
-                    "title": "AAAI-22 MAPF tutorial slides",
+                    "title": "Optional: AAAI-22 MAPF tutorial slides",
                     "url": "https://mapf.info/index.php/Tutorial/Start"
                   }
                 ],
@@ -4342,7 +4342,7 @@
                     "url": "https://www.youtube.com/watch?v=p6SMDfbIzMQ"
                   },
                   {
-                    "title": "Thomas Nobes: Enhanced Conflict Based Search (ECBS)",
+                    "title": "Optional: Thomas Nobes: Enhanced Conflict Based Search (ECBS)",
                     "url": "https://www.youtube.com/watch?v=3duIGoZPuL8"
                   }
                 ]
@@ -4444,7 +4444,7 @@
                 "fallbackTitle": null,
                 "readOptions": [
                   {
-                    "title": "Okumura, LaCAM: search-based algorithm for quick MAPF",
+                    "title": "Optional: Okumura, LaCAM: search-based algorithm for quick MAPF",
                     "url": "https://arxiv.org/abs/2211.13432"
                   }
                 ],
@@ -4468,7 +4468,7 @@
             ],
             "videos": [],
             "vk": [],
-            "build": "<p>Build <a href=\"https://github.com/Kei18/lacam3\" target=\"_blank\" rel=\"noopener\">LaCAM3</a> (C++17, MIT; it ships MovingAI maps and scenarios) and run it on random-32-32-10 with 100, 300 and 1,000 agents. Compare runtime and sum-of-costs with your CBS and ECBS on the largest instance each can solve.</p>",
+            "build": "<p>Build <a href=\"https://github.com/Kei18/lacam3\" target=\"_blank\" rel=\"noopener\">LaCAM3</a> (C++17, MIT; it ships MovingAI maps and scenarios) and run it on random-32-32-10 with the bundled random-1 scenario at 100, 300 and 450 agents (the scenario has 461 start and goal pairs). Compare runtime and sum-of-costs with your CBS and ECBS on the largest instance each can solve. Optional: watch 1,000 robots on the large warehouse map in the LSMART demo on its project page.</p>",
             "depth": "",
             "refs": [],
             "problems": [],
@@ -4523,7 +4523,7 @@
                     "range": "40:14–1:11:40"
                   },
                   {
-                    "title": "Shinkyu Park: Multi-Robot Task Allocation Games in Dynamically Changing Environments",
+                    "title": "Optional: Shinkyu Park: Multi-Robot Task Allocation Games in Dynamically Changing Environments",
                     "url": "https://www.youtube.com/watch?v=C5Tt8vY-OeY"
                   }
                 ]
@@ -4570,7 +4570,7 @@
                     "url": "https://www.youtube.com/watch?v=wwY_7PyL2IY"
                   },
                   {
-                    "title": "Christian Henkel (IROS 2019): An Optimal Algorithm to Solve the Combined Task Allocation and Path Finding Problem",
+                    "title": "Optional: Christian Henkel (IROS 2019): An Optimal Algorithm to Solve the Combined Task Allocation and Path Finding Problem",
                     "url": "https://www.youtube.com/watch?v=TyR1LDJwlbA"
                   }
                 ]
@@ -4602,27 +4602,27 @@
               {
                 "id": "mrp-l08-robust-mapf",
                 "title": "Plans that tolerate delays",
-                "read": "https://arxiv.org/abs/2005.13187",
-                "readTitle": "Okumura et al., Time-independent planning for multiple moving agents (AAAI 2021)",
+                "read": "https://cdn.aaai.org/ojs/18445/18445-77-21961-1-2-20210717.pdf",
+                "readTitle": "Atzmon et al., Robust multi-agent path finding (SoCS 2018): k-robust plans and k-robust CBS",
                 "fallback": null,
                 "fallbackTitle": null,
                 "readOptions": [
                   {
-                    "title": "Okumura et al., Offline time-independent multi-agent path planning (IJCAI 2022)",
+                    "title": "Optional: Okumura et al., Time-independent planning for multiple moving agents (AAAI 2021)",
+                    "url": "https://arxiv.org/abs/2005.13187"
+                  },
+                  {
+                    "title": "Optional: Okumura et al., Offline time-independent multi-agent path planning (IJCAI 2022)",
                     "url": "https://arxiv.org/abs/2105.07132"
                   }
                 ],
                 "watch": "https://www.youtube.com/watch?v=-p59f3epO1M",
-                "watchTitle": "Keisuke Okumura: Offline Time-Independent Multiagent Path Planning (demo)",
+                "watchTitle": "Keisuke Okumura: Offline Time-Independent Multiagent Path Planning (demo, a different approach to delays)",
                 "watchStatus": "partial",
                 "watchSteps": [
                   {
-                    "title": "Keisuke Okumura: Offline Time-Independent Multiagent Path Planning (demo)",
+                    "title": "Keisuke Okumura: Offline Time-Independent Multiagent Path Planning (demo, a different approach to delays)",
                     "url": "https://www.youtube.com/watch?v=-p59f3epO1M"
-                  },
-                  {
-                    "title": "IROS 2026 tutorial, full recording (2:03:38). It has no chapters, and which live sessions it kept is not confirmed: skim for the robust-execution session",
-                    "url": "https://www.youtube.com/watch?v=EkfmFfDh9N0"
                   }
                 ]
               }
@@ -4659,17 +4659,20 @@
                 "fallbackTitle": null,
                 "readOptions": [
                   {
-                    "title": "AAAI-22 MAPF tutorial: execution slides",
+                    "title": "Optional: AAAI-22 MAPF tutorial: execution slides",
                     "url": "https://mapf.info/index.php/Tutorial/Start"
                   }
                 ],
-                "watch": "https://www.youtube.com/watch?v=EkfmFfDh9N0",
-                "watchTitle": "IROS 2026 tutorial, full recording (2:03:38). It has no chapters, and which live sessions it kept is not confirmed: skim for the robust-execution session",
+                "watch": "https://www.youtube.com/watch?v=EkfmFfDh9N0&t=6735s",
+                "watchTitle": "IROS 2026 MAPF tutorial: the LSMART hands-on part (LSMART executes plans with action dependency graphs)",
                 "watchStatus": "partial",
                 "watchSteps": [
                   {
-                    "title": "IROS 2026 tutorial, full recording (2:03:38). It has no chapters, and which live sessions it kept is not confirmed: skim for the robust-execution session",
-                    "url": "https://www.youtube.com/watch?v=EkfmFfDh9N0"
+                    "title": "IROS 2026 MAPF tutorial: the LSMART hands-on part (LSMART executes plans with action dependency graphs)",
+                    "url": "https://www.youtube.com/watch?v=EkfmFfDh9N0&t=6735s",
+                    "start": 6735,
+                    "end": 7418,
+                    "range": "1:52:15–2:03:38"
                   }
                 ]
               }
@@ -4680,11 +4683,11 @@
             ],
             "videos": [],
             "vk": [],
-            "build": "<p>Run <a href=\"https://smart-mapf.github.io/lifelong-smart/index.html\" target=\"_blank\" rel=\"noopener\">LSMART</a> (MIT; Docker image with a browser visualizer, see the <a href=\"https://github.com/smart-mapf/lifelong-smart\" target=\"_blank\" rel=\"noopener\">repository</a>) on a warehouse map. Turn on execution delays and compare plan execution with and without the action dependency graph.</p>",
+            "build": "<p>Run <a href=\"https://smart-mapf.github.io/lifelong-smart/index.html\" target=\"_blank\" rel=\"noopener\">LSMART</a> (MIT; Docker image with a browser visualizer, see the <a href=\"https://github.com/smart-mapf/lifelong-smart\" target=\"_blank\" rel=\"noopener\">repository</a>) on its warehouse map <code>maps/kiva_large_w_mode.json</code> with 50 robots and the browser visualizer (the Docker commands are on its install page). LSMART always executes plans through an action dependency graph, and its robots have real acceleration and turning, so they run late on their own; there is no switch to turn delays or the graph off. Find two robots that wait for each other at a shared cell and explain the wait from the graph. Then run headless with <code>--rotation True</code> and <code>--rotation False</code> (seeds 1 to 3, <code>--save_stats True</code>) and compare <code>throughput</code> in the stats file.</p>",
             "depth": "",
             "refs": [],
             "problems": [],
-            "done": "<p>You can explain how the action dependency graph keeps the passing order safe when robots run late, and you have LSMART runs that show it.</p>",
+            "done": "<p>You can explain how the action dependency graph keeps the passing order safe when robots run late, and you have LSMART runs that show how slower turning costs throughput.</p>",
             "slots": {},
             "oldNoteKeys": []
           },
@@ -4715,10 +4718,6 @@
                     "start": 3170,
                     "end": 3766,
                     "range": "52:50–1:02:46"
-                  },
-                  {
-                    "title": "IROS 2026 tutorial, full recording (2:03:38). It has no chapters, and which live sessions it kept is not confirmed: skim for the MAPF with robot dynamics session",
-                    "url": "https://www.youtube.com/watch?v=EkfmFfDh9N0"
                   }
                 ]
               }
@@ -4763,7 +4762,7 @@
                     "url": "https://www.youtube.com/watch?v=CtJ2p_kWXwE"
                   },
                   {
-                    "title": "PRACSYS: Scalable Asymptotically Optimal Multi-Robot Motion Planning (dRRT*) demo",
+                    "title": "Optional: PRACSYS: Scalable Asymptotically Optimal Multi-Robot Motion Planning (dRRT*) demo",
                     "url": "https://www.youtube.com/watch?v=X5xGgv_TJFM"
                   }
                 ]
@@ -4870,7 +4869,7 @@
                     "url": "https://www.youtube.com/watch?v=_0hXrOjgfLI"
                   },
                   {
-                    "title": "Chuchu Fan (GRaDS Lab, longer version of the same talk)",
+                    "title": "Optional: Chuchu Fan (GRaDS Lab, longer version of the same talk)",
                     "url": "https://www.youtube.com/watch?v=r-foAvYM9Bo"
                   }
                 ]
@@ -4902,11 +4901,16 @@
               {
                 "id": "mrp-l14-distributed",
                 "title": "Distributed planning and constraint satisfaction",
-                "read": "https://arxiv.org/abs/2203.11618",
-                "readTitle": "Patwardhan et al., Distributing collaborative multi-robot planning with Gaussian belief propagation (RA-L 2023)",
+                "read": "https://arxiv.org/abs/1409.2399",
+                "readTitle": "Čáp et al., Prioritized planning algorithms for trajectory coordination of multiple mobile robots (T-ASE 2015), including asynchronous decentralized prioritized planning",
                 "fallback": null,
                 "fallbackTitle": null,
-                "readOptions": [],
+                "readOptions": [
+                  {
+                    "title": "Optional: Patwardhan et al., Distributing collaborative multi-robot planning with Gaussian belief propagation (RA-L 2023)",
+                    "url": "https://arxiv.org/abs/2203.11618"
+                  }
+                ],
                 "watch": "https://www.youtube.com/watch?v=j28zE3kPiNY",
                 "watchTitle": "José Vidal: Asynchronous Backtracking Algorithm",
                 "watchStatus": "partial",
@@ -4916,7 +4920,7 @@
                     "url": "https://www.youtube.com/watch?v=j28zE3kPiNY"
                   },
                   {
-                    "title": "Thomas Nobes: Prioritised Planning (the centralized version that distributed PP splits up)",
+                    "title": "Optional: Thomas Nobes: Prioritised Planning (the centralized version that distributed PP splits up)",
                     "url": "https://www.youtube.com/watch?v=9XIPCn4CzOA"
                   }
                 ]
@@ -4954,20 +4958,23 @@
                 "fallbackTitle": null,
                 "readOptions": [
                   {
-                    "title": "Ma et al., Lifelong MAPF for online pickup and delivery tasks (AAMAS 2017)",
+                    "title": "Optional: Ma et al., Lifelong MAPF for online pickup and delivery tasks (AAMAS 2017)",
                     "url": "https://arxiv.org/abs/1705.10868"
                   }
                 ],
-                "watch": "https://www.youtube.com/watch?v=EkfmFfDh9N0",
-                "watchTitle": "IROS 2026 tutorial, full recording (2:03:38). It has no chapters, and which live sessions it kept is not confirmed: skim for the LSMART hands-on session",
+                "watch": "https://www.youtube.com/watch?v=EkfmFfDh9N0&t=6735s",
+                "watchTitle": "IROS 2026 MAPF tutorial: the LSMART hands-on part",
                 "watchStatus": "partial",
                 "watchSteps": [
                   {
-                    "title": "IROS 2026 tutorial, full recording (2:03:38). It has no chapters, and which live sessions it kept is not confirmed: skim for the LSMART hands-on session",
-                    "url": "https://www.youtube.com/watch?v=EkfmFfDh9N0"
+                    "title": "IROS 2026 MAPF tutorial: the LSMART hands-on part",
+                    "url": "https://www.youtube.com/watch?v=EkfmFfDh9N0&t=6735s",
+                    "start": 6735,
+                    "end": 7418,
+                    "range": "1:52:15–2:03:38"
                   },
                   {
-                    "title": "Hang Ma: Target Assignment and Path Planning for Teams of Agents (pickup and delivery part)",
+                    "title": "Optional: Hang Ma: Target Assignment and Path Planning for Teams of Agents (includes pickup and delivery)",
                     "url": "https://www.youtube.com/watch?v=wwY_7PyL2IY"
                   }
                 ]
@@ -4979,7 +4986,7 @@
             ],
             "videos": [],
             "vk": [],
-            "build": "<p>Run <a href=\"https://smart-mapf.github.io/lifelong-smart/index.html\" target=\"_blank\" rel=\"noopener\">LSMART</a> on a warehouse map with 150 robots and compare two planning-window settings, as in the IROS hands-on. Then build the <a href=\"https://github.com/MAPF-Competition/Start-Kit\" target=\"_blank\" rel=\"noopener\">League of Robot Runners start kit</a> (C++ with a Python interface, MIT; runs locally, and only submitting needs a sign-in) and run its default planner.</p>",
+            "build": "<p>Run <a href=\"https://smart-mapf.github.io/lifelong-smart/index.html\" target=\"_blank\" rel=\"noopener\">LSMART</a> headless on <code>maps/kiva_large_w_mode.json</code> with the RHCR planner and 150 robots, then compare <code>--planning_window 5</code> with <code>--planning_window 20</code> on seeds 1 to 3. Read <code>throughput</code> and <code>congested</code> from the stats file.</p>",
             "depth": "",
             "refs": [],
             "problems": [],
@@ -5020,11 +5027,11 @@
             ],
             "topics": [
               "cm2|mrp-l16-interleave|lifelong-mapf|robust-execution",
-              "cm2|dmrp-l16-build-0|lifelong-mapf"
+              "cm2|dmrp-l16-build-0|lifelong-mapf|robust-execution:u"
             ],
             "videos": [],
             "vk": [],
-            "build": "<p>In LSMART, inject delays and compare replanning every step against replanning at fixed windows. Record throughput and planner time per step.</p>",
+            "build": "<p>In LSMART on the same map and seeds, compare calling the planner every 1, 2 and 4 simulated seconds (<code>--sim_window_tick 10</code>, <code>20</code>, <code>40</code>) with the event-based policy (<code>--planner_invoke_policy no_action</code>, which replans when a robot runs low on graph actions). Record <code>throughput</code> and <code>n_planner_invokes</code> from the stats file.</p>",
             "depth": "",
             "refs": [],
             "problems": [],
@@ -5058,12 +5065,11 @@
                     "url": "https://www.youtube.com/watch?v=qgb0gyrpiGk"
                   },
                   {
-                    "title": "Stefano Albrecht, IIIA-CSIC MARL course, Session 1",
-                    "url": "https://www.youtube.com/watch?v=QfYx5q0Q75M"
-                  },
-                  {
-                    "title": "Stefano Albrecht, IIIA-CSIC MARL course, Session 2",
-                    "url": "https://www.youtube.com/watch?v=uYKYb2iqcYY"
+                    "title": "Optional: Stefano Albrecht, IIIA-CSIC MARL course, Session 1: applications, concepts, overview and challenges",
+                    "url": "https://www.youtube.com/watch?v=QfYx5q0Q75M&t=806s",
+                    "start": 806,
+                    "end": 2100,
+                    "range": "13:26–35:00"
                   }
                 ]
               }
@@ -5099,21 +5105,23 @@
                 "fallback": null,
                 "fallbackTitle": null,
                 "readOptions": [],
-                "watch": "https://www.youtube.com/watch?v=OQmJwBmwBzY",
-                "watchTitle": "Christopher Amato: A Short Introduction to Cooperative Multi-Agent RL (2025)",
+                "watch": "https://www.youtube.com/watch?v=wdJeN8-Upwg&t=64s",
+                "watchTitle": "Stefano Albrecht, IIIA-CSIC MARL course, Session 4: value decomposition, VDN and QMIX",
                 "watchStatus": "curated",
                 "watchSteps": [
                   {
-                    "title": "Christopher Amato: A Short Introduction to Cooperative Multi-Agent RL (2025)",
-                    "url": "https://www.youtube.com/watch?v=OQmJwBmwBzY"
+                    "title": "Stefano Albrecht, IIIA-CSIC MARL course, Session 4: value decomposition, VDN and QMIX",
+                    "url": "https://www.youtube.com/watch?v=wdJeN8-Upwg&t=64s",
+                    "start": 64,
+                    "end": 2156,
+                    "range": "1:04–35:56"
                   },
                   {
-                    "title": "Stefano Albrecht, IIIA-CSIC MARL course, Session 3 (which book chapters each session covers is not confirmed)",
-                    "url": "https://www.youtube.com/watch?v=P1M1wCOxxEk"
-                  },
-                  {
-                    "title": "Stefano Albrecht, IIIA-CSIC MARL course, Session 4",
-                    "url": "https://www.youtube.com/watch?v=wdJeN8-Upwg"
+                    "title": "Optional: Stefano Albrecht, IIIA-CSIC MARL course, Session 3: training modes, independent learners and centralized critics",
+                    "url": "https://www.youtube.com/watch?v=P1M1wCOxxEk&t=5700s",
+                    "start": 5700,
+                    "end": 8106,
+                    "range": "1:35:00–2:15:06"
                   }
                 ]
               },
@@ -5184,11 +5192,11 @@
             ],
             "topics": [
               "cm2|mrp-l19-learn-search|learn-search",
-              "cm2|dmrp-l19-build-0|learn-search:u"
+              "cm2|dmrp-l19-build-0|learn-search|mapf:u"
             ],
             "videos": [],
             "vk": [],
-            "build": "<p>No ready public exercise covers this lecture yet. Use Read for this topic, and spend the time on the previous Build or the capstone.</p>",
+            "build": "<p>In your own CBS from Lecture 2, compare two ways to pick the conflict to split: the first conflict found, and the conflict at the earliest timestep (or one of your own). Run both on the same instances and record nodes expanded and runtime. Optional: log a few features of each conflict and the subtree size it led to, and fit a small ranking model, as Huang et al. do.</p>",
             "depth": "",
             "refs": [],
             "problems": [],
@@ -5213,15 +5221,8 @@
                 "fallback": null,
                 "fallbackTitle": null,
                 "readOptions": [],
-                "watch": "https://www.youtube.com/watch?v=EkfmFfDh9N0",
-                "watchTitle": "IROS 2026 tutorial, full recording (2:03:38). It has no chapters, and which live sessions it kept is not confirmed: skim for the applications session on multi-arm manipulation",
-                "watchStatus": "partial",
-                "watchSteps": [
-                  {
-                    "title": "IROS 2026 tutorial, full recording (2:03:38). It has no chapters, and which live sessions it kept is not confirmed: skim for the applications session on multi-arm manipulation",
-                    "url": "https://www.youtube.com/watch?v=EkfmFfDh9N0"
-                  }
-                ]
+                "watch": "",
+                "watchTitle": ""
               }
             ],
             "topics": [
@@ -5248,35 +5249,38 @@
             "kind": "project",
             "concepts": [
               {
-                "id": "mrp-cap1-start-kit",
-                "title": "The League of Robot Runners setting",
-                "read": "https://github.com/MAPF-Competition/Start-Kit",
-                "readTitle": "League of Robot Runners start kit (README)",
+                "id": "mrp-cap1-baseline",
+                "title": "A warehouse fleet you can measure",
+                "read": "https://smart-mapf.github.io/lifelong-smart/index.html",
+                "readTitle": "LSMART project page and install guide",
                 "fallback": null,
                 "fallbackTitle": null,
                 "readOptions": [],
-                "watch": "https://www.youtube.com/watch?v=EkfmFfDh9N0",
-                "watchTitle": "IROS 2026 tutorial, full recording (2:03:38). It has no chapters, and which live sessions it kept is not confirmed: skim for the warehouse applications and LSMART sessions",
+                "watch": "https://www.youtube.com/watch?v=EkfmFfDh9N0&t=6735s",
+                "watchTitle": "IROS 2026 MAPF tutorial: the LSMART hands-on part",
                 "watchStatus": "partial",
                 "watchSteps": [
                   {
-                    "title": "IROS 2026 tutorial, full recording (2:03:38). It has no chapters, and which live sessions it kept is not confirmed: skim for the warehouse applications and LSMART sessions",
-                    "url": "https://www.youtube.com/watch?v=EkfmFfDh9N0"
+                    "title": "IROS 2026 MAPF tutorial: the LSMART hands-on part",
+                    "url": "https://www.youtube.com/watch?v=EkfmFfDh9N0&t=6735s",
+                    "start": 6735,
+                    "end": 7418,
+                    "range": "1:52:15–2:03:38"
                   }
                 ]
               }
             ],
             "topics": [
-              "cm2|mrp-cap1-start-kit|lifelong-mapf",
-              "cm2|dmrp-capstone-1-build-0|lifelong-mapf|mapf-scalable|task-allocation"
+              "cm2|dmrp-capstone-1-build-0|lifelong-mapf|simulation:u",
+              "cm2|mrp-cap1-baseline|lifelong-mapf|simulation:u"
             ],
             "videos": [],
             "vk": [],
-            "build": "<p>In the <a href=\"https://github.com/MAPF-Competition/Start-Kit\" target=\"_blank\" rel=\"noopener\">League of Robot Runners start kit</a>, replace the default planner with your own fast planner (PIBT or a LaCAM-style search) and add task assignment. Score it on the competition maps and keep a log of throughput per map.</p>",
+            "build": "<p>Run <a href=\"https://smart-mapf.github.io/lifelong-smart/index.html\" target=\"_blank\" rel=\"noopener\">LSMART</a> headless from its Docker image on <code>maps/kiva_large_w_mode.json</code> with RHCR, <code>--sim_duration 6000</code> and <code>--save_stats True</code>. Use seeds 1 to 5 and 100, 200 and 300 robots. Make a table of mean <code>throughput</code>, and note where <code>congested</code> turns true. Keep the command lines so every later run uses the same map and seeds.</p>",
             "depth": "",
             "refs": [],
             "problems": [],
-            "done": "<p>Your planner runs every provided map without collisions, and you have throughput numbers against the default planner.</p>",
+            "done": "<p>You have a reproducible baseline: one script that runs every configuration and a throughput table with the robot count where the fleet starts to jam.</p>",
             "slots": {},
             "oldNoteKeys": []
           },
@@ -5290,38 +5294,33 @@
             "kind": "project",
             "concepts": [
               {
-                "id": "mrp-cap2-lsmart",
-                "title": "Executing and improving the fleet",
-                "read": "https://smart-mapf.github.io/lifelong-smart/index.html",
-                "readTitle": "LSMART documentation",
+                "id": "mrp-cap2-improve",
+                "title": "Changing one planner setting and measuring it",
+                "read": "https://arxiv.org/abs/2005.07371",
+                "readTitle": "Li et al., Lifelong MAPF in large-scale warehouses (AAAI 2021)",
                 "fallback": null,
                 "fallbackTitle": null,
-                "readOptions": [],
-                "watch": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=2338s",
-                "watchTitle": "Keisuke Okumura: learning and search for MAPF",
-                "watchStatus": "partial",
-                "watchSteps": [
+                "readOptions": [
                   {
-                    "title": "Keisuke Okumura: learning and search for MAPF",
-                    "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=2338s",
-                    "start": 2338,
-                    "end": 3170,
-                    "range": "38:58–52:50"
+                    "title": "Optional: LSMART project page",
+                    "url": "https://smart-mapf.github.io/lifelong-smart/index.html"
                   }
-                ]
+                ],
+                "watch": "",
+                "watchTitle": ""
               }
             ],
             "topics": [
-              "cm2|mrp-cap2-lsmart|robust-execution",
-              "cm2|dmrp-capstone-2-build-0|robust-execution|learn-search|lifelong-mapf"
+              "cm2|dmrp-capstone-2-build-0|lifelong-mapf|robust-execution:u|mapf-scalable:u",
+              "cm2|mrp-cap2-improve|lifelong-mapf|mapf-scalable:u"
             ],
             "videos": [],
             "vk": [],
-            "build": "<p>Run your plans in <a href=\"https://smart-mapf.github.io/lifelong-smart/index.html\" target=\"_blank\" rel=\"noopener\">LSMART</a> with delays and action-dependency-graph execution, and measure throughput against the planning window. Add one learned part, such as guidance trained on POGEMA data, and test whether it raises throughput. Write it up as a short paper with your results.</p>",
+            "build": "<p>Change one planner setting and measure it against your baseline on the same map, robot counts and seeds: for example the fallback planner (<code>--backup_solver PIBT</code> or <code>GuidedPIBT</code>), the planning window, or the invoke policy. Delays come from LSMART's own robot dynamics. Report mean and spread of <code>throughput</code>, and write a two-page note on what changed and why. Stretch work: plug your own planner into the <a href=\"https://github.com/MAPF-Competition/Start-Kit\" target=\"_blank\" rel=\"noopener\">League of Robot Runners start kit</a>, or add a learned component.</p>",
             "depth": "",
             "refs": [],
             "problems": [],
-            "done": "<p>You have a short paper with a throughput table, one learned component and an honest comparison with the planner from Capstone 1.</p>",
+            "done": "<p>You have a short write-up with a throughput table for the baseline and your change, across all seeds, and an explanation of the difference.</p>",
             "slots": {},
             "oldNoteKeys": []
           }
@@ -5338,18 +5337,18 @@
           "rows": [
             [
               22,
-              "Lifelong fleet planner",
-              "Fast planner and task assignment in the Robot Runners start kit",
-              "Throughput on the competition maps"
+              "Warehouse fleet baseline",
+              "LSMART runs across robot counts and seeds",
+              "A reproducible throughput table"
             ],
             [
               23,
-              "Execution, learning and write-up",
-              "LSMART execution with delays, one learned part",
-              "A short paper with results"
+              "One planner change, measured",
+              "Same map and seeds, one setting changed",
+              "A short write-up with results"
             ]
           ],
-          "intro": "Build a lifelong warehouse fleet planner end to end over 6 to 8 weeks with public code. It covers Lectures 1 to 9, 15, 16 and 19."
+          "intro": "Measure and improve a lifelong warehouse fleet in LSMART, the simulator used in the IROS 2026 tutorial. It builds on Lectures 5, 9, 15 and 16."
         },
         "bank": {
           "head": [
@@ -5406,8 +5405,8 @@
             "title": "How this course works",
             "items": [
               "Each day follows one lecture of CMU 16-891 (Spring 2026) in CMU's order. CMU's slides, recordings and assignments are not public, so every Read, Watch and Build here comes from other public sources.",
-              "Read is a free paper or slide deck. Watch is the closest public recording; timed parts start and stop where the video's own chapters say.",
-              "Build uses public starter code or libraries. Lectures 11, 14 and 19 and the multi-arm assembly day have no ready exercise.",
+              "Each topic has one core Read and one core Watch, listed first. Anything marked Optional is extra. Read is a free paper or slide deck. Watch is the closest public recording; timed parts start and stop at the video's own chapters.",
+              "Build uses public starter code or libraries. Lectures 11 and 14 and the multi-arm assembly day have no ready exercise, so spend that time on Read.",
               "Paper discussions and guest lectures are left out because none of them are public."
             ],
             "chips": [
@@ -5419,9 +5418,9 @@
           {
             "title": "Known gaps",
             "items": [
-              "The IROS 2026 tutorial recording (2:03:38) has no chapters, and which of the live sessions it kept is not confirmed. Days that use it say so.",
-              "Watch for Lectures 8, 11, 14, 16 and 19 covers only part of the topic. Use Read for the rest.",
-              "Which book chapters each session of Albrecht's MARL course covers is not confirmed."
+              "The IROS 2026 tutorial recording has no chapters. The course links only its LSMART part, which starts at 1:52:15 according to LSMART's own page.",
+              "Watch for Lectures 8, 11, 14, 16 and 19 covers only part of the topic, and the multi-arm assembly day has no video. Use Read for the rest.",
+              "The LSMART commands come from its install page and source code. The capstone path has not yet been run end to end for this course."
             ],
             "chips": []
           }
