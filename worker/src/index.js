@@ -1,3 +1,4 @@
+import {conceptPage,conceptPaths,filterScript} from "./concept-library.js";
 import { INK_SCHEMA } from "./ink.js";
 // cpp-refresh-api: GitHub sign-in, synced progress and private book storage for the C++ refresh site.
 // Bindings: DB (D1). Vars: B2_ENDPOINT, B2_BUCKET, B2_REGION, GITHUB_CLIENT_ID.
@@ -8,6 +9,7 @@ import { BOOK_STORAGE_SCHEMA, bookHandlers, sweepBookStorage } from "./book-stor
 import { COURSE_PROGRESS_SCHEMA, courseSync } from "./course-sync.js";
 import { enrolledCourses, isPrivateCourseId, courseMasters, PRIVATE_CATALOG_PATH, PRIVATE_COURSE_SCHEMA } from "./private-courses.mjs";
 import { NOTEBOOK_COPIES_SCHEMA, NOTEBOOK_PATH, notebookCopies } from "./notebook-copies.js";
+import {listings,readingGuide,summaryPage,publicCourseHTML,sitemap} from "./discovery.js";
 import { homePage } from "./home.js";
 import { privacyPage } from "./privacy.js";
 import { COURSE_CATALOG_PATH } from "../../course-catalog.mjs";
@@ -273,6 +275,32 @@ async function serveSite(req, env, url, courses) {
   let p = url.pathname.replace(/^\/c%2B%2B(?=\/|$)/i, "/c++");
   if (p === COURSE_CATALOG_PATH) return hostedCourseCatalogResponse(req);
   if (req.method !== "GET" && req.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
+  const publicText = (body,type) => new Response(req.method === "HEAD" ? null : body, {
+    headers: {"Content-Type":type+"; charset=utf-8","Cache-Control":"public, max-age=300"}
+  });
+  if (p === "/concepts") return redirect("/concepts/");
+  if (p === "/concepts/filter.js") return publicText(filterScript,"application/javascript");
+  if (p.startsWith("/concepts/")) {
+    const html=await conceptPage(p,courses,preview?null:env.DB);
+    return html ? publicText(html,"text/html") : new Response("Not found",{status:404});
+  }
+  if (p === "/robots.txt") return publicText(preview ? "User-agent: *\nDisallow: /\n" :
+    "User-agent: *\nAllow: /\n\nSitemap: https://learn.societyofmind.co/sitemap.xml\n", "text/plain");
+  if (!preview && (p === "/llms.txt" || p === "/sitemap.xml" || p === "/" || p === "/index.html" || /^\/courses\/[a-z0-9-]+\/$/.test(p))) {
+    let summaries;
+    try { summaries = await listings(env.DB); }
+    catch {
+      if (p.startsWith("/courses/")) return new Response("Unavailable",{status:503});
+      summaries = [];
+    }
+    if (p === "/llms.txt") return publicText(readingGuide(courses,summaries),"text/plain");
+    if (p === "/sitemap.xml") return publicText(sitemap(courses,summaries,conceptPaths),"application/xml");
+    if (p.startsWith("/courses/")) {
+      const summary = summaries.find(c=>c.path===p);
+      return summary ? publicText(summaryPage(summary),"text/html") : new Response("Not found",{status:404});
+    }
+    return publicText(homePage(courses,{summaries}),"text/html");
+  }
   if (p === "/privacy") return redirect("/privacy/" + url.search);
   if (p === "/privacy/") {
     return new Response(req.method === "HEAD" ? null : privacyPage(), {
@@ -319,9 +347,14 @@ async function serveSite(req, env, url, courses) {
   if (isEntry && response.ok && /^text\/html\b/i.test(headers.get("Content-Type") || "")) {
     for (const key of ["Content-Length", "Content-Encoding", "ETag", "Last-Modified"]) headers.delete(key);
     headers.set("Cache-Control", "public, max-age=60");
+    const generic = url.searchParams.has("course") || url.searchParams.has("shell");
+    if (generic) headers.set("X-Robots-Tag","noindex, nofollow");
     let body = null;
     if (req.method === "GET") {
-      try { body = courseEntryHTML(await response.text(), preview); }
+      try {
+        body = courseEntryHTML(await response.text(), preview);
+        if (!generic && !preview) body = publicCourseHTML(body,course);
+      }
       catch (_) { return new Response("Course unavailable", { status: 502, headers: { "Cache-Control": "no-store" } }); }
     }
     return new Response(body, { status: response.status, headers });

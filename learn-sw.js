@@ -1,7 +1,7 @@
 // Only the public shell is handled here. Course data is validated by the
 // renderer. Auth, user PDFs, API requests and third-party content bypass us.
 const prefix="learn-public-shell-";
-const version=prefix+"12";
+const version=prefix+"13";
 const root="/c++/";
 const assets=new Set([
   "learn.webmanifest","layers.svg","learn-192.png","learn-512.png",
@@ -23,7 +23,7 @@ function shellKey(url,mode) {
   if(/^\/[a-z0-9][a-z0-9+_-]*\/(?:index\.html)?$/.test(path))return root;
 }
 async function fresh(path){
-  const response=await fetch(path,{credentials:"omit",redirect:"error",cache:"no-cache"});
+  const response=await fetch(path===root ? root+"?shell=1" : path,{credentials:"omit",redirect:"error",cache:"no-cache"});
   const mime=response.headers.get("content-type")||"";
   if(!response.ok || response.redirected || /no-store|private/i.test(response.headers.get("cache-control")||"") ||
     (path.endsWith("/") ? !mime.includes("text/html") : mime.includes("text/html")))throw Error("Unavailable shell asset "+path);
@@ -57,6 +57,16 @@ self.addEventListener("fetch",event=>{
     }
     return (await cache).match(key);
   })().catch(()=>null);
+  // Navigation HTML describes the requested course. Keep only the generic
+  // offline shell in the shared cache, never a course or an account URL.
+  if(key===root){
+    event.respondWith(fetch(request).catch(async error=>{
+      const fallback=await lookup;
+      if(fallback)return fallback;
+      throw error;
+    }));
+    return;
+  }
   const update=lookup.then(async hit=>{
     if(!hit)return fetch(request);
     const response=await fresh(key);

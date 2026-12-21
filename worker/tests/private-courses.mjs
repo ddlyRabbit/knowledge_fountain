@@ -123,3 +123,40 @@ const [removedInk]=await getInk(pathInk+"&after="+firstInk.seq);
 assert.equal(removedInk.mark,null);
 assert.ok(removedInk.seq>firstInk.seq);
 console.log("PASS: ink isolation, validation and incremental erasure");
+
+// Anonymous discovery is independent from authentication. Only the title,
+// description and public route are projected from an active course.
+const title = 'Robotics </script><script>alert(1)</script>';
+const sample = {...row, id:"private-robotics", title, tagline:"Robots & motion", plan:{secret:"hidden-course-material"}};
+sqlite.prepare("INSERT INTO private_courses VALUES (?,?)").run(sample.id,JSON.stringify(sample));
+const site = path => req(path,null,"learn.societyofmind.co");
+const details = "/courses/robotics/";
+assert.equal((await site(details)).status,404);
+sqlite.prepare("INSERT INTO private_course_signed_in_access VALUES (?)").run(sample.id);
+for (const path of ["/",details]) {
+  const response=await site(path);
+  assert.equal(response.status,200);
+  const html=await response.text();
+  assert.ok(html.includes("Robots &amp; motion"));
+  assert.doesNotMatch(html,/hidden-course-material|<script>alert\(1\)|private-robotics\/books/);
+  const schema=JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
+  if(path===details)assert.equal(schema.name,title);
+  else assert.ok(html.includes('href="'+details+'"'));
+}
+for (const path of ["/sitemap.xml","/llms.txt"]) {
+  const content=await (await site(path)).text();
+  assert.ok(content.includes(details));
+  assert.doesNotMatch(content,/hidden-course-material|<script>/);
+}
+assert.equal((await req("/courses/private-robotics/state",null)).status,401);
+assert.equal((await req("/courses/private-robotics/books",null)).status,401);
+console.log("PASS: staged courses stay hidden, listings expose no private plan or credentials");
+
+// A tag may connect the public term to a description, never to private details.
+sample.plan.days=[{theme:"private-title-sentinel",topics:["cm2|private-item-sentinel|mapf:u|graph"]}];
+sqlite.prepare("UPDATE private_courses SET manifest=? WHERE id=?").run(JSON.stringify(sample),sample.id);
+for(const id of ["mapf","graph","mapf-scalable"]){
+  const html=await (await site("/concepts/"+id+"/")).text();
+  assert.equal(html.includes('href="'+details+'"'),id!=="mapf-scalable");
+  assert.doesNotMatch(html,/private-title-sentinel|private-item-sentinel|hidden-course-material/);
+}

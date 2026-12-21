@@ -101,3 +101,58 @@ test("Learn privacy notice is public, linked from sign-in, and does not contact 
   assert.equal(await head.text(), "");
   assert.equal(fetched.length, before);
 });
+
+test("public discovery covers both course plans and all hosted lessons",async()=>{
+  const {readFile} = await import("node:fs/promises");
+  const {publishedRuntimeCourses} = await import("../src/course-catalog.js");
+  const {publicCourseHTML} = await import("../src/discovery.js");
+  const shell = await readFile(new URL("../../index.html",import.meta.url),"utf8");
+  const robots = await (await worker.fetch(req("/robots.txt"),{})).text();
+  assert.ok(robots.includes("Sitemap: "+learn+"/sitemap.xml"));
+  const xml = await (await worker.fetch(req("/sitemap.xml"),{})).text();
+  const links = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m=>m[1]);
+  assert.equal(links.length,new Set(links).size);
+  assert.ok(links.length>=49);
+  for (const url of links) {
+    assert.ok(url.startsWith(learn+"/") && !url.includes("?") && !url.includes("#"));
+    if(url.endsWith(".html")){
+      const path = new URL(url).pathname.replace(/^\/c\+\+\//,"/").slice(1);
+      assert.ok((await readFile(new URL("../../"+path,import.meta.url),"utf8")).includes("<title>"));
+    }
+  }
+  for(const c of publishedRuntimeCourses.filter(x=>x.status==="available")) {
+    const html = publicCourseHTML(shell,c);
+    assert.ok(html.includes('rel="canonical" href="'+learn+c.path+'"'));
+    assert.ok(html.includes('<h1>'+c.title+'</h1>'));
+    assert.equal(JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]).name,c.title);
+    assert.equal(html.match(/<li>/g).length,c.plan.days.length);
+  }
+  const privateShell=await worker.fetch(req("/c++/?course=private-example"),{});
+  assert.equal(privateShell.headers.get("X-Robots-Tag"),"noindex, nofollow");
+});
+
+test("Concept Mind publishes a reachable, linked page and a worked example for every registry entry",async()=>{
+  const {registry}=await import("../../concept-graph.mjs");
+  const {examples}=await import("../src/concept-examples.js");
+  assert.deepEqual(Object.keys(examples).sort(),[...registry.keys()].sort());
+  const index=await (await worker.fetch(req("/concepts/"),{})).text();
+  const xml=await (await worker.fetch(req("/sitemap.xml"),{})).text();
+  for (const [id,c] of registry) {
+    const path="/concepts/"+id+"/";
+    assert.ok(xml.includes("<loc>"+learn+path+"</loc>"));
+    assert.ok(index.includes('href="'+path+'"'));
+    const result=await worker.fetch(req(path),{});
+    assert.equal(result.status,200,path);
+    const html=await result.text();
+    assert.ok(html.includes('rel="canonical" href="'+learn+path+'"'));
+    const data=JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
+    assert.equal(data.name,c.name);
+    assert.equal(data.description,c.definition);
+    assert.ok(examples[id].length>80 && html.includes("Worked example"));
+    assert.doesNotMatch(html,/\/books\/|private-course-catalog|progressKey/);
+    for(const [,target] of html.matchAll(/href="\/concepts\/([\w-]+)\/"/g)) assert.ok(registry.has(target));
+    for(const before of c.requires) assert.ok(html.includes('href="/concepts/'+before+'/"'));
+    if(id==="vectorisation")assert.match(html,/python-robotics\/\?item=py-telemetry-numpy-arrays&amp;mind=1#\/day\/2/);
+  }
+  assert.equal((await worker.fetch(req("/concepts/unknown/"),{})).status,404);
+});

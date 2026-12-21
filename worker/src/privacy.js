@@ -5,6 +5,8 @@ export function privacyPage() {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="canonical" href="https://learn.societyofmind.co/privacy/">
+<meta name="description" content="How Society of Mind Learn handles sign-in, course progress, private PDFs, annotations and account data.">
 <title>Learn privacy notice · Society of Mind</title>
 <link rel="icon" href="/c++/layers.svg?v=2">
 <link rel="stylesheet" href="/c++/learn.css?v=41">

@@ -114,3 +114,9 @@ When a course is published, its map is written into the course itself as `cm2|<i
 | `node tests/concept-graph.mjs` | Every published item mapped. Each course one connected map. No invented concepts. Expected bridges between courses. The fallback for unmapped courses. Layout performance. |
 | `scripts/publish-course.mjs`, MIT generator, `prepare-private-course.mjs` | Refuse to publish an incomplete or invalid map. |
 | CI | *Course publishing checks* runs all of the above. *Book quota checks* runs the private packaging test. *Android development checks* runs the graph test. |
+
+## Public Concept Mind library
+
+The Learn Worker serves the searchable directory at `/concepts/` and a permanent page at `/concepts/<registry-id>/` for each term. When adding a registry entry, include a short original worked example in `worker/src/concept-examples.js`. The public definitions, relationships, directory and sitemap come from the registry. Course links come from published cm2 tags. Public courses link to the matching day and item. For a private course with an access grant, D1 checks for matching tags and returns only listing fields. Private lesson titles, resource links, PDFs and user state stay out of public responses.
+
+Run `node worker/tests/site-security.mjs` and `node worker/tests/private-courses.mjs` to check the public pages and authorization boundary.
