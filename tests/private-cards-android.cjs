@@ -74,8 +74,17 @@ const server = createServer((req, res) => {
     await page.waitForTimeout(800);
     assert.equal(await card.count(), 1);
 
+    await page.locator(".mind-launch").click();
+    await page.getByLabel("Filter by course").selectOption("private-fixture");
+    await page.getByLabel("Find a concept").fill("Dictionaries");
+    await page.locator('.cm-source[href*="private-fixture"]').first().waitFor();
     // Sign out: the card and the saved list are removed.
     await page.evaluate(() => localStorage.setItem("cpp-refresh-account-v1", "{}"));
+    await page.evaluate(()=>window.dispatchEvent(new Event("som-catalog-resume")));
+    await page.locator("#concept-mind").waitFor({state:"detached",timeout:5000});
+    await page.locator(".mind-launch").click();
+    await page.locator("#concept-mind").waitFor();
+    assert.doesNotMatch(await page.locator("#concept-mind").textContent(),/Fixture private course/);
     await page.reload();
     await page.waitForFunction(() => localStorage.getItem("learn-private-courses-v1") === null);
     assert.equal(await card.count(), 0);

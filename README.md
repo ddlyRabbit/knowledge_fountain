@@ -109,3 +109,14 @@ Simple `<br>`, `<br/>`, and `<br />` in plain Build, Depth, Done, and Problems c
 - **Course files:** GitHub Pages serves static lesson pages and assets from `main`; the Learn Worker controls published catalog content. Verify [the public course](https://learn.societyofmind.co/c++/) and a hosted Read lesson after publication. There is no root `npm run build`.
 - **Library and API:** Cloudflare Workers Builds runs separately from the [`worker/` directory](worker/README.md). Verify the [library homepage](https://learn.societyofmind.co/), blog link, sign-in and progress capability there. The Worker setup does not require a manual database schema migration.
 - **Android:** pushes to `main` start the [Android preview workflow](.github/workflows/android-preview.yml). Distribute the signed artifact from a successful run, not a PR or unsigned fallback. After the web deployment, verify online hosted Read as a guest and the offline retry state in the installed APK. The download is an Android preview, not a production store release.
+
+## Concept Mind
+
+Open **Concept Mind** beside library search on Android or the web. Start with a course or subject, search for a term such as EKF, or choose **Connections** to compare courses. **Study path** follows the registered foundations of the selected concept. Select a result to open its original lesson, exercise, reading or quiz.
+
+Both clients build the graph locally from the same available course plans used for library search. Adding or changing a hosted plan updates the map on catalog refresh, including while the map is open. Cached plans work offline. Private courses follow the library's account and admission checks. The graph stays in memory and never modifies progress. The map uses plan text and labels, without fetching linked PDFs, articles or videos. A source match indicates a mention, not mastery or necessarily full coverage.
+
+- For new courses, use descriptive lesson headings and resource titles. Unknown topics can appear directly from headings without manual tagging.
+- To improve recognition, edit `concept-registry.mjs`. Each entry holds a permanent ID, a name, optional pipe-separated aliases and an optional space-separated list of direct prerequisite IDs. Registry changes ship with the web shell and Android app. Avoid ambiguous abbreviations.
+- Solid foundation links use this registry. Dashed links show co-mentions with evidence under **Why these connections?**. Explicit dependency phrases can suggest prerequisites. Only registry links affect study order.
+- Run `node tests/concept-graph.mjs` to check IDs, prerequisites, example course mappings and new subjects. The Android PR workflow also tests web and packaged library behavior.

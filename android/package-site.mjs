@@ -23,7 +23,7 @@ cpSync('annotations.mjs',root+'annotations.mjs');
 cpSync('offline-progress.mjs',root+'offline-progress.mjs');
 cpSync('updates.mjs',root+'updates.mjs');
 cpSync('tablet.css',root+'tablet.css');
-cpSync('../study.mjs',root+'study.mjs');
+for(const file of ['study.mjs','concept-mind.mjs','concept-graph.mjs','concept-registry.mjs','concept-mind.css'])cpSync('../'+file,root+file);
 cpSync('../course-catalog.mjs',root+'course-catalog.mjs');
 cpSync('../private-course-client.mjs',root+'private-course-client.mjs');
 for(const file of ['course-cache.mjs','course-shell.mjs','course-library.mjs'])cpSync(file,root+file);
@@ -31,7 +31,7 @@ function bundle(html) {
   return html.replaceAll('/c++/#','/c++/index.html#').replaceAll('href="/c++/"','href="/c++/index.html"')
     .replace('</head>','<meta name="color-scheme" content="light dark"><link rel="stylesheet" href="/tablet.css"><script src="/tablet.js"></script></head>');
 }
-writeFileSync(root+'index.html',bundle(homePage([])).replace('</head>','<script type="module" src="/course-library.mjs"></script></head>'));
+writeFileSync(root+'index.html',bundle(homePage([])).replace('</head>','<link rel="stylesheet" href="/concept-mind.css"><script type="module" src="/course-library.mjs"></script></head>'));
 writeFileSync(course+'index.html',bundle(readFileSync('../index.html','utf8'))
   .replace(/<script src="data\.js[^"]*"><\/script>\n?/,'')
   .replace(/<title>[^<]*<\/title>/,'<title>Course · Learn</title>')

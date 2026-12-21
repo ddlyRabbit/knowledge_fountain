@@ -138,6 +138,14 @@ class ScreenLayoutTest {
             }
             waitFor("document.querySelector('.course[data-key]')")
             geometry("library")
+            js("document.querySelector('.mind-launch').click()")
+            waitFor("document.querySelector('#concept-mind[open] .cm-universe svg path')")
+            js("document.querySelector('.cm-universe [data-course]').click()")
+            waitFor("document.querySelector('.cm-detail .cm-source')")
+            assertEquals("Concept Mind must fit the safe viewport", "true",
+                js("['#concept-mind','.cm-detail'].every(s=>{const e=document.querySelector(s);return e.scrollWidth<=e.clientWidth+1})"))
+            assertEquals("true", js("window.tabletBack()"))
+            waitFor("!document.getElementById('concept-mind')")
             js("document.querySelector('.course[data-key]').click()")
             waitFor("document.querySelector('.plan-action')")
             geometry("plan")

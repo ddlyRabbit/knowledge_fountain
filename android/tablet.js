@@ -132,6 +132,8 @@ window.tabletOffline = {
 };
 
 window.tabletBack = () => {
+  const mind = document.querySelector("#concept-mind[open]");
+  if (mind) { mind.close(); return true; }
   const close = document.querySelector(".ink-reader #close, .day.open [aria-label='Close viewer']");
   if (!close) return false;
   close.click();

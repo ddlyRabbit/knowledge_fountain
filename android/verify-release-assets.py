@@ -7,6 +7,7 @@ assert len(sys.argv) == 2, "Expected one release APK"
 with zipfile.ZipFile(sys.argv[1]) as apk:
     assets = {p for p in apk.namelist() if p.startswith("assets/public/")}
     for required in (
+        "concept-mind.mjs", "concept-graph.mjs", "concept-registry.mjs", "concept-mind.css",
         "index.html", "c++/index.html", "course-cache.mjs", "course-shell.mjs",
         "c++/app.js", "c++/notebook-copies.mjs", "c++/annotate.mjs", "c++/ink-layer.mjs", "c++/vendor/pdf-lib.mjs", "c++/vendor/pdfjs/pdf.min.mjs",
     ):

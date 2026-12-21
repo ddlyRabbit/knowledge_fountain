@@ -28,6 +28,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.14.3'
+      - run: node ../tests/concept-graph.mjs
       - run: npm ci --ignore-scripts && node --check tablet.js && node --check ../app.js && node tests/pdf-ink.mjs && node tests/annotation-import.mjs && node tests/offline-progress.mjs && node tests/progress-cas.mjs && node tests/updates.mjs && node tests/release-catalog.mjs && node ../worker/tests/progress-cas.mjs && node ../worker/tests/private-courses.mjs && node --test ../worker/tests/course-catalog.mjs
       - run: gradle --console=plain :app:assembleRelease :app:assembleDebugAndroidTest :app:testDebugUnitTest
       - run: gradle --console=plain :app:assembleDebug
