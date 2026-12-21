@@ -75,6 +75,9 @@ export function openMind(initial,owner,records){
   showFilters(saved?.filters??!compact.matches);
   dialog.showModal();
   const cy=cytoscape({
+    // The graph draws simple geometry. Keep text at native resolution in the
+    // DOM, but avoid three full-resolution backing canvases on large panels.
+    pixelRatio:Math.min(devicePixelRatio,Math.max(1,Math.sqrt(1400000/Math.max(1,stage.clientWidth*stage.clientHeight)))),
     container:stage,layout:{name:"preset"},minZoom:.025,maxZoom:5,
     boxSelectionEnabled:false,autounselectify:true,selectionType:"single",
     style:[
@@ -131,7 +134,9 @@ export function openMind(initial,owner,records){
     if(!node.length)return;
     cy.zoom(Math.max(cy.zoom(),zoom));
     const pos=node.position(),z=cy.zoom();
-    cy.pan({x:stage.clientWidth/2-pos.x*z,y:stage.clientHeight*(compact.matches&&active ? .25:.45)-pos.y*z});
+    const width=stage.clientWidth-(compact.matches?0:drawer.offsetWidth);
+    const height=stage.clientHeight-(compact.matches?drawer.offsetHeight:0);
+    cy.pan({x:width/2-pos.x*z,y:height/2-pos.y*z});
   }
   function choose(id,center=false){
     restoring=null;
@@ -147,8 +152,9 @@ export function openMind(initial,owner,records){
       }
     });
     drawer.hidden=!id;
+    dialog.classList.toggle("cm-selected",!!id);
     drawer.replaceChildren();
-    if(!id){cy.resize();schedule();return}
+    if(!id){schedule();return}
     if(compact.matches)showFilters(false);
     const n=graph.get(id),top=el("div","cm-row");
     const close=button("✕",()=>choose(null));
@@ -177,7 +183,6 @@ export function openMind(initial,owner,records){
         drawer.append(a);
       }
     }
-    cy.resize();
     if(center)focus(id,1.24);
     schedule();
   }
@@ -271,9 +276,10 @@ export function openMind(initial,owner,records){
   $("#cm-filters button").onclick=toggleCourses;
   $(".cm-close").onclick=()=>dialog.close();
   function zoom(factor){
-    cy.zoom({level:cy.zoom()*factor,renderedPosition:{x:stage.clientWidth/2,y:stage.clientHeight/2}});
+    const point=active?cy.getElementById(active).renderedPosition():{x:stage.clientWidth/2,y:stage.clientHeight/2};
+    cy.zoom({level:cy.zoom()*factor,renderedPosition:point});
   }
-  for(const [name,title,action] of [["−","Zoom out",()=>zoom(1/1.3)],["+","Zoom in",()=>zoom(1.3)],["Fit","Fit map",fit]]){
+  for(const [name,title,action] of [["−","Zoom out",()=>zoom(1/1.3)],["+","Zoom in",()=>zoom(1.3)],["Fit","Fit map",()=>{choose(null);fit()}]]){
     const b=button(name,action);
     b.setAttribute("aria-label",title);
     $(".cm-zoom").append(b);

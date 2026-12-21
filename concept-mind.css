@@ -61,19 +61,25 @@ body:has(#concept-mind[open]){overflow:hidden}
 #concept-mind .cm-zoom button:last-child{font-size:14px}
 .cm-count{left:14px;padding:10px 12px;pointer-events:none}
 .cm-empty{position:absolute;top:45%;left:8%;width:84%;font-size:17px;color:var(--mute);text-align:center}
-.cm-drawer{width:clamp(275px,26vw,390px);border-left:1px solid var(--line)}
+#concept-mind{--drawer-size:clamp(275px,26vw,390px)}
+.cm-drawer{position:absolute;right:0;top:0;bottom:0;width:var(--drawer-size);border-left:1px solid var(--line)}
 #concept-mind .cm-drawer h3{font-size:24px;margin-bottom:4px}
 #concept-mind .cm-drawer h4{font-size:17px;margin:24px 0 10px}
 .cm-day{font-size:14px;font-weight:650;color:var(--accent);margin-top:14px;border-bottom:1px solid var(--line);padding-bottom:6px}
 .cm-source{display:grid;text-decoration:none;gap:3px;color:var(--ink);padding:12px 5px;border-bottom:1px solid var(--line)}
 .cm-source span{font-size:13px;color:var(--mute)}
 #concept-mind .cm-source small{color:var(--progress);font-weight:600}
+@media(min-width:881px){
+  #concept-mind.cm-selected .cm-zoom{right:calc(var(--drawer-size) + 12px)}
+}
 @media(max-width:880px){
   .cm-head{padding:8px}
   #concept-mind h2{font-size:17px}
   #concept-mind .cm-toggle{margin:0}
   #concept-mind aside{position:absolute;bottom:0;max-height:68%;width:100%;border-radius:18px 18px 0 0;box-shadow:0 -6px 26px #10102729}
-  #concept-mind .cm-drawer{max-height:48%}
+  #concept-mind .cm-drawer{top:auto;max-height:48%}
+  #concept-mind.cm-selected .cm-zoom{bottom:auto;top:8px}
+  #concept-mind.cm-selected .cm-count{display:none}
   #concept-mind .cm-close{padding:6px;min-width:34px}
   #concept-mind .cm-name{font-size:12px}
   .cm-zoom{right:8px;bottom:10px}
