@@ -4067,12 +4067,12 @@
       "progressKey": "multi-robot-planning-progress-v1",
       "theme": "py",
       "mark": "MRP",
-      "eyebrow": "23-day course · live",
+      "eyebrow": "24-day course · live",
       "title": "Multi-robot planning",
       "tagline": "Follow CMU 16-891's lecture order with public papers, videos and code, from multi-agent path finding to multi-agent learning.",
       "stats": [
         [
-          "23",
+          "24",
           "days"
         ],
         [
@@ -4080,7 +4080,7 @@
           "lectures"
         ],
         [
-          "19",
+          "21",
           "builds"
         ],
         [
@@ -4462,11 +4462,11 @@
             ],
             "videos": [],
             "vk": [],
-            "build": "<p>Build <a href=\"https://github.com/Kei18/lacam3\" target=\"_blank\" rel=\"noopener\">LaCAM3</a> (C++17, MIT; it ships MovingAI maps and scenarios) and run it on random-32-32-10 with the bundled random-1 scenario at 100, 300 and 450 agents (the scenario has 461 start and goal pairs). Compare runtime and sum-of-costs with your CBS and ECBS on the largest instance each can solve. Optional: watch 1,000 robots on the large warehouse map in the LSMART demo on its project page.</p>",
+            "build": "<p>Build <a href=\"https://github.com/Kei18/lacam3\" target=\"_blank\" rel=\"noopener\">LaCAM3</a> (C++17, MIT; it ships MovingAI maps and scenarios). First compare solvers fairly: on random-32-32-10 with the bundled random-1 scenario, take the first 10, 20, 30, 40 and 50 agents, and run your CBS, your ECBS (w = 1.2) and LaCAM3 on exactly those instances with the same 60-second timeout. Record success, runtime and sum-of-costs; LaCAM3 keeps improving its solution while time remains, so note its time to the first solution too. Then, as a separate scale test, run LaCAM3 alone at 100, 300 and 450 agents (the scenario has 461 start and goal pairs) and record the largest count each solver finished within the timeout. Optional: watch 1,000 robots on the large warehouse map in the LSMART demo on its project page.</p>",
             "depth": "",
             "refs": [],
             "problems": [],
-            "done": "<p>You have a table of agents against runtime and cost for CBS, ECBS and LaCAM, and you can say where each one stops scaling.</p>",
+            "done": "<p>You have one table that compares the three solvers on identical instances under one timeout, and a separate list of how many agents each could handle.</p>",
             "slots": {},
             "oldNoteKeys": []
           },
@@ -4674,11 +4674,11 @@
             ],
             "videos": [],
             "vk": [],
-            "build": "<p>Run <a href=\"https://smart-mapf.github.io/lifelong-smart/index.html\" target=\"_blank\" rel=\"noopener\">LSMART</a> (MIT; Docker image with a browser visualizer, see the <a href=\"https://github.com/smart-mapf/lifelong-smart\" target=\"_blank\" rel=\"noopener\">repository</a>) on its warehouse map <code>maps/kiva_large_w_mode.json</code> with 50 robots and the browser visualizer (the Docker commands are on its install page). LSMART always executes plans through an action dependency graph, and its robots have real acceleration and turning, so they run late on their own; there is no switch to turn delays or the graph off. Find two robots that wait for each other at a shared cell and explain the wait from the graph. Then run headless with <code>--rotation True</code> and <code>--rotation False</code> (seeds 1 to 3, <code>--save_stats True</code>) and compare <code>throughput</code> in the stats file.</p>",
+            "build": "<p>Run <a href=\"https://smart-mapf.github.io/lifelong-smart/index.html\" target=\"_blank\" rel=\"noopener\">LSMART</a> (MIT; Docker image with a browser visualizer, see the <a href=\"https://github.com/smart-mapf/lifelong-smart\" target=\"_blank\" rel=\"noopener\">repository</a>) on its warehouse map <code>maps/kiva_large_w_mode.json</code> with 50 robots and the browser visualizer (the Docker commands are on its install page). LSMART always executes plans through an action dependency graph, and its robots have real acceleration and turning, so they run late on their own; there is no switch to turn delays or the graph off. Find two robots that wait for each other at a shared cell and explain the wait from the graph. Then watch the same map with 200 robots and count how often robots stand waiting for each other.</p>",
             "depth": "",
             "refs": [],
             "problems": [],
-            "done": "<p>You can explain how the action dependency graph keeps the passing order safe when robots run late, and you have LSMART runs that show how slower turning costs throughput.</p>",
+            "done": "<p>You can explain how the action dependency graph keeps the passing order safe when robots run late, and why more robots mean more waiting.</p>",
             "slots": {},
             "oldNoteKeys": []
           },
@@ -4977,7 +4977,7 @@
             ],
             "videos": [],
             "vk": [],
-            "build": "<p>Run <a href=\"https://smart-mapf.github.io/lifelong-smart/index.html\" target=\"_blank\" rel=\"noopener\">LSMART</a> headless on <code>maps/kiva_large_w_mode.json</code> with the RHCR planner and 150 robots, then compare <code>--planning_window 5</code> with <code>--planning_window 20</code> on seeds 1 to 3. Read <code>throughput</code> and <code>congested</code> from the stats file.</p>",
+            "build": "<p>Run <a href=\"https://smart-mapf.github.io/lifelong-smart/index.html\" target=\"_blank\" rel=\"noopener\">LSMART</a> headless on <code>maps/kiva_large_w_mode.json</code> with the RHCR planner and 150 robots, then compare the default planning window with <code>--planning_window=40</code> on seeds 1 to 3. LSMART never uses a window shorter than the distance robots cover between planner calls (10 steps by default), so values below 10 change nothing. Read <code>throughput</code> and <code>cpu_runtime</code> from the stats file.</p>",
             "depth": "",
             "refs": [],
             "problems": [],
@@ -5022,7 +5022,7 @@
             ],
             "videos": [],
             "vk": [],
-            "build": "<p>In LSMART on the same map and seeds, compare calling the planner every 1, 2 and 4 simulated seconds (<code>--sim_window_tick 10</code>, <code>20</code>, <code>40</code>) with the event-based policy (<code>--planner_invoke_policy no_action</code>, which replans when a robot runs low on graph actions). Record <code>throughput</code> and <code>n_planner_invokes</code> from the stats file.</p>",
+            "build": "<p>In LSMART on the same map and seeds, compare calling the planner every 1, 2 and 4 simulated seconds (<code>--sim_window_tick=10</code>, <code>20</code>, <code>40</code>) with the event-based policy (<code>--planner_invoke_policy=no_action</code>, which replans when a robot runs low on graph actions). Record <code>throughput</code> and <code>n_planner_invokes</code> from the stats file.</p>",
             "depth": "",
             "refs": [],
             "problems": [],
@@ -5092,7 +5092,7 @@
           {
             "n": "mrp-l18",
             "num": 19,
-            "theme": "Learning: multi-agent RL and imitation learning (continued)",
+            "theme": "Learning: deep MARL with centralized critics, and imitation",
             "week": 5,
             "label": "Lecture 18",
             "short": "Lecture 18",
@@ -5102,30 +5102,22 @@
                 "id": "mrp-l18-deep-marl",
                 "title": "Deep MARL and centralized training",
                 "read": "https://www.marl-book.com/download/",
-                "readTitle": "Albrecht et al., Multi-Agent Reinforcement Learning (free PDF), chapters 8 and 9: deep RL and multi-agent deep RL (centralized critics, value decomposition, agent modelling, parameter sharing, self-play). Sessions 3 and 4 follow these chapters",
+                "readTitle": "Albrecht et al., Multi-Agent Reinforcement Learning (free PDF), chapter 8 (deep RL) and the first part of chapter 9 (independent learners and centralized critics). Session 3 follows these",
                 "fallback": null,
                 "fallbackTitle": null,
                 "readOptions": [
                   {
                     "title": "Optional: MARL book chapter 7: deep learning, if you need the neural-network basics first",
                     "url": "https://www.marl-book.com/download/"
-                  },
-                  {
-                    "title": "Optional: MARL book chapter 10: multi-agent deep RL in practice",
-                    "url": "https://www.marl-book.com/download/"
                   }
                 ],
                 "watch": "https://www.youtube.com/watch?v=P1M1wCOxxEk",
-                "watchTitle": "Stefano Albrecht, IIIA-CSIC MARL course, Session 3 (2:42:05): deep RL, then deep MARL from 1:24:00 (independent learners, centralized critics)",
+                "watchTitle": "Stefano Albrecht, IIIA-CSIC MARL course, Session 3 (2:42:05): deep RL, then deep MARL from 1:24:00 (training modes, independent learners, centralized critics, counterfactual baselines)",
                 "watchStatus": "curated",
                 "watchSteps": [
                   {
-                    "title": "Stefano Albrecht, IIIA-CSIC MARL course, Session 3 (2:42:05): deep RL, then deep MARL from 1:24:00 (independent learners, centralized critics)",
+                    "title": "Stefano Albrecht, IIIA-CSIC MARL course, Session 3 (2:42:05): deep RL, then deep MARL from 1:24:00 (training modes, independent learners, centralized critics, counterfactual baselines)",
                     "url": "https://www.youtube.com/watch?v=P1M1wCOxxEk"
-                  },
-                  {
-                    "title": "Optional: Stefano Albrecht, IIIA-CSIC MARL course, Session 4 (2:33:52): value decomposition, VDN and QMIX in the first 36 minutes, then agent modelling, parameter sharing and self-play",
-                    "url": "https://www.youtube.com/watch?v=wdJeN8-Upwg"
                   },
                   {
                     "title": "Optional: Christopher Amato: A Short Introduction to Cooperative Multi-Agent RL (2025, 1:33:16)",
@@ -5159,17 +5151,59 @@
             ],
             "videos": [],
             "vk": [],
-            "build": "<p>Continue the <a href=\"https://github.com/marl-book/marl-book-exercises\" target=\"_blank\" rel=\"noopener\">MARL textbook exercises</a>: independent A2C against a centralised critic on Level-Based Foraging, then IDQN against VDN and QMIX. The book's <a href=\"https://github.com/marl-book/codebase\" target=\"_blank\" rel=\"noopener\">codebase</a> has reference implementations to check your results against. Then install POGEMA (<code>pip install pogema</code>, needs Python 3.11 or older) and run random agents on a 16 by 16 grid to see the MAPF environment that learned planners train on.</p>",
+            "build": "<p>In the <a href=\"https://github.com/marl-book/marl-book-exercises\" target=\"_blank\" rel=\"noopener\">MARL textbook exercises</a>, train independent A2C and A2C with a centralised critic on Level-Based Foraging, with the same seeds, and plot both learning curves. The book's <a href=\"https://github.com/marl-book/codebase\" target=\"_blank\" rel=\"noopener\">codebase</a> has reference implementations to check against. Then install POGEMA (<code>pip install pogema</code>, needs Python 3.11 or older) and run random agents on a 16 by 16 grid to see the MAPF environment that learned planners train on.</p>",
             "depth": "",
             "refs": [],
             "problems": [],
-            "done": "<p>Your plots show the centralised critic's effect, you can explain what VDN and QMIX factor, and how PRIMAL combines RL with imitation of a centralized planner.</p>",
+            "done": "<p>Your plots show what the centralised critic changes, and you can explain how PRIMAL combines RL with imitation of a centralized planner.</p>",
+            "slots": {},
+            "oldNoteKeys": []
+          },
+          {
+            "n": "mrp-l18b",
+            "num": 20,
+            "theme": "Learning: value decomposition (VDN and QMIX)",
+            "week": 5,
+            "label": "Lecture 18 lab",
+            "short": "Lecture 18 lab",
+            "kind": "practice",
+            "concepts": [
+              {
+                "id": "mrp-l18b-value-decomp",
+                "title": "Value decomposition: VDN and QMIX",
+                "read": "https://www.marl-book.com/download/",
+                "readTitle": "Albrecht et al., Multi-Agent Reinforcement Learning (free PDF), the value decomposition, agent modelling and parameter sharing parts of chapter 9, and chapter 10 on MARL in practice. Session 4 follows these",
+                "fallback": null,
+                "fallbackTitle": null,
+                "readOptions": [],
+                "watch": "https://www.youtube.com/watch?v=wdJeN8-Upwg",
+                "watchTitle": "Stefano Albrecht, IIIA-CSIC MARL course, Session 4 (2:33:52): value decomposition, VDN and QMIX in the first 36 minutes, then agent modelling, parameter sharing and self-play",
+                "watchStatus": "curated",
+                "watchSteps": [
+                  {
+                    "title": "Stefano Albrecht, IIIA-CSIC MARL course, Session 4 (2:33:52): value decomposition, VDN and QMIX in the first 36 minutes, then agent modelling, parameter sharing and self-play",
+                    "url": "https://www.youtube.com/watch?v=wdJeN8-Upwg"
+                  }
+                ]
+              }
+            ],
+            "topics": [
+              "cm2|mrp-l18b-value-decomp|marl|q-learning:u",
+              "cm2|dmrp-l18b-build-0|marl|q-learning:u"
+            ],
+            "videos": [],
+            "vk": [],
+            "build": "<p>Follow on from the centralised-critic lab in the <a href=\"https://github.com/marl-book/marl-book-exercises\" target=\"_blank\" rel=\"noopener\">MARL textbook exercises</a>: train IDQN, VDN and QMIX on the same Level-Based Foraging task and seeds, and plot the three learning curves. Check a matrix game where VDN's sum cannot represent the joint values and see whether QMIX does better.</p>",
+            "depth": "",
+            "refs": [],
+            "problems": [],
+            "done": "<p>You can explain what VDN and QMIX each assume about the joint value, why both let agents act greedily on their own values, and where your plots show the difference.</p>",
             "slots": {},
             "oldNoteKeys": []
           },
           {
             "n": "mrp-l19",
-            "num": 20,
+            "num": 21,
             "theme": "Learning: leveraging learning with heuristic search",
             "week": 5,
             "label": "Lecture 19",
@@ -5214,7 +5248,7 @@
           },
           {
             "n": "mrp-l20",
-            "num": 21,
+            "num": 22,
             "theme": "Applications: multi-arm assembly",
             "week": 6,
             "label": "Applications",
@@ -5249,7 +5283,7 @@
           },
           {
             "n": "mrp-capstone-1",
-            "num": 22,
+            "num": 23,
             "theme": "Capstone: a lifelong warehouse planner",
             "week": 6,
             "label": "Capstone 1",
@@ -5284,17 +5318,17 @@
             ],
             "videos": [],
             "vk": [],
-            "build": "<p>Run <a href=\"https://smart-mapf.github.io/lifelong-smart/index.html\" target=\"_blank\" rel=\"noopener\">LSMART</a> headless from its Docker image on <code>maps/kiva_large_w_mode.json</code> with RHCR, <code>--sim_duration 6000</code> and <code>--save_stats True</code>. Use seeds 1 to 5 and 100, 200 and 300 robots. Make a table of mean <code>throughput</code>, and note where <code>congested</code> turns true. Keep the command lines so every later run uses the same map and seeds.</p>",
+            "build": "<p>Run <a href=\"https://smart-mapf.github.io/lifelong-smart/index.html\" target=\"_blank\" rel=\"noopener\">LSMART</a> headless from the pinned Docker image, which is the one this course was tested with. The baseline run is <code>mkdir -p results &amp;&amp; chmod a+w results</code>, then <code>docker run --rm --init --platform linux/amd64 -v \"$PWD/results:/workspace\" lunjohnzhang/lsmart@sha256:4dad94f9f9be52d22820be540dfaf0c74f07f5c8232e684fc03f8bc78f974657 python3 run_lifelong.py maps/kiva_large_w_mode.json --visualizer=none --container=True --num_agents=100 --sim_duration=6000 --seed=1 --save_stats=True --stats_name=/workspace/base_n100_s1.json</code>. Write every option as <code>--name=value</code>: with a space instead of <code>=</code> the stats file is not saved. On Linux the folder must be writable by the container's user, which is why <code>chmod</code> comes first.</p><p>Run 100, 200 and 300 robots with seeds 1 to 3 (change <code>--num_agents</code>, <code>--seed</code> and the stats file name; give each run its own <code>--port_num</code> if you run several at once). Make a table of mean and spread of <code>throughput</code> (finished tasks per simulated second).</p><p>For comparison, the course's own runs on 21 December 2026 gave mean throughput 1.49 at 100 robots (seeds 1 to 3: 1.50, 1.48, 1.50), 1.23 at 200 robots (1.21, 1.31, 1.16) and 1.05 at 300 robots (seed 1 only), with no run marked congested. A 100-robot run took about a minute and a 200-robot run about six on a 4-core machine. Two runs with the same seed can differ by a few tasks, so compare means over seeds.</p>",
             "depth": "",
             "refs": [],
             "problems": [],
-            "done": "<p>You have a reproducible baseline: one script that runs every configuration and a throughput table with the robot count where the fleet starts to jam.</p>",
+            "done": "<p>You have a reproducible baseline: one script that runs every configuration, and a throughput table that shows how adding robots lowers throughput.</p>",
             "slots": {},
             "oldNoteKeys": []
           },
           {
             "n": "mrp-capstone-2",
-            "num": 23,
+            "num": 24,
             "theme": "Capstone: execution, learning and write-up",
             "week": 6,
             "label": "Capstone 2",
@@ -5324,7 +5358,7 @@
             ],
             "videos": [],
             "vk": [],
-            "build": "<p>Change one planner setting and measure it against your baseline on the same map, robot counts and seeds: for example the fallback planner (<code>--backup_solver PIBT</code> or <code>GuidedPIBT</code>), the planning window, or the invoke policy. Delays come from LSMART's own robot dynamics. Report mean and spread of <code>throughput</code>, and write a two-page note on what changed and why. Stretch work: plug your own planner into the <a href=\"https://github.com/MAPF-Competition/Start-Kit\" target=\"_blank\" rel=\"noopener\">League of Robot Runners start kit</a>, or add a learned component.</p>",
+            "build": "<p>Change one planner setting and measure it against your baseline on the same map and seeds. Start with the planning window at 100 robots: the default against <code>--planning_window=40</code>. In the course's runs this raised mean throughput from 1.49 to 1.52 (1.52, 1.50, 1.55) while <code>cpu_runtime</code> rose from about 60 to about 145 seconds, so report both. Calling the planner half as often (<code>--sim_window_tick=40</code>) halved <code>n_planner_invokes</code> from 300 to 150 for a mean of 1.48. Changing the fallback planner (<code>--backup_solver=GuidedPIBT</code>) only matters when the fallback runs: check that <code>n_rule_based_calls</code> is above 0 before you compare. Delays come from LSMART's own robot dynamics. Report mean and spread over seeds, and say whether the difference is larger than the spread. Write a two-page note on what changed and why. Stretch work: repeat at 200 robots, plug your own planner into the <a href=\"https://github.com/MAPF-Competition/Start-Kit\" target=\"_blank\" rel=\"noopener\">League of Robot Runners start kit</a>, or add a learned component.</p>",
             "depth": "",
             "refs": [],
             "problems": [],
@@ -5344,13 +5378,13 @@
           ],
           "rows": [
             [
-              22,
+              23,
               "Warehouse fleet baseline",
               "LSMART runs across robot counts and seeds",
               "A reproducible throughput table"
             ],
             [
-              23,
+              24,
               "One planner change, measured",
               "Same map and seeds, one setting changed",
               "A short write-up with results"
@@ -5610,7 +5644,7 @@
           "40": "Throughput is finished tasks per simulated second. Task order, starting positions and run-time delays change with the seed, so a single run can mislead; compare mean and spread over the same seeds for every setting."
         },
         "leadList": [
-          "23 days: one per CMU 16-891 lecture (0 to 19), the multi-arm assembly session and two capstone days. Free papers and public videos only."
+          "24 days: one per CMU 16-891 lecture (0 to 19), a second day for the Lecture 18 value-decomposition lab, the multi-arm assembly session and two capstone days. Free papers and public videos only."
         ],
         "leadGroups": [
           {
@@ -5622,7 +5656,7 @@
               "Paper discussions and guest lectures are left out because none of them are public."
             ],
             "chips": [
-              "23 days",
+              "24 days",
               "Public sources only",
               "Capstone"
             ]
@@ -5632,7 +5666,7 @@
             "items": [
               "The IROS 2026 tutorial recording has no chapters. The course links only its LSMART part, which starts at 1:52:15 according to LSMART's own page.",
               "Each long video is watched in full once. Other days that touch the same material only offer an optional pointer back (or ahead) to that part, so Lectures 9, 10, 16 and 19 and Capstone 1 are reading-led. Watch for Lectures 8, 11 and 14 covers only part of the topic, and the multi-arm assembly day has no video.",
-              "The LSMART commands come from its install page and source code. The capstone path has not yet been run end to end for this course."
+              "The capstone was run end to end from the pinned LSMART image on 21 December 2026 (baseline at 100, 200 and 300 robots; planning window, planner call rate, fallback planner and rotation tested at 100 robots). The Lecture 16 event-based policy and the browser visualizer were not run."
             ],
             "chips": []
           }
@@ -5645,7 +5679,7 @@
           "rows": [
             [
               "<a href=\"https://www.marl-book.com/download/\" target=\"_blank\" rel=\"noopener\">Multi-Agent Reinforcement Learning (free PDF)</a>",
-              "Chapters 1 to 5 with Lecture 17, chapters 8 and 9 with Lecture 18"
+              "Chapters 1 to 5 with Lecture 17, chapters 8 to 10 with Lecture 18 and its lab"
             ],
             [
               "<a href=\"https://mapf.info/index.php/Tutorial/Start\" target=\"_blank\" rel=\"noopener\">AAAI-22 MAPF tutorial slides</a>",

@@ -54,6 +54,8 @@
     "dmrp-capstone-1-build-0": "lifelong-mapf simulation:u",
     "dmrp-capstone-2-build-0": "lifelong-mapf robust-execution:u mapf-scalable:u",
     "mrp-cap1-baseline": "lifelong-mapf simulation:u",
-    "mrp-cap2-improve": "lifelong-mapf mapf-scalable:u"
+    "mrp-cap2-improve": "lifelong-mapf mapf-scalable:u",
+    "mrp-l18b-value-decomp": "marl q-learning:u",
+    "dmrp-l18b-build-0": "marl q-learning:u"
   }
 }
