@@ -1,6 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const path=require('node:path'),base=path.resolve(__dirname,'..');
-const ctx=vm.createContext({window:{},state:{checks:{}}});
+const ctx=vm.createContext({courseId:'cpp',window:{},state:{checks:{}}});
 vm.runInContext(fs.readFileSync(path.join(base,'data.js'),'utf8'),ctx);
 ctx.PLAN=ctx.window.PLAN;
 const app=fs.readFileSync(path.join(base,'app.js'),'utf8');
@@ -96,3 +96,26 @@ assert.match(app,/openRef\(ref\.b,ref\.k \+ ":" \+ ref\.x,function/);
 assert.match(app,/if \(ref && \(privateOwner \|\| window\.tabletReader\)\) \{\s*showManagedPdf\(\{id:ref\.b, page:resume \? 0 : chapter\?\.p \|\| 1\}, null, step\)/);
 assert.match(app,/openAnnotatedPdf\(managed\.id, managed\.page, null, active/);
 console.log('PASS: stable chapter IDs, existing aggregate migration, independent checks, explicit unchecks and legacy compatibility.');
+
+// Lab guides are resources of the notebook task. Keep its existing progress
+// ID even if an older cached catalogue still contains the duplicate Build.
+const python=vm.createContext({courseId:'python-robotics',window:{},esc:s=>s});
+vm.runInContext(fs.readFileSync(path.join(base,'python-robotics/data.js'),'utf8'),python);
+python.PLAN=python.window.PLAN;
+vm.runInContext(helper,python);
+for (const day of python.PLAN.days) {
+ const guide=day.concepts.find(c=>c.readTitle==='Hands-on lab');
+ const i=day.slots.problems.indexOf('colab-lab-'+day.num);
+ assert.equal(python.labDays.get(day).guide.id,guide.id);
+ assert.equal(python.labDays.get(day).index,i);
+ assert.equal(python.sid(day,'problems',i),'d'+day.n+'-problems-colab-lab-'+day.num);
+ assert.equal(python.list(day,'topics').length,day.concepts.length-1);
+ for(const [index,topic] of python.topicsFor(day).entries()) {
+  assert.notEqual(python.sid(day,'topics',index),guide.id);
+  assert.equal(python.sid(day,'topics',index),topic.id);
+ }
+ assert.equal(day.build,'');
+ day.build='<p>Old notebook directions</p>';
+ assert.equal(python.list(day,'build').length,0);
+}
+console.log('PASS: Python lab guides share notebook progress with no duplicate Build.');
