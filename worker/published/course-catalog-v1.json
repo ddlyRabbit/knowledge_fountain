@@ -3883,7 +3883,7 @@
             ],
             "problems": [
               "<p>Optional warm-up: <a href=\"https://leetcode.com/problems/running-sum-of-1d-array/\" target=\"_blank\" rel=\"noopener\">1480 Running Sum of 1d Array</a></p>",
-              "<p>Clean a rover log. Includes starter code, its own CSV and JSON fixture, and output checks.</p><p><a href=\"https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/37f75cd8120f1b5b399c5df310dab2adcbdb855d/python-robotics/notebooks/01-files-and-pandas.ipynb\" target=\"_blank\" rel=\"noopener\">Open starter in Colab</a></p>"
+              "<p>Clean a rover log. Includes starter code, its own CSV and JSON fixture, and output checks.</p><p><a href=\"https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/621144f9e9d4db44ccb78c6b138ff7f78045c22a/python-robotics/notebooks/01-files-and-pandas.ipynb\" target=\"_blank\" rel=\"noopener\">Open starter in Colab</a></p>"
             ],
             "done": "<p>The clean fixture has 240 rows in 12 episodes. The malformed test input produces 239 accepted rows and 1 rejected row. Reopening your summary shows 12 rows and 20 samples per episode for the clean fixture.</p>",
             "slots": {
@@ -3981,10 +3981,10 @@
               "cm2|py-telemetry-read-validate-csv|strings|validation|telemetry",
               "cm2|py-telemetry-test-the-report|testing",
               "cm2|dpy-telemetry-day-2-depth-think-python:chapter:13|strings",
-              "cm2|dpy-telemetry-day-2-build-0|strings|validation|exceptions|testing:u",
+              "cm2|dpy-telemetry-day-2-build-0|class|arrays|telemetry|testing",
               "cm2|dpy-telemetry-day-2-problems-leetcode-125|strings|arrays",
-              "cm2|py-telemetry-classes-and-arrays|class|arrays|testing",
-              "cm2|dpy-telemetry-day-2-problems-colab-lab-2|class|arrays"
+              "cm2|py-telemetry-classes-and-arrays|class|arrays|telemetry|testing",
+              "cm2|dpy-telemetry-day-2-problems-colab-lab-2|class|arrays|telemetry|testing"
             ],
             "videos": [],
             "vk": [],
@@ -4001,7 +4001,7 @@
             ],
             "problems": [
               "<p>Optional warm-up: <a href=\"https://leetcode.com/problems/valid-palindrome/\" target=\"_blank\" rel=\"noopener\">125 Valid Palindrome</a></p>",
-              "<p>Build an episode replay. Includes starter code, its own CSV and JSON fixture, and output checks.</p><p><a href=\"https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/37f75cd8120f1b5b399c5df310dab2adcbdb855d/python-robotics/notebooks/02-classes-and-replay.ipynb\" target=\"_blank\" rel=\"noopener\">Open starter in Colab</a></p>"
+              "<p>Build an episode replay. Includes starter code, its own CSV and JSON fixture, and output checks.</p><p><a href=\"https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/621144f9e9d4db44ccb78c6b138ff7f78045c22a/python-robotics/notebooks/02-classes-and-replay.ipynb\" target=\"_blank\" rel=\"noopener\">Open starter in Colab</a></p>"
             ],
             "done": "<p>One episode produces observations shaped (20, 2) and controls shaped (20, 1). Resetting twice with the same seed gives the same starting observation. A 20-step replay truncates and requires a reset. The plot has units on both axes.</p>",
             "slots": {
@@ -4043,8 +4043,8 @@
             ],
             "topics": [
               "cm2|py-telemetry-pytorch-policy|learning|imitation|probability:u|testing:u",
-              "cm2|dpy-telemetry-day-3-build-0|telemetry|testing:u",
-              "cm2|dpy-telemetry-day-3-problems-colab-lab-3|testing"
+              "cm2|dpy-telemetry-day-3-build-0|learning|imitation|telemetry|testing:u",
+              "cm2|dpy-telemetry-day-3-problems-colab-lab-3|learning|imitation|testing"
             ],
             "videos": [],
             "vk": [],
@@ -4052,7 +4052,7 @@
             "depth": "",
             "refs": [],
             "problems": [
-              "<p>Train a tiny steering policy. Includes starter code, its own CSV and JSON fixture, and output checks.</p><p><a href=\"https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/37f75cd8120f1b5b399c5df310dab2adcbdb855d/python-robotics/notebooks/03-pytorch-policy.ipynb\" target=\"_blank\" rel=\"noopener\">Open starter in Colab</a></p>"
+              "<p>Train a tiny steering policy. Includes starter code, its own CSV and JSON fixture, and output checks.</p><p><a href=\"https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/621144f9e9d4db44ccb78c6b138ff7f78045c22a/python-robotics/notebooks/03-pytorch-policy.ipynb\" target=\"_blank\" rel=\"noopener\">Open starter in Colab</a></p>"
             ],
             "done": "<p>No held-out episodes are used for training. The model beats a constant baseline, reproduces its predictions after reload, and handles 20 single-observation inputs. The replay checks the interface, not closed-loop steering.</p>",
             "slots": {

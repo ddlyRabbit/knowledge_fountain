@@ -101,7 +101,7 @@ window.PLAN = {
    ],
    "problems": [
     "<p>Optional warm-up: <a href=\"https://leetcode.com/problems/running-sum-of-1d-array/\" target=\"_blank\" rel=\"noopener\">1480 Running Sum of 1d Array</a></p>",
-    "<p>Clean a rover log. Includes starter code, its own CSV and JSON fixture, and output checks.</p><p><a href=\"https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/37f75cd8120f1b5b399c5df310dab2adcbdb855d/python-robotics/notebooks/01-files-and-pandas.ipynb\" target=\"_blank\" rel=\"noopener\">Open starter in Colab</a></p>"
+    "<p>Clean a rover log. Includes starter code, its own CSV and JSON fixture, and output checks.</p><p><a href=\"https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/621144f9e9d4db44ccb78c6b138ff7f78045c22a/python-robotics/notebooks/01-files-and-pandas.ipynb\" target=\"_blank\" rel=\"noopener\">Open starter in Colab</a></p>"
    ],
    "done": "<p>The clean fixture has 240 rows in 12 episodes. The malformed test input produces 239 accepted rows and 1 rejected row. Reopening your summary shows 12 rows and 20 samples per episode for the clean fixture.</p>",
    "slots": {
@@ -211,7 +211,7 @@ window.PLAN = {
    ],
    "problems": [
     "<p>Optional warm-up: <a href=\"https://leetcode.com/problems/valid-palindrome/\" target=\"_blank\" rel=\"noopener\">125 Valid Palindrome</a></p>",
-    "<p>Build an episode replay. Includes starter code, its own CSV and JSON fixture, and output checks.</p><p><a href=\"https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/37f75cd8120f1b5b399c5df310dab2adcbdb855d/python-robotics/notebooks/02-classes-and-replay.ipynb\" target=\"_blank\" rel=\"noopener\">Open starter in Colab</a></p>"
+    "<p>Build an episode replay. Includes starter code, its own CSV and JSON fixture, and output checks.</p><p><a href=\"https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/621144f9e9d4db44ccb78c6b138ff7f78045c22a/python-robotics/notebooks/02-classes-and-replay.ipynb\" target=\"_blank\" rel=\"noopener\">Open starter in Colab</a></p>"
    ],
    "done": "<p>One episode produces observations shaped (20, 2) and controls shaped (20, 1). Resetting twice with the same seed gives the same starting observation. A 20-step replay truncates and requires a reset. The plot has units on both axes.</p>",
    "slots": {
@@ -258,7 +258,7 @@ window.PLAN = {
    "depth": "",
    "refs": [],
    "problems": [
-    "<p>Train a tiny steering policy. Includes starter code, its own CSV and JSON fixture, and output checks.</p><p><a href=\"https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/37f75cd8120f1b5b399c5df310dab2adcbdb855d/python-robotics/notebooks/03-pytorch-policy.ipynb\" target=\"_blank\" rel=\"noopener\">Open starter in Colab</a></p>"
+    "<p>Train a tiny steering policy. Includes starter code, its own CSV and JSON fixture, and output checks.</p><p><a href=\"https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/621144f9e9d4db44ccb78c6b138ff7f78045c22a/python-robotics/notebooks/03-pytorch-policy.ipynb\" target=\"_blank\" rel=\"noopener\">Open starter in Colab</a></p>"
    ],
    "done": "<p>No held-out episodes are used for training. The model beats a constant baseline, reproduces its predictions after reload, and handles 20 single-observation inputs. The replay checks the interface, not closed-loop steering.</p>",
    "slots": {

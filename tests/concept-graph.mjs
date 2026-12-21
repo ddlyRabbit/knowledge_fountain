@@ -26,6 +26,15 @@ const {courses}=JSON.parse(readFileSync(new URL("../worker/published/course-cata
 const publicGraph=buildGraph(records(courses,true));
 assert.ok(publicGraph.get("telemetry").courses.has("cpp"));
 assert.ok(publicGraph.get("telemetry").courses.has("python-robotics"));
+for (const [day, concepts] of [[2, ["class","arrays","testing"]], [3, ["learning","imitation","testing"]]]) {
+  for (const slot of ["build-0", "problems-colab-lab-"+day]) {
+    const item = "dpy-telemetry-day-"+day+"-"+slot;
+    for (const id of concepts) {
+      assert.ok(publicGraph.get(id)?.sources.some(s=>s.item===item), item+" missing from "+id);
+    }
+    if (day===2) assert.ok(!publicGraph.get("strings").sources.some(s=>s.item===item));
+  }
+}
 assert.ok(publicGraph.get("kalman").before.includes("gaussian"));
 assert.ok(publicGraph.get("jacobian").sources.some(r=>r.day===16));
 assert.ok(publicGraph.get("graph").sources.some(s=>s.href.includes("item=")));
