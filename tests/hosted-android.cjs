@@ -133,20 +133,20 @@ const server=createServer(async(req,res)=>{
   await page.waitForFunction(()=>document.querySelector(".catalog-update-status").textContent==="");
   assert.equal(await page.locator(".catalog-refresh-button").count(),0);
   await page.locator(".mind-launch").click();
-  await page.getByLabel("Find a concept").fill("Soft robots");
+  await page.getByLabel("Find a concept").fill("Tactile sensing");
   await page.getByText(/No matching concepts/).waitFor();
   const later=make("Updated B",true);
   // A republished map reaches an open map on refresh.
   const topics=later.courses[0].plan.days[0].topics;
   const tag=topics.findIndex(t=>t.startsWith("cm2|concept-1-1|"));
   assert.ok(tag>=0);
-  topics[tag]="cm2|concept-1-1|soft";
+  topics[tag]="cm2|concept-1-1|tactile";
   later.courses[0].title="Refreshed in foreground";
   fixture=later;
   await page.evaluate(()=>window.dispatchEvent(new Event("som-catalog-resume")));
-  await page.locator(".cm-results").getByText("Soft robots").waitFor();
+  await page.locator(".cm-results").getByText("Tactile sensing and soft robots").waitFor();
   await page.getByLabel("Find a concept").press("Enter");
-  await page.locator(".cm-drawer h3").getByText("Soft robots").waitFor();
+  await page.locator(".cm-drawer h3").getByText("Tactile sensing and soft robots").waitFor();
   await page.getByLabel("Close Concept Mind").click();
   await page.getByRole("heading",{name:"Refreshed in foreground",exact:true}).waitFor();
   fixture=make("Updated B",true);

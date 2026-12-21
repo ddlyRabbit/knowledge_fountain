@@ -4,6 +4,7 @@
 //   node scripts/concept-map.mjs check
 //   node scripts/concept-map.mjs draft  <course-id | manifest.json>          > concept-map.json
 //   node scripts/concept-map.mjs review <course-id | manifest.json> [map.json] > review.md
+//   node scripts/concept-map.mjs sql    <manifest.json> [map.json]               > update.sql
 //
 // A course ID means a public course (concept-maps/<id>.json) or the MIT
 // course (private-manipulation, built offline from the committed exercises).
@@ -11,7 +12,7 @@
 // concept-map.json beside it.
 import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { applyMap, checkMap, checkRegistry, draftMap, reviewSheet } from "../concept-map-tools.mjs";
+import { applyMap, checkMap, checkRegistry, draftMap, mapUpdateSQL, reviewSheet } from "../concept-map-tools.mjs";
 import { concepts } from "../concept-registry.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -66,9 +67,14 @@ try {
       const other = await source(id);
       if (other.map && !checkMap(other.course, other.map).length) others.push(applyMap(other.course, other.map));
     }
-    process.stdout.write(reviewSheet(mapped, others));
+    process.stdout.write(reviewSheet(mapped, others, map));
+  } else if (command === "sql" && name) {
+    // For a private course already in D1: update only its concept tags.
+    const { course, map } = await source(name, mapFile);
+    if (!map) throw Error("No concept map found for " + name);
+    process.stdout.write(mapUpdateSQL(course, map));
   } else {
-    console.error("Usage: node scripts/concept-map.mjs check | draft <course> | review <course> [map.json]");
+    console.error("Usage: node scripts/concept-map.mjs check | draft <course> | review <course> [map.json] | sql <manifest.json> [map.json]");
     process.exitCode = 2;
   }
 } catch (error) { console.error(error.message); process.exitCode = 1; }

@@ -76,7 +76,7 @@ module.exports=async function checkPwa(browser,worker){
     await page.locator(".mind-launch").click();
     await page.getByLabel("Find a concept").fill("EKF");
     await page.getByLabel("Find a concept").press("Enter");
-    await page.locator(".cm-drawer h3").getByText("Extended Kalman filter").waitFor();
+    await page.locator(".cm-drawer h3").getByText("Kalman filters").waitFor();
     await page.getByLabel("Close Concept Mind").click();
     const keys=await page.evaluate(async()=>Promise.all((await caches.keys()).map(async name=>(await (await caches.open(name)).keys()).map(k=>k.url))));
     assert.ok(keys.flat().every(k=>k.startsWith("https://learn.societyofmind.co/c++/read/lessons/")||(k.startsWith(origin+"/")&&!k.includes("private-course-catalog/")&&!k.includes("web-session?"))));

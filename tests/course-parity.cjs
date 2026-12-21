@@ -89,13 +89,13 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    await search.press("Enter");
    assert.ok(await mind.evaluate(d=>d.scrollWidth<=d.clientWidth&&d.querySelector(".cm-drawer").scrollWidth<=d.querySelector(".cm-drawer").clientWidth));
    await mind.getByLabel("Zoom in").evaluate(b=>b.click());
-   const resource=mind.locator(".cm-source").filter({hasText:"Reading"}).first();
+   const resource=mind.locator(".cm-source").filter({hasText:"Reading"}).filter({hasText:"EKF and UKF compare"}).first();
    assert.match(await resource.getAttribute("href"),/item=concept-16-1.*source=0#\/day\/16/);
    await resource.click();
    await page.locator(".day.open .current").first().waitFor();
    assert.equal(new URL(page.url()).hash,"#/day/16");
    await page.goBack();
-   await mind.locator(".cm-drawer h3").getByText("Extended Kalman filter").waitFor();
+   await mind.locator(".cm-drawer h3").getByText("Kalman filters").waitFor();
    await mind.getByRole("button",{name:"Close Concept Mind"}).click();
    await page.getByRole('link',{name:'Privacy',exact:true}).click();
    await page.getByRole('heading',{name:'Learn privacy notice',exact:true}).waitFor();

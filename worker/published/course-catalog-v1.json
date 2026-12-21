@@ -161,12 +161,12 @@
             ],
             "topics": [
               "cm2|concept-1-1|compilation",
-              "cm2|concept-1-2|cmake|testing:u",
-              "cm2|concept-1-3|gdb|asan|debug",
+              "cm2|concept-1-2|compilation|testing:u",
+              "cm2|concept-1-3|debug",
               "cm2|dv2-1-depth-tour:chapter:1|functions|strings|arrays|pointers:u",
-              "cm2|dv2-1-build-0|compilation|cmake|debug|vectors|norm",
+              "cm2|dv2-1-build-0|compilation|debug|linear",
               "cm2|dv2-1-problems-leetcode-1|hash|arrays",
-              "cm2|dv2-1-problems-leetcode-125|strings|two-pointers"
+              "cm2|dv2-1-problems-leetcode-125|strings|arrays"
             ],
             "videos": [],
             "vk": [],
@@ -277,13 +277,13 @@
               }
             ],
             "topics": [
-              "cm2|concept-2-1|class|objects",
-              "cm2|concept-2-2|raii|zero",
-              "cm2|dv2-2-depth-tour:chapter:2|class|types",
-              "cm2|dv2-2-depth-tour:chapter:5|class|special",
-              "cm2|dv2-2-build-0|stack|objects|raii",
+              "cm2|concept-2-1|class|raii",
+              "cm2|concept-2-2|raii",
+              "cm2|dv2-2-depth-tour:chapter:2|class|poly",
+              "cm2|dv2-2-depth-tour:chapter:5|class|move",
+              "cm2|dv2-2-build-0|queue|raii",
               "cm2|dv2-2-problems-leetcode-1603|class|ds-design",
-              "cm2|dv2-2-problems-leetcode-155|stack|ds-design"
+              "cm2|dv2-2-problems-leetcode-155|queue|ds-design"
             ],
             "videos": [],
             "vk": [],
@@ -398,15 +398,15 @@
               }
             ],
             "topics": [
-              "cm2|concept-3-1|move|special:u",
-              "cm2|concept-3-2|special|safety",
-              "cm2|dv2-3-depth-tour:chapter:4|exceptions|error",
-              "cm2|dv2-3-depth-tour:chapter:6|special|move",
-              "cm2|dv2-3-depth-emc:item:14|safety",
-              "cm2|dv2-3-depth-emc:item:17|special",
-              "cm2|dv2-3-depth-emc:item:23|move|forwarding",
+              "cm2|concept-3-1|move:u",
+              "cm2|concept-3-2|move|exceptions",
+              "cm2|dv2-3-depth-tour:chapter:4|exceptions",
+              "cm2|dv2-3-depth-tour:chapter:6|move",
+              "cm2|dv2-3-depth-emc:item:14|exceptions",
+              "cm2|dv2-3-depth-emc:item:17|move",
+              "cm2|dv2-3-depth-emc:item:23|move|templates",
               "cm2|dv2-3-depth-emc:item:29|move",
-              "cm2|dv2-3-build-0|move|special|ownership",
+              "cm2|dv2-3-build-0|move|ownership",
               "cm2|dv2-3-problems-leetcode-56|sorting|arrays"
             ],
             "videos": [],
@@ -541,16 +541,16 @@
               }
             ],
             "topics": [
-              "cm2|concept-4-1|allocation|objects",
-              "cm2|concept-4-2|ownership|shared",
+              "cm2|concept-4-1|pointers|raii",
+              "cm2|concept-4-2|ownership",
               "cm2|dv2-4-depth-tour:section:15.2|pointers",
               "cm2|dv2-4-depth-emc:item:18|ownership",
-              "cm2|dv2-4-depth-emc:item:19|shared",
-              "cm2|dv2-4-depth-emc:item:20|shared",
-              "cm2|dv2-4-depth-emc:item:21|ownership|allocation",
-              "cm2|dv2-4-build-0|ownership|shared|linked-list",
+              "cm2|dv2-4-depth-emc:item:19|ownership",
+              "cm2|dv2-4-depth-emc:item:20|ownership",
+              "cm2|dv2-4-depth-emc:item:21|ownership|pointers",
+              "cm2|dv2-4-build-0|ownership|linked-list",
               "cm2|dv2-4-problems-leetcode-206|linked-list|pointers",
-              "cm2|dv2-4-problems-leetcode-141|linked-list|two-pointers"
+              "cm2|dv2-4-problems-leetcode-141|linked-list|arrays"
             ],
             "videos": [],
             "vk": [],
@@ -725,13 +725,13 @@
             ],
             "topics": [
               "cm2|concept-5-1|containers|complexity",
-              "cm2|concept-5-2|iterator|algorithms",
-              "cm2|concept-5-3|lambda|capture",
+              "cm2|concept-5-2|algorithms",
+              "cm2|concept-5-3|lambda",
               "cm2|dv2-5-depth-tour:section:10.2|strings",
               "cm2|dv2-5-depth-tour:chapter:12|containers",
               "cm2|dv2-5-depth-tour:chapter:13|algorithms",
-              "cm2|dv2-5-depth-emc:item:31|capture",
-              "cm2|dv2-5-depth-emc:item:32|capture|move",
+              "cm2|dv2-5-depth-emc:item:31|lambda",
+              "cm2|dv2-5-depth-emc:item:32|lambda|move",
               "cm2|dv2-5-depth-emc:item:42|containers",
               "cm2|dv2-5-build-0|hash|containers|algorithms|strings",
               "cm2|dv2-5-problems-leetcode-49|hash|sorting|strings",
@@ -904,14 +904,14 @@
               }
             ],
             "topics": [
-              "cm2|concept-6-1|templates|deduction",
-              "cm2|concept-6-2|forwarding",
-              "cm2|concept-6-3|fold|compiletime",
+              "cm2|concept-6-1|templates",
+              "cm2|concept-6-2|templates",
+              "cm2|concept-6-3|templates|constexpr",
               "cm2|dv2-6-depth-tour:chapter:7|templates",
-              "cm2|dv2-6-depth-emc:item:24|forwarding",
-              "cm2|dv2-6-depth-emc:item:25|forwarding|move",
-              "cm2|dv2-6-build-0|templates|generic|move|safety",
-              "cm2|dv2-6-problems-leetcode-341|iterator|stack"
+              "cm2|dv2-6-depth-emc:item:24|templates",
+              "cm2|dv2-6-depth-emc:item:25|templates|move",
+              "cm2|dv2-6-build-0|templates|move|exceptions",
+              "cm2|dv2-6-problems-leetcode-341|algorithms|queue"
             ],
             "videos": [],
             "vk": [],
@@ -1069,12 +1069,12 @@
               }
             ],
             "topics": [
-              "cm2|concept-7-1|concepts|constexpr",
-              "cm2|concept-7-2|vector-storage|objects:u",
+              "cm2|concept-7-1|templates|constexpr",
+              "cm2|concept-7-2|containers|raii:u",
               "cm2|concept-7-3|hash",
-              "cm2|dv2-7-depth-tour:chapter:8|concepts|generic",
+              "cm2|dv2-7-depth-tour:chapter:8|templates",
               "cm2|dv2-7-depth-emc:item:15|constexpr",
-              "cm2|dv2-7-build-0|vector-storage|hash|constexpr",
+              "cm2|dv2-7-build-0|containers|hash|constexpr",
               "cm2|dv2-7-problems-leetcode-706|hash|ds-design",
               "cm2|dv2-7-problems-leetcode-380|hash|arrays|ds-design"
             ],
@@ -1217,11 +1217,11 @@
             ],
             "topics": [
               "cm2|concept-8-1|views",
-              "cm2|concept-8-2|types",
-              "cm2|concept-8-3|ranges",
-              "cm2|dv2-8-depth-tour:chapter:14|ranges",
-              "cm2|dv2-8-build-0|validation|grid:u|strings|types",
-              "cm2|dv2-8-problems-leetcode-88|two-pointers|sorting",
+              "cm2|concept-8-2|poly",
+              "cm2|concept-8-3|algorithms",
+              "cm2|dv2-8-depth-tour:chapter:14|algorithms",
+              "cm2|dv2-8-build-0|validation|grid:u|strings|poly",
+              "cm2|dv2-8-problems-leetcode-88|arrays|sorting",
               "cm2|dv2-8-problems-leetcode-215|heap|sorting"
             ],
             "videos": [],
@@ -1328,11 +1328,11 @@
             ],
             "topics": [
               "cm2|concept-9-1|rotation|frames",
-              "cm2|concept-9-2|rotmat|transform",
-              "cm2|dv2-9-depth-mr:chapter:3|rigid|rotmat|transform|twist",
+              "cm2|concept-9-2|rotation|frames",
+              "cm2|dv2-9-depth-mr:chapter:3|frames|rotation|twist",
               "cm2|dv2-9-build-0|frames|grid",
               "cm2|dv2-9-problems-leetcode-48|arrays|rotation",
-              "cm2|dv2-9-problems-leetcode-593|geometry|vectors"
+              "cm2|dv2-9-problems-leetcode-593|geometry|linear"
             ],
             "videos": [],
             "vk": [],
@@ -1433,10 +1433,10 @@
             ],
             "topics": [
               "cm2|concept-10-1|grid|frames:u",
-              "cm2|concept-10-2|ray",
-              "cm2|dv2-10-build-0|grid|ray|validation:u",
+              "cm2|concept-10-2|grid",
+              "cm2|dv2-10-build-0|grid|validation:u",
               "cm2|dv2-10-problems-leetcode-54|arrays",
-              "cm2|dv2-10-problems-leetcode-200|bfs|dfs|grid:u"
+              "cm2|dv2-10-problems-leetcode-200|graph|grid:u"
             ],
             "videos": [],
             "vk": [],
@@ -1554,12 +1554,12 @@
             ],
             "topics": [
               "cm2|concept-11-1|kinematics|mobile",
-              "cm2|concept-11-2|timers|simulation",
-              "cm2|concept-11-3|pid|feedback",
-              "cm2|dv2-11-depth-mr:chapter:11|control|feedback|pid",
-              "cm2|dv2-11-depth-mr:chapter:13|mobile|path",
-              "cm2|dv2-11-depth-pr:chapter:5|kinematics|uncertainty",
-              "cm2|dv2-11-build-0|simulation|timers|mobile",
+              "cm2|concept-11-2|simulation",
+              "cm2|concept-11-3|feedback",
+              "cm2|dv2-11-depth-mr:chapter:11|control|feedback",
+              "cm2|dv2-11-depth-mr:chapter:13|mobile",
+              "cm2|dv2-11-depth-pr:chapter:5|kinematics|probability",
+              "cm2|dv2-11-build-0|simulation|mobile",
               "cm2|dv2-11-problems-leetcode-874|simulation|hash"
             ],
             "videos": [],
@@ -1694,15 +1694,15 @@
               }
             ],
             "topics": [
-              "cm2|concept-12-1|thread|locks|condition",
-              "cm2|concept-12-2|cancellation|queue",
-              "cm2|concept-12-3|races|asan:u",
+              "cm2|concept-12-1|thread|locks",
+              "cm2|concept-12-2|thread|queue",
+              "cm2|concept-12-3|races|debug:u",
               "cm2|dv2-12-depth-ccia:chapter:3|locks|races",
-              "cm2|dv2-12-depth-ccia:chapter:4|sync|condition",
-              "cm2|dv2-12-depth-ccia:chapter:6|concurrent-design|locks",
-              "cm2|dv2-12-build-0|queue|condition|cancellation",
-              "cm2|dv2-12-problems-leetcode-1114|sync",
-              "cm2|dv2-12-problems-leetcode-1115|sync|condition"
+              "cm2|dv2-12-depth-ccia:chapter:4|locks",
+              "cm2|dv2-12-depth-ccia:chapter:6|locks",
+              "cm2|dv2-12-build-0|queue|locks|thread",
+              "cm2|dv2-12-problems-leetcode-1114|locks",
+              "cm2|dv2-12-problems-leetcode-1115|locks"
             ],
             "videos": [],
             "vk": [],
@@ -1847,13 +1847,13 @@
               }
             ],
             "topics": [
-              "cm2|concept-13-1|memory|atomic",
-              "cm2|concept-13-2|spsc",
-              "cm2|concept-13-3|sharing",
-              "cm2|dv2-13-depth-ccia:chapter:5|memory|atomic",
+              "cm2|concept-13-1|atomic",
+              "cm2|concept-13-2|lockfree",
+              "cm2|concept-13-3|atomic",
+              "cm2|dv2-13-depth-ccia:chapter:5|atomic",
               "cm2|dv2-13-depth-ccia:chapter:7|lockfree",
               "cm2|dv2-13-depth-emc:item:40|atomic",
-              "cm2|dv2-13-build-0|spsc|queue|measurement",
+              "cm2|dv2-13-build-0|lockfree|queue|measurement",
               "cm2|dv2-13-problems-leetcode-622|queue|ds-design"
             ],
             "videos": [],
@@ -2019,12 +2019,12 @@
             ],
             "topics": [
               "cm2|concept-14-1|timing",
-              "cm2|concept-14-2|pmr",
-              "cm2|concept-14-3|byte",
-              "cm2|concept-14-4|rtos",
-              "cm2|dv2-14-build-0|timing|telemetry|byte|views:u",
-              "cm2|dv2-14-problems-leetcode-190|bit|byte",
-              "cm2|dv2-14-problems-leetcode-621|greedy|heap"
+              "cm2|concept-14-2|pointers",
+              "cm2|concept-14-3|bit",
+              "cm2|concept-14-4|timing",
+              "cm2|dv2-14-build-0|timing|telemetry|bit|views:u",
+              "cm2|dv2-14-problems-leetcode-190|bit",
+              "cm2|dv2-14-problems-leetcode-621|heap"
             ],
             "videos": [],
             "vk": [],
@@ -2109,11 +2109,11 @@
               }
             ],
             "topics": [
-              "cm2|concept-15-1|uncertainty|gaussian|space",
+              "cm2|concept-15-1|probability|gaussian|space",
               "cm2|concept-15-2|kalman",
               "cm2|dv2-15-depth-pr:chapter:3|gaussian|kalman",
               "cm2|dv2-15-depth-pr:section:3.2|kalman",
-              "cm2|dv2-15-build-0|kalman|estimation|sensors",
+              "cm2|dv2-15-build-0|kalman|estimation",
               "cm2|dv2-15-problems-leetcode-295|heap"
             ],
             "videos": [],
@@ -2215,15 +2215,15 @@
               }
             ],
             "topics": [
-              "cm2|concept-16-1|ekf|ukf|jacobian:u",
-              "cm2|concept-16-2|vio|fusion",
-              "cm2|dv2-16-depth-pr:section:3.3|ekf|jacobian",
-              "cm2|dv2-16-depth-pr:section:3.4|ukf",
-              "cm2|dv2-16-depth-pr:section:7.4|localization|ekf",
-              "cm2|dv2-16-depth-labbe:chapter:10|ukf",
-              "cm2|dv2-16-depth-labbe:chapter:11|ekf",
-              "cm2|dv2-16-build-0|kalman|uncertainty|sensors",
-              "cm2|dv2-16-problems-leetcode-1232|geometry|cross"
+              "cm2|concept-16-1|kalman|jacobian:u",
+              "cm2|concept-16-2|fusion",
+              "cm2|dv2-16-depth-pr:section:3.3|kalman|jacobian",
+              "cm2|dv2-16-depth-pr:section:3.4|kalman",
+              "cm2|dv2-16-depth-pr:section:7.4|localization|kalman",
+              "cm2|dv2-16-depth-labbe:chapter:10|kalman",
+              "cm2|dv2-16-depth-labbe:chapter:11|kalman",
+              "cm2|dv2-16-build-0|kalman|probability|estimation",
+              "cm2|dv2-16-problems-leetcode-1232|geometry|linear"
             ],
             "videos": [],
             "vk": [],
@@ -2322,12 +2322,12 @@
               }
             ],
             "topics": [
-              "cm2|concept-17-1|bfs|dijkstra|astar|heuristics",
-              "cm2|dv2-17-depth-lav:section:2.2|graph|planning|shortest",
-              "cm2|dv2-17-depth-mr:chapter:10|planning|configuration|sampling",
-              "cm2|dv2-17-build-0|bfs|grid|shortest",
-              "cm2|dv2-17-problems-leetcode-1091|bfs|grid:u",
-              "cm2|dv2-17-problems-leetcode-743|dijkstra|heap"
+              "cm2|concept-17-1|graph",
+              "cm2|dv2-17-depth-lav:section:2.2|graph|planning",
+              "cm2|dv2-17-depth-mr:chapter:10|planning|sampling",
+              "cm2|dv2-17-build-0|graph|grid",
+              "cm2|dv2-17-problems-leetcode-1091|graph|grid:u",
+              "cm2|dv2-17-problems-leetcode-743|graph|heap"
             ],
             "videos": [],
             "vk": [],
@@ -2457,12 +2457,12 @@
               }
             ],
             "topics": [
-              "cm2|concept-18-1|rrt|rrtstar",
-              "cm2|concept-18-2|path",
-              "cm2|concept-18-3|pursuit|tracking",
-              "cm2|dv2-18-depth-lav:section:5.5|rrt|sampling",
+              "cm2|concept-18-1|sampling",
+              "cm2|concept-18-2|mobile",
+              "cm2|concept-18-3|tracking",
+              "cm2|dv2-18-depth-lav:section:5.5|sampling",
               "cm2|dv2-18-build-0|tracking|grid:u|estimation:u",
-              "cm2|dv2-18-problems-leetcode-973|heap|norm"
+              "cm2|dv2-18-problems-leetcode-973|heap|linear"
             ],
             "videos": [],
             "vk": [],
@@ -2598,12 +2598,12 @@
               }
             ],
             "topics": [
-              "cm2|concept-19-1|ros|pubsub",
-              "cm2|concept-19-2|exec|qos|dds",
-              "cm2|concept-19-3|replay",
-              "cm2|dv2-19-depth-ccia:chapter:8|concurrent-design",
-              "cm2|dv2-19-build-0|replay|testing",
-              "cm2|dv2-19-problems-leetcode-981|hash|binary-search|ds-design",
+              "cm2|concept-19-1|ros",
+              "cm2|concept-19-2|ros",
+              "cm2|concept-19-3|telemetry",
+              "cm2|dv2-19-depth-ccia:chapter:8|locks",
+              "cm2|dv2-19-build-0|telemetry|testing",
+              "cm2|dv2-19-problems-leetcode-981|hash|sorting|ds-design",
               "cm2|dv2-19-problems-leetcode-1396|hash|ds-design"
             ],
             "videos": [],
@@ -2766,11 +2766,11 @@
             ],
             "topics": [
               "cm2|concept-20-1|poly",
-              "cm2|concept-20-2|ub|asan",
-              "cm2|concept-20-3|erasure",
-              "cm2|concept-20-4|shared",
+              "cm2|concept-20-2|debug",
+              "cm2|concept-20-3|poly",
+              "cm2|concept-20-4|ownership",
               "cm2|dv2-20-depth-ccia:chapter:11|races|debug|testing",
-              "cm2|dv2-20-build-0|debug|testing|replay:u",
+              "cm2|dv2-20-build-0|debug|testing|telemetry:u",
               "cm2|dv2-20-problems-leetcode-138|linked-list|hash"
             ],
             "videos": [],
@@ -2873,7 +2873,7 @@
               "cm2|concept-21-1|adr",
               "cm2|concept-21-2|measurement",
               "cm2|dv2-21-build-0|adr|containers:u",
-              "cm2|dv2-21-problems-leetcode-165|strings|two-pointers"
+              "cm2|dv2-21-problems-leetcode-165|strings|arrays"
             ],
             "videos": [],
             "vk": [],
@@ -3841,10 +3841,10 @@
             ],
             "topics": [
               "cm2|py-telemetry-functions-and-returns|functions",
-              "cm2|py-telemetry-aggregate-samples|dict|aggregation",
-              "cm2|dpy-telemetry-day-1-depth-think-python:chapter:10|dict|hash",
-              "cm2|dpy-telemetry-day-1-build-0|aggregation|functions|telemetry|sensors",
-              "cm2|dpy-telemetry-day-1-problems-leetcode-1480|prefix|arrays"
+              "cm2|py-telemetry-aggregate-samples|hash|aggregation",
+              "cm2|dpy-telemetry-day-1-depth-think-python:chapter:10|hash",
+              "cm2|dpy-telemetry-day-1-build-0|aggregation|functions|telemetry|estimation",
+              "cm2|dpy-telemetry-day-1-problems-leetcode-1480|arrays"
             ],
             "videos": [],
             "vk": [],
@@ -3935,11 +3935,11 @@
               }
             ],
             "topics": [
-              "cm2|py-telemetry-read-validate-csv|csv|validation|telemetry",
+              "cm2|py-telemetry-read-validate-csv|strings|validation|telemetry",
               "cm2|py-telemetry-test-the-report|testing",
-              "cm2|dpy-telemetry-day-2-depth-think-python:chapter:13|csv",
-              "cm2|dpy-telemetry-day-2-build-0|csv|validation|error|testing:u",
-              "cm2|dpy-telemetry-day-2-problems-leetcode-125|strings|two-pointers"
+              "cm2|dpy-telemetry-day-2-depth-think-python:chapter:13|strings",
+              "cm2|dpy-telemetry-day-2-build-0|strings|validation|exceptions|testing:u",
+              "cm2|dpy-telemetry-day-2-problems-leetcode-125|strings|arrays"
             ],
             "videos": [],
             "vk": [],
