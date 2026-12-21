@@ -229,17 +229,17 @@ const server=createServer(async(req,res)=>{
   });
   const enrolledPage=await enrolledContext.newPage();
   await enrolledPage.goto(url+"/");
-  await enrolledPage.waitForFunction(()=>document.querySelectorAll(".courses>.course").length===2);
+  await enrolledPage.waitForFunction(count=>document.querySelectorAll(".courses>.course").length===count,base.courses.length);
   await assertGrid(enrolledPage,[],true);
   const setter=await enrolledContext.newPage();
   await setter.goto(url+"/test");
   for(const [owner,letter,count] of [[42,"A",2],[7,"B",1]]){
     await setter.evaluate(({accountKey,owner,letter})=>localStorage.setItem(accountKey,JSON.stringify({token:letter.repeat(43),user:{id:owner}})),{accountKey,owner,letter});
-    await enrolledPage.waitForFunction(count=>document.querySelectorAll(".courses>.course").length===2+count,count);
+    await enrolledPage.waitForFunction(count=>document.querySelectorAll(".courses>.course").length===count,base.courses.length+count);
     await assertGrid(enrolledPage,admitted.slice(0,count),true);
   }
   await setter.evaluate(key=>localStorage.removeItem(key),accountKey);
-  await enrolledPage.waitForFunction(()=>document.querySelectorAll(".courses>.course").length===2);
+  await enrolledPage.waitForFunction(count=>document.querySelectorAll(".courses>.course").length===count,base.courses.length);
   await assertGrid(enrolledPage,[],true);
   await enrolledContext.close();
   console.log("PASS: enrolled courses use the existing Android grid and refresh without exposing another account's cards.");
