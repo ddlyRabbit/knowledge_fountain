@@ -4144,13 +4144,13 @@
                 "fallback": null,
                 "fallbackTitle": null,
                 "readOptions": [],
-                "watch": "https://www.youtube.com/watch?v=XeZTyUS8ZF0",
-                "watchTitle": "Keisuke Okumura: Upgrading MAPF for the Real World — motivation and the feedback loop (full video; this topic is at 1:36–11:24)",
+                "watch": "https://www.youtube.com/watch?v=H3wRCZf_Mrs",
+                "watchTitle": "AAMAS-22 tutorial on recent advances in MAPF by Jiaoyang Li, Daniel Harabor, Sven Koenig and Ariel Felner (2:11:02). Watch it once now as a map of Lectures 1 to 5 and 9; its slides are on the tutorial page",
                 "watchStatus": "partial",
                 "watchSteps": [
                   {
-                    "title": "Keisuke Okumura: Upgrading MAPF for the Real World — motivation and the feedback loop (full video; this topic is at 1:36–11:24)",
-                    "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0"
+                    "title": "AAMAS-22 tutorial on recent advances in MAPF by Jiaoyang Li, Daniel Harabor, Sven Koenig and Ariel Felner (2:11:02). Watch it once now as a map of Lectures 1 to 5 and 9; its slides are on the tutorial page",
+                    "url": "https://www.youtube.com/watch?v=H3wRCZf_Mrs"
                   }
                 ]
               }
@@ -4266,8 +4266,11 @@
                     "url": "https://www.youtube.com/watch?v=zBmNa0sMduc"
                   },
                   {
-                    "title": "Optional: Keisuke Okumura: quick summary of A*, (E)CBS, PP and LNS2 (full video; this topic is at 11:24–19:50)",
-                    "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0"
+                    "title": "Optional: Keisuke Okumura's talk (watched in full on Lecture 5), from the part on A*, (E)CBS, PP and LNS2",
+                    "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=684s",
+                    "start": 684,
+                    "end": 1190,
+                    "range": "11:24–19:50"
                   }
                 ]
               },
@@ -4391,13 +4394,16 @@
                 "fallback": null,
                 "fallbackTitle": null,
                 "readOptions": [],
-                "watch": "https://www.youtube.com/watch?v=XeZTyUS8ZF0",
-                "watchTitle": "Keisuke Okumura: improving solution quality, LNS and congestion (full video; this topic is at 31:08–38:58)",
+                "watch": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=1868s",
+                "watchTitle": "Keisuke Okumura's talk (watched in full on Lecture 5), from the part on solution quality, LNS and congestion",
                 "watchStatus": "partial",
                 "watchSteps": [
                   {
-                    "title": "Keisuke Okumura: improving solution quality, LNS and congestion (full video; this topic is at 31:08–38:58)",
-                    "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0"
+                    "title": "Keisuke Okumura's talk (watched in full on Lecture 5), from the part on solution quality, LNS and congestion",
+                    "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=1868s",
+                    "start": 1868,
+                    "end": 2338,
+                    "range": "31:08–38:58"
                   }
                 ]
               }
@@ -4440,11 +4446,11 @@
                   }
                 ],
                 "watch": "https://www.youtube.com/watch?v=XeZTyUS8ZF0",
-                "watchTitle": "Keisuke Okumura: ultra-lightweight methods, PIBT and LaCAM (full video; this topic is at 19:50–31:08)",
+                "watchTitle": "Keisuke Okumura: Upgrading MAPF for the Real World (1:05:05). PIBT and LaCAM are at 19:50–31:08; the rest previews Lectures 10, 16 and 19",
                 "watchStatus": "curated",
                 "watchSteps": [
                   {
-                    "title": "Keisuke Okumura: ultra-lightweight methods, PIBT and LaCAM (full video; this topic is at 19:50–31:08)",
+                    "title": "Keisuke Okumura: Upgrading MAPF for the Real World (1:05:05). PIBT and LaCAM are at 19:50–31:08; the rest previews Lectures 10, 16 and 19",
                     "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0"
                   }
                 ]
@@ -4500,11 +4506,11 @@
                 "fallbackTitle": null,
                 "readOptions": [],
                 "watch": "https://www.youtube.com/watch?v=3I_5MXsDgls",
-                "watchTitle": "Matthew Gombolay, GNNs for Multi-Robot Teaming (AAMAS 2022), 1:30:07 (full video; this topic is at 40:14–1:11:40)",
+                "watchTitle": "Matthew Gombolay, GNNs for Multi-Robot Teaming (AAMAS 2022), 1:30:07. It assumes graph neural networks, which come up again in Lectures 18 and 19 (full video; this topic is at 40:14–1:11:40)",
                 "watchStatus": "partial",
                 "watchSteps": [
                   {
-                    "title": "Matthew Gombolay, GNNs for Multi-Robot Teaming (AAMAS 2022), 1:30:07 (full video; this topic is at 40:14–1:11:40)",
+                    "title": "Matthew Gombolay, GNNs for Multi-Robot Teaming (AAMAS 2022), 1:30:07. It assumes graph neural networks, which come up again in Lectures 18 and 19 (full video; this topic is at 40:14–1:11:40)",
                     "url": "https://www.youtube.com/watch?v=3I_5MXsDgls"
                   },
                   {
@@ -4693,13 +4699,16 @@
                 "fallback": null,
                 "fallbackTitle": null,
                 "readOptions": [],
-                "watch": "https://www.youtube.com/watch?v=XeZTyUS8ZF0",
-                "watchTitle": "Keisuke Okumura: multi-robot planning and control (LF, db-LaCAM) (full video; this topic is at 52:50–1:02:46)",
+                "watch": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=3170s",
+                "watchTitle": "Keisuke Okumura's talk (watched in full on Lecture 5), from the part on multi-robot planning and control (LF, db-LaCAM)",
                 "watchStatus": "partial",
                 "watchSteps": [
                   {
-                    "title": "Keisuke Okumura: multi-robot planning and control (LF, db-LaCAM) (full video; this topic is at 52:50–1:02:46)",
-                    "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0"
+                    "title": "Keisuke Okumura's talk (watched in full on Lecture 5), from the part on multi-robot planning and control (LF, db-LaCAM)",
+                    "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=3170s",
+                    "start": 3170,
+                    "end": 3766,
+                    "range": "52:50–1:02:46"
                   }
                 ]
               }
@@ -4993,13 +5002,16 @@
                 "fallback": null,
                 "fallbackTitle": null,
                 "readOptions": [],
-                "watch": "https://www.youtube.com/watch?v=XeZTyUS8ZF0",
-                "watchTitle": "Keisuke Okumura: the feedback control loop between planner and robots (full video; this topic is at 7:19–11:24)",
+                "watch": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=439s",
+                "watchTitle": "Keisuke Okumura's talk (watched in full on Lecture 5), from the part on the feedback loop between planner and robots",
                 "watchStatus": "partial",
                 "watchSteps": [
                   {
-                    "title": "Keisuke Okumura: the feedback control loop between planner and robots (full video; this topic is at 7:19–11:24)",
-                    "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0"
+                    "title": "Keisuke Okumura's talk (watched in full on Lecture 5), from the part on the feedback loop between planner and robots",
+                    "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=439s",
+                    "start": 439,
+                    "end": 684,
+                    "range": "7:19–11:24"
                   }
                 ]
               }
@@ -5030,11 +5042,20 @@
               {
                 "id": "mrp-l17-marl",
                 "title": "Multi-agent RL foundations",
-                "read": "https://marl-book.com/",
-                "readTitle": "Albrecht, Christianos and Schäfer, Multi-Agent Reinforcement Learning (MIT Press 2024, free PDF)",
+                "read": "https://www.marl-book.com/download/",
+                "readTitle": "Albrecht, Christianos and Schäfer, Multi-Agent Reinforcement Learning (MIT Press 2024, free PDF), chapters 1 to 5: introduction, RL, games, solution concepts, and first steps and challenges. Sessions 1 and 2 of the lectures follow these chapters",
                 "fallback": null,
                 "fallbackTitle": null,
-                "readOptions": [],
+                "readOptions": [
+                  {
+                    "title": "Optional: MARL book chapter 6: foundational algorithms (joint-action learning, agent modelling, policy-based learning)",
+                    "url": "https://www.marl-book.com/download/"
+                  },
+                  {
+                    "title": "Optional: MARL book lecture slides for chapters 1 to 9",
+                    "url": "https://github.com/marl-book/slides"
+                  }
+                ],
                 "watch": "https://www.youtube.com/watch?v=QfYx5q0Q75M",
                 "watchTitle": "Stefano Albrecht, IIIA-CSIC MARL course, Session 1 (3:06:23): MARL applications and concepts, then RL basics",
                 "watchStatus": "curated",
@@ -5044,7 +5065,7 @@
                     "url": "https://www.youtube.com/watch?v=QfYx5q0Q75M"
                   },
                   {
-                    "title": "Optional: Stefano Albrecht, IIIA-CSIC MARL course, Session 2 (2:35:47)",
+                    "title": "Optional: Stefano Albrecht, IIIA-CSIC MARL course, Session 2 (2:35:47): solution concepts such as Nash equilibrium, then centralized and independent learning",
                     "url": "https://www.youtube.com/watch?v=uYKYb2iqcYY"
                   },
                   {
@@ -5060,11 +5081,11 @@
             ],
             "videos": [],
             "vk": [],
-            "build": "<p>Do the first two days of the <a href=\"https://github.com/marl-book/marl-book-exercises\" target=\"_blank\" rel=\"noopener\">MARL textbook exercises</a> (Python 3.10): independent Q-learning on the Prisoners' Dilemma, then independent A2C against a centralised critic on Level-Based Foraging. For a quick sandbox, <code>pip install pettingzoo</code> also works.</p>",
+            "build": "<p>Start the <a href=\"https://github.com/marl-book/marl-book-exercises\" target=\"_blank\" rel=\"noopener\">MARL textbook exercises</a> (Python 3.10) with independent Q-learning on the Prisoners' Dilemma. Plot how each agent's action values move as the other agent learns. For a quick sandbox, <code>pip install pettingzoo</code> also works.</p>",
             "depth": "",
             "refs": [],
             "problems": [],
-            "done": "<p>You can explain why independent learners face a non-stationary problem, and your plots show the centralised critic's effect.</p>",
+            "done": "<p>You can explain why independent learners face a non-stationary problem, and name the solution concept (such as a Nash equilibrium) that your learners reach or miss.</p>",
             "slots": {},
             "oldNoteKeys": []
           },
@@ -5080,11 +5101,20 @@
               {
                 "id": "mrp-l18-deep-marl",
                 "title": "Deep MARL and centralized training",
-                "read": "https://marl-book.com/",
-                "readTitle": "Albrecht et al., Multi-Agent Reinforcement Learning, deep MARL chapters",
+                "read": "https://www.marl-book.com/download/",
+                "readTitle": "Albrecht et al., Multi-Agent Reinforcement Learning (free PDF), chapters 8 and 9: deep RL and multi-agent deep RL (centralized critics, value decomposition, agent modelling, parameter sharing, self-play). Sessions 3 and 4 follow these chapters",
                 "fallback": null,
                 "fallbackTitle": null,
-                "readOptions": [],
+                "readOptions": [
+                  {
+                    "title": "Optional: MARL book chapter 7: deep learning, if you need the neural-network basics first",
+                    "url": "https://www.marl-book.com/download/"
+                  },
+                  {
+                    "title": "Optional: MARL book chapter 10: multi-agent deep RL in practice",
+                    "url": "https://www.marl-book.com/download/"
+                  }
+                ],
                 "watch": "https://www.youtube.com/watch?v=P1M1wCOxxEk",
                 "watchTitle": "Stefano Albrecht, IIIA-CSIC MARL course, Session 3 (2:42:05): deep RL, then deep MARL from 1:24:00 (independent learners, centralized critics)",
                 "watchStatus": "curated",
@@ -5129,11 +5159,11 @@
             ],
             "videos": [],
             "vk": [],
-            "build": "<p>Finish the value-decomposition day of the <a href=\"https://github.com/marl-book/marl-book-exercises\" target=\"_blank\" rel=\"noopener\">MARL textbook exercises</a>: IDQN against VDN and QMIX. Then install POGEMA (<code>pip install pogema</code>, needs Python 3.11 or older) and run random agents on a 16 by 16 grid to see the MAPF environment that learned planners train on.</p>",
+            "build": "<p>Continue the <a href=\"https://github.com/marl-book/marl-book-exercises\" target=\"_blank\" rel=\"noopener\">MARL textbook exercises</a>: independent A2C against a centralised critic on Level-Based Foraging, then IDQN against VDN and QMIX. The book's <a href=\"https://github.com/marl-book/codebase\" target=\"_blank\" rel=\"noopener\">codebase</a> has reference implementations to check your results against. Then install POGEMA (<code>pip install pogema</code>, needs Python 3.11 or older) and run random agents on a 16 by 16 grid to see the MAPF environment that learned planners train on.</p>",
             "depth": "",
             "refs": [],
             "problems": [],
-            "done": "<p>You can explain what VDN and QMIX factor, and how PRIMAL combines RL with imitation of a centralized planner.</p>",
+            "done": "<p>Your plots show the centralised critic's effect, you can explain what VDN and QMIX factor, and how PRIMAL combines RL with imitation of a centralized planner.</p>",
             "slots": {},
             "oldNoteKeys": []
           },
@@ -5154,13 +5184,16 @@
                 "fallback": null,
                 "fallbackTitle": null,
                 "readOptions": [],
-                "watch": "https://www.youtube.com/watch?v=XeZTyUS8ZF0",
-                "watchTitle": "Keisuke Okumura: learning and search for MAPF (GNN, LaGAT, HMAGAT) (full video; this topic is at 38:58–52:50)",
+                "watch": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=2338s",
+                "watchTitle": "Keisuke Okumura's talk (watched in full on Lecture 5), from the part on learning and search (GNN, LaGAT, HMAGAT)",
                 "watchStatus": "partial",
                 "watchSteps": [
                   {
-                    "title": "Keisuke Okumura: learning and search for MAPF (GNN, LaGAT, HMAGAT) (full video; this topic is at 38:58–52:50)",
-                    "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0"
+                    "title": "Keisuke Okumura's talk (watched in full on Lecture 5), from the part on learning and search (GNN, LaGAT, HMAGAT)",
+                    "url": "https://www.youtube.com/watch?v=XeZTyUS8ZF0&t=2338s",
+                    "start": 2338,
+                    "end": 3170,
+                    "range": "38:58–52:50"
                   }
                 ]
               }
@@ -5334,43 +5367,247 @@
           "rows": [
             [
               "1",
+              "Stern et al. define several kinds of conflict. What are vertex, edge, swapping and following conflicts, and which does classical MAPF usually forbid?",
+              "<a href=\"https://arxiv.org/abs/1906.08291\" target=\"_blank\" rel=\"noopener\">Stern et al. 2019</a>"
+            ],
+            [
+              "2",
+              "How do sum-of-costs and makespan differ, and can one solution be optimal for both?",
+              "<a href=\"https://arxiv.org/abs/1906.08291\" target=\"_blank\" rel=\"noopener\">Stern et al. 2019</a>"
+            ],
+            [
+              "3",
               "Why does joint-space A* stop scaling past a few agents?",
               "<a href=\"https://mapf.info/index.php/Tutorial/Start\" target=\"_blank\" rel=\"noopener\">AAAI-22 MAPF tutorial</a>"
             ],
             [
-              "2",
+              "4",
+              "What do operator decomposition (OD) and independence detection (ID) each fix in joint A*, and do they keep optimality?",
+              "<a href=\"https://mapf.info/index.php/Tutorial/Start\" target=\"_blank\" rel=\"noopener\">AAAI-22 MAPF tutorial</a>"
+            ],
+            [
+              "5",
               "What does CBS branch on, and why does that keep it optimal?",
               "<a href=\"https://people.engr.tamu.edu/guni/pistar/Papers/CBS-AIJ15.pdf\" target=\"_blank\" rel=\"noopener\">CBS paper</a>"
             ],
             [
-              "3",
+              "6",
+              "What is a cardinal conflict, and why should CBS split cardinal conflicts first?",
+              "<a href=\"https://mapf.info/index.php/Tutorial/Start\" target=\"_blank\" rel=\"noopener\">AAAI-22 MAPF tutorial</a>"
+            ],
+            [
+              "7",
+              "On what kind of instance can CBS be much slower than A*-based search, and what does meta-agent CBS do about it?",
+              "<a href=\"https://people.engr.tamu.edu/guni/pistar/Papers/CBS-AIJ15.pdf\" target=\"_blank\" rel=\"noopener\">CBS paper</a>"
+            ],
+            [
+              "8",
+              "ECBS uses focal search at two levels. What does each level do, and what bound does the final solution keep?",
+              "<a href=\"https://ojs.aaai.org/index.php/SOCS/article/view/18315\" target=\"_blank\" rel=\"noopener\">ECBS paper</a>"
+            ],
+            [
+              "9",
               "What does the focal list in ECBS trade away, and what bound does it keep?",
               "<a href=\"https://ojs.aaai.org/index.php/SOCS/article/view/18315\" target=\"_blank\" rel=\"noopener\">ECBS paper</a>"
             ],
             [
-              "4",
+              "10",
+              "Why is prioritized planning with a fixed order incomplete? Give a situation where it fails on a solvable instance.",
+              "<a href=\"https://arxiv.org/abs/1812.06356\" target=\"_blank\" rel=\"noopener\">PBS paper</a>"
+            ],
+            [
+              "11",
+              "What does priority-based search (PBS) search over, and what does it give up?",
+              "<a href=\"https://arxiv.org/abs/1812.06356\" target=\"_blank\" rel=\"noopener\">PBS paper</a>"
+            ],
+            [
+              "12",
+              "How does large neighbourhood search (LNS) improve a MAPF solution?",
+              "<a href=\"https://mapf.info/index.php/Tutorial/Start\" target=\"_blank\" rel=\"noopener\">AAAI-22 MAPF tutorial</a>"
+            ],
+            [
+              "13",
+              "How does priority inheritance with backtracking (PIBT) choose moves in one step, and what does it guarantee?",
+              "<a href=\"https://arxiv.org/abs/1901.11282\" target=\"_blank\" rel=\"noopener\">PIBT paper</a>"
+            ],
+            [
+              "14",
+              "How is LaCAM built, and what does it add to PIBT?",
+              "<a href=\"https://arxiv.org/abs/2211.13432\" target=\"_blank\" rel=\"noopener\">LaCAM paper</a>"
+            ],
+            [
+              "15",
+              "Place the classic assignment problem in Korsah et al.'s taxonomy, and name an algorithm that solves it optimally.",
+              "<a href=\"https://www.ri.cmu.edu/publications/a-comprehensive-taxonomy-for-multi-robot-task-allocation\" target=\"_blank\" rel=\"noopener\">Korsah et al. 2013</a>"
+            ],
+            [
+              "16",
+              "Why can a single-item auction, which sells tasks one at a time to the cheapest bidder, give a worse total cost than optimal assignment?",
+              "<a href=\"https://www.ri.cmu.edu/publications/a-comprehensive-taxonomy-for-multi-robot-task-allocation\" target=\"_blank\" rel=\"noopener\">Korsah et al. 2013</a>"
+            ],
+            [
+              "17",
               "Why can solving assignment and paths together beat assigning first?",
               "<a href=\"https://arxiv.org/abs/1612.05693\" target=\"_blank\" rel=\"noopener\">TAPF paper</a>"
             ],
             [
-              "5",
+              "18",
+              "What does CBM do for target assignment and path finding, and which objective is it optimal for?",
+              "<a href=\"https://arxiv.org/abs/1612.05693\" target=\"_blank\" rel=\"noopener\">TAPF paper</a>"
+            ],
+            [
+              "19",
+              "What is a k-robust plan, and when do two agents conflict in k-robust CBS?",
+              "<a href=\"https://cdn.aaai.org/ojs/18445/18445-77-21961-1-2-20210717.pdf\" target=\"_blank\" rel=\"noopener\">Atzmon et al. 2018</a>"
+            ],
+            [
+              "20",
+              "How do k-robust plans and action-dependency-graph execution handle delays differently?",
+              "<a href=\"https://act.usc.edu/publications/Hoenig_RAL2019.pdf\" target=\"_blank\" rel=\"noopener\">Hönig et al. 2019</a>"
+            ],
+            [
+              "21",
               "What does an action dependency graph protect when robots run late?",
               "<a href=\"https://act.usc.edu/publications/Hoenig_RAL2019.pdf\" target=\"_blank\" rel=\"noopener\">Hönig et al. 2019</a>"
             ],
             [
-              "6",
+              "22",
+              "What are the two kinds of edges in an action dependency graph, and why can it not deadlock?",
+              "<a href=\"https://act.usc.edu/publications/Hoenig_RAL2019.pdf\" target=\"_blank\" rel=\"noopener\">Hönig et al. 2019</a>"
+            ],
+            [
+              "23",
+              "Why can't a car-like robot follow a grid MAPF plan, and how does db-CBS deal with that?",
+              "<a href=\"https://arxiv.org/abs/2309.16445\" target=\"_blank\" rel=\"noopener\">db-CBS paper</a>"
+            ],
+            [
+              "24",
+              "What does dRRT* search, and what guarantee does it have?",
+              "<a href=\"https://jair.org/index.php/jair/article/view/11244\" target=\"_blank\" rel=\"noopener\">Le and Plaku</a>"
+            ],
+            [
+              "25",
+              "What does reciprocity mean in ORCA, and where does ORCA fail?",
+              "<a href=\"https://gamma.cs.unc.edu/ORCA/\" target=\"_blank\" rel=\"noopener\">ORCA page</a>"
+            ],
+            [
+              "26",
+              "What condition keeps a control barrier function safe, and what does GCBF+ add for many agents?",
+              "<a href=\"https://arxiv.org/abs/2401.14554\" target=\"_blank\" rel=\"noopener\">GCBF+ paper</a>"
+            ],
+            [
+              "27",
+              "How does asynchronous decentralized prioritized planning work?",
+              "<a href=\"https://arxiv.org/abs/1409.2399\" target=\"_blank\" rel=\"noopener\">Čáp et al. 2015</a>"
+            ],
+            [
+              "28",
+              "In asynchronous backtracking for distributed constraint satisfaction, which messages flow in which direction?",
+              "<a href=\"https://arxiv.org/abs/1409.2399\" target=\"_blank\" rel=\"noopener\">Čáp et al. 2015</a>"
+            ],
+            [
+              "29",
+              "What do the window w and the replanning period h mean in rolling-horizon collision resolution, and what goes wrong if w is too small?",
+              "<a href=\"https://arxiv.org/abs/2005.07371\" target=\"_blank\" rel=\"noopener\">RHCR paper</a>"
+            ],
+            [
+              "30",
+              "What makes a pickup-and-delivery instance well-formed, and why does it matter?",
+              "<a href=\"https://arxiv.org/abs/1705.10868\" target=\"_blank\" rel=\"noopener\">MAPD paper</a>"
+            ],
+            [
+              "31",
+              "Rather than replanning paths, what does real-time rescheduling change while robots run late?",
+              "<a href=\"https://arxiv.org/abs/2403.18145\" target=\"_blank\" rel=\"noopener\">Feng et al. 2024</a>"
+            ],
+            [
+              "32",
               "Why do independent learners face a non-stationary problem?",
               "<a href=\"https://marl-book.com/\" target=\"_blank\" rel=\"noopener\">MARL textbook</a>"
+            ],
+            [
+              "33",
+              "What is a Nash equilibrium, and why is equilibrium selection a problem in MARL?",
+              "<a href=\"https://marl-book.com/\" target=\"_blank\" rel=\"noopener\">MARL textbook</a>"
+            ],
+            [
+              "34",
+              "What is centralized training with decentralized execution, and why use it?",
+              "<a href=\"https://marl-book.com/\" target=\"_blank\" rel=\"noopener\">MARL textbook</a>"
+            ],
+            [
+              "35",
+              "What do VDN and QMIX each assume about the joint action value, and why does that matter?",
+              "<a href=\"https://marl-book.com/\" target=\"_blank\" rel=\"noopener\">MARL textbook</a>"
+            ],
+            [
+              "36",
+              "What does a counterfactual baseline, as in COMA, solve?",
+              "<a href=\"https://marl-book.com/\" target=\"_blank\" rel=\"noopener\">MARL textbook</a>"
+            ],
+            [
+              "37",
+              "How does PRIMAL combine reinforcement and imitation learning for MAPF?",
+              "<a href=\"https://arxiv.org/abs/1809.03531\" target=\"_blank\" rel=\"noopener\">PRIMAL paper</a>"
+            ],
+            [
+              "38",
+              "What do Huang et al. learn inside CBS, and why does CBS stay optimal?",
+              "<a href=\"https://arxiv.org/abs/2012.06005\" target=\"_blank\" rel=\"noopener\">Huang et al. 2021</a>"
+            ],
+            [
+              "39",
+              "What makes multi-arm planning harder than grid MAPF, and how do Shaoul et al. speed it up?",
+              "<a href=\"https://arxiv.org/abs/2404.00143\" target=\"_blank\" rel=\"noopener\">Shaoul et al. 2024</a>"
+            ],
+            [
+              "40",
+              "How does LSMART measure throughput, and why compare across several seeds?",
+              "<a href=\"https://smart-mapf.github.io/lifelong-smart/index.html\" target=\"_blank\" rel=\"noopener\">LSMART page</a>"
             ]
           ]
         },
         "answers": {
-          "1": "The joint state space grows exponentially with the number of agents, and the branching factor is the product of every agent's moves.",
-          "2": "It finds one conflict and branches into two child nodes, each forbidding one agent from the conflicting move, so no optimal solution is cut from both branches.",
-          "3": "It expands nodes with fewer conflicts first among those within a factor w of the lowest cost, so the solution can cost up to w times the optimum.",
-          "4": "The cheapest assignment by distance can force paths that collide and need long detours; a joint search counts those detours when choosing the assignment.",
-          "5": "The order in which robots pass through shared cells, so a delayed robot makes the others wait instead of colliding.",
-          "6": "Each agent's environment includes the other agents, whose policies change as they learn, so the transition and reward it sees keep shifting."
+          "1": "Vertex: two agents in the same vertex at the same time. Edge: two agents traverse the same edge in the same direction at the same time. Swapping: two agents traverse the same edge in opposite directions at the same time. Following: an agent moves into a vertex that another agent left in the same step. Classical MAPF usually forbids vertex and swapping conflicts and allows following.",
+          "2": "Sum-of-costs adds up every agent's arrival time at its goal (counting until it stops leaving the goal); makespan is the time the last agent arrives. They can disagree: making one agent wait to let others pass may lower one and raise the other, so an optimal solution for one objective need not be optimal for the other.",
+          "3": "The joint state space grows exponentially with the number of agents, and the branching factor is the product of every agent's moves: on a 4-connected grid with waiting, 5 to the power k for k agents.",
+          "4": "OD moves one agent at a time, so each node has about 5 children instead of 5 to the power k, and the heuristic can prune intermediate nodes early. ID plans agents alone, merges only groups whose paths conflict, and replans those groups jointly, so the cost is exponential in the largest group rather than in all agents. Both keep optimality.",
+          "5": "It finds one conflict and branches into two child nodes, each forbidding one agent from the conflicting move, so no optimal solution is cut from both branches.",
+          "6": "A conflict is cardinal when replanning either agent around it raises that agent's cost, so both children have a higher cost than the parent. Splitting it first raises the constraint tree's lower bound fastest, which shrinks the search.",
+          "7": "Where a few agents conflict many times in a tight area, the constraint tree grows exponentially with the number of conflicts, while joint A* over those few agents stays small. Meta-agent CBS merges agents that conflict often into one meta-agent and plans them jointly.",
+          "8": "The low level runs a focal search per agent that prefers paths with fewer conflicts among those within w of the best f-value. The high level runs a focal search over constraint-tree nodes whose cost is within w of the lowest lower bound, preferring nodes with fewer conflicts. The returned solution costs at most w times the optimum.",
+          "9": "It expands nodes with fewer conflicts first among those within a factor w of the lowest cost, so the solution can cost up to w times the optimum.",
+          "10": "Each agent must avoid every higher-priority agent's whole path. If a high-priority agent's goal sits in a corridor that a lower-priority agent must pass through, the high-priority agent parks there and blocks it, although planning the other agent first would solve the instance.",
+          "11": "It searches over partial priority orderings: at each conflict it branches on which of the two agents gets priority, and plans the lower one around the higher one. It is neither complete nor optimal in general, but it scales far better than CBS and usually finds good solutions.",
+          "12": "Start from any solution, pick a small group of agents (randomly, around one agent's delays, or around a busy map area), delete their paths, replan them around the others (often with prioritized planning), and keep the change if sum-of-costs falls. Repeating this gives an anytime improvement.",
+          "13": "Agents pick next vertices in priority order. If an agent wants a vertex held by a lower-priority agent, that agent inherits the priority and must move first; if it cannot, it reports back and the first agent tries its next choice. Priorities grow while an agent is away from its goal. On graphs where every pair of adjacent vertices lies on a cycle, every agent reaches its goal eventually, but PIBT is not complete for one-shot MAPF.",
+          "14": "LaCAM searches over whole configurations (one vertex per agent). Its low level adds constraints lazily, and it uses PIBT to generate the next configuration that obeys them. Because it can revisit configurations with new constraints, it is complete: it finds a solution if one exists.",
+          "15": "Single-task robots, single-robot tasks, instantaneous assignment (ST-SR-IA) with independent utilities. The Hungarian method solves it optimally in O(n cubed).",
+          "16": "Each round gives one task to the robot with the cheapest bid, without looking ahead. An early cheap pick can leave a later task only to robots that are far away, so the sum of costs can be much higher than the Hungarian solution.",
+          "17": "The cheapest assignment by distance can force paths that collide and need long detours; a joint search counts those detours when choosing the assignment.",
+          "18": "CBM uses CBS between teams at the high level and min-cost max-flow inside each team at the low level, where agents in a team are interchangeable. It finds makespan-optimal solutions.",
+          "19": "A plan that stays valid if each agent is delayed by up to k steps. Two agents have a k-delay conflict when they occupy the same vertex at times less than or equal to k apart; k-robust CBS branches on such conflicts with constraints over that time range.",
+          "20": "k-robust plans pay up front: they spread agents out in time and cost more, but stay safe only for delays up to k. ADG execution keeps an ordinary plan and makes robots wait for each other at run time, so it stays safe for delays of any size, at the price of waiting and the need to share progress.",
+          "21": "The order in which robots pass through shared cells, so a delayed robot makes the others wait instead of colliding.",
+          "22": "Type-1 edges link one robot's consecutive actions. Type-2 edges make a robot's action that enters a location wait for another robot's action that left it earlier in the plan. All edges point forward in plan time, so the graph has no cycles and some action can always run.",
+          "23": "Grid moves ignore the robot's dynamics: it cannot turn in place or stop instantly. db-CBS plans with motion primitives in its low-level search and allows small, bounded gaps between primitives, then repairs the joint plan with trajectory optimization, tightening the bound over iterations.",
+          "24": "It searches an implicit product of each robot's own roadmap, so it never builds the full composite roadmap. It is asymptotically optimal: with more samples the solution cost converges to the optimum.",
+          "25": "Each agent assumes the other will take half the responsibility for avoiding a collision, and picks the velocity closest to its preferred one that stays out of the resulting half-planes, by solving a small linear program. It is local and reactive, so agents can deadlock in narrow corridors or symmetric swaps.",
+          "26": "If h(x) is at least 0 in the safe set, choosing controls with dh/dt + alpha(h) at least 0 keeps the set forward invariant. GCBF+ learns h with a graph neural network over the neighbours each agent senses, so one function works for any number of nearby agents.",
+          "27": "Each robot plans around the trajectories of higher-priority robots it has heard about and broadcasts its own. When it receives a higher-priority trajectory that conflicts with its plan, it replans. Lower-priority robots react in turn until nobody changes.",
+          "28": "Agents are ordered. An agent sends its current value to lower-priority neighbours (ok? messages). An agent that finds no consistent value sends a nogood, a combination of higher agents' values that cannot work, up to a higher-priority agent, which then changes its value.",
+          "29": "Every h steps, the planner resolves collisions only within the next w steps (h at most w) and lets paths beyond that overlap. Small w makes each call fast, but robots may plan into traps they only see later, which can cause deadlocks and lower throughput.",
+          "30": "Every task location and parking spot can be reached without passing through other endpoints, so robots can park at endpoints without blocking each other. Under that condition the token-passing algorithms are guaranteed to finish every task.",
+          "31": "It keeps the paths and changes the order in which robots pass shared locations, choosing the order that cuts total delay, so the plan adapts at run time without a full replan.",
+          "32": "Each agent's environment includes the other agents, whose policies change as they learn, so the transition and reward it sees keep shifting.",
+          "33": "A joint policy where no agent can gain by changing its own policy alone. Games often have several equilibria with different returns, and independent learners may settle on a poor one or fail to agree on the same one.",
+          "34": "Agents learn with access to extra information, such as the global state or other agents' actions, often through a shared critic, but act at run time only on their own observations. It eases learning while keeping execution practical for robots.",
+          "35": "VDN writes the joint value as a sum of per-agent values. QMIX allows any mix that is monotonic in each agent's value, using a mixing network conditioned on the state. Both keep the property that each agent's greedy action together forms the greedy joint action, so agents can act on their own values.",
+          "36": "Credit assignment with a shared reward: the central critic compares the value of an agent's action with the value averaged over its other actions while the rest stay fixed, so each agent sees how much its own choice mattered.",
+          "37": "Agents learn a decentralized policy from a local field of view with reinforcement learning, and part of the time they imitate a centralized planner's solutions. Shaping penalties, such as one for blocking other agents, help them learn to cooperate.",
+          "38": "A ranking model that picks which conflict to split, trained to imitate an expensive oracle that tries every conflict. The choice of conflict changes only how fast CBS finishes, not which solutions it can return, so optimality is kept.",
+          "39": "Arms move in continuous, high-dimensional joint spaces with expensive collision checks, so each low-level search is costly. The method reuses search effort from earlier, similar searches within the same planning run, so repeated replanning around new constraints is faster.",
+          "40": "Throughput is finished tasks per simulated second. Task order, starting positions and run-time delays change with the seed, so a single run can mislead; compare mean and spread over the same seeds for every setting."
         },
         "leadList": [
           "23 days: one per CMU 16-891 lecture (0 to 19), the multi-arm assembly session and two capstone days. Free papers and public videos only."
@@ -5407,8 +5644,8 @@
           ],
           "rows": [
             [
-              "<a href=\"https://marl-book.com/\" target=\"_blank\" rel=\"noopener\">Multi-Agent Reinforcement Learning (free PDF)</a>",
-              "Lectures 17 and 18"
+              "<a href=\"https://www.marl-book.com/download/\" target=\"_blank\" rel=\"noopener\">Multi-Agent Reinforcement Learning (free PDF)</a>",
+              "Chapters 1 to 5 with Lecture 17, chapters 8 and 9 with Lecture 18"
             ],
             [
               "<a href=\"https://mapf.info/index.php/Tutorial/Start\" target=\"_blank\" rel=\"noopener\">AAAI-22 MAPF tutorial slides</a>",
