@@ -3,6 +3,7 @@
   "courses": [
     {
       "id": "cpp",
+      "theme": "py",
       "status": "available",
       "path": "/c++/",
       "progressKey": "cpp-refresh-progress-v1",
