@@ -3865,12 +3865,11 @@
               "cm2|dpy-telemetry-day-1-depth-think-python:chapter:10|hash",
               "cm2|dpy-telemetry-day-1-problems-leetcode-1480|arrays",
               "cm2|py-telemetry-files-and-pandas|functions|class|validation|aggregation|telemetry",
-              "cm2|dpy-telemetry-day-1-build-0|functions|class|validation|aggregation|telemetry",
               "cm2|dpy-telemetry-day-1-problems-colab-lab-1|functions|class|validation|aggregation|telemetry"
             ],
             "videos": [],
             "vk": [],
-            "build": "<p>Open the Day 1 notebook under Problems. Validate a log, compare two summaries and export a report.</p>",
+            "build": "",
             "depth": "Optional: read Chapter 10 of <a href=\"https://allendowney.github.io/ThinkPython/\" target=\"_blank\" rel=\"noopener\">Think Python, 3rd edition</a>. The book is available online; no PDF upload is required.",
             "refs": [
               {
@@ -3983,12 +3982,11 @@
               "cm2|dpy-telemetry-day-2-depth-think-python:chapter:13|strings",
               "cm2|dpy-telemetry-day-2-problems-leetcode-125|strings|arrays",
               "cm2|py-telemetry-numpy-arrays|arrays|vectorisation|linear:u|least:u",
-              "cm2|dpy-telemetry-day-2-build-0|arrays|vectorisation|linear:u|least:u",
               "cm2|dpy-telemetry-day-2-problems-colab-lab-2|arrays|vectorisation|linear:u|least:u"
             ],
             "videos": [],
             "vk": [],
-            "build": "<p>Open the Day 2 notebook under Problems. Turn a flat CSV into a batch of episodes and verify a vectorised calculation.</p>",
+            "build": "",
             "depth": "Optional: read Chapter 13 of <a href=\"https://allendowney.github.io/ThinkPython/\" target=\"_blank\" rel=\"noopener\">Think Python, 3rd edition</a>. The book is available online; no PDF upload is required.",
             "refs": [
               {
@@ -4043,12 +4041,11 @@
             ],
             "topics": [
               "cm2|py-telemetry-classes-and-arrays|class|arrays|environment|telemetry|testing",
-              "cm2|dpy-telemetry-day-3-build-0|class|arrays|environment|telemetry|testing",
               "cm2|dpy-telemetry-day-3-problems-colab-lab-3|class|arrays|environment|telemetry|testing"
             ],
             "videos": [],
             "vk": [],
-            "build": "<p>Open the Day 3 notebook under Problems. Collect an action-dependent Gymnasium trajectory and compare it with a fixed recording.</p>",
+            "build": "",
             "depth": "",
             "refs": [],
             "problems": [
@@ -4093,12 +4090,11 @@
             ],
             "topics": [
               "cm2|py-telemetry-pytorch-policy|training|networks:u|learning:u|imitation:u|testing:u",
-              "cm2|dpy-telemetry-day-4-build-0|training|networks:u|learning:u|imitation:u|testing:u",
               "cm2|dpy-telemetry-day-4-problems-colab-lab-4|training|networks:u|learning:u|imitation:u|testing:u"
             ],
             "videos": [],
             "vk": [],
-            "build": "<p>Open the Day 4 notebook under Problems. Fit a linear baseline, train a nonlinear model in minibatches and verify its saved weights.</p>",
+            "build": "",
             "depth": "",
             "refs": [],
             "problems": [
@@ -4143,12 +4139,11 @@
             ],
             "topics": [
               "cm2|py-telemetry-experiment-scripts|experiments|training:u|probability:u|gaussian:u|testing",
-              "cm2|dpy-telemetry-day-5-build-0|experiments|training:u|probability:u|gaussian:u|testing",
               "cm2|dpy-telemetry-day-5-problems-colab-lab-5|experiments|training:u|probability:u|gaussian:u|testing"
             ],
             "videos": [],
             "vk": [],
-            "build": "<p>Open the Day 5 notebook under Problems. Build a two-file experiment, run it from the command line and inspect TensorBoard logs.</p>",
+            "build": "",
             "depth": "",
             "refs": [],
             "problems": [
@@ -4174,8 +4169,8 @@
         "showcase": {
           "head": [
             "Day",
-            "Module",
-            "Build",
+            "Python labs",
+            "Skills",
             "Outcome"
           ],
           "rows": [
@@ -4268,7 +4263,7 @@
             "items": [
               "Sign in on Learn web and choose Set up my notebooks to copy all five starters to Google Drive. Open your personal copies on web or Android after sync.",
               "Start on any day. Each notebook supplies its own data. Work through the numbered tasks in order and run the check after each change.",
-              "Use the Hands-on lab reading alongside the notebook. Earlier clips and warm-ups are optional. Download any generated files you want to keep before resetting Colab."
+              "Under Problems, open Read · Hands-on lab alongside the Colab notebook. Earlier clips and warm-ups are optional. Download generated files before resetting Colab."
             ],
             "chips": [
               "51 exercises",
@@ -4289,7 +4284,7 @@
             ]
           ]
         },
-        "notes": "Compare expected and actual output as you build.",
+        "notes": "Compare expected and actual output as you work through each exercise.",
         "migration": {
           "version": "python-telemetry-v1",
           "depth": {},

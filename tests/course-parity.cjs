@@ -113,6 +113,8 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    await page.getByRole('link',{name:/Python for robotics/}).click();
    await page.getByRole('heading',{name:'Python for robotics',exact:true}).waitFor();
    assert.equal(await page.locator('.lesson').count(),5);
+   assert.equal(await page.locator('.lesson .resources h4').getByText('Build',{exact:true}).count(),0);
+   assert.equal(await page.getByRole('button',{name:/Lab overview/}).count(),1);
    assert.equal(await page.locator('.top-left .brand').getAttribute('data-course-mark'),'Py');
    assert.doesNotMatch(await page.locator('.plan-hero').innerText(),/C\+\+|Waypoint|12.hour/);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -139,15 +141,21 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    assert.equal(await page.locator('.sec-problems input').count(),2);
    assert.equal(await page.locator('.sec-problems input').first().isChecked(),false);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
-   assert.equal(await page.locator('.sec-build a[href*="/read/build/"]').count(),0);
+   assert.equal(await page.locator('.sec-build').count(),0);
    for (const day of courses.find(c=>c.id==='python-robotics').plan.days) {
     await page.goto(ORIGIN+'/python-robotics/#/day/'+day.num);
-    const lab = day.concepts.find(c=>c.readTitle==='Hands-on lab');
-    await page.getByRole('button',{name:'Read '+lab.title+' · '+lab.readTitle,exact:true}).click();
-    await page.waitForFunction(()=>document.querySelector('.p-body iframe')?.srcdoc?.includes('10. '));
-    assert.ok((await page.locator('.p-body iframe').getAttribute('srcdoc')).includes(lab.title));
-    await page.locator('.p-tools [aria-label="Close viewer"]').click();
+    await require('./python-problems.cjs')(page,day);
    }
+   await page.goto(ORIGIN+'/python-robotics/?item=py-telemetry-numpy-arrays&source=0&mind=1#/day/2');
+   await page.locator('.hosted-read iframe').waitFor();
+   assert.equal(await page.locator('.sec-problems .current').count(),1);
+   await page.goto(ORIGIN+'/python-robotics/?item=dpy-telemetry-day-2-build-0#/day/2');
+   await page.locator('.p-card.lab-problem').waitFor();
+   assert.doesNotMatch(await page.locator('.p-card').innerText(),/Links above|notebook under Problems/);
+   await page.goto(ORIGIN+'/python-robotics/?item=dpy-telemetry-day-2-problems-colab-lab-2&mind=1#/day/2');
+   await page.getByRole('button',{name:'Read lab guide',exact:true}).click();
+   await page.locator('.hosted-read iframe').waitFor();
+   assert.equal(await page.locator('.sec-problems .current').count(),1);
    await page.goto(ORIGIN+'/python-robotics/#/day/3');
    const myNotebook = page.getByRole('link',{name:/Open my notebook in Colab/});
    await myNotebook.waitFor();

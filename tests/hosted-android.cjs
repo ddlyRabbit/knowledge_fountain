@@ -96,15 +96,18 @@ const server=createServer(async(req,res)=>{
   await page.goto(url+"/");
   await page.locator(".course[href*=python-robotics]").click();
   await page.getByRole("heading",{name:"Python for robotics",exact:true}).waitFor();
+  await page.exposeFunction("readPythonLesson",slug=>{
+    assert.match(slug,/^[a-z0-9-]+$/);
+    return {html:readFileSync(resolve(__dirname,"../python-robotics/read/lessons/"+slug+".html"),"utf8")};
+  });
+  await page.evaluate(()=>{
+    window.Capacitor.Plugins.Tablet.fetchReadLesson=({slug})=>window.readPythonLesson(slug);
+  });
   const pythonDays = base.courses.find(c=>c.id==="python-robotics").plan.days;
   assert.equal(await page.locator(".lesson").count(),pythonDays.length);
   for (const day of pythonDays) {
     await page.evaluate(n=>location.hash="#/day/"+n,day.num);
-    const lab = day.concepts.find(c=>c.readTitle==="Hands-on lab");
-    await page.getByRole("button",{name:"Read "+lab.title+" · "+lab.readTitle,exact:true}).waitFor();
-    const starter = page.locator('.sec-problems a[href*="colab.research.google.com/github/"]').first();
-    assert.ok(day.problems.at(-1).includes(await starter.getAttribute("href")));
-    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+    await require("./python-problems.cjs")(page,day);
   }
   await page.evaluate(()=>location.hash="#/day/2");
   await page.getByRole("button",{name:/Read Shape and debug NumPy arrays/}).waitFor();

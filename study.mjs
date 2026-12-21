@@ -195,7 +195,7 @@ const query=new URLSearchParams(globalThis.location?.search);
 let consumed=false;
 export const study={
   remember(owner,course,day,step,href,next){
-    const title=x=>clean(x.concept?.title||x.ref?.l||x.brief?.title||x.html||x.label).slice(0,120);
+    const title=x=>clean(x.concept?.title||x.guide?.title||x.ref?.l||x.brief?.title||x.html||x.label).slice(0,120);
     const source=step.sourceButtons?.findIndex(s=>s.url===href);
     try{localStorage.setItem(key(owner),JSON.stringify({course,day:day.num,id:step.id,title:title(step),source,
       next:next?.id,nextTitle:next&&title(next)}))}catch{}
@@ -210,10 +210,12 @@ export const study={
     consumed=true;
     const resume=query.get("resume")==="1", saved=read(owner);
     if(resume&&(saved?.course!==course||saved.day!==day.num))return;
-    const k=steps.findIndex(x=>x.id===(resume?saved.id:query.get("item")));
+    const item=resume?saved.id:query.get("item");
+    const k=steps.findIndex(x=>x.id===item || (x.guide && (x.guide.id===item || item==="d"+day.n+"-build-0")));
     if(k>=0){
       const source=resume?saved.source:query.get("source");
-      const href=/^\d+$/.test(source)?steps[k].sourceButtons?.[Number(source)]?.url:null;
+      const href=/^\d+$/.test(source)?steps[k].sourceButtons?.[Number(source)]?.url:
+        steps[k].guide?.id===item?steps[k].guide.read:null;
       return {k,resume,href,mind:query.get("mind")==="1"};
     }
   },

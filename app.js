@@ -172,9 +172,22 @@
     return depthRefs(d).length && /<a\b|\bskim\b|paper above/i.test(d.depth) ?
       '<p class="muted depth-note">' + d.depth + '</p>' : "";
   }
+  // Keep hosted guides in the catalogue for offline downloads and old links.
+  // In the checklist each guide belongs to its notebook's existing problem ID.
+  var pythonLabs = courseId === "python-robotics";
+  var labDays = new Map();
+  if (pythonLabs) PLAN.days.forEach(function (day) {
+    var index = day.slots?.problems?.indexOf("colab-lab-" + day.num) ?? -1;
+    var guide = day.concepts?.find(function (c) { return c.readTitle === "Hands-on lab" && c.slug; });
+    if (guide && index >= 0 && day.problems[index]) {
+      labDays.set(day, { index: index, guide: guide, topics: day.concepts.filter(function (c) { return c !== guide; }) });
+    }
+  });
+  function topicsFor(day) { return labDays.get(day)?.topics || day.concepts; }
   function conceptSummary(c){return "<strong>"+esc(c.title)+"</strong>";}
   function list(d, key) {
-    if(key==="topics"&&d.concepts) return d.concepts.map(conceptSummary);
+    if(key==="topics"&&d.concepts) return topicsFor(d).map(conceptSummary);
+    if(key==="build" && labDays.has(d)) return []; // Cached five-lab catalogues repeated the problem here.
     if (key === "depth" && depthRefs(d).length) return depthRefs(d).map(depthText);
     if (key==="depth" && !depthRefs(d).length) return [];
     if (d[key] === "") return []; // An empty single-item section has nothing to tick.
@@ -182,7 +195,7 @@
   }
   // Video ticks use a stable slot number, so reordering videos keeps ticks on the same video.
   function sid(d, sec, i) {
-    if(sec==="topics"&&d.concepts&&d.concepts[i])return d.concepts[i].id;
+    if(sec==="topics" && topicsFor(d)?.[i]) return topicsFor(d)[i].id;
     if (sec === "depth" && depthRefs(d)[i]) return depthId(d,depthRefs(d)[i]);
     var slot = sec === "videos" && d.vk ? d.vk[i] :
       sec !== "depth" && sec !== "videos" && d.slots && d.slots[sec] && d.slots[sec][i] != null ? d.slots[sec][i] : i;
@@ -540,7 +553,7 @@
       '<div class="stats"><span>' + PLAN.days.length + (PLAN.days.length===1?' day':' days') + '</span>' +
       '<span>' + videos + ' Watch routes</span>' + (anchors ? '<span>' + anchors + ' book anchors</span>' : '') + '</div>' +
       '<div class="row"><a class="plan-action" href="' + dayHref(next) + '">' + action + ' ' + next.label + ' →</a>' +
-      (!PLAN.showcase.rows.length?'':'<button type="button">Showcase project ↓</button>') + '</div>');
+      (!PLAN.showcase.rows.length?'':'<button type="button">' + (pythonLabs ? 'Lab overview' : 'Showcase project') + ' ↓</button>') + '</div>');
     var showcaseButton=hero.querySelector("button");
     if(showcaseButton)showcaseButton.onclick = function () { document.getElementById("showcase").scrollIntoView(); };
     v.appendChild(hero);
@@ -590,7 +603,7 @@
     var scPct = scDays.length ? Math.round(scDays.reduce(function (a, d) { return a + dayPct(d); }, 0) / scDays.length) : 0;
     var sc = el("section", { id: "showcase", "class": "week wp-sec" });
     sc.appendChild(el("div", { "class": "week-band" },
-      '<div class="wb-text"><div class="wb-eyebrow">Showcase project · ' +
+      '<div class="wb-text"><div class="wb-eyebrow">' + (pythonLabs ? 'Lab overview' : 'Showcase project') + ' · ' +
       esc(scDays.length ? scDays[0].label + (scDays.length > 1 ? ' to ' + scDays[scDays.length - 1].label : '') : course.title) + '</div>' +
       '<h2><span class="wb-k">' + esc(plain(PLAN.showcase.head[1]) === 'Module' ? 'Engineering portfolio' : plain(PLAN.showcase.head[1])) + '</span></h2></div>' +
       '<div class="wb-prog"><div class="wb-pct">' + scPct + '%</div><div class="wb-bar"><i style="width:' + scPct + '%"></i></div><div class="wb-lbl">study progress</div></div>'));
@@ -701,11 +714,13 @@
     SECTIONS.forEach(function (s) {
       list(d, s[0]).forEach(function (html, i) {
         var brief = buildBrief(d, s[0], html);
+        var lab = s[0] === "problems" && labDays.get(d);
         steps.push({
           id: sid(d, s[0], i), sec: s[0], label: secLabel(d, s), i: i, html: html,
           brief: brief, href: brief ? null : firstHref(html),
           ref: s[0] === "depth" ? depthRefs(d)[i] : null,
-          concept: s[0] === "topics" && d.concepts ? d.concepts[i] : null
+          guide: lab && lab.index === i ? lab.guide : null,
+          concept: s[0] === "topics" ? topicsFor(d)?.[i] : null
         });
       });
     });
@@ -795,8 +810,9 @@
         cb.addEventListener("change", function () { setCheck(step, cb.checked); });
         li.appendChild(cb);
         var txt = el("div", { "class": "txt" }, step.brief ? esc(step.brief.title) : step.html);
-        if(step.concept){
-          var concept = step.concept, routes = el("div", { "class": "concept-routes" });
+        if (pythonLabs && step.sec === "problems") txt.classList.add("lab-problem");
+        if(step.concept || step.guide){
+          var concept = step.concept || step.guide, routes = el("div", { "class": "concept-routes" });
           var read = concept.read ? [{ url: concept.read, title: concept.readTitle }] : [];
           var readUrls = new Set([concept.read]);
           (concept.readOptions || []).forEach(function (entry) {
@@ -830,7 +846,7 @@
             (read.length === 1 && watch.length === 1 ? " · " : "") +
             (watch.length === 1 ? "Watch: " + (concept.watchTitle || watch[0].title) : "");
           if (source.textContent) txt.appendChild(source);
-          if(step.concept.watchStatus==="partial")txt.appendChild(el("div",{"class":"muted"},WATCH_PARTIAL_NOTE));
+          if(concept.watchStatus==="partial")txt.appendChild(el("div",{"class":"muted"},WATCH_PARTIAL_NOTE));
         }
         li.appendChild(txt);
         if (step.sec === "problems" && /colab\.research\.google\.com\/github\//.test(step.html)) {
@@ -939,6 +955,7 @@
     }
     function show(href) {
       var step=steps[cur], concept=step.concept;
+      if (step.guide && step.sourceButtons.some(function (entry) { return entry.url === href; })) concept = step.guide;
       if(concept && !href)href=concept.read || concept.readOptions?.[0]?.url || concept.watchSteps?.[0]?.url || concept.watch;
       var managed = privateDocument(href);
       if (managed) {
@@ -956,12 +973,15 @@
         });
       });
       pBody.innerHTML = ""; pBody.style.removeProperty("position"); pBody.style.removeProperty("overflow");
-      var title = concept ? concept.title : step.brief ? step.brief.title :
+      var title = concept ? concept.title : step.guide ? step.guide.title : step.brief ? step.brief.title :
         href ? plain(step.html).replace(/^Start here:\s*/, "").split(":")[0] : step.label;
+      if (pythonLabs && step.sec === "problems" && !step.guide) {
+        title = lis[step.id].querySelector(".txt a")?.textContent || title;
+      }
       pHead.innerHTML = '<div class="p-crumb">' + esc(step.label) + " · item " + (step.i + 1) + " of " + list(d, step.sec).length +
         '</div><div class="p-title">' + esc(title) + "</div>";
       var tools = el("div", { "class": "p-tools" });
-      if (href) tools.appendChild(el("a", { "class": "btn", href: href, target: "_blank", rel: "noopener noreferrer" }, "Open in new tab ↗"));
+      if (href && (!step.guide || concept)) tools.appendChild(el("a", { "class": "btn", href: href, target: "_blank", rel: "noopener noreferrer" }, "Open in new tab ↗"));
       if (isRead) {
         var expand = el("button", { "class": "btn reader-layout", type: "button" }, readSplit ? "Full screen" : "Split view");
         expand.onclick = function () {
@@ -996,8 +1016,19 @@
         pBody.className = "p-body text";
         var c = el("div", { "class": "p-card txt" }, step.brief ? step.brief.body : step.html);
         if (step.brief) formatBrief(c);
+        if (step.guide) {
+          c.classList.add("lab-problem");
+          var summary = PLAN.showcase.rows.find(function (row) { return row[0] === d.num; });
+          if (summary && summary[3] && c.firstElementChild?.tagName === "P") c.firstElementChild.textContent = plain(summary[3]);
+          var guideButton = el("button", { type: "button", "class": "btn" }, "Read lab guide");
+          guideButton.onclick = function () { open(cur, step.guide.read); };
+          c.appendChild(guideButton);
+          var slot = el("div", { "class": "notebook-slot" });
+          c.appendChild(slot);
+          notebookButtons([{node: slot, html: step.html}]);
+        }
         if (r && r.kind === "external" && step.sec !== "problems") c.appendChild(el("p", { "class": "muted" }, "This site can't be shown inside another page, so it opens in a new tab."));
-        if (step.sec === "build" && !step.brief) {
+        if (step.sec === "build" && !step.brief && step.href) {
           c.appendChild(el("p", { "class": "muted" }, "Links above open in this pane. Use Notes and gaps for anything to revisit."));
         }
         pBody.appendChild(c);
@@ -1328,7 +1359,9 @@
     resumeNext = null;
     if (back) {
       // Reopen the task (and the Read or Watch source) left from "Back to".
-      var bk = steps.findIndex(function (item) { return item.id === back.id; });
+      var bk = steps.findIndex(function (item) {
+        return item.id === back.id || (item.guide && (item.guide.id === back.id || back.id === "d"+d.n+"-build-0"));
+      });
       if (bk >= 0) open(bk, steps[bk].sourceButtons && steps[bk].sourceButtons[back.source] ? steps[bk].sourceButtons[back.source].url : null, true);
     } else if(window.learnStudy)Promise.resolve(firstSession).then(function(){
       if(!layout.isConnected||cur!==-1)return;
