@@ -88,7 +88,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Open the Day 1 notebook under Problems. Validate a log, compare two summaries and export a report.</p>",
+   "build": "",
    "depth": "Optional: read Chapter 10 of <a href=\"https://allendowney.github.io/ThinkPython/\" target=\"_blank\" rel=\"noopener\">Think Python, 3rd edition</a>. The book is available online; no PDF upload is required.",
    "refs": [
     {
@@ -198,7 +198,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Open the Day 2 notebook under Problems. Turn a flat CSV into a batch of episodes and verify a vectorised calculation.</p>",
+   "build": "",
    "depth": "Optional: read Chapter 13 of <a href=\"https://allendowney.github.io/ThinkPython/\" target=\"_blank\" rel=\"noopener\">Think Python, 3rd edition</a>. The book is available online; no PDF upload is required.",
    "refs": [
     {
@@ -254,7 +254,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Open the Day 3 notebook under Problems. Collect an action-dependent Gymnasium trajectory and compare it with a fixed recording.</p>",
+   "build": "",
    "depth": "",
    "refs": [],
    "problems": [
@@ -300,7 +300,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Open the Day 4 notebook under Problems. Fit a linear baseline, train a nonlinear model in minibatches and verify its saved weights.</p>",
+   "build": "",
    "depth": "",
    "refs": [],
    "problems": [
@@ -346,7 +346,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Open the Day 5 notebook under Problems. Build a two-file experiment, run it from the command line and inspect TensorBoard logs.</p>",
+   "build": "",
    "depth": "",
    "refs": [],
    "problems": [
@@ -372,8 +372,8 @@ window.PLAN = {
  "showcase": {
   "head": [
    "Day",
-   "Module",
-   "Build",
+   "Python labs",
+   "Skills",
    "Outcome"
   ],
   "rows": [
@@ -466,7 +466,7 @@ window.PLAN = {
    "items": [
     "Sign in on Learn web and choose Set up my notebooks to copy all five starters to Google Drive. Open your personal copies on web or Android after sync.",
     "Start on any day. Each notebook supplies its own data. Work through the numbered tasks in order and run the check after each change.",
-    "Use the Hands-on lab reading alongside the notebook. Earlier clips and warm-ups are optional. Download any generated files you want to keep before resetting Colab."
+    "Under Problems, open Read · Hands-on lab alongside the Colab notebook. Earlier clips and warm-ups are optional. Download generated files before resetting Colab."
    ],
    "chips": [
     "51 exercises",
@@ -487,7 +487,7 @@ window.PLAN = {
    ]
   ]
  },
- "notes": "Compare expected and actual output as you build.",
+ "notes": "Compare expected and actual output as you work through each exercise.",
  "migration": {
   "version": "python-telemetry-v1",
   "depth": {},

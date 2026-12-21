@@ -27,7 +27,7 @@ const publicGraph=buildGraph(records(courses,true));
 assert.ok(publicGraph.get("telemetry").courses.has("cpp"));
 assert.ok(publicGraph.get("telemetry").courses.has("python-robotics"));
 // A Python refresher: Day 4 uses neural networks and imitation learning, it does not introduce them.
-for (const item of ["py-telemetry-pytorch-policy","dpy-telemetry-day-4-build-0","dpy-telemetry-day-4-problems-colab-lab-4"])
+for (const item of ["py-telemetry-pytorch-policy","dpy-telemetry-day-4-problems-colab-lab-4"])
   for (const id of ["networks","imitation"])
     assert.ok(publicGraph.get(id).sources.filter(s=>s.item===item).every(s=>s.role==="u"),item+" should only use "+id);
 for (const [day, concepts] of [
@@ -35,8 +35,9 @@ for (const [day, concepts] of [
   [3, ["class","arrays","environment","testing"]], [4, ["training","networks","imitation","testing"]],
   [5, ["experiments","training","testing"]]
 ]) {
-  for (const slot of ["build-0", "problems-colab-lab-"+day]) {
-    const item = "dpy-telemetry-day-"+day+"-"+slot;
+  const lab=courses[1].plan.days[day-1].concepts.find(c=>c.readTitle==="Hands-on lab");
+  assert.equal(courses[1].plan.days[day-1].build,"");
+  for (const item of [lab.id,"dpy-telemetry-day-"+day+"-problems-colab-lab-"+day]) {
     for (const id of concepts) {
       assert.ok(publicGraph.get(id)?.sources.some(s=>s.item===item), item+" missing from "+id);
     }
@@ -104,11 +105,11 @@ const legacy=structuredClone(courses[0]);
 for(const day of legacy.plan.days)day.topics=day.topics.map(t=>t.replace(/^cm2\|concept-16-1\|.*$/,"cm2|concept-16-1|ekf|ukf"));
 assert.ok(buildGraph(records([legacy],true)).get("kalman").sources.some(s=>s.item==="concept-16-1"));
 // "-" marks an item reviewed as having no concept; it adds nothing and needs no tag.
-const placeholder=Object.fromEntries(mapItems(courses[1]).map(({item})=>[item,item==="dpy-telemetry-day-1-build-0"?"-":"testing"]));
+const placeholder=Object.fromEntries(mapItems(courses[1]).map(({item})=>[item,item==="dpy-telemetry-day-1-problems-colab-lab-1"?"-":"testing"]));
 assert.deepEqual(checkMap(courses[1],{version:1,course:"python-robotics",items:placeholder}),[]);
 const none=applyMap(courses[1],{version:1,course:"python-robotics",items:placeholder});
-assert.ok(!none.plan.days.flatMap(d=>d.topics).some(t=>t.startsWith("cm2|dpy-telemetry-day-1-build-0|")));
-assert.ok(!buildGraph(records([none],true)).get("testing").sources.some(s=>s.item==="dpy-telemetry-day-1-build-0"));
+assert.ok(!none.plan.days.flatMap(d=>d.topics).some(t=>t.startsWith("cm2|dpy-telemetry-day-1-problems-colab-lab-1|")));
+assert.ok(!buildGraph(records([none],true)).get("testing").sources.some(s=>s.item==="dpy-telemetry-day-1-problems-colab-lab-1"));
 assert.match(checkMap(courses[1],{version:1,course:"python-robotics",items:{...placeholder,"py-telemetry-test-the-report":""}}).join(),/no concepts/);
 assert.equal(checkMap(courses[0],{version:1,course:"cpp",items:{}}).filter(e=>e.startsWith("Unmapped item")).length,mapItems(courses[0]).length);
 assert.throws(()=>applyMap(courses[0],{version:1,course:"cpp",items:{"concept-1-1":"no-such-concept"}}),/unknown concept no-such-concept/);

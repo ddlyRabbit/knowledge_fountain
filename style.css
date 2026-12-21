@@ -179,6 +179,13 @@ body.day-page.reading-fullscreen .p-head .drawer-toggle{display:none}
 .concept-citations summary{cursor:pointer}
 .p-note{background:var(--card);padding:12px 14px;font-size:14px;flex:1 1 auto}
 .p-card{padding:24px 26px;font-size:15px;line-height:1.7;max-width:780px}
+.lab-problem p{margin:0 0 .65em}
+.lab-problem .notebook-slot:not(:empty){margin-top:8px}
+.lab-problem .notebook-slot .btn{white-space:normal;text-align:left;max-width:100%}
+.p-card.build-brief{width:100%;box-sizing:border-box;overflow-wrap:anywhere}
+.build-brief p{margin:0 0 .9em}
+.build-brief h3{font-size:1.05em;margin:1.5em 0 .45em;color:var(--accent)}
+.build-brief .command code{display:block;padding:.75em 1em;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all}
 .p-foot{display:flex;gap:8px;justify-content:flex-end;padding:10px 14px;border-top:1px solid var(--line);background:color-mix(in srgb,var(--bg2) 50%,var(--card))}
 .p-foot .btn{box-shadow:none}
 .p-foot .btn:first-child{margin-right:auto}

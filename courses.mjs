@@ -39,13 +39,12 @@ export const COURSES = [
     path: "/multi-robot-planning/",
     progressKey: "multi-robot-planning-progress-v1",
     syncBooks: [],
-    theme: "py",
     mark: "MRP",
     eyebrow: "25-day course · live",
     title: "Multi-robot planning",
     tagline: "Follow CMU 16-891's lecture order with public papers, videos and code, from multi-agent path finding to multi-agent learning.",
     stats: [["25", "days"], ["21", "lectures"], ["22", "builds"], ["1", "capstone"]],
     topics: ["Multi-agent path finding", "Conflict-based search", "PIBT and LaCAM", "Task allocation", "Robust execution", "Robot dynamics", "Decentralized planning", "Lifelong planning", "Multi-agent RL", "Learning and search"],
-    code: "for agent in agents:\n    path = space_time_astar(agent, constraints)\n    constraints.reserve(path)"
+    code: "paths = cbs(starts, goals)\nassert conflict_free(paths)"
   }
 ];
