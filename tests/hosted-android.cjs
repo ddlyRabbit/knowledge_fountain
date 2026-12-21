@@ -16,6 +16,8 @@ function make(title,extra=false){
     n.plan.days[0].week=4;
     n.plan.showcase.rows=[];
     n.plan.days[0].concepts[0].title="Centroidal dynamics";
+    // A course published without a concept map: Concept Mind falls back to its titles.
+    for(const day of n.plan.days)day.topics=day.topics.filter(t=>!t.startsWith("cm2|"));
     for(const day of n.plan.days)for(const concept of day.concepts)if(concept.slug)concept.read=concept.read.replace("/c++/","/fixture-course/");
     b.courses.push(n);
   }
@@ -131,16 +133,20 @@ const server=createServer(async(req,res)=>{
   await page.waitForFunction(()=>document.querySelector(".catalog-update-status").textContent==="");
   assert.equal(await page.locator(".catalog-refresh-button").count(),0);
   await page.locator(".mind-launch").click();
-  await page.getByLabel("Find a concept").fill("Legged locomotion");
+  await page.getByLabel("Find a concept").fill("Soft robots");
   await page.getByText(/No matching concepts/).waitFor();
   const later=make("Updated B",true);
-  later.courses[0].plan.days[0].concepts[0].title="Legged locomotion";
+  // A republished map reaches an open map on refresh.
+  const topics=later.courses[0].plan.days[0].topics;
+  const tag=topics.findIndex(t=>t.startsWith("cm2|concept-1-1|"));
+  assert.ok(tag>=0);
+  topics[tag]="cm2|concept-1-1|soft";
   later.courses[0].title="Refreshed in foreground";
   fixture=later;
   await page.evaluate(()=>window.dispatchEvent(new Event("som-catalog-resume")));
-  await page.locator(".cm-results").getByText("Legged locomotion").waitFor();
+  await page.locator(".cm-results").getByText("Soft robots").waitFor();
   await page.getByLabel("Find a concept").press("Enter");
-  await page.locator(".cm-drawer h3").getByText("Legged locomotion").waitFor();
+  await page.locator(".cm-drawer h3").getByText("Soft robots").waitFor();
   await page.getByLabel("Close Concept Mind").click();
   await page.getByRole("heading",{name:"Refreshed in foreground",exact:true}).waitFor();
   fixture=make("Updated B",true);
