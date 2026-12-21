@@ -103,6 +103,10 @@ const server=createServer(async(req,res)=>{
   assert.ok(await pythonProblem.isChecked());
   await page.goto(url+"/");
   await page.waitForSelector(".course[href*=fixture-course]");
+  await page.locator(".mind-launch").click();
+  await page.getByLabel("Find a concept").fill("Different course lesson");
+  assert.match(await page.locator(".cm-sources a").first().getAttribute("href"),/course=fixture-course&item=concept-1-1/);
+  assert.equal(await page.evaluate(()=>window.tabletBack()),true);
   await page.click(".course[href*=fixture-course]");
   await page.waitForFunction(()=>window.hostedCourse?.id==="fixture-course");
   await page.getByRole("heading",{name:/Week 5/}).waitFor();
@@ -118,10 +122,16 @@ const server=createServer(async(req,res)=>{
   await page.evaluate(()=>window.dispatchEvent(new Event("online")));
   await page.waitForFunction(()=>document.querySelector(".catalog-update-status").textContent==="");
   assert.equal(await page.locator(".catalog-refresh-button").count(),0);
+  await page.locator(".mind-launch").click();
+  await page.getByLabel("Find a concept").fill("Legged locomotion");
+  await page.getByText(/No concepts match/).waitFor();
   const later=make("Updated B",true);
+  later.courses[0].plan.days[0].concepts[0].title="Legged locomotion";
   later.courses[0].title="Refreshed in foreground";
   fixture=later;
   await page.evaluate(()=>window.dispatchEvent(new Event("som-catalog-resume")));
+  await page.locator(".cm-center strong").getByText("Legged locomotion").waitFor();
+  await page.getByLabel("Close Concept Mind").click();
   await page.getByRole("heading",{name:"Refreshed in foreground",exact:true}).waitFor();
   fixture=make("Updated B",true);
   const older=await context.newPage(),newer=await context.newPage();

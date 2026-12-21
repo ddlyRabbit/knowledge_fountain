@@ -15,25 +15,28 @@ function link(c,hash,params={}){
   return path+(query?"?"+query:"")+"#/"+hash;
 }
 const clean=s=>String(s??"").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();
-export function records(courses){
+export function records(courses,forMap=false){
   const rows=[];
   for(const c of courses){
     if(c.status!=="available"||!c.plan)continue;
-    const add=(label,href,more="")=>rows.push({label,href,terms:clean([c.title,label,more].join(" ")).toLowerCase()});
-    add(c.title,link(c,""));
+    const add=(label,href,more="",heading="",kind="")=>{
+      if(forMap)rows.push({course:c.id,label:clean(label),href,heading:clean(heading),detail:clean(more),kind});
+      else rows.push({label,href,terms:clean([c.title,label,more].join(" ")).toLowerCase()});
+    };
+    add(c.title,link(c,""),forMap?(c.topics||[]).join(" · "):"",c.title,"course");
     for(const d of c.plan.days){
       const path="day/"+d.num;
       const title=c.title+" · "+d.label;
-      add(title+" · "+clean(d.theme),link(c,path));
+      add(title+" · "+clean(d.theme),link(c,path),"",d.theme,"day");
       for(const x of d.concepts||[])add(title+" · "+x.title,link(c,path,{item:x.id}),
-        [x.readTitle,x.watchTitle,...(x.readOptions||[]).map(r=>r.title),...(x.watchSteps||[]).map(r=>r.title)].join(" "));
-      for(const r of d.refs||[])add(title+" · "+r.l,link(c,path,{item:"d"+d.n+"-depth-"+r.b+":"+r.k+":"+r.x}),r.b+" "+(r.t||""));
+        [x.readTitle,x.watchTitle,...(x.readOptions||[]).map(r=>r.title),...(x.watchSteps||[]).map(r=>r.title)].join(" "),x.title,"lesson");
+      for(const r of d.refs||[])add(title+" · "+r.l,link(c,path,{item:"d"+d.n+"-depth-"+r.b+":"+r.k+":"+r.x}),r.b+" "+(r.t||""),r.t||r.l,"reading");
       for(const section of ["build","problems","done"]){
         const items=[d[section]].flat().filter(Boolean);
-        items.forEach((v,i)=>add(title+" · "+clean(v).slice(0,120),link(c,path,{item:"d"+d.n+"-"+section+"-"+(d.slots?.[section]?.[i]??i)}),v));
+        items.forEach((v,i)=>add(title+" · "+clean(v).slice(0,120),link(c,path,{item:"d"+d.n+"-"+section+"-"+(d.slots?.[section]?.[i]??i)}),v,v,section));
       }
     }
-    for(const [i,q] of (c.plan.bank?.rows||[]).entries())add(c.title+" · Quiz "+q[0]+" · "+clean(q[1]).slice(0,90),link(c,"bank",{question:i}),q.join(" "));
+    for(const [i,q] of (c.plan.bank?.rows||[]).entries())add(c.title+" · Quiz "+q[0]+" · "+clean(q[1]).slice(0,90),link(c,"bank",{question:i}),q.join(" "),q[1],"quiz");
   }
   return rows;
 }
@@ -71,7 +74,29 @@ export function libraryTools(anchor,courses,owner){
       const a=node("a",r.label);a.href=r.href;results.append(a);
     }
   };
-  panel.append(input,results);
+  const search=node("div",null,"study-search");
+  search.append(input);
+
+  const available=courses.filter(c=>c.status==="available"&&c.plan);
+  if(available.length){
+    const launch=node("button","Concept Mind","mind-launch");
+    launch.type="button";
+    launch.setAttribute("aria-haspopup","dialog");
+    launch.onclick=async()=>{
+      launch.disabled=true;
+      try{
+        const {openMind}=await import("./concept-mind.mjs");
+        if(launch.isConnected)openMind(available,owner,records);
+      }catch{
+        if(launch.isConnected)results.replaceChildren(node("small","Concept Mind is unavailable. Reconnect and try again."));
+      }finally{launch.disabled=false}
+    };
+    search.append(launch);
+  }
+  panel.append(search,results);
+  const mind=document.getElementById("concept-mind");
+  try{mind?.refreshMap?.(available,owner)}
+  catch{mind?.close()} // A map error must never block a catalog or account change.
   const old=prev?.querySelector("input"), focused=old===document.activeElement;
   input.value=old?.value||"";
   if(prev)prev.replaceWith(panel);else anchor.before(panel);

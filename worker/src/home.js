@@ -31,7 +31,7 @@ export function homePage(catalog=[], { preview = false } = {}) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-${catalog.length && !preview ? '<link rel="manifest" href="/c++/learn.webmanifest"><link rel="apple-touch-icon" href="/c++/learn-192.png"><link rel="stylesheet" href="/c++/study.css">' : ''}
+${catalog.length && !preview ? '<link rel="manifest" href="/c++/learn.webmanifest"><link rel="apple-touch-icon" href="/c++/learn-192.png"><link rel="stylesheet" href="/c++/study.css"><link rel="stylesheet" href="/c++/concept-mind.css">' : ''}
 <title>Learn · Society of Mind</title>
 <meta name="description" content="Hands-on courses you work through day by day, with videos, builds and problems.">
 <meta name="theme-color" content="#F1E7DE" media="(prefers-color-scheme: light)">

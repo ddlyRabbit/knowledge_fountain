@@ -1,11 +1,12 @@
 // Only the public shell is handled here. Course data is validated by the
 // renderer. Auth, user PDFs, API requests and third-party content bypass us.
 const prefix="learn-public-shell-";
-const version=prefix+"4";
+const version=prefix+"5";
 const root="/c++/";
 const assets=new Set([
   "learn.webmanifest","layers.svg","learn-192.png","learn-512.png",
   "learn-web-session.js","books.js","course-web.mjs","app.js","learn.css","style.css",
+  "concept-mind.mjs","concept-graph.mjs","concept-registry.mjs","concept-mind.css",
   "study.css","study.mjs","web-study.mjs","course-catalog.mjs","private-course-client.mjs",
   "annotate.mjs","ink-layer.mjs","vendor/pdf-lib.mjs","progress-sync.mjs","vendor/pdfjs/pdf.min.mjs","vendor/pdfjs/pdf.worker.min.mjs",
   "alpine.webp","observatory.webp"
