@@ -1,5 +1,7 @@
 const assert=require('node:assert/strict');
 const accountKey='cpp-refresh-account-v1';
+// Public cards come first, in published order; enrolled courses follow.
+const publicTitles=require('../worker/published/course-catalog-v1.json').courses.map(c=>c.title);
 function fixtures(seed){
  const make=(id,title,eyebrow)=>{
   const course=structuredClone(seed),path='/'+id+'/';
@@ -13,7 +15,7 @@ function fixtures(seed){
  ];
 }
 async function assertGrid(page,courses,android=false){
- const expected=['C++ refresh','Python for robotics',...courses.map(c=>c.title)];
+ const expected=[...publicTitles,...courses.map(c=>c.title)];
  assert.deepEqual(await page.locator('.courses > .course h2').allTextContents(),expected);
  assert.equal(await page.locator('main .course').count(),expected.length);
  assert.equal(await page.locator('.private-courses,[aria-label="Your private courses"]').count(),0);
@@ -27,4 +29,4 @@ async function assertGrid(page,courses,android=false){
  }
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
 }
-module.exports={fixtures,assertGrid,accountKey};
+module.exports={fixtures,assertGrid,accountKey,publicTitles};
