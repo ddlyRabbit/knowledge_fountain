@@ -1,0 +1,45 @@
+# Multi-robot planning course: one command brings up the course container
+# with this folder mounted at /work. Run ./setup.sh once, then ./mrp shell.
+name: mrp
+
+x-lsmart: &lsmart
+  # LSMART capstone simulator, pinned to the image the course was tested with.
+  # It is built for x86-64; on Apple silicon Docker runs it under emulation.
+  image: lunjohnzhang/lsmart@sha256:4dad94f9f9be52d22820be540dfaf0c74f07f5c8232e684fc03f8bc78f974657
+  platform: linux/amd64
+  init: true
+  volumes:
+    - ./results:/workspace
+
+services:
+  dev:
+    # C++ toolchain, LaCAM3, libMultiRobotPlanning, RVO2, the LoRR Start-Kit,
+    # and Python 3.10 with the MAPF and MARL packages. Native on Intel and Apple silicon.
+    # Prebuilt image (Intel and Apple silicon). If it can't be downloaded,
+    # ./setup.sh builds the same image here from docker/Dockerfile.
+    image: ${MRP_DEV_IMAGE:-ghcr.io/ddlyrabbit/multi-robot-planning:latest}
+    build:
+      context: ./docker
+      args:
+        TORCH_INDEX: ${TORCH_INDEX:-https://download.pytorch.org/whl/cpu}
+        BASE_IMAGE: ${BASE_IMAGE:-ubuntu:22.04}
+    # Your own user id, written to .env by ./setup.sh, so files you create stay yours.
+    user: "${MRP_UID:-1000}:${MRP_GID:-1000}"
+    init: true
+    working_dir: /work
+    volumes:
+      - ./:/work
+    ports:
+      - "127.0.0.1:${JUPYTER_PORT:-8888}:8888"
+
+  lsmart:
+    <<: *lsmart
+    profiles: ["lsmart"]
+    command: ["python3", "run_lifelong.py", "--help"]
+
+  viz:
+    <<: *lsmart
+    profiles: ["viz"]
+    ports:
+      - "127.0.0.1:${VIZ_PORT:-3000}:3000"
+    command: ["lsmart-viz", "--map_filepath=maps/kiva_large_w_mode.json", "--num_agents=50"]

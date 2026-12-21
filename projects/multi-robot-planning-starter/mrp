@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Everyday commands for the course container. Run ./mrp help for the list.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+dc() { docker compose "$@"; }
+# exec with a terminal when there is one (interactive), without one in scripts.
+ex() { if [ -t 0 ] && [ -t 1 ]; then dc exec dev "$@"; else dc exec -T dev "$@"; fi; }
+need_up() { [ -n "$(dc ps -q dev 2>/dev/null)" ] || dc up -d dev >/dev/null; }
+writable_results() { mkdir -p "results/$1"; chmod a+w results "results/$1" 2>/dev/null || true; }
+
+cmd="${1:-help}"; shift || true
+case "$cmd" in
+  up)      dc up -d --build dev ;;
+  down)    dc down ;;
+  shell)   need_up; ex bash ;;
+  run)     need_up; ex "$@" ;;
+  test)    need_up; ex pytest -q tests "$@" ;;
+  jupyter) need_up; echo "Open http://localhost:${JUPYTER_PORT:-8888} (token below)"
+           ex jupyter lab --ip=0.0.0.0 --port=8888 --no-browser ;;
+  lsmart)
+    # ./mrp lsmart <run-name> [--option=value ...]  -> results/<run-name>.json
+    # Write every option as --name=value; with a space the stats file is not saved.
+    name="${1:?usage: ./mrp lsmart <run-name> [--option=value ...]}"; shift
+    case "$name" in */*) writable_results "$(dirname "$name")";; *) writable_results "";; esac
+    dc run --rm -T lsmart python3 run_lifelong.py maps/kiva_large_w_mode.json \
+      --visualizer=none --container=True --save_stats=True \
+      --stats_name="/workspace/$name.json" "$@" ;;
+  viz)
+    # ./mrp viz [--num_agents=50 ...] then open http://localhost:3000
+    echo "Open http://localhost:${VIZ_PORT:-3000} and press start. Ctrl-C stops it."
+    case " $* " in *" --map_filepath="*) map=();; *) map=(--map_filepath=maps/kiva_large_w_mode.json);; esac
+    dc run --rm --service-ports viz lsmart-viz "${map[@]}" "$@" ;;
+  smoke)   ./scripts/smoke_test.sh "$@" ;;
+  help|*)
+    cat <<'HELP'
+./mrp up        build (first time) and start the course container
+./mrp shell     open a shell in it; your folder is /work
+./mrp run CMD   run one command in it, e.g. ./mrp run lacam3 --help
+./mrp test      run the starter's Python tests
+./mrp jupyter   start JupyterLab on http://localhost:8888
+./mrp lsmart NAME [--option=value ...]   one headless LSMART run -> results/NAME.json
+./mrp viz [--option=value ...]           LSMART browser visualizer on http://localhost:3000
+./mrp smoke     check that everything works
+./mrp down      stop the container
+HELP
+    ;;
+esac

@@ -4,6 +4,7 @@
   "items": {
     "mrp-l00-mapf-problem": "mapf",
     "mrp-l00-why-fleets": "mapf lifelong-mapf",
+    "dmrp-setup-build-0": "simulation:u",
     "dmrp-l00-build-0": "mapf grid:u",
     "mrp-l01-joint-astar": "mapf graph:u",
     "mrp-l01-od-id": "mapf",

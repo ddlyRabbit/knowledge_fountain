@@ -41,10 +41,10 @@ export const COURSES = [
     syncBooks: [],
     theme: "py",
     mark: "MRP",
-    eyebrow: "24-day course · live",
+    eyebrow: "25-day course · live",
     title: "Multi-robot planning",
     tagline: "Follow CMU 16-891's lecture order with public papers, videos and code, from multi-agent path finding to multi-agent learning.",
-    stats: [["24", "days"], ["21", "lectures"], ["21", "builds"], ["1", "capstone"]],
+    stats: [["25", "days"], ["21", "lectures"], ["22", "builds"], ["1", "capstone"]],
     topics: ["Multi-agent path finding", "Conflict-based search", "PIBT and LaCAM", "Task allocation", "Robust execution", "Robot dynamics", "Decentralized planning", "Lifelong planning", "Multi-agent RL", "Learning and search"],
     code: "for agent in agents:\n    path = space_time_astar(agent, constraints)\n    constraints.reserve(path)"
   }

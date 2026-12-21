@@ -3,8 +3,28 @@ window.PLAN = {
  "lead": "Follow the lecture order of CMU 16-891 (Spring 2026) with public videos, papers and code: MAPF, task allocation, robust execution, robot dynamics, decentralized planning, lifelong planning and multi-agent learning.",
  "days": [
   {
-   "n": "mrp-l00",
+   "n": "mrp-setup",
    "num": 1,
+   "theme": "Env Setup: the course container",
+   "week": 0,
+   "label": "Env Setup",
+   "short": "Env Setup",
+   "kind": "practice",
+   "concepts": [],
+   "topics": [],
+   "videos": [],
+   "vk": [],
+   "build": "<p>Env Setup, once before the labs. Every lab and the capstone run in one course container, and the <a href=\"https://github.com/ddlyRabbit/knowledge_fountain/tree/main/projects/multi-robot-planning-starter\" target=\"_blank\" rel=\"noopener\">course starter</a> sets it up with one script on Ubuntu or macOS (Intel or Apple silicon). You need about 20 GB of free disk and 8 GB of memory. On Windows, use WSL 2 with Ubuntu.</p><p>Step 0: install git. On Ubuntu run <code>sudo apt-get update &amp;&amp; sudo apt-get install -y git</code>. On macOS run <code>xcode-select --install</code>, and install <a href=\"https://brew.sh\" target=\"_blank\" rel=\"noopener\">Homebrew</a> with the one command on its home page.</p><p>Step 1: get the starter. Run <code>git clone https://github.com/ddlyRabbit/knowledge_fountain.git</code>, then <code>cd knowledge_fountain/projects/multi-robot-planning-starter</code>.</p><p>Step 2: run <code>./setup.sh</code>. It installs Docker if you don't have it (Docker Engine on Ubuntu; Colima on macOS, or Docker Desktop if it is already running), downloads the prebuilt course container and the pinned LSMART image, makes <code>results/</code> writable, starts the container with the starter folder mounted at <code>/work</code>, and checks every part. It is done when its last line says All checks passed. If the container download fails, it builds the container from the starter's Dockerfile instead.</p><p>Step 3: every day, run <code>./mrp shell</code> for a shell in the container, or <code>./mrp jupyter</code> for JupyterLab. Edit files on your own disk with any editor; they are the same files inside the container. The starter's README lists every command and what to do if a step fails.</p><p>Languages: most labs are Python 3.10 (Lectures 0 to 2, 4, 6, 8 and 17 to 19). Lectures 3, 5, 7 and 12 also use C++ tools that come built in the container: LaCAM3, libMultiRobotPlanning and RVO2. Lectures 9, 15, 16 and the capstone use LSMART, which is built for Intel, so on Apple silicon it runs under emulation and more slowly. Lecture 10 (db-CBS) and Lecture 13 (GCBF+) need their own setups, which the container does not include.</p><p>Tested on 21 December 2026 on Ubuntu (x86-64): every lab's code built at the pinned versions, the Python packages installed, and LSMART ran and showed its visualizer through the starter's compose file. Not yet tested: the script on macOS, and a run of the published container image.</p>",
+   "depth": "",
+   "refs": [],
+   "problems": [],
+   "done": "<p><code>./setup.sh</code> ends with All checks passed, and <code>./mrp shell</code> opens a shell in the course container with your starter folder at <code>/work</code>.</p>",
+   "slots": {},
+   "oldNoteKeys": []
+  },
+  {
+   "n": "mrp-l00",
+   "num": 2,
    "theme": "Overview: coordinating robot teams",
    "week": 0,
    "label": "Lecture 0",
@@ -55,7 +75,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Download one map and its scenario file from the <a href=\"https://movingai.com/benchmarks/mapf.html\" target=\"_blank\" rel=\"noopener\">MovingAI MAPF benchmarks</a>. Write a loader that prints the grid size, the number of free cells and the first ten start and goal pairs, then draws the map with those starts and goals marked.</p>",
+   "build": "<p>Download one map and its scenario file from the <a href=\"https://movingai.com/benchmarks/mapf.html\" target=\"_blank\" rel=\"noopener\">MovingAI MAPF benchmarks</a>. Write a loader that prints the grid size, the number of free cells and the first ten start and goal pairs, then draws the map with those starts and goals marked. In the starter, write it in <code>mapf/io.py</code> and draw with <code>mapf/viz.py</code>; <code>./mrp test</code> checks it.</p>",
    "depth": "<p>Optional: the chapter Multiple Mobile Robot Systems in the Springer Handbook of Robotics (2016), if you have access.</p>",
    "refs": [],
    "problems": [],
@@ -65,7 +85,7 @@ window.PLAN = {
   },
   {
    "n": "mrp-l01",
-   "num": 2,
+   "num": 3,
    "theme": "MAPF: A*-based optimal methods",
    "week": 0,
    "label": "Lecture 1",
@@ -131,7 +151,7 @@ window.PLAN = {
   },
   {
    "n": "mrp-l02",
-   "num": 3,
+   "num": 4,
    "theme": "MAPF: conflict-based search",
    "week": 0,
    "label": "Lecture 2",
@@ -200,7 +220,7 @@ window.PLAN = {
   },
   {
    "n": "mrp-l03",
-   "num": 4,
+   "num": 5,
    "theme": "MAPF: bounded-suboptimal methods",
    "week": 0,
    "label": "Lecture 3",
@@ -243,7 +263,7 @@ window.PLAN = {
   },
   {
    "n": "mrp-l04",
-   "num": 5,
+   "num": 6,
    "theme": "MAPF: unbounded search-based methods",
    "week": 0,
    "label": "Lecture 4",
@@ -303,7 +323,7 @@ window.PLAN = {
   },
   {
    "n": "mrp-l05",
-   "num": 6,
+   "num": 7,
    "theme": "MAPF: extremely scalable methods",
    "week": 0,
    "label": "Lecture 5",
@@ -347,7 +367,7 @@ window.PLAN = {
   },
   {
    "n": "mrp-l06",
-   "num": 7,
+   "num": 8,
    "theme": "Task planning: multi-robot task allocation",
    "week": 1,
    "label": "Lecture 6",
@@ -408,7 +428,7 @@ window.PLAN = {
   },
   {
    "n": "mrp-l07",
-   "num": 8,
+   "num": 9,
    "theme": "Task planning: combined task and path planning",
    "week": 1,
    "label": "Lecture 7",
@@ -451,7 +471,7 @@ window.PLAN = {
   },
   {
    "n": "mrp-l08",
-   "num": 9,
+   "num": 10,
    "theme": "Planning under uncertainty: robust MAPF",
    "week": 2,
    "label": "Lecture 8",
@@ -499,7 +519,7 @@ window.PLAN = {
   },
   {
    "n": "mrp-l09",
-   "num": 10,
+   "num": 11,
    "theme": "Planning under uncertainty: robust execution",
    "week": 2,
    "label": "Lecture 9",
@@ -536,7 +556,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Run <a href=\"https://smart-mapf.github.io/lifelong-smart/index.html\" target=\"_blank\" rel=\"noopener\">LSMART</a> (MIT; Docker image with a browser visualizer, see the <a href=\"https://github.com/smart-mapf/lifelong-smart\" target=\"_blank\" rel=\"noopener\">repository</a>) on its warehouse map <code>maps/kiva_large_w_mode.json</code> with 50 robots and the browser visualizer (the Docker commands are on its install page). LSMART always executes plans through an action dependency graph, and its robots have real acceleration and turning, so they run late on their own; there is no switch to turn delays or the graph off. Find two robots that wait for each other at a shared cell and explain the wait from the graph. Then watch the same map with 200 robots and count how often robots stand waiting for each other.</p>",
+   "build": "<p>Run <a href=\"https://smart-mapf.github.io/lifelong-smart/index.html\" target=\"_blank\" rel=\"noopener\">LSMART</a> (MIT; Docker image with a browser visualizer, see the <a href=\"https://github.com/smart-mapf/lifelong-smart\" target=\"_blank\" rel=\"noopener\">repository</a>) on its warehouse map <code>maps/kiva_large_w_mode.json</code> with 50 robots and the browser visualizer. In the course starter, run <code>./mrp viz --num_agents=50</code> and open http://localhost:3000. LSMART always executes plans through an action dependency graph, and its robots have real acceleration and turning, so they run late on their own; there is no switch to turn delays or the graph off. Find two robots that wait for each other at a shared cell and explain the wait from the graph. Then watch the same map with 200 robots and count how often robots stand waiting for each other.</p>",
    "depth": "",
    "refs": [],
    "problems": [],
@@ -546,7 +566,7 @@ window.PLAN = {
   },
   {
    "n": "mrp-l10",
-   "num": 11,
+   "num": 12,
    "theme": "Planning with robot dynamics: MAPF-based methods",
    "week": 2,
    "label": "Lecture 10",
@@ -588,7 +608,7 @@ window.PLAN = {
   },
   {
    "n": "mrp-l11",
-   "num": 12,
+   "num": 13,
    "theme": "Planning with robot dynamics: sampling-based methods",
    "week": 2,
    "label": "Lecture 11",
@@ -631,7 +651,7 @@ window.PLAN = {
   },
   {
    "n": "mrp-l12",
-   "num": 13,
+   "num": 14,
    "theme": "Decentralized planning: no and global communication",
    "week": 3,
    "label": "Lecture 12",
@@ -688,7 +708,7 @@ window.PLAN = {
   },
   {
    "n": "mrp-l13",
-   "num": 14,
+   "num": 15,
    "theme": "Decentralized planning: local communication",
    "week": 3,
    "label": "Lecture 13",
@@ -731,7 +751,7 @@ window.PLAN = {
   },
   {
    "n": "mrp-l14",
-   "num": 15,
+   "num": 16,
    "theme": "Decentralized planning: distributed PP and distributed CSP",
    "week": 3,
    "label": "Lecture 14",
@@ -779,7 +799,7 @@ window.PLAN = {
   },
   {
    "n": "mrp-l15",
-   "num": 16,
+   "num": 17,
    "theme": "Lifelong and online planning: task and path planning",
    "week": 4,
    "label": "Lecture 15",
@@ -830,7 +850,7 @@ window.PLAN = {
   },
   {
    "n": "mrp-l16",
-   "num": 17,
+   "num": 18,
    "theme": "Lifelong and online planning: interleaving planning and execution",
    "week": 4,
    "label": "Lecture 16",
@@ -872,7 +892,7 @@ window.PLAN = {
   },
   {
    "n": "mrp-l17",
-   "num": 18,
+   "num": 19,
    "theme": "Learning: multi-agent reinforcement learning",
    "week": 5,
    "label": "Lecture 17",
@@ -928,7 +948,7 @@ window.PLAN = {
   },
   {
    "n": "mrp-l18",
-   "num": 19,
+   "num": 20,
    "theme": "Learning: deep MARL with centralized critics, and imitation",
    "week": 5,
    "label": "Lecture 18",
@@ -994,7 +1014,7 @@ window.PLAN = {
   },
   {
    "n": "mrp-l18b",
-   "num": 20,
+   "num": 21,
    "theme": "Learning: value decomposition (VDN and QMIX)",
    "week": 5,
    "label": "Lecture 18 lab",
@@ -1033,7 +1053,7 @@ window.PLAN = {
   },
   {
    "n": "mrp-l19",
-   "num": 21,
+   "num": 22,
    "theme": "Learning: leveraging learning with heuristic search",
    "week": 5,
    "label": "Lecture 19",
@@ -1075,7 +1095,7 @@ window.PLAN = {
   },
   {
    "n": "mrp-l20",
-   "num": 22,
+   "num": 23,
    "theme": "Applications: multi-arm assembly",
    "week": 6,
    "label": "Applications",
@@ -1107,7 +1127,7 @@ window.PLAN = {
   },
   {
    "n": "mrp-capstone-1",
-   "num": 23,
+   "num": 24,
    "theme": "Capstone: a lifelong warehouse planner",
    "week": 6,
    "label": "Capstone 1",
@@ -1139,7 +1159,7 @@ window.PLAN = {
    "topics": [],
    "videos": [],
    "vk": [],
-   "build": "<p>Run <a href=\"https://smart-mapf.github.io/lifelong-smart/index.html\" target=\"_blank\" rel=\"noopener\">LSMART</a> headless from the pinned Docker image, which is the one this course was tested with. The baseline run is <code>mkdir -p results &amp;&amp; chmod a+w results</code>, then <code>docker run --rm --init --platform linux/amd64 -v \"$PWD/results:/workspace\" lunjohnzhang/lsmart@sha256:4dad94f9f9be52d22820be540dfaf0c74f07f5c8232e684fc03f8bc78f974657 python3 run_lifelong.py maps/kiva_large_w_mode.json --visualizer=none --container=True --num_agents=100 --sim_duration=6000 --seed=1 --save_stats=True --stats_name=/workspace/base_n100_s1.json</code>. Write every option as <code>--name=value</code>: with a space instead of <code>=</code> the stats file is not saved. On Linux the folder must be writable by the container's user, which is why <code>chmod</code> comes first.</p><p>Run 100, 200 and 300 robots with seeds 1 to 3 (change <code>--num_agents</code>, <code>--seed</code> and the stats file name; give each run its own <code>--port_num</code> if you run several at once). Make a table of mean and spread of <code>throughput</code> (finished tasks per simulated second).</p><p>For comparison, the course's own runs on 21 December 2026 gave mean throughput 1.49 at 100 robots (seeds 1 to 3: 1.50, 1.48, 1.50), 1.23 at 200 robots (1.21, 1.31, 1.16) and 1.05 at 300 robots (seed 1 only), with no run marked congested. A 100-robot run took about a minute and a 200-robot run about six on a 4-core machine. Two runs with the same seed can differ by a few tasks, so compare means over seeds.</p>",
+   "build": "<p>Run <a href=\"https://smart-mapf.github.io/lifelong-smart/index.html\" target=\"_blank\" rel=\"noopener\">LSMART</a> headless from the pinned Docker image, which is the one this course was tested with. The baseline run is <code>mkdir -p results &amp;&amp; chmod a+w results</code>, then <code>docker run --rm --init --platform linux/amd64 -v \"$PWD/results:/workspace\" lunjohnzhang/lsmart@sha256:4dad94f9f9be52d22820be540dfaf0c74f07f5c8232e684fc03f8bc78f974657 python3 run_lifelong.py maps/kiva_large_w_mode.json --visualizer=none --container=True --num_agents=100 --sim_duration=6000 --seed=1 --save_stats=True --stats_name=/workspace/base_n100_s1.json</code>. Write every option as <code>--name=value</code>: with a space instead of <code>=</code> the stats file is not saved. On Linux the folder must be writable by the container's user, which is why <code>chmod</code> comes first.</p><p>Run 100, 200 and 300 robots with seeds 1 to 3 (change <code>--num_agents</code>, <code>--seed</code> and the stats file name; give each run its own <code>--port_num</code> if you run several at once). Make a table of mean and spread of <code>throughput</code> (finished tasks per simulated second). In the course starter, <code>JOBS=3 ./capstone/run_baseline.sh</code> runs all nine and prints that table.</p><p>For comparison, the course's own runs on 21 December 2026 gave mean throughput 1.49 at 100 robots (seeds 1 to 3: 1.50, 1.48, 1.50), 1.23 at 200 robots (1.21, 1.31, 1.16) and 1.05 at 300 robots (seed 1 only), with no run marked congested. A 100-robot run took about a minute and a 200-robot run about six on a 4-core machine. Two runs with the same seed can differ by a few tasks, so compare means over seeds.</p>",
    "depth": "",
    "refs": [],
    "problems": [],
@@ -1149,7 +1169,7 @@ window.PLAN = {
   },
   {
    "n": "mrp-capstone-2",
-   "num": 24,
+   "num": 25,
    "theme": "Capstone: execution, learning and write-up",
    "week": 6,
    "label": "Capstone 2",
@@ -1462,7 +1482,7 @@ window.PLAN = {
   "40": "Throughput is finished tasks per simulated second. Task order, starting positions and run-time delays change with the seed, so a single run can mislead; compare mean and spread over the same seeds for every setting."
  },
  "leadList": [
-  "24 days: one per CMU 16-891 lecture (0 to 19), a second day for the Lecture 18 value-decomposition lab, the multi-arm assembly session and two capstone days. Free papers and public videos only."
+  "25 days: an Env Setup day that installs the course container, one per CMU 16-891 lecture (0 to 19), a second day for the Lecture 18 value-decomposition lab, the multi-arm assembly session and two capstone days. Free papers and public videos only."
  ],
  "leadGroups": [
   {
@@ -1474,7 +1494,7 @@ window.PLAN = {
     "Paper discussions and guest lectures are left out because none of them are public."
    ],
    "chips": [
-    "24 days",
+    "25 days",
     "Public sources only",
     "Capstone"
    ]
@@ -1484,7 +1504,8 @@ window.PLAN = {
    "items": [
     "The IROS 2026 tutorial recording has no chapters. The course links only its LSMART part, which starts at 1:52:15 according to LSMART's own page.",
     "Each long video is watched in full once. Other days that touch the same material only offer an optional pointer back (or ahead) to that part, so Lectures 9, 10, 16 and 19 and Capstone 1 are reading-led. Watch for Lectures 8, 11 and 14 covers only part of the topic, and the multi-arm assembly day has no video.",
-    "The capstone was run end to end from the pinned LSMART image on 21 December 2026 (baseline at 100, 200 and 300 robots; planning window, planner call rate, fallback planner and rotation tested at 100 robots). The Lecture 16 event-based policy and the browser visualizer were not run."
+    "The capstone was run end to end from the pinned LSMART image on 21 December 2026 (baseline at 100, 200 and 300 robots; planning window, planner call rate, fallback planner and rotation tested at 100 robots). The browser visualizer was opened through the course starter. The Lecture 16 event-based policy was not run.",
+    "The Env Setup script was tested on Ubuntu (x86-64), where every lab's code built at its pinned version. It has not been tested on macOS yet."
    ],
    "chips": []
   }
