@@ -187,6 +187,6 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    await context.close();
   }
   await require("./web-pwa.cjs")(browser,worker);
-  console.log('PASS: real catalog and Worker web shell, 2-day Python and 21-day C++, Python lesson, dates, legacy local migration, per-course cloud routes and notes, responsive layouts.');
+  console.log('PASS: real catalog and Worker web shell, 3-day Python and 21-day C++, Python lesson, dates, legacy local migration, per-course cloud routes and notes, responsive layouts.');
  }finally{global.fetch=oldFetch;await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
