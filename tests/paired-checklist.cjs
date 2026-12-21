@@ -62,7 +62,7 @@ const server=http.createServer((req,res)=>{
   await phone.locator(".study-downloads summary").click();
   assert.equal(await phone.locator(".study-downloads option").nth(1).textContent(),"Week 1");
   await phone.close();
-  for(const [mode,width] of [['desktop',1440],['small phone',320],['phone',390],['tablet',1100]]){
+  for(const [mode,width] of [['desktop',1440],['small phone',320],['phone',390],['wide phone',414],['tablet',1100]]){
    const page=await browser.newPage({viewport:{width,height:width===320?568:width===390?844:900}});
    if(mode==='tablet')await page.addInitScript(html=>{
       window.tabletOffline={session:async()=>'guest',retry:async()=>{}};
@@ -74,11 +74,30 @@ const server=http.createServer((req,res)=>{
    assert.equal(await page.locator('header').getByRole('link',{name:'Society of Mind | Blogs',exact:true}).getAttribute('href'),'https://societyofmind.co/');
    assert.equal(await page.locator('footer').getByRole('link',{name:'Privacy',exact:true}).getAttribute('href'),'/privacy/');
    assert.equal(await page.locator('header a.brand').getAttribute('href'),'/');
+   const wordmark = await page.locator('header a.brand').evaluate(el=>{
+     const style=getComputedStyle(el);
+     return {weight:style.fontWeight,size:style.fontSize,spacing:style.letterSpacing,family:style.fontFamily};
+   });
+   const wordmarkSize=width<=390?15.5:width<=700?17:19;
+   assert.equal(wordmark.weight,'750');
+   assert.equal(wordmark.size,wordmarkSize+'px');
+   assert.match(wordmark.family,/^Inter, system-ui,/);
+   assert.ok(Math.abs(parseFloat(wordmark.spacing)+wordmarkSize*.035)<.001);
+   assert.ok(await page.locator('.home-nav').evaluate(el=>el.scrollWidth<=el.clientWidth));
+   if(width>850){
+    const divider=await page.locator('header a.brand span').evaluate(el=>{
+      const style=getComputedStyle(el);
+      return [parseFloat(getComputedStyle(el.parentElement).columnGap)+parseFloat(style.marginLeft),parseFloat(style.paddingLeft)];
+    });
+    assert.deepEqual(divider,[15,15]);
+   }
    assert.equal(await page.locator('a.course[href="/c++/"] .eyebrow').textContent(),'21-day course · live');
    assert.equal(await page.locator('a.course[href="/python-robotics/"] .eyebrow').textContent(),'2-day course · live');
    for(const code of await page.locator('.course .code').all()){
     assert.ok(await code.evaluate(el=>el.scrollWidth<=el.clientWidth),`Code fits at ${width}px`);
    }
+   await page.goto('http://127.0.0.1:'+server.address().port+'/#/');
+   assert.equal(await page.locator('.plan-page .home-link b').evaluate(el=>getComputedStyle(el).fontWeight),'750');
    await page.goto('http://127.0.0.1:'+server.address().port+'/#/day/1');
    const quiz = page.getByRole('link',{name:'Concept Quiz',exact:true});
    assert.equal(await quiz.first().getAttribute('href'),'#/bank');
