@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Collect and replay trajectories | Python for robotics</title><style>body{font:1rem/1.55 system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem;color:#1C1E2A;background:#F1E7DE}code{overflow-wrap:anywhere}pre{overflow:auto;padding:1rem;background:#EAD0B8;border-radius:.5rem}a{color:#4D418D}@media(prefers-color-scheme:dark){body{color:#EDD7C3;background:#131419}pre{background:#262833}a{color:#B29FC8}}</style></head><body><main><article>
+
+
+<h1>Collect and replay trajectories</h1>
+<p><strong>Lab 3 · 2–3 hours</strong> · Collect an action-dependent Gymnasium trajectory and compare it with a fixed recording.</p>
+<p>Open Day 3 under Problems. Work in your Drive copy or use File → Save a copy in Drive. A fresh CPU runtime is enough. Run the install, fixture and import cells. They supply an Episode dataclass and import Gymnasium as gym. No rendering or previous files are needed. Replace each TODO, then run its check cell before moving on. Rerun setup after a runtime reset.</p>
+<p>Each example below comes from the check cell directly after that exercise. Try predicting its result before you run it.</p>
+<h2>1. Create an environment</h2>
+<p>Use gym.make to create Pendulum-v1 with max_episode_steps=limit. No display is required.</p>
+<pre><code>env = make_env(20)
+assert env.spec.id=="Pendulum-v1" and env.spec.max_episode_steps==20</code></pre>
+<h2>2. Unpack reset</h2>
+<p>Reset with the supplied seed and return just the observation. Unpack the info dictionary separately.</p>
+<pre><code>initial = start(env,7)
+assert env.observation_space.contains(initial)</code></pre>
+<h2>3. Debug a dtype and shape</h2>
+<p>Return a one-element float32 array. Clip the requested scalar to the environment’s action bounds.</p>
+<pre><code>assert env.action_space.contains(command(env,5))
+np.testing.assert_array_equal(command(env,-5),[-2])</code></pre>
+<h2>4. Compare two commands</h2>
+<p>Reset to the same seed before each one-step trial. Return the next observation for each of the commands −1 and +1, in order.</p>
+<pre><code>lo, hi = compare(env,7)
+assert not np.allclose(lo,hi)</code></pre>
+<h2>5. Handle both stop flags</h2>
+<p>Return True if either Gymnasium stop flag is true. An older Gym interface combined these into done.</p>
+<pre><code>assert finished(True,False) and finished(False,True)
+assert finished(True,True) and not finished(False,False)</code></pre>
+<h2>6. Collect a trajectory</h2>
+<p>Reset with seed. Until either stop flag is set, use command(env, -obs[1]) and unpack all five outputs of step. Return three arrays of pre-step observations, actions and rewards. Use np.stack for the first two.</p>
+<pre><code>xs, us, rewards = rollout(env,7)
+assert xs.shape==(20,3) and us.shape==(20,1) and rewards.shape==(20,)</code></pre>
+<h2>7. Plot a run</h2>
+<p>Return a Matplotlib Axes with the cumulative reward plotted against steps starting at 1. Label both axes.</p>
+<pre><code>ax = plot_run(rewards)
+assert ax.get_xlabel() and ax.get_ylabel()</code></pre>
+<h2>8. Assemble a recorded episode</h2>
+<p>Switch to the supplied log. Complete <code>load_episode(rows, episode_id, max_cm)</code>. Sort the selected rows by step. Return one Episode with float32 observation columns front_cm and left_cm divided by max_cm and unscaled steering of shape (N,1). The check plots steering over time.</p>
+<pre><code>ep = load_episode(rows, 0, config["max_range_cm"])
+assert ep.episode_id == 0</code></pre>
+<h2>9. Reset a replay</h2>
+<p>The starter supplies the spaces and constructor for RoverReplayEnv. Keep super().reset(seed=seed), rewind self.index to zero and return a copy of the first observation and an empty info dictionary.</p>
+<pre><code>replay = RoverReplayEnv(ep)
+first, info = replay.reset(seed=7)</code></pre>
+<h2>10. Advance the replay</h2>
+<p>Extend the previous class with step. Raise <code>ValueError</code> for actions outside the action space, compare with the current logged steering using negative absolute error, advance one sample and return the next observation. The final (20th) action returns the last observation, <code>terminated=False</code> and <code>truncated=True</code>. Raise <code>RuntimeError</code> if called before reset or after truncation. Return copies so the caller cannot mutate your episode. This is replay: your chosen action does not control the next logged state.</p>
+<pre><code>env = CheckedReplay(ep)
+assert env.index is None</code></pre>
+<h2>Finish</h2><p>For a fixed seed, two commands changed the next Pendulum observation. In your replay they change only the score. Identify the line responsible for each behaviour.</p>
+</article></main></body></html>

@@ -16,6 +16,12 @@ const link = (href, text) => '<a href="' + href + '" target="_blank" rel="noopen
 const prompt = "https://ddlyrabbit.github.io/knowledge_fountain/manipulation/exercises/pose-06.html";
 
 const course = structuredClone(base.courses.find(c => c.id === "python-robotics"));
+// Keep fixture notebooks independent of edits to the public Python course.
+course.plan.days = course.plan.days.slice(0, 2);
+for (const day of course.plan.days) {
+  day.problems = [];
+  day.slots = {};
+}
 Object.assign(course, { id: "private-notebook-fixture", path: "/private-notebook-fixture/", title: "Notebook fixture",
   progressKey: "som-private-notebook-fixture-progress-v1" });
 for (const day of course.plan.days) {

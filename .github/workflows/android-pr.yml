@@ -143,9 +143,11 @@ jobs:
             kill -TERM "$emulator_pid" 2>/dev/null
             exit "$result"
           }
-          # Keep geometry and tests fixed. The deprecated indirect renderer repeatedly segfaults on this profile.
+          # Keep geometry and tests fixed. Use the software backend for the two profiles with recurring native crashes.
           gpu_mode=swiftshader_indirect
-          if [ "$PROFILE" = s8-ultra-landscape-240 ]; then gpu_mode=software; fi
+          case "$PROFILE" in
+            s8-ultra-landscape-240|phone-portrait) gpu_mode=software ;;
+          esac
           grep -E '^Pkg\.Revision[[:space:]]*=' "$ANDROID_HOME/emulator/source.properties" || true
           echo "Emulator profile: $PROFILE; graphics mode: $gpu_mode; geometry: $SCREEN_SIZE @ $SCREEN_DENSITY"
           # Each profile boots at its own panel geometry; never hot-resize a running emulator.
@@ -179,8 +181,9 @@ jobs:
             sha=d86fcf154c2888cb6be0f20e9a07537102dbe42e
             git fetch --no-tags origin "$sha"
             git worktree add --detach "$previous" "$sha"
-            qa=app/src/androidTest/java/co/societyofmind/learn/ReleaseUpgradeTest.kt
-            cp "$current/$qa" "$previous/android/$qa"
+            # Both APKs run the same test code against their own packaged course fixtures.
+            qa=app/src/androidTest/java/co/societyofmind/learn
+            cp "$current/$qa/ReleaseUpgradeTest.kt" "$current/$qa/CatalogTestData.kt" "$previous/android/$qa/"
             (cd "$previous/android" && npm ci --ignore-scripts && GITHUB_RUN_NUMBER=35 gradle --console=plain :app:assembleDebug :app:assembleDebugAndroidTest)
             GITHUB_RUN_NUMBER=37 gradle --console=plain :app:assembleDebug :app:assembleDebugAndroidTest
             package=co.societyofmind.learn.preview

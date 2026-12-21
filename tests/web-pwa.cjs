@@ -68,7 +68,7 @@ module.exports=async function checkPwa(browser,worker){
     await page.frameLocator(".hosted-read iframe").getByText("Offline article fixture").waitFor();
     await page.goto(origin+"/python-robotics/");
     await page.locator(".study-downloads").waitFor();
-    assert.equal(await page.locator(".lesson").count(),2);
+    assert.equal(await page.locator(".lesson").count(),5);
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await page.goto(origin+"/");
     await page.getByRole("searchbox").fill("compilation");

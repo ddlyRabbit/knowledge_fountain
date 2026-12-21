@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Train and reload a PyTorch model | Python for robotics</title><style>body{font:1rem/1.55 system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem;color:#1C1E2A;background:#F1E7DE}code{overflow-wrap:anywhere}pre{overflow:auto;padding:1rem;background:#EAD0B8;border-radius:.5rem}a{color:#4D418D}@media(prefers-color-scheme:dark){body{color:#EDD7C3;background:#131419}pre{background:#262833}a{color:#B29FC8}}</style></head><body><main><article>
+
+
+<h1>Train and reload a PyTorch model</h1>
+<p><strong>Lab 4 · 2–3 hours</strong> · Fit a linear baseline, train a nonlinear model in minibatches and verify its saved weights.</p>
+<p>Open Day 4 under Problems. Work in your Drive copy or use File → Save a copy in Drive. A fresh CPU runtime is enough. Run both setup cells. PyTorch uses seed 7, episodes 0–8 for training and 9–11 for testing. The first target is exactly linear. The second adds curvature and noise. Keep the test episodes out of training. Replace each TODO, then run its check cell before moving on. Rerun setup after a runtime reset.</p>
+<p>Each example below comes from the check cell directly after that exercise. Try predicting its result before you run it.</p>
+<h2>1. Catch silent broadcasting</h2>
+<p>A target of shape (N,) can turn a subtraction into an (N,N) matrix. Convert a vector or column into a float32 column on the prediction device. Assert the final shapes match and return the mean squared error.</p>
+<pre><code>p = torch.tensor([[1.],[2.]])
+assert mse(p,torch.tensor([1,2])).item()==0</code></pre>
+<h2>2. Implement the linear warm-up</h2>
+<p>SteeringModel already subclasses nn.Module and creates self.linear = nn.Linear(2, 1). Complete forward by passing observations through that layer. Keep both dimensions.</p>
+<pre><code>probe = SteeringModel()
+torch.testing.assert_close(probe(x_train),probe.linear(x_train))</code></pre>
+<h2>3. Repair gradient accumulation</h2>
+<p>Call optimizer.zero_grad() before each prediction. Without this reset, backward() adds to the previous gradient. Use the supplied x and y, check shapes before computing loss and run 300 full-batch Adam steps. Test MAE should fall below a tenth of the constant baseline.</p>
+<pre><code>model = SteeringModel()
+fit(model, x_train, y_train)</code></pre>
+<h2>4. Save and reload</h2>
+<p>Complete restore_model(model, path). Save model.state_dict(), construct a new SteeringModel and load the weights using torch.load with map_location="cpu" and weights_only=True. Return the new model. The check clips single predictions to [−1, 1] and compares them with the batched predictions for episode 9.</p>
+<pre><code>weight_path = ROOT / "policy.pt"
+restored = restore_model(model, weight_path).eval()</code></pre>
+<h2>5. Shuffle in minibatches</h2>
+<p>Switch to the nonlinear train_y target. Return a shuffled DataLoader over TensorDataset(x,y), with the given batch size and a torch.Generator seeded with seed. Keep the partial final batch.</p>
+<pre><code>loader = batches(x_train,train_y,32,7)
+xb,yb = next(iter(loader))</code></pre>
+<h2>6. Build a nonlinear module</h2>
+<p>Return nn.Sequential with Linear(2,32), Tanh, Linear(32,32), Tanh and Linear(32,1). Two linear layers alone could collapse into a single linear transformation.</p>
+<pre><code>torch.manual_seed(7)
+net = make_model().to(device)</code></pre>
+<h2>7. Train one epoch</h2>
+<p>Call model.train(). For each pair, move both tensors to device, clear gradients, check output shape, compute MSE, backpropagate and step. Call loss.item() before accumulating totals to avoid retaining the computation graph. Return a Python float giving mean loss per sample. Weight the short last batch correctly.</p>
+<pre><code>net.eval()
+optimizer = torch.optim.Adam(net.parameters(),lr=0.01)</code></pre>
+<h2>8. Track convergence</h2>
+<p>Train for the requested number of epochs with the same optimizer. Return a list of losses. The check starts a fresh run and plots the curve. A single optimizer keeps Adam’s moving averages across epochs. Explain any spikes.</p>
+<pre><code>torch.manual_seed(7)
+net = make_model().to(device)</code></pre>
+<h2>9. Evaluate without gradients</h2>
+<p>Switch to eval mode, move inputs to device and predict inside torch.no_grad(). Return a tensor. Compare MAE on unseen episodes with a constant learned from train_y.</p>
+<pre><code>result = predict(net,x_test,device)
+assert not net.training and not result.requires_grad and result.shape==test_y.shape</code></pre>
+<h2>10. Cross the NumPy boundary</h2>
+<p>Repair conversion for tensors that track gradients or live on a GPU. Detach, move to CPU and return an independent NumPy copy.</p>
+<pre><code>tracked = net(x_test.to(device))
+values = export_array(tracked)</code></pre>
+<h2>11. Reload on a different device</h2>
+<p>Generalise the warm-up checkpoint to a fresh nonlinear model on CPU. Return that model in evaluation mode. Do not pickle the entire module.</p>
+<pre><code>path = ROOT / "nonlinear.pt"
+cpu_net = reload_cpu(net,path)</code></pre>
+<h2>Finish</h2><p>Compare each model with its own baseline. The targets differ, so comparing the two raw errors would be misleading. Download the checkpoints before closing the runtime.</p>
+</article></main></body></html>
