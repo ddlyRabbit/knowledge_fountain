@@ -1,7 +1,7 @@
 // Only the public shell is handled here. Course data is validated by the
 // renderer. Auth, user PDFs, API requests and third-party content bypass us.
 const prefix="learn-public-shell-";
-const version=prefix+"8";
+const version=prefix+"9";
 const root="/c++/";
 const assets=new Set([
   "learn.webmanifest","layers.svg","learn-192.png","learn-512.png",

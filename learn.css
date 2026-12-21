@@ -1,7 +1,7 @@
 /* Shared palette, typography and page geometry for the library and plan */
 .library,.plan-page{
   --bg:#F1E7DE;--ink:#1C1E2A;--ink2:#45474F;--mute:#58585F;--card:#FFF2E4;--on-color:#FFF2E4;
-  --line:#DFCBB9;--line2:#CBBCAF;--accent:#4D418D;--accent-soft:#EED6C5;
+  --line:#DFCBB9;--line2:#CBBCAF;--accent:#4D418D;--logo-mid:#4D418D;--accent-soft:#EED6C5;
   --progress:#105a4d;--action:#4E418E;--sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
   --shadow:0 2px 3px #2321370c,0 8px 22px -10px #23213730;
   --raised:0 1px 2px #2a283f24,0 5px 9px -4px #2a283f1a,0 20px 34px -16px #2a283f41;
@@ -13,13 +13,13 @@
   -webkit-font-smoothing:antialiased
 }
 @media(prefers-color-scheme:dark){
-  .library,.plan-page{--shadow:0 4px 16px #0003;--raised:0 3px 6px #0004,0 16px 32px #0005;--edge:inset 0 1px 0 #ffffff15;--bg:#131419;--card:#1C1E26;--on-color:#FFE5C8;--ink:#EDD7C3;--ink2:#CCBDB0;--mute:#ABA39F;--line:#34353F;--line2:#474953;--accent:#B29FC8;--accent-soft:#2C2B3F;--progress:#83d6be;--action:#514491}
+  .library,.plan-page{--shadow:0 4px 16px #0003;--raised:0 3px 6px #0004,0 16px 32px #0005;--edge:inset 0 1px 0 #ffffff15;--bg:#131419;--card:#1C1E26;--on-color:#FFE5C8;--ink:#EDD7C3;--ink2:#CCBDB0;--mute:#ABA39F;--line:#34353F;--line2:#474953;--accent:#B29FC8;--logo-mid:#8179C4;--accent-soft:#2C2B3F;--progress:#83d6be;--action:#514491}
 }
 :is(.library,.plan-page) .wrap{width:min(1120px,91%);padding-inline:0;margin-inline:auto}
 .library header,.plan-page .top{background:var(--card);border-bottom:1px solid var(--line);box-shadow:0 2px 7px #21203308}
 .library header .wrap,.plan-page .top-row{display:flex;align-items:center;justify-content:space-between;min-height:74px;padding-block:12px;gap:12px}
 .library .brand,.plan-page .home-link{display:flex;align-items:center;gap:11px;font-weight:750;letter-spacing:-.035em;font-size:19px;color:var(--ink);padding:0;border:0}
-.library .brand:before,.plan-page .home-link:before{content:"";display:block;background:linear-gradient(145deg,#846dc8,var(--accent) 60%,#342566);mask:url(layers.svg) center/contain no-repeat;width:34px;height:34px}
+.library .brand:before,.plan-page .home-link:before{content:"";display:block;background:linear-gradient(145deg,#846dc8,var(--logo-mid) 60%,#342566);mask:url(layers.svg) center/contain no-repeat;width:34px;height:34px}
 .library .brand span,.plan-page .brand{border-left:1px solid var(--line2);padding-left:15px;color:var(--mute);font-weight:500;font-size:16px;letter-spacing:0}
 /* Balance the 11px flex gap against the 15px inset after the divider. */
 .library .brand span{margin-left:4px}
