@@ -16,6 +16,10 @@ function link(c,hash,params={}){
 }
 const defaultRole=kind=>({Reading:"i",Video:"i",Book:"d"})[kind]||"p";
 const clean=s=>String(s??"").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();
+function itemLabel(course, day, section, value){
+  if(course.id!=="multi-robot-planning" || section!=="build")return clean(value);
+  return /^<p>([^<>]{1,80})<\/p>(?=<p>)/.exec(value)?.[1] || day.theme;
+}
 // One destination for each resource. Indices mirror the deduplicated buttons
 // built by the day viewer. Never put a resource URL into a navigation query.
 function materials(courses){
@@ -57,7 +61,7 @@ function materials(courses){
         const items=[day[section]].flat();
         items.forEach((value,i)=>{
           if(!value)return;
-          const title=clean(value).split(" · MIT notebook")[0];
+          const title=itemLabel(c,day,section,value).split(" · MIT notebook")[0];
           add(section==="build"?"Project":/colab\.research/.test(value)?"Notebook":"Exercise",
             "d"+day.n+"-"+section+"-"+(day.slots?.[section]?.[i]??i),title.slice(0,130),title);
         });
@@ -113,7 +117,7 @@ export function records(courses,forMap=false){
       for(const r of d.refs||[])add(title+" · "+r.l,link(c,path,{item:"d"+d.n+"-depth-"+r.b+":"+r.k+":"+r.x}),r.b+" "+(r.t||""));
       for(const section of ["build","problems","done"]){
         const items=[d[section]].flat().filter(Boolean);
-        items.forEach((v,i)=>add(title+" · "+clean(v).slice(0,120),link(c,path,{item:"d"+d.n+"-"+section+"-"+(d.slots?.[section]?.[i]??i)}),v));
+        items.forEach((v,i)=>add(title+" · "+itemLabel(c,d,section,v).slice(0,120),link(c,path,{item:"d"+d.n+"-"+section+"-"+(d.slots?.[section]?.[i]??i)}),v));
       }
     }
     for(const [i,q] of (c.plan.bank?.rows||[]).entries())add(c.title+" · Quiz "+q[0]+" · "+clean(q[1]).slice(0,90),link(c,"bank",{question:i}),q.join(" "));
@@ -191,7 +195,7 @@ const query=new URLSearchParams(globalThis.location?.search);
 let consumed=false;
 export const study={
   remember(owner,course,day,step,href,next){
-    const title=x=>clean(x.concept?.title||x.ref?.l||x.html||x.label).slice(0,120);
+    const title=x=>clean(x.concept?.title||x.ref?.l||x.brief?.title||x.html||x.label).slice(0,120);
     const source=step.sourceButtons?.findIndex(s=>s.url===href);
     try{localStorage.setItem(key(owner),JSON.stringify({course,day:day.num,id:step.id,title:title(step),source,
       next:next?.id,nextTitle:next&&title(next)}))}catch{}

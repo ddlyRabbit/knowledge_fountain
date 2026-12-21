@@ -360,6 +360,27 @@
     });
     return h + "</tbody></table></div>";
   }
+  // MRP build briefs use a plain opening paragraph as their title. The
+  // remaining paragraphs are the task, including any reference links.
+  function buildBrief(day, section, html) {
+    if (courseId !== "multi-robot-planning" || section !== "build") return null;
+    var match = /^<p>([^<>]{1,80})<\/p>(?=<p>)/.exec(html);
+    // Older cached catalogues start directly with instructions.
+    return match ? { title: plain(match[1]), body: html.slice(match[0].length) }
+                 : { title: day.theme, body: html };
+  }
+  function formatBrief(card) {
+    card.classList.add("build-brief");
+    card.querySelectorAll("p").forEach(function (p) {
+      if (p.children.length === 1 && p.firstElementChild.tagName === "CODE" && p.childNodes.length === 1) {
+        p.className = "command";
+      } else if (!p.children.length && p.textContent.length <= 60 && !/[.!?]$/.test(p.textContent)) {
+        var h = document.createElement("h3");
+        h.textContent = p.textContent;
+        p.replaceWith(h);
+      }
+    });
+  }
   function firstHref(html) {
     var m = /href="([^"]+)"/.exec(html);
     return m ? m[1].replace(/&amp;/g, "&") : null;
@@ -463,7 +484,8 @@
         return day ? el("a", { href: dayHref(day), "aria-label": label, title: day.label }, symbol)
           : el("span", { "aria-hidden": "true" }, symbol);
       }
-      var choice = el("label", null, current ? current.label + " of " + PLAN.days.length + " ▾" : "Jump to day ▾");
+      var position = current && (courseId === "multi-robot-planning" ? "Day " + current.num : current.label);
+      var choice = el("label", null, current ? position + " of " + PLAN.days.length + " ▾" : "Jump to day ▾");
       choice.appendChild(picker);
       if (current) switcher.appendChild(arrow(-1, "Previous day", "←"));
       switcher.appendChild(choice);
@@ -483,6 +505,8 @@
       var key = s[0];
       if (emptySection(d, key)) return "";
       var items = list(d, key).map(function (html, i) {
+        var brief = buildBrief(d, key, html);
+        if (brief) html = esc(brief.title);
         if (key === "depth" && depthRefs(d)[i]) {
           var r = depthRefs(d)[i];
           html = '<button type="button" class="bref" data-b="' + esc(r.b) + '" data-key="' + esc(r.k + ":" + r.x) + '">' + html + '</button>';
@@ -676,7 +700,13 @@
     var steps = [];
     SECTIONS.forEach(function (s) {
       list(d, s[0]).forEach(function (html, i) {
-        steps.push({ id: sid(d, s[0], i), sec: s[0], label: secLabel(d, s), i: i, html: html, href: firstHref(html), ref: s[0] === "depth" ? depthRefs(d)[i] : null, concept: s[0] === "topics" && d.concepts ? d.concepts[i] : null });
+        var brief = buildBrief(d, s[0], html);
+        steps.push({
+          id: sid(d, s[0], i), sec: s[0], label: secLabel(d, s), i: i, html: html,
+          brief: brief, href: brief ? null : firstHref(html),
+          ref: s[0] === "depth" ? depthRefs(d)[i] : null,
+          concept: s[0] === "topics" && d.concepts ? d.concepts[i] : null
+        });
       });
     });
 
@@ -764,7 +794,7 @@
         if (cb.checked) li.classList.add("checked");
         cb.addEventListener("change", function () { setCheck(step, cb.checked); });
         li.appendChild(cb);
-        var txt = el("div", { "class": "txt" }, step.html);
+        var txt = el("div", { "class": "txt" }, step.brief ? esc(step.brief.title) : step.html);
         if(step.concept){
           var concept = step.concept, routes = el("div", { "class": "concept-routes" });
           var read = concept.read ? [{ url: concept.read, title: concept.readTitle }] : [];
@@ -926,7 +956,8 @@
         });
       });
       pBody.innerHTML = ""; pBody.style.removeProperty("position"); pBody.style.removeProperty("overflow");
-      var title = concept ? concept.title : href ? plain(step.html).replace(/^Start here:\s*/, "").split(":")[0] : step.label;
+      var title = concept ? concept.title : step.brief ? step.brief.title :
+        href ? plain(step.html).replace(/^Start here:\s*/, "").split(":")[0] : step.label;
       pHead.innerHTML = '<div class="p-crumb">' + esc(step.label) + " · item " + (step.i + 1) + " of " + list(d, step.sec).length +
         '</div><div class="p-title">' + esc(title) + "</div>";
       var tools = el("div", { "class": "p-tools" });
@@ -963,9 +994,10 @@
         if (r.kind === "page") try { paneZoom(new URL(r.src).host, pageFrame); } catch (e) {}
       } else {
         pBody.className = "p-body text";
-        var c = el("div", { "class": "p-card txt" }, step.html);
+        var c = el("div", { "class": "p-card txt" }, step.brief ? step.brief.body : step.html);
+        if (step.brief) formatBrief(c);
         if (r && r.kind === "external" && step.sec !== "problems") c.appendChild(el("p", { "class": "muted" }, "This site can't be shown inside another page, so it opens in a new tab."));
-        if (step.sec === "build") {
+        if (step.sec === "build" && !step.brief) {
           c.appendChild(el("p", { "class": "muted" }, "Links above open in this pane. Use Notes and gaps for anything to revisit."));
         }
         pBody.appendChild(c);

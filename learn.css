@@ -391,6 +391,8 @@
   .day-page .p-head{grid-template-columns:minmax(0,1fr);padding:10px 12px;gap:6px}
   .day-page .p-head>.p-tools{grid-column:1;grid-row:1;width:100%;justify-content:flex-end}
   .day-page .p-tools a{margin-right:auto}
+  .day-page .pane:has(.build-brief) .p-head{grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}
+  .day-page .pane:has(.build-brief) .p-tools{grid-column:2;grid-row:1/span 2}
   .day-page .p-foot{padding:10px 8px calc(10px + env(safe-area-inset-bottom));gap:5px;flex-wrap:wrap}
   .day-page .p-foot .btn,.day-page .pager .btn{padding:9px 8px;font-size:13px}
   .day-page .p-card{padding:18px}

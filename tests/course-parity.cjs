@@ -62,7 +62,7 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
       'ddlyRabbit/knowledge_fountain:python-robotics/notebooks/03-environment-loops.ipynb':'fixture_py_day3_drive'
      }}});
     }
-    assert.ok(['/state','/courses/python-robotics/state'].includes(url.pathname));
+    assert.ok(["/state","/courses/python-robotics/state","/courses/multi-robot-planning/state"].includes(url.pathname));
     const current=states.get(url.pathname)||{updated:0,data:null,conditional:true};
     if(req.method()==='PUT'){
      assert.equal(Number(url.searchParams.get('base')),current.updated);
@@ -73,6 +73,8 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
     await route.fulfill({status:200,headers,json:current});
    });
    const page=await context.newPage(), errors=[];
+   await page.goto(ORIGIN+"/");
+   await require("./mrp-briefs.cjs")(page,courses.find(c=>c.id==="multi-robot-planning").plan.days);
    page.on('pageerror',error=>errors.push(String(error)));
    await page.goto(ORIGIN+'/');
    await page.locator(".mind-launch").click();
