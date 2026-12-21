@@ -53,4 +53,13 @@ assert.equal(graph.get("jacobian").sources.length,0);
 assert.equal(graph.get("rrt").sources.length,0);
 assert.ok(!buildGraph(extra.slice(2)).has("topic:centroidal dynamics"));
 assert.ok(!records([{status:"unavailable",plan:{}}],true).length);
+const walking=[lesson("first","ZMP"),lesson("next","Zero moment point (ZMP)"),
+  lesson("third","Walking","Use the zero moment point for balance")];
+for(const input of [walking,[...walking].reverse()]){
+  const concepts=buildGraph(input);
+  assert.equal(concepts.get("topic:zero moment point").courses.size,3);
+  assert.ok(!concepts.has("topic:zmp"));
+}
+assert.ok(!buildGraph(walking.slice(0,1)).has("topic:zero moment point"));
+assert.ok(!publicGraph.has("topic:byte order concept"));
 console.log("PASS: registry, prerequisite ordering, public plans, MIT outline, new subjects, alias and evidence isolation");
