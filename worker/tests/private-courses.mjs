@@ -151,3 +151,12 @@ for (const path of ["/sitemap.xml","/llms.txt"]) {
 assert.equal((await req("/courses/private-robotics/state",null)).status,401);
 assert.equal((await req("/courses/private-robotics/books",null)).status,401);
 console.log("PASS: staged courses stay hidden, listings expose no private plan or credentials");
+
+// A tag may connect the public term to a description, never to private details.
+sample.plan.days=[{theme:"private-title-sentinel",topics:["cm2|private-item-sentinel|mapf:u|graph"]}];
+sqlite.prepare("UPDATE private_courses SET manifest=? WHERE id=?").run(JSON.stringify(sample),sample.id);
+for(const id of ["mapf","graph","mapf-scalable"]){
+  const html=await (await site("/concepts/"+id+"/")).text();
+  assert.equal(html.includes('href="'+details+'"'),id!=="mapf-scalable");
+  assert.doesNotMatch(html,/private-title-sentinel|private-item-sentinel|hidden-course-material/);
+}

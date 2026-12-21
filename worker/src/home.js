@@ -39,6 +39,7 @@ ${catalog.length && !preview ? libraryHead(catalog,summaries) : '<title>Learn ·
 <link rel="icon" href="/c++/layers.svg?v=2">
 <link rel="stylesheet" href="/c++/learn.css?v=41">
 ${catalog.length ? `<style>
+.library .concept-directory{display:inline-block;margin-top:12px;font-weight:600;color:var(--accent);text-decoration:underline;text-underline-offset:4px}
 .library .course[hidden]{display:none}
 .library .listing .body{padding-top:var(--inset)}
 .library .listing .tag{overflow-wrap:anywhere}
@@ -63,6 +64,7 @@ ${catalog.length ? `<style>
   <section class="hero">
     <h1>Learn by doing, one day at a time.</h1>
     <p>Build robotics skills with daily readings, videos, coding projects, and practice problems.</p>
+    ${catalog.length ? '<a class="concept-directory" href="/concepts/">Browse the Concept Mind library →</a>' : ''}
   </section>
   <section class="courses" aria-label="Courses">
     ${catalog.map(card).join("")}

@@ -1,3 +1,4 @@
+import {conceptPage,conceptPaths,filterScript} from "./concept-library.js";
 import { INK_SCHEMA } from "./ink.js";
 // cpp-refresh-api: GitHub sign-in, synced progress and private book storage for the C++ refresh site.
 // Bindings: DB (D1). Vars: B2_ENDPOINT, B2_BUCKET, B2_REGION, GITHUB_CLIENT_ID.
@@ -277,6 +278,12 @@ async function serveSite(req, env, url, courses) {
   const publicText = (body,type) => new Response(req.method === "HEAD" ? null : body, {
     headers: {"Content-Type":type+"; charset=utf-8","Cache-Control":"public, max-age=300"}
   });
+  if (p === "/concepts") return redirect("/concepts/");
+  if (p === "/concepts/filter.js") return publicText(filterScript,"application/javascript");
+  if (p.startsWith("/concepts/")) {
+    const html=await conceptPage(p,courses,preview?null:env.DB);
+    return html ? publicText(html,"text/html") : new Response("Not found",{status:404});
+  }
   if (p === "/robots.txt") return publicText(preview ? "User-agent: *\nDisallow: /\n" :
     "User-agent: *\nAllow: /\n\nSitemap: https://learn.societyofmind.co/sitemap.xml\n", "text/plain");
   if (!preview && (p === "/llms.txt" || p === "/sitemap.xml" || p === "/" || p === "/index.html" || /^\/courses\/[a-z0-9-]+\/$/.test(p))) {
@@ -287,7 +294,7 @@ async function serveSite(req, env, url, courses) {
       summaries = [];
     }
     if (p === "/llms.txt") return publicText(readingGuide(courses,summaries),"text/plain");
-    if (p === "/sitemap.xml") return publicText(sitemap(courses,summaries),"application/xml");
+    if (p === "/sitemap.xml") return publicText(sitemap(courses,summaries,conceptPaths),"application/xml");
     if (p.startsWith("/courses/")) {
       const summary = summaries.find(c=>c.path===p);
       return summary ? publicText(summaryPage(summary),"text/html") : new Response("Not found",{status:404});

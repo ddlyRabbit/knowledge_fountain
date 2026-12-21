@@ -1,6 +1,6 @@
 import {isPrivateCourseId} from "./private-courses.mjs";
 
-const origin = "https://learn.societyofmind.co";
+export const origin = "https://learn.societyofmind.co";
 const brand = "Society of Mind Learn";
 const provider = {"@type":"Organization", name:brand, url:origin+"/"};
 export const escape = value => String(value).replace(/[&<>"']/g, c =>
@@ -8,9 +8,9 @@ export const escape = value => String(value).replace(/[&<>"']/g, c =>
 
 // Only project fields approved for anonymous discovery. A staged import
 // without an access grant must never appear in the public directory.
-export async function listings(db) {
+export async function listings(db,concept) {
   if (!db) return [];
-  const {results} = await db.prepare(`
+  const query = db.prepare(`
     SELECT id, json_extract(manifest,'$.title') AS title,
            json_extract(manifest,'$.tagline') AS description
     FROM private_courses c
@@ -18,7 +18,14 @@ export async function listings(db) {
       json_extract(manifest,'$.status')='available' AND json_extract(manifest,'$.id')=c.id END
     AND (EXISTS (SELECT 1 FROM private_course_signed_in_access WHERE course=c.id)
       OR EXISTS (SELECT 1 FROM private_course_enrollment WHERE course=c.id))
-    ORDER BY title`).all();
+    ${concept ? `AND EXISTS (
+      SELECT 1 FROM json_each(CASE WHEN json_valid(c.manifest) THEN c.manifest ELSE '{}' END,'$.plan.days') d,
+        json_each(d.value,'$.topics') t
+      WHERE t.type='text' AND t.value LIKE 'cm2|%'
+        AND (instr(t.value||'|','|'||?1||'|')>0 OR instr(t.value,'|'||?1||':')>0)
+    )` : ""}
+    ORDER BY title`);
+  const {results} = await (concept ? query.bind(concept) : query).all();
   return results.filter(r => isPrivateCourseId(r.id) &&
     typeof r.title==="string" && r.title.trim() && typeof r.description==="string" && r.description.trim())
     .map(({id,title,description}) => ({title, description, path:"/courses/"+id.slice(8)+"/"}));
@@ -29,7 +36,7 @@ function courseInfo(c) {
     url:origin+c.path,provider,inLanguage:"en"};
 }
 
-function head(path,title,description,schema) {
+export function head(path,title,description,schema) {
   const url=escape(origin+path);
   const json=JSON.stringify({"@context":"https://schema.org",...schema}).replaceAll("<","\\u003c");
   return `<title>${escape(title)} · ${brand}</title>
@@ -99,8 +106,8 @@ export function publicCourseHTML(html,course) {
     .replace(/<main [^>]*id="view"[^>]*>/, tag=>tag+intro);
 }
 
-export function sitemap(courses,summaries) {
-  const paths=new Set(["/","/privacy/"]);
+export function sitemap(courses,summaries,extraPaths=[]) {
+  const paths=new Set(["/","/privacy/",...extraPaths]);
   for (const course of courses) if(course.status==="available") {
     paths.add(course.path);
     for(const day of course.plan.days) for(const r of resources(course,day))paths.add(r.path);
@@ -117,6 +124,6 @@ export function readingGuide(courses,summaries) {
   return ["# "+brand,"","> Robotics courses and programming labs curated by Abhinav Roy.",
     "","## Public courses","",...courses.filter(c=>c.status==="available").map(line),
     ...(summaries.length?["","## Course descriptions (materials require sign-in and authorization)","",...summaries.map(line)]:[]),
-    "","## More","","- [Public resource sitemap]("+origin+"/sitemap.xml)",
+    "","## More","","- [Concept Mind]("+origin+"/concepts/) — Definitions, worked examples and prerequisites.","- [Public resource sitemap]("+origin+"/sitemap.xml)",
     "- [Essays by Abhinav Roy](https://societyofmind.co/)",""].join("\n");
 }
