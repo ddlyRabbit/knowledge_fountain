@@ -1,310 +1,363 @@
-import {buildGraph, normalize, pathTo} from "./concept-graph.mjs";
+import cytoscape from "/c++/vendor/cytoscape-3.33.1.mjs";
+import {buildGraph,connections,normalize} from "./concept-graph.mjs";
+import {colors,discipline,layout} from "./concept-layout.mjs";
 
-function element(tag,cls,text){
-  const el=document.createElement(tag);
-  if(cls)el.className=cls;
-  if(text!=null)el.textContent=text;
-  return el;
+function el(tag,cls,text){
+  const result=document.createElement(tag);
+  if(cls)result.className=cls;
+  if(text!=null)result.textContent=text;
+  return result;
 }
-function button(text,action,cls){
-  const b=element("button",cls,text);
+function button(name,action,cls){
+  const b=el("button",cls,name);
   b.type="button";
   b.onclick=action;
   return b;
 }
-function options(control,entries){
-  const previous=control.value;
-  control.replaceChildren(...entries.map(([id,name])=>new Option(name,id)));
-  if(entries.some(([id])=>id===previous))control.value=previous;
+// State kept on the library history entry contains no private course text.
+function key(text){
+  let h=2166136261;
+  for(const c of text)h=Math.imul(h^c.charCodeAt(0),16777619);
+  return h>>>0;
 }
-function sourceLink(source){
-  const a=element("a","cm-source");
-  a.href=source.href;
-  a.append(element("strong","",source.label),element("small","",source.kind+" · "+source.term+" ↗"));
-  return a;
+function read(key){
+  try{return JSON.parse(localStorage.getItem(key))}catch{return null}
 }
-function count(n,noun){return n+" "+noun+(n===1?"":"s")}
-
-// Draw from measured button positions, including after rotation or text wrapping.
-function connect(map){
-  const svg=map.querySelector("svg"), center=map.querySelector(".cm-center");
-
-  const origin=svg.getBoundingClientRect();
-  svg.replaceChildren();
-  function join(start,target,inferred=false){
-    const box=start.getBoundingClientRect();
-    const rect=target.getBoundingClientRect(), left=rect.left<box.left;
-    const x=(left?box.left:box.right)-origin.left,y=box.top+box.height/2-origin.top;
-    const u=(left?rect.right:rect.left)-origin.left,v=rect.top+rect.height/2-origin.top;
-    const line=document.createElementNS("http://www.w3.org/2000/svg","path");
-    line.setAttribute("d",`M${x},${y} C${(x+u)/2},${y} ${(x+u)/2},${v} ${u},${v}`);
-    if(inferred)line.setAttribute("stroke-dasharray","4 4");
-    svg.append(line);
-  }
-  if(center){
-    for(const target of map.querySelectorAll(".cm-branch"))join(center,target,target.classList.contains("cm-inferred"));
-  }else{
-    for(const from of map.querySelectorAll("[data-course]")){
-      for(const to of map.querySelectorAll("[data-field]")){
-        if(to.courseIds.has(from.dataset.course))join(from,to);
-      }
-    }
-  }
-}
+function count(n,word){return n+" "+word+(n===1?"":"s")}
 
 export function openMind(initial,owner,records){
   if(document.getElementById("concept-mind"))return;
-  const dialog=element("dialog");
+  const dialog=el("dialog");
   dialog.id="concept-mind";
   dialog.setAttribute("aria-labelledby","cm-title");
-  // This template contains no course data. Course and learner text is always textContent.
   dialog.innerHTML=`
     <div class="cm-head">
-      <div><h2 id="cm-title">Concept Mind</h2><small id="cm-count"></small></div>
-      <button type="button" class="cm-close" aria-label="Close Concept Mind">✕</button>
+      <h2 id="cm-title">Concept Mind</h2>
+      <button class="cm-toggle" aria-controls="cm-filters" type="button">Courses</button>
+      <div class="cm-search">
+        <input type="search" autocomplete="off" placeholder="Find a concept" aria-label="Find a concept">
+        <div class="cm-results" hidden></div>
+      </div>
+      <button class="cm-close" aria-label="Close Concept Mind" type="button">✕</button>
     </div>
-    <div class="cm-actions">
-      <input type="search" placeholder="Find a concept" aria-label="Find a concept">
-      <select aria-label="Filter by course"></select>
-      <select aria-label="Compare with" hidden></select>
-      <div class="cm-modes" role="group" aria-label="View"></div>
-    </div>
-    <div class="cm-body">
-      <div class="cm-index" aria-label="Concepts"></div>
-      <select class="cm-mobile" aria-label="Choose a concept"></select>
-      <div class="cm-detail" tabindex="-1"></div>
+    <div class="cm-workspace">
+      <aside id="cm-filters">
+        <div class="cm-row"><h3>Courses</h3><button aria-label="Hide courses" type="button">‹</button></div>
+        <div class="cm-all"></div><div class="cm-courses"></div>
+        <h3>Subjects</h3><div class="cm-key"></div>
+        <div class="cm-legend"><span>→</span> Prerequisite<br><span>━</span> Related<br><span>┄</span> Inferred</div>
+      </aside>
+      <div class="cm-stage">
+        <div class="cm-graph" role="group" aria-label="Concept map"></div>
+        <div class="cm-labels"></div>
+        <div class="cm-empty" hidden></div>
+        <small class="cm-count" aria-live="polite"></small>
+        <div class="cm-zoom"></div>
+      </div>
+      <aside class="cm-drawer" aria-label="Concept resources" hidden></aside>
     </div>`;
-  const find=s=>dialog.querySelector(s);
-  const search=find("input"), [course,compare]=dialog.querySelectorAll("select");
-  const list=find(".cm-index"), detail=find(".cm-detail"), mobile=find(".cm-mobile");
-  let courses,graph,active,mode="Map",overview=true,matches=[],history=[];
-  const observer=new ResizeObserver(()=>{
-    const map=find(".cm-map");
-    if(map)connect(map);
-  });
-  function dispose(){
-    observer.disconnect();
-    dialog.remove();
-    dialog.refreshMap=null;
-  }
-  find(".cm-close").onclick=()=>dialog.close();
-  dialog.onclose=()=>{
-    dispose();
-    document.querySelector(".mind-launch")?.focus({preventScroll:true});
-  };
-  dialog.refreshMap=(updated,identity)=>{
-    if(owner!==identity||!updated.length){dialog.close();dispose();return}
-    if(courses?.length===updated.length&&courses.every((c,i)=>c===updated[i]))return;
-    courses=updated;
-    graph=buildGraph(records(courses,true));
-    history=[];
-    const items=courses.map(c=>[c.id,c.title]);
-    options(course,[["","All courses"],...items]);
-    options(compare,[["","Any other course"],...items]);
-    find("#cm-count").textContent=count(courses.length,"course")+" · "+count(graph.size,"concept");
-    filter();
-  };
-  function switchMode(next,showOverview=false){
-    overview=showOverview;
-    mode=next;
-    for(const b of find(".cm-modes").children)b.setAttribute("aria-pressed",b.textContent===mode);
-    compare.hidden=mode!=="Connections";
-    filter();
-  }
-  for(const name of ["Map","Connections","Study path"]){
-    find(".cm-modes").append(button(name,()=>switchMode(name)));
-  }
-  function filter(){
-    if(compare.value===course.value)compare.value="";
-    for(const o of compare.options)o.disabled=!!course.value&&o.value===course.value;
-    const query=normalize(search.value);
-    matches=[...graph.values()].filter(n=>
-      (!course.value||n.courses.has(course.value))&&
-      (mode!=="Connections"||(n.courses.size>1&&(!compare.value||n.courses.has(compare.value))))&&
-      (!query||[...n.aliases,n.field].some(s=>normalize(s).includes(query)))
-    ).sort((a,b)=>Number(normalize(b.name)===query)-Number(normalize(a.name)===query)||
-      b.courses.size-a.courses.size||a.name.localeCompare(b.name,"en"));
-    if(!matches.some(n=>n.id===active))active=matches[0]?.id;
-    list.replaceChildren(element("small","cm-label",count(matches.length,"result")));
-    for(const n of matches){
-      const b=button(n.name,()=>select(n.id));
-      b.dataset.id=n.id;
-      if(n.courses.size>1){
-        const badge=element("span","",String(n.courses.size));
-        badge.title=count(n.courses.size,"course");
-        b.append(badge);
-      }
-      list.append(b);
-    }
-    options(mobile,matches.map(n=>[n.id,n.name]));
-    const prompt=new Option(matches.length?"Choose a concept…":"No results","");
-    prompt.disabled=true;
-    mobile.prepend(prompt);
-    mobile.disabled=!matches.length;
-    draw();
-  }
-  function select(id,remember=true){
-    if(remember&&!overview&&active&&active!==id)history.push(active);
-    overview=false;
-    active=id;
-    if(!matches.some(n=>n.id===id)){
-      search.value=course.value=compare.value="";
-      switchMode("Map");
-    }else draw();
-    const current=list.querySelector('[aria-current="true"]');
-    current?.scrollIntoView({block:"nearest"});
-  }
-  function universe(){
-    const indexed=[...graph.values()].filter(n=>n.sources.length);
-    const common=indexed.filter(n=>n.courses.size>1);
-    detail.append(element("h3","","Your library"));
-    const map=element("div","cm-map cm-universe");
-    map.innerHTML='<svg aria-hidden="true"></svg>';
-    const left=element("div","cm-stack"),right=element("div","cm-stack");
-    function branch(name,size,action){
-      const b=button("",action,"cm-branch");
-      b.append(element("strong","",name),element("small","",count(size,"concept")));
-      return b;
-    }
-    for(const c of courses){
-      const size=indexed.filter(n=>n.courses.has(c.id)).length;
-      const b=branch(c.title,size,()=>{
-        course.value=c.id;
-        active=null;
-        overview=false;
-        filter();
-      });
-      b.dataset.course=c.id;
-      left.append(b);
-    }
-    for(const field of new Set(indexed.map(n=>n.field))){
-      const items=indexed.filter(n=>n.field===field);
-      const b=branch(field,items.length,()=>{
-        search.value=field;
-        active=null;
-        overview=false;
-        filter();
-      });
-      b.dataset.field=field;
-      b.courseIds=new Set(items.flatMap(n=>[...n.courses]));
-      right.append(b);
-    }
-    map.append(left,right);
-    detail.append(element("p","","Choose a course or subject to explore its concepts."),map);
-    observer.observe(map);
-    if(common.length){
-      detail.append(element("h4","","Shared across courses"));
-      const links=element("div","cm-common");
-      for(const n of matches.filter(x=>x.courses.size>1).slice(0,6)){
-        links.append(button(n.name,()=>select(n.id)));
-      }
-      links.append(button("Compare courses →",()=>switchMode("Connections")));
-      detail.append(links);
-    }
-  }
-  function sources(n){
-    const area=element("div","cm-sources");
-    for(const c of courses){
-      const items=n.sources.filter(r=>r.course===c.id);
-      if(!items.length)continue;
-      const group=element("details");
-      group.open=true;
-      group.append(element("summary","",c.title+" · "+items.length));
-      for(const source of items)group.append(sourceLink(source));
-      area.append(group);
-    }
-    if(!n.sources.length)area.append(element("p","","Foundation from the registry. No direct match in these course plans."));
-    return area;
-  }
-  function diagram(n){
-    const map=element("div","cm-map");
-    map.innerHTML='<svg aria-hidden="true"></svg>';
-    const left=element("div","cm-stack"),right=element("div","cm-stack");
-    const center=element("div","cm-center");
-    center.append(element("small","",n.field),element("strong","",n.name));
-    const branch=(side,name,action,type,inferred=false)=>{
-      const b=button("",action,"cm-branch"+(inferred?" cm-inferred":""));
-      b.append(element("small","",type),element("strong","",name));
-      side.append(b);
-    };
-    for(const id of n.before)branch(left,graph.get(id).name,()=>select(id),"Foundation");
-    for(const id of n.after)branch(right,graph.get(id).name,()=>select(id),"Builds on this");
-    const related=[...n.related].filter(([id])=>!n.before.includes(id)&&!n.after.includes(id))
-      .sort((a,b)=>b[1].length-a[1].length);
-    for(const [id] of related.slice(0,Math.max(0,5-left.childElementCount-right.childElementCount))){
-      branch(left.childElementCount<=right.childElementCount?left:right,graph.get(id).name,()=>select(id),"Co-occurs",true);
-    }
-    if(!left.childElementCount&&!right.childElementCount){
-      for(const c of courses.filter(c=>n.courses.has(c.id))){
-        branch(left.childElementCount<=right.childElementCount?left:right,c.title,()=>{course.value=c.id;filter()},"Course");
-      }
-    }
-    map.append(left,center,right);
-    detail.append(map);
-    observer.observe(map);
-    const info=element("details","cm-evidence");
-    info.append(element("summary","","Why these connections?"));
-    info.append(element("p","","Solid links show registry foundations or course matches. Dashed links connect terms found together in a single course entry. They do not imply prerequisites."));
-    for(const [id,rows] of related){
-      const item=element("div");
-      item.append(button(graph.get(id).name,()=>select(id)),sourceLink(rows[0]));
-      info.append(item);
-    }
-    detail.append(info);
-  }
-  function draw(){
-    observer.disconnect();
-    for(const b of list.querySelectorAll("button"))b.setAttribute("aria-current",!overview&&b.dataset.id===active);
-    mobile.value=overview?"":active||"";
-    detail.replaceChildren();
-    detail.scrollTop=0;
-    if(overview){
-      universe();
-      return;
-    }
-    const home=button("All courses & subjects",()=>{
-      search.value=course.value=compare.value="";
-      history=[];
-      switchMode("Map",true);
-    });
-    if(!active){
-      detail.append(home);
-      detail.append(element("p","",mode==="Connections"?"No shared concepts for this selection. Try another course or clear the search.":"No concepts match. Try another course or search term."));
-      return;
-    }
-    const n=graph.get(active), top=element("div","cm-top");
-    if(history.length)top.append(button("← Back",()=>select(history.pop(),false)));
-    top.append(home);
-    top.append(element("span","",n.field==="Course topics"?"From a course heading":"Registry · "+n.field));
-    detail.append(top);
-    if(mode==="Map")diagram(n);
-    else detail.append(element("h3","",n.name));
-    if(mode==="Study path"){
-      const path=pathTo(graph,n.id);
-      detail.append(element("p","",path.length===1?"No registered prerequisites.":"Explore the foundations in order, then return to your goal."));
-      const steps=element("ol","cm-path");
-      for(const step of path){
-        const li=element("li");
-        li.append(button(step.name,()=>select(step.id)));
-        const first=step.sources.find(r=>r.kind==="lesson")||step.sources[0];
-        li.append(first?sourceLink(first):element("small","","No matching material in your library"));
-        steps.append(li);
-      }
-      detail.append(steps);
-    }
-    for(const [id,row] of n.suggestions){
-      detail.append(element("h4","","Possible prerequisite · inferred"),button(graph.get(id).name,()=>select(id)),sourceLink(row));
-    }
-    detail.append(element("h4","",mode==="Connections"?"Shared across "+count(n.courses.size,"course"):"In your courses"),sources(n));
-  }
-  search.oninput=course.onchange=compare.onchange=()=>{
-    overview=false;
-    history=[];
-    filter();
-  };
-  mobile.onchange=()=>{if(mobile.value)select(mobile.value)};
-  dialog.refreshMap(initial,owner);
-  find(".cm-modes button").setAttribute("aria-pressed","true");
   document.body.append(dialog);
+  const $=s=>dialog.querySelector(s), stage=$(".cm-graph"),drawer=$(".cm-drawer");
+  const search=$("input"),results=$(".cm-results"),filters=$("#cm-filters");
+  const compact=matchMedia("(max-width: 880px)");
+  const preference="learn-map-hidden-v1:"+owner;
+  const stored=read(preference);
+  const excluded=new Set(Array.isArray(stored)?stored:[]);
+  const saved=history.state?.conceptMap===owner?history.state.viewport:null;
+  const offsets=new Map(saved?.positions||[]),positions=new Map();
+  let graph=new Map(),courses=[],active,ranking=[],pending,observer,restoring=saved?.active;
+  let lastTap=0,lastId,disposed=false;
+  function showFilters(visible){
+    filters.hidden=!visible;
+    $(".cm-toggle").setAttribute("aria-expanded",String(visible));
+    if(visible&&compact.matches&&active)choose(null);
+  }
+  showFilters(saved?.filters??!compact.matches);
   dialog.showModal();
+  const cy=cytoscape({
+    // The graph draws simple geometry. Keep text at native resolution in the
+    // DOM, but avoid three full-resolution backing canvases on large panels.
+    pixelRatio:Math.min(devicePixelRatio,Math.max(1,Math.sqrt(1400000/Math.max(1,stage.clientWidth*stage.clientHeight)))),
+    container:stage,layout:{name:"preset"},minZoom:.025,maxZoom:5,
+    boxSelectionEnabled:false,autounselectify:true,selectionType:"single",
+    style:[
+      {selector:"node",style:{"background-color":"data(color)",width:"data(size)",height:"data(size)",
+        "border-width":2,"border-color":"#fff","border-opacity":.7,"overlay-opacity":0}},
+      {selector:"edge",style:{width:1.8,"line-color":"#928b9a","curve-style":"straight",opacity:.67,"events":"no"}},
+      {selector:'edge[type="requires"],edge[type="suggested"]',style:{"target-arrow-shape":"triangle","target-arrow-color":"#8978bf","line-color":"#8978bf","curve-style":"bezier","arrow-scale":.95}},
+      {selector:'edge[type="inferred"],edge[type="suggested"]',style:{"line-style":"dashed","line-dash-pattern":[5,5],opacity:.55}},
+      {selector:".dim",style:{opacity:.15}},
+      {selector:"edge.lit",style:{width:3,opacity:1,"line-color":"#9581db","target-arrow-color":"#9581db"}},
+      {selector:"node.focus",style:{"border-width":5,"border-color":"#a193e4","border-opacity":1}}
+    ]
+  });
+  function schedule(){
+    if(!disposed&&!pending)pending=requestAnimationFrame(paint);
+  }
+  const measure=document.createElement("canvas").getContext("2d");
+  measure.font="600 13px system-ui";
+  function paint(){
+    pending=0;
+    if(disposed)return;
+    const labels=$(".cm-labels"),w=stage.clientWidth,h=stage.clientHeight;
+    const used=[],neighbors=active?new Set(cy.getElementById(active).neighborhood("node").map(n=>n.id())):null;
+    const ordered=neighbors?[active,...neighbors,...ranking.filter(id=>id!==active&&!neighbors.has(id))]:ranking;
+    const visible=new Set();
+    const dots=ordered.map(id=>{
+      const node=cy.getElementById(id),p=node.renderedPosition(),radius=node.renderedWidth()/2;
+      return {x:p.x-radius,y:p.y-radius,w:radius*2,h:radius*2};
+    }).filter(p=>p.x>=-50&&p.y>=-50&&p.x<w&&p.y<h);
+    for(const id of ordered){
+      const node=cy.getElementById(id),p=node.renderedPosition();
+      if(p.x<0||p.y<0||p.x>w||p.y>h)continue;
+      const n=graph.get(id),b=n.label;
+      const near=id===active||neighbors?.has(id);
+      const width=Math.min(165,Math.ceil(n.textWidth)+14),height=5+16*Math.ceil(n.textWidth/(width-10));
+      const x=Math.max(1,Math.min(w-width-1,p.x-width/2)),offset=node.renderedWidth()/2+3;
+      let y=p.y+offset;
+      const overlaps=r=>x<r.x+r.w+2&&x+width+2>r.x&&y<r.y+r.h+2&&y+height+2>r.y;
+      if(used.some(overlaps)||dots.some(overlaps)||y+height>h-5){
+        y=p.y-offset-height;
+        if(id!==active&&(y<0||used.some(overlaps)||dots.some(overlaps)))continue;
+      }
+      used.push({x,y,w:width,h:height});
+      visible.add(b);
+      b.style.transform="translate("+Math.round(x)+"px,"+Math.round(y)+"px)";
+      b.style.width=width+"px";
+      b.className="cm-name"+(id===active?" current":active&&!near?" dim":"");
+      if(!b.isConnected)labels.append(b);
+    }
+    for(const b of [...labels.children])if(!visible.has(b))b.remove();
+  }
+  function focus(id,zoom){
+    const node=cy.getElementById(id);
+    if(!node.length)return;
+    cy.zoom(Math.max(cy.zoom(),zoom));
+    const pos=node.position(),z=cy.zoom();
+    const width=stage.clientWidth-(compact.matches?0:drawer.offsetWidth);
+    const height=stage.clientHeight-(compact.matches?drawer.offsetHeight:0);
+    cy.pan({x:width/2-pos.x*z,y:height/2-pos.y*z});
+  }
+  function choose(id,center=false){
+    restoring=null;
+    active=id;
+    results.hidden=true;
+    cy.batch(()=>{
+      cy.elements().removeClass("lit focus dim");
+      if(id){
+        const n=cy.getElementById(id);
+        cy.elements().difference(n.closedNeighborhood()).addClass("dim");
+        n.addClass("focus");
+        n.connectedEdges().addClass("lit");
+      }
+    });
+    drawer.hidden=!id;
+    dialog.classList.toggle("cm-selected",!!id);
+    drawer.replaceChildren();
+    if(!id){schedule();return}
+    if(compact.matches)showFilters(false);
+    const n=graph.get(id),top=el("div","cm-row");
+    const close=button("✕",()=>choose(null));
+    close.setAttribute("aria-label","Close resources");
+    top.append(el("small","",discipline(n)),close);
+    drawer.append(top,el("h3","",n.name),el("small","",count(n.courses.size,"course")+" · "+count(n.sources.length,"resource")));
+    drawer.scrollTop=0;
+    for(const c of courses){
+      if(!n.courses.has(c.id))continue;
+      drawer.append(el("h4","",c.title));
+      let day;
+      for(const source of n.sources.filter(r=>r.course===c.id)){
+        if(day!==source.dayLabel){
+          day=source.dayLabel;
+          drawer.append(el("div","cm-day",day));
+        }
+        const a=el("a","cm-source");
+        a.href=source.href;
+        a.append(el("small","",source.kind+" ↗"),el("strong","",source.kind==="Day"?"Open day overview":source.title||source.heading));
+        if(source.heading!==source.title&&source.heading&&["Reading","Video"].includes(source.kind))a.append(el("span","",source.heading));
+        a.onclick=()=>{
+          const state={active:key(id),filters:!filters.hidden,pan:cy.pan(),zoom:cy.zoom(),
+            positions:[...positions].map(([name,p])=>[key(name),p])};
+          history.replaceState({...history.state,conceptMap:owner,viewport:state},"");
+        };
+        drawer.append(a);
+      }
+    }
+    if(center)focus(id,1.24);
+    schedule();
+  }
+  function tap(id){
+    const now=performance.now();
+    const twice=lastId===id&&now-lastTap<360;
+    lastId=id;lastTap=now;
+    choose(id,true);
+    if(twice)focus(id,1.8);
+  }
+  function fit(){
+    cy.resize();
+    if(graph.size)cy.fit(cy.nodes(),Math.min(64,stage.clientWidth*.09));
+    if(cy.zoom()>1.35){cy.zoom(1.35);cy.center()}
+    schedule();
+  }
+  function bookSections(rows,selected){
+    for(const c of selected){
+      if(c.id.startsWith("private-"))continue;
+      const prefix=(c.id==="cpp"?"cpp-refresh-books-v1":"som-course-v1:"+c.id+":books")+":"+owner;
+      const metadata=read(prefix);
+      if(!metadata)continue;
+      for(const day of c.plan.days)for(const ref of day.refs){
+        const book=metadata[ref.b],key=ref.k+":"+ref.x;
+        const index=read("learn-map-book:"+prefix+":"+ref.b);
+        const section=index?.terms?.[key];
+        if(!section||book?.size!==index.size||book?.pages?.[key]?.p!==section.page||!Array.isArray(section.words))continue;
+        const row=rows.find(r=>r.course===c.id&&r.item==="d"+day.n+"-depth-"+ref.b+":"+key);
+        if(row)row.detail+=" "+section.words.join(" | ");
+      }
+    }
+    return rows;
+  }
+  function render(){
+    const selected=courses.filter(c=>!excluded.has(key(c.id)));
+    const previous=graph,wasActive=active;
+    graph=buildGraph(bookSections(records(selected,true),selected));
+    const edges=connections(graph);
+    const counts=new Map();
+    for(const n of graph.values()){
+      const field=discipline(n);
+      counts.set(field,(counts.get(field)||0)+1);
+      n.textWidth=measure.measureText(n.name).width;
+      n.label=button(n.name,()=>tap(n.id),"cm-name");
+      n.label.tabIndex=-1;
+      const point=offsets.get(key(n.id));
+      if(point&&!positions.has(n.id))positions.set(n.id,point);
+    }
+    layout(graph,edges,stage.clientWidth/Math.max(1,stage.clientHeight),positions);
+    const nodes=[...graph.values()].map(n=>({data:{id:n.id,color:colors[discipline(n)],size:24+Math.min(24,(n.courses.size-1)*8)},position:positions.get(n.id)}));
+    cy.batch(()=>{
+      cy.elements().remove();
+      cy.add([...nodes,...edges.map(data=>({data}))]);
+    });
+    ranking=cy.nodes().sort((a,b)=>b.degree()-a.degree()||b.data("size")-a.data("size")).map(n=>n.id());
+    $(".cm-key").replaceChildren(...[...counts].map(([field,total])=>{
+      const row=el("div","cm-field",field);
+      row.style.setProperty("--dot",colors[field]);
+      row.append(el("small","",total));
+      return row;
+    }));
+    $(".cm-count").textContent=count(graph.size,"concept")+" · "+count(edges.length,"link");
+    $(".cm-empty").hidden=!!graph.size;
+    $(".cm-empty").textContent=selected.length?"No concepts identified in the available resources.":"Select a course to see its concepts.";
+    const found=ranking.find(id=>key(id)===restoring);
+    const restoreLater=restoring;
+    choose(found||(graph.has(wasActive)?wasActive:null));
+    if(!found&&restoreLater!=null)restoring=restoreLater;
+    if(saved&&(!previous.size||found)){
+      cy.zoom(saved.zoom);
+      cy.pan(saved.pan);
+    }else if(!previous.size||(!active&&ranking.some(id=>!previous.has(id)))||!ranking.some(id=>previous.has(id)))fit();
+    schedule();
+  }
+  function change(update){
+    restoring=null;
+    for(const c of courses){
+      if(update(c))excluded.delete(key(c.id));else excluded.add(key(c.id));
+    }
+    try{localStorage.setItem(preference,JSON.stringify([...excluded]))}catch{}
+    for(const input of filters.querySelectorAll("input"))input.checked=!excluded.has(key(input.value));
+    render();
+    fit();
+  }
+  $(".cm-all").append(button("Select all",()=>change(()=>true)),button("Clear all",()=>change(()=>false)));
+  function toggleCourses(){
+    showFilters(filters.hidden);
+    if(!compact.matches){fit();if(active)focus(active,1.24)}
+  }
+  $(".cm-toggle").onclick=toggleCourses;
+  $("#cm-filters button").onclick=toggleCourses;
+  $(".cm-close").onclick=()=>dialog.close();
+  function zoom(factor){
+    const point=active?cy.getElementById(active).renderedPosition():{x:stage.clientWidth/2,y:stage.clientHeight/2};
+    cy.zoom({level:cy.zoom()*factor,renderedPosition:point});
+  }
+  for(const [name,title,action] of [["−","Zoom out",()=>zoom(1/1.3)],["+","Zoom in",()=>zoom(1.3)],["Fit","Fit map",()=>{choose(null);fit()}]]){
+    const b=button(name,action);
+    b.setAttribute("aria-label",title);
+    $(".cm-zoom").append(b);
+  }
+  function searchFor(){
+    const query=normalize(search.value);
+    const found=ranking.filter(id=>graph.get(id).aliases.some(s=>normalize(s).includes(query)))
+      .sort((a,b)=>Number(graph.get(b).aliases.some(s=>normalize(s)===query))-Number(graph.get(a).aliases.some(s=>normalize(s)===query)));
+    results.replaceChildren(...found.map(id=>button(graph.get(id).name,()=>{
+      search.value=graph.get(id).name;
+      search.blur();
+      choose(id,true);
+    })));
+    if(!found.length)results.append(el("small","","No matching concepts"));
+    results.hidden=false;
+  }
+  search.oninput=searchFor;
+  search.onclick=searchFor;
+  search.onkeydown=e=>{
+    if(e.key==="Enter")results.querySelector("button")?.click();
+    if(e.key==="ArrowDown")results.querySelector("button")?.focus();
+  };
+  dialog.addEventListener("pointerdown",e=>{if(!e.target.closest(".cm-search"))results.hidden=true});
+  dialog.oncancel=e=>{
+    if(!results.hidden){e.preventDefault();results.hidden=true}
+    else if(active){e.preventDefault();choose(null)}
+  };
+  dialog.mapBack=()=>{
+    if(!results.hidden)results.hidden=true;
+    else if(active)choose(null);
+    else if(compact.matches&&!filters.hidden)showFilters(false);
+    else dialog.close();
+  };
+  cy.on("pan zoom position",schedule);
+  cy.on("tap","node",e=>tap(e.target.id()));
+  cy.on("tap",e=>{if(e.target===cy)choose(null)});
+  cy.on("dragfree","node",e=>positions.set(e.target.id(),{...e.target.position()}));
+  cy.on("mouseover","node",e=>{stage.style.cursor="pointer";e.target.connectedEdges().addClass("lit")});
+  cy.on("mouseout","node",e=>{
+    stage.style.cursor="";
+    e.target.connectedEdges().removeClass("lit");
+    if(active)cy.getElementById(active).connectedEdges().addClass("lit");
+  });
+  observer=new ResizeObserver(()=>{cy.resize();schedule()});
+  observer.observe(stage);
+  function resize(){showFilters(!compact.matches);fit();if(active)focus(active,1.24)}
+  compact.addEventListener("change",resize);
+  dialog.refreshMap=(updated,identity)=>{
+    if(identity!==owner||!updated.length){dialog.close();dispose();return}
+    if(courses.length===updated.length&&courses.every((c,i)=>c===updated[i]))return;
+    const revoked=courses.some(c=>!updated.some(next=>next.id===c.id));
+    if(revoked){search.value="";positions.clear();offsets.clear();restoring=null}
+    const searching=!results.hidden;
+    courses=updated;
+    results.replaceChildren();
+    $(".cm-courses").replaceChildren(...courses.map(c=>{
+      const label=el("label"),input=el("input");
+      input.type="checkbox";input.value=c.id;
+      input.checked=!excluded.has(key(c.id));
+      input.onchange=()=>change(x=>x.id===c.id?input.checked:!excluded.has(key(x.id)));
+      label.append(input,el("span","",c.title));
+      return label;
+    }));
+    render();
+    if(searching&&!revoked)searchFor();
+  };
+  function dispose(){
+    if(disposed)return;
+    disposed=true;
+    observer.disconnect();
+    compact.removeEventListener("change",resize);
+    cancelAnimationFrame(pending);
+    cy.destroy();
+    dialog.remove();
+    const {conceptMap,viewport,...rest}=history.state||{};
+    history.replaceState(rest,"");
+    document.querySelector(".mind-launch")?.focus({preventScroll:true});
+  }
+  dialog.onclose=dispose;
+  try{dialog.refreshMap(initial,owner)}catch(e){dispose();throw e}
 }

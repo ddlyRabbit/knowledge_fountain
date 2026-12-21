@@ -139,12 +139,16 @@ class ScreenLayoutTest {
             waitFor("document.querySelector('.course[data-key]')")
             geometry("library")
             js("document.querySelector('.mind-launch').click()")
-            waitFor("document.querySelector('#concept-mind[open] .cm-universe svg path')")
-            js("document.querySelector('.cm-universe [data-course]').click()")
-            waitFor("document.querySelector('.cm-detail .cm-source')")
-            assertEquals("Concept Mind must fit the safe viewport", "true",
-                js("['#concept-mind','.cm-detail'].every(s=>{const e=document.querySelector(s);return e.scrollWidth<=e.clientWidth+1})"))
-            assertEquals("true", js("window.tabletBack()"))
+            waitFor("document.querySelector('#concept-mind[open] .cm-graph canvas')")
+            waitFor("document.querySelector('.cm-labels button')")
+            js("document.querySelector('.cm-labels button').click()")
+            waitFor("document.querySelector('.cm-drawer .cm-source')")
+            waitFor("['#concept-mind','.cm-drawer'].every(s=>{const e=document.querySelector(s);return e.scrollWidth<=e.clientWidth+1})")
+            // Dispatch each Back action once, through the actual native callback.
+            // Wait for the resulting UI rather than timing a WebView bridge reply.
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+            waitFor("document.querySelector('#concept-mind[open] .cm-drawer')?.hidden")
+            scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
             waitFor("!document.getElementById('concept-mind')")
             js("document.querySelector('.course[data-key]').click()")
             waitFor("document.querySelector('.plan-action')")

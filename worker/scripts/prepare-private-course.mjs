@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 // Offline packaging only; no credentials, network, Cloudflare, or object writes.
+import { spawnSync } from "node:child_process";
+import { sectionTerms } from "../../concept-graph.mjs";
 import { createHash } from "node:crypto";
 import { lstat, mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve, join, basename } from "node:path";
@@ -28,7 +30,7 @@ export async function preparePrivateCourse(bundle, output, uid, login) {
     return JSON.parse(text);
   };
   const course = validateHostedCourse(await readJSON("manifest.json"), {maxBooks:100});
-  const manifest = JSON.stringify(course);
+  let manifest = JSON.stringify(course);
   if (!courseId.test(course.id) || course.status !== "available" || course.path !== "/" + course.id + "/" ||
       course.progressKey !== "som-" + course.id + "-progress-v1" || encoder.encode(manifest).byteLength > 1024*1024) {
     throw Error("Invalid private course identity or manifest size");
@@ -60,6 +62,7 @@ export async function preparePrivateCourse(bundle, output, uid, login) {
     inspected.push({file:basename(input),book,name,size,pages,sha256:digest,revision,objectKey});
     total += size;
   }
+  const readings=[];
   for (const day of course.plan.days) {
     for (const concept of day.concepts) {
       if (!concept.read) continue; // Watch-only rows require no PDF.
@@ -70,7 +73,32 @@ export async function preparePrivateCourse(bundle, output, uid, login) {
       const doc = match && inspected.find(row=>row.book === match[2]);
       if (!doc || match[1] !== course.id || url.search || (url.hash && !page) || Number(page?.[1] || 1) > doc.pages)
         throw Error("Invalid private Read route on day " + day.num);
+      readings.push({day,concept,doc,start:Number(page?.[1]||1)});
     }
+  }
+  // Index only the assigned page range. Optional Poppler extraction is local
+  // and bounded; scanned PDFs and hosts without pdftotext keep plan metadata.
+  const enriched=structuredClone(course);
+  for(const doc of inspected){
+    const assigned=readings.filter(r=>r.doc===doc);
+    if(!assigned.length)continue;
+    const pdf=join(bundle,"pdfs",doc.book+".pdf");
+    const result=spawnSync("pdftotext",["-layout",pdf,"-"],{encoding:"utf8",timeout:15000,maxBuffer:8*1024*1024});
+    if(result.status!==0)continue;
+    const pages=result.stdout.split("\f");
+    const starts=[...new Set(assigned.map(r=>r.start))].sort((a,b)=>a-b);
+    for(const {day,concept,start} of assigned){
+      const end=starts.find(p=>p>start)||doc.pages+1;
+      const lines=pages.slice(start-1,end-1).flatMap(p=>p.split("\n"))
+        .map(line=>line.trim()).filter(line=>line.length>2&&line.length<=96&&!/[.!?]$/.test(line));
+      const terms=sectionTerms(lines),topics=enriched.plan.days[day.num-1].topics;
+      if(terms.length&&topics.length<300)topics.push(["cm1",concept.id,...terms].join("|"));
+    }
+  }
+  const indexed=JSON.stringify(enriched);
+  if(encoder.encode(indexed).byteLength<=1024*1024){
+    validateHostedCourse(enriched,{maxBooks:100});
+    manifest=indexed;
   }
   // Fresh-directory only: never replace a previous generated bundle silently.
   await mkdir(output,{mode:0o700});

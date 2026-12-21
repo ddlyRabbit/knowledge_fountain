@@ -23,7 +23,7 @@ cpSync('annotations.mjs',root+'annotations.mjs');
 cpSync('offline-progress.mjs',root+'offline-progress.mjs');
 cpSync('updates.mjs',root+'updates.mjs');
 cpSync('tablet.css',root+'tablet.css');
-for(const file of ['study.mjs','concept-mind.mjs','concept-graph.mjs','concept-registry.mjs','concept-mind.css'])cpSync('../'+file,root+file);
+for(const file of ['study.mjs','concept-mind.mjs','concept-layout.mjs','concept-graph.mjs','concept-registry.mjs','concept-mind.css'])cpSync('../'+file,root+file);
 cpSync('../course-catalog.mjs',root+'course-catalog.mjs');
 cpSync('../private-course-client.mjs',root+'private-course-client.mjs');
 for(const file of ['course-cache.mjs','course-shell.mjs','course-library.mjs'])cpSync(file,root+file);

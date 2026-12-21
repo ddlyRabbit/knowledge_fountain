@@ -31,7 +31,7 @@
   async function destPage(pdf, dest) {
     try {
       var d = typeof dest === "string" ? await pdf.getDestination(dest) : dest;
-      if (!d || !d[0]) return null;
+      if (!d || d[0] == null) return null;
       if (typeof d[0] === "number") return d[0] + 1;
       return (await pdf.getPageIndex(d[0])) + 1;
     } catch (e) { return null; }
@@ -95,7 +95,7 @@
 
   // refs: [{k, x, t}] for this book. Returns {key: {p, how, title, ok, label}} with key "k:x".
   // ok is true when the page's heading matches the expected title.
-  async function locate(pdf, refs, onProgress) {
+  async function locate(pdf, refs, onProgress, sections) {
     var found = {}, want = {};
     refs.forEach(function (r) { want[r.k + ":" + r.x] = r; });
 
@@ -114,6 +114,13 @@
       var pick = byNum && byNum.ok ? byNum : (byTitle ? { f: byTitle, ok: true, renum: !!byNum } : byNum);
       if (pick) {
         var p = await destPage(pdf, pick.f.dest);
+        if (p && sections && pick.ok) {
+          var headings = [];
+          for (var j = flat.indexOf(pick.f)+1; j < flat.length && flat[j].depth > pick.f.depth && headings.length < 120; j++) {
+            headings.push(norm(flat[j].title).slice(0,150));
+          }
+          sections[key] = headings;
+        }
         if (p) found[key] = { p: p, how: "bookmark", title: norm(pick.f.title).slice(0, 90), ok: pick.ok };
       }
     }

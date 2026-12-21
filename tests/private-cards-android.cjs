@@ -75,8 +75,12 @@ const server = createServer((req, res) => {
     assert.equal(await card.count(), 1);
 
     await page.locator(".mind-launch").click();
-    await page.getByLabel("Filter by course").selectOption("private-fixture");
+    await page.locator(".cm-toggle").click();
+    await page.getByText("Clear all",{exact:true}).click();
+    await page.getByLabel("Fixture private course",{exact:true}).check();
+    await page.getByLabel("Hide courses").click();
     await page.getByLabel("Find a concept").fill("Dictionaries");
+    await page.getByLabel("Find a concept").press("Enter");
     await page.locator('.cm-source[href*="private-fixture"]').first().waitFor();
     // Sign out: the card and the saved list are removed.
     await page.evaluate(() => localStorage.setItem("cpp-refresh-account-v1", "{}"));

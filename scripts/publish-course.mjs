@@ -1,3 +1,4 @@
+import {sectionTerms} from "../concept-graph.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFile, rename, writeFile, unlink, stat } from "node:fs/promises";
@@ -13,7 +14,14 @@ const legacy = JSON.parse(await readFile(legacyOutput, "utf8"));
 const args = process.argv.slice(2);
 const previous = checkPublishedCatalog(JSON.parse(await readFile(output, "utf8")));
 const readSource = file => readFile(new URL(file, root), "utf8");
-async function checkReadFiles(snapshot) {
+async function indexHeadings(day,id,path){
+  const html=await readSource(path);
+  const headings=[...html.matchAll(/<(?:h[1-6]|dt|strong)\b[^>]*>([\s\S]*?)<\/(?:h[1-6]|dt|strong)>/gi)]
+    .map(match=>match[1].replace(/<[^>]+>/g," "));
+  const words=sectionTerms(headings);
+  if(words.length&&day.topics.length<300)day.topics.push(["cm1",id,...words].join("|"));
+}
+async function checkReadFiles(snapshot,index=false) {
   for (const course of snapshot.courses) {
     if (course.status !== "available") continue;
     for (const day of course.plan.days) for (const concept of day.concepts) {
@@ -22,9 +30,15 @@ async function checkReadFiles(snapshot) {
       const path = folder + "read/lessons/" + concept.slug + ".html";
       const info = await stat(new URL(path, root)).catch(() => null);
       assert.ok(info?.isFile() && info.size > 0, "Course " + course.id + " day " + day.num + ": missing Read file " + path);
+      if(index)await indexHeadings(day,concept.id,path);
+    }
+    if(index)for(const day of course.plan.days){
+      const build=day.build.match(/href="https:\/\/ddlyrabbit\.github\.io\/knowledge_fountain\/(read\/build\/[a-z0-9_-]+\.html)"/);
+      if(build)await indexHeadings(day,"d"+day.n+"-build-"+(day.slots?.build?.[0]??0),build[1]);
     }
   }
 }
+const indexReadFiles=snapshot=>checkReadFiles(snapshot,true);
 
 if (args.length === 1 && args[0] === "--check") {
   await checkReadFiles(previous);
@@ -44,7 +58,7 @@ if (args.length === 1 && args[0] === "--check") {
     for (const course of prior.courses) assert.ok(active.has(course.id), "Published course removal requires a migration: " + course.id);
     const old = new Map(prior.courses.map(c => [c.id, c]));
     const changed = previous.courses.filter(c => JSON.stringify(c) !== JSON.stringify(old.get(c.id))).map(c => c.id);
-    const result = await promoteCourses(prior, changed, readSource);
+    const result = await promoteCourses(prior, changed, readSource,undefined,indexReadFiles);
     assert.deepEqual(result.rejected, [], "A changed snapshot must come from a valid course promotion");
     assert.deepEqual(previous, result.catalog, "Publish using node scripts/publish-course.mjs <course-id>; don't edit the generated catalog");
     const legacyTree = git("ls-tree",base,"--",legacyPath);
@@ -56,7 +70,7 @@ if (args.length === 1 && args[0] === "--check") {
   console.error("Usage: node scripts/publish-course.mjs <course-id> [more-course-ids] | --check");
   process.exitCode = 1;
 } else {
-  const result = await promoteCourses(previous, args, readSource, undefined, checkReadFiles);
+  const result = await promoteCourses(previous, args, readSource, undefined, indexReadFiles);
   if (result.published.length && JSON.stringify(result.catalog) !== JSON.stringify(previous)) {
     const compatible = retainLegacyCourses(previous,result.catalog,legacy);
     const jobs=[[output,result.catalog],[legacyOutput,compatible]];

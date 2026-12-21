@@ -32,31 +32,27 @@ function matches(text,vocabulary=terms,limit=longest){
   return result;
 }
 
-// Unfamiliar lesson headings stay discoverable even in entirely new subjects.
-// Never turn an incidental mention or teaching order into a required dependency.
+// A chapter or administrative label may locate a reading, never name a node.
+// Only recognize unregistered terminology in substantive technical phrases.
+const container=/\b(?:ch(?:apter)?s?|lectures?|days?|weeks?|parts?|modules?|units?|sections?|lessons?|exercises?|assignments?|lab|tutorial|quiz|workshop|appendix|notebook|syllabus|schedule|resources?|overview|intro(?:duction)?|review|summary|practice|conclusion|topics?|course|recap|homework|solutions?|slides?|notes?|videos?|readings?|problem set|midterm|exam|project|wrap up)\b/i;
+const technical=/\b(?:dynamics|kinematics|locomotion|learning|perception|control|controllers?|planning|filtering|filters?|estimation|inference|algorithms?|methods?|models?|transforms?|networks?|systems?|processes|theory|optimization|optimisation|operators?|spaces?|search|decomposition|regression|classification|equations?|geometry|sampling|representations?|stability|mechanics|constraints?|gradients?|probability|programming|mapping|design|sensing|odometry|navigation|simulation|matrices|vectors?|adaptation|reasoning|regularization|tracking|calibration|interpolation|distributions?|vision|segmentation|manipulation|grasping|reconstruction|localization|alignment|trees?|pathfinding|detection|clustering|exploration|rendering|architecture|recognition|propagation|perceptrons?|scheduling|concurrency|synchronization)$/i;
 function candidates(row){
-  if(!["lesson","problems","day"].includes(row.kind))return [];
-  const heading=row.heading.replace(/^(?:(?:lecture|lesson|day|exercise|chapter|week)\s*)?\d+(?:\.\d+)*[\s:.)–-]+/i,"")
-    .split(/\s+·\s+MIT notebook/i)[0];
-  if(row.kind==="problems" && !/^\d+\.\d+\s/.test(row.heading))return [];
-  if(terms.has(normalize(heading))||row.kind==="day"&&matches(heading).size)return [];
-  const parts=heading.split(/[,;]|:\s+|\s+(?:and|&)\s+/i);
-  const result=parts.filter(s=>{
-    const key=normalize(s);
-    return (parts.length===1||key.includes(" "))&&key.length>=3&&key.length<=85&&key.split(" ").length<=9&&
-      !/^(introduction|overview|review|practice|exercises|basics|getting started|lecture|summary|project|conclusion|part \d+)$/i.test(key)&&
-      !terms.has(key)&&(!matches(s).size||(
-        // Keep specializations such as "Centroidal dynamics", without turning
-        // "PID in practice" or "Byte-order concept" into duplicate nodes.
-        row.kind==="lesson"&&parts.length===1&&key.split(" ").length<=4&&
-        !/^(test|read|write|aggregate|introduction|intro|using|understanding) /.test(key)&&
-        [...matches(s).values()].every(term=>key.endsWith(" "+term))
-      ));
-  });
-  if(!result.length && row.kind==="lesson" && !matches(heading).size && normalize(heading)){
-    return [heading.slice(0,120)];
+  if(!["Reading","Video","Exercise","Notebook","lesson"].includes(row.kind))return [];
+  if(row.kind==="Exercise"&&/^\d+\s/.test(row.heading))return [];
+  const phrases=new Set();
+  for(const text of [row.heading,row.detail]){
+    // Do not promote a book title, even after stripping its number.
+    if(/^(?:ch(?:apter)?s?\.?\s+|§)/i.test(text.trim()))continue;
+    for(const part of text.split(/[,;|]|:\s+|\s+(?:and|&)\s+/i)){
+      const name=part.trim().replace(/^\d+(?:\.\d+)*[.)]?\s+/,"");
+      const key=normalize(name);
+      if(!key||terms.has(key)||/^[A-Z]{2,} architecture$/.test(name)||container.test(key)||name.length>75||key.split(" ").length>7)continue;
+      if(/^(?:same|design|test|read|write|implement|create|build|learn|watch|understand|use|how|what|why|from|an|a|the|using|apply|derive|explain|basic|advanced|introduction to)\b/.test(key))continue;
+      if(/^[A-Z]{3,8}$/.test(name)||/^([\p{L} -]+) \([A-Z]{2,8}\)$/u.test(name)||
+        (key.includes(" ")&&technical.test(key)&&!/[?!<>]/.test(name)))phrases.add(name);
+    }
   }
-  return result;
+  return phrases;
 }
 
 export function buildGraph(rows){
@@ -74,7 +70,7 @@ export function buildGraph(rows){
       const key=normalize(name);
       if(!key||terms.has(key))continue;
       const id="topic:"+key;
-      if(!discovered.has(id))discovered.set(id,{id,name,field:"Course topics",aliases:[name],before:[]});
+      if(!discovered.has(id))discovered.set(id,{id,name,field:"Other",aliases:[name],before:[]});
       if(!headings.has(row))headings.set(row,[]);
       headings.get(row).push(id);
       if(short&&!terms.has(normalize(short))){
@@ -103,31 +99,35 @@ export function buildGraph(rows){
     return found;
   }
 
-  function ensure(id){
-    if(nodes.has(id))return nodes.get(id);
-    const def=registry.get(id)??discovered.get(id);
-    const node={...def,sources:[],courses:new Set(),after:[],related:new Map(),suggestions:new Map()};
-    nodes.set(id,node);
-    for(const parent of def.before)ensure(parent).after.push(id);
-    return node;
-  }
+  const pairs=new Map(),dayTerms=new Map();
   for(const row of rows){
     const found=new Map([...identify(row.detail),...identify(row.heading)]);
     for(const id of headings.get(row)||[]){
       const {name}=discovered.get(id);
       if(!shortNames.has(name))found.set(id,name);
     }
-    const neighbors=[...found.keys()].slice(0,12);
+    const location=row.course+"/"+row.day;
+    if(!dayTerms.has(location))dayTerms.set(location,new Set());
+    // Day metadata is a fallback link to the day when an individual resource
+    // doesn't carry the terminology. It is never evidence of co-occurrence.
+    if(row.kind==="Day")for(const id of dayTerms.get(location))found.delete(id);
     for(const [id,term] of found){
-      const node=ensure(id);
+      dayTerms.get(location).add(id);
+      if(!nodes.has(id)){
+        const def=registry.get(id)??discovered.get(id);
+        nodes.set(id,{...def,sources:[],courses:new Set(),after:[],related:new Map(),suggestions:new Map()});
+      }
+      const node=nodes.get(id);
       node.sources.push({...row,term});
       node.courses.add(row.course);
-      if(row.kind==="course")continue;
-      // Bound work on long reading lists. Only direct co-mentions count.
-      for(const other of neighbors){
-        if(id===other)continue;
-        if(!node.related.has(other))node.related.set(other,[]);
-        node.related.get(other).push(row);
+    }
+    // Read and Watch for one lesson are one piece of evidence, not two.
+    if(row.kind!=="Day"&&found.size<=10){
+      const ids=[...found.keys()].sort();
+      for(const [i,id] of ids.entries())for(const other of ids.slice(i+1)){
+        const key=id+"|"+other;
+        if(!pairs.has(key))pairs.set(key,{id,other,items:new Set()});
+        pairs.get(key).items.add(JSON.stringify([row.course,row.day,row.item]));
       }
     }
     for(const text of [row.heading,row.detail]){
@@ -135,27 +135,65 @@ export function buildGraph(rows){
       if(parts.length!==2)continue;
       const [left,right]=parts.map(identify);
       if(left.size!==1)continue;
-      const id=left.keys().next().value;
-      for(const parent of right.keys()){
-        if(parent!==id&&!ensure(id).before.includes(parent)){
-          ensure(parent);
-          ensure(id).suggestions.set(parent,row);
-        }
-      }
+      const node=nodes.get(left.keys().next().value);
+      for(const parent of right.keys())if(node&&parent!==node.id)node.suggestions.set(parent,row);
     }
+  }
+  for(const node of nodes.values()){
+    node.before=node.before.filter(id=>nodes.has(id));
+    for(const parent of node.before)nodes.get(parent).after.push(node.id);
+    for(const id of node.suggestions.keys())if(!nodes.has(id)||node.before.includes(id))node.suggestions.delete(id);
+  }
+  for(const {id,other,items} of pairs.values()){
+    if(items.size>=2)nodes.get(id).related.set(other,items.size);
   }
   return nodes;
 }
 
-export function pathTo(nodes,id){
-  const seen=new Set(), result=[];
-  function visit(key){
-    if(seen.has(key))return;
-    seen.add(key);
-    const node=nodes.get(key);
-    for(const parent of node.before)visit(parent);
-    result.push(node);
+// Academic associations are undirected. Teaching order never implies a dependency.
+const families=[
+  "vector-storage containers","simulation mobile","ray grid","timers simulation","mobile kinematics","telemetry byte","ownership views","types erasure","types poly",
+  "exceptions error","strings containers","qos dds exec","vio sensors","variance uncertainty","planning path",
+  "velocity kinematics","manipulation kinematics","force position","control force",
+  "vectors matrices linear","linear rank product","derivative partial","gradient optimization","rotmat quaternion transform",
+  "frames kinematics","frames grid","simulation kinematics","kinematics trajectory","planning graph","planning tracking",
+  "planning collision","planning grid","rrt sampling","shortest dijkstra astar bfs","path pursuit","dynamics control",
+  "pick grasp","manipulation pick","manipulation control","points depth","vision camera","vision pose","vision detection",
+  "segmentation detection","cloning imitation","learning rl","learning supervised","learning networks","meta few",
+  "sensors estimation","sensors uncertainty","sensors telemetry","telemetry replay","telemetry csv","telemetry aggregation",
+  "uncertainty covariance","uncertainty kalman","kalman ekf ukf","estimation vio","feedback pid","ros dds qos exec",
+  "compilation cmake","debug gdb asan","testing debug","testing validation","csv validation","dict hash",
+  "functions lambda","functions templates","pointers ownership","class objects","class poly","allocation ownership",
+  "raii ownership","raii exceptions","move forwarding","containers arrays iterator","containers hash","iterator ranges",
+  "templates generic","templates concepts","constexpr compiletime","atomic spsc","thread memory","thread locks","thread races",
+  "thread rtos","races ub","timing measurement","timing rtos","spsc queue","timing simulation","pid simulation",
+  "algorithms complexity","algorithms graph","algorithms iterator","functions aggregation","testing cmake"
+];
+export function connections(nodes){
+  const edges=new Map();
+  function add(a,b,type){
+    if(!nodes.has(a)||!nodes.has(b)||a===b)return;
+    const key=[a,b].sort().join("|");
+    if(!edges.has(key))edges.set(key,{source:a,target:b,type});
   }
-  visit(id);
-  return result;
+  for(const n of nodes.values())for(const id of n.before)add(id,n.id,"requires");
+  for(const group of families){
+    const [first,...others]=group.split(" ");
+    for(const id of others)add(first,id,"related");
+  }
+  for(const n of nodes.values()){
+    for(const id of n.suggestions.keys())add(id,n.id,"suggested");
+    for(const id of n.related.keys())add(n.id,id,"inferred");
+  }
+  return [...edges.values()];
+}
+
+
+// Emit identifiers' canonical names only. Raw chapter or PDF text stays local.
+export function sectionTerms(lines){
+  const names=new Set();
+  for(const line of lines){
+    for(const id of matches(line).keys())names.add(registry.get(id).name);
+  }
+  return [...names].slice(0,24);
 }
