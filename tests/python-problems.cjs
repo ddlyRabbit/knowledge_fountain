@@ -4,11 +4,12 @@ module.exports = async function checkLab(page,day) {
   if(day.num===1 || day.num===2) {
     const depth=page.locator('.sec-depth');
     const chapter=day.num===1?'10':'13';
-    assert.match(await depth.innerText(),/PDF copy optional/);
-    assert.doesNotMatch(await depth.innerText(),/Add PDF in Books/);
+    assert.match(await depth.innerText(),/no PDF upload is required/);
+    assert.doesNotMatch(await depth.innerText(),/Add PDF in Books|PDF copy optional/);
+    assert.equal(day.refs.length,0);
     assert.equal(await depth.locator('.depth-note a').getAttribute('href'),
       'https://allendowney.github.io/ThinkPython/chap'+chapter+'.html');
-    assert.equal(await depth.locator('input[type=checkbox]').count(),1);
+    assert.equal(await depth.locator('input[type=checkbox]').count(),0);
   }
   const guide = day.concepts.find(c=>c.readTitle==="Hands-on lab");
   const problem = page.locator(".sec-problems li[data-k]").filter({hasText:guide.title});
