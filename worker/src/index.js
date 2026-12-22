@@ -11,7 +11,7 @@ import { enrolledCourses, isPrivateCourseId, courseMasters, PRIVATE_CATALOG_PATH
 import { NOTEBOOK_COPIES_SCHEMA, NOTEBOOK_PATH, notebookCopies } from "./notebook-copies.js";
 import {listings,readingGuide,summaryPage,publicCourseHTML,sitemap} from "./discovery.js";
 import { homePage } from "./home.js";
-import { privacyPage } from "./privacy.js";
+import { privacyPage, legalFooterCSS, legalFooterLinks } from "./privacy.js";
 import { COURSE_CATALOG_PATH } from "../../course-catalog.mjs";
 import { hostedCourseCatalogResponse, publishedRuntimeCourses } from "./course-catalog.js";
 import { secureLearnSite } from "./site-security.js";
@@ -262,6 +262,8 @@ function courseEntryHTML(html, preview) {
   }
   if (!preview) html=html.replace("</head>", '<link rel="manifest" href="/c++/learn.webmanifest"><link rel="apple-touch-icon" href="/c++/learn-192.png"><link rel="stylesheet" href="/c++/study.css"></head>');
   return html
+    .replace("</head>", legalFooterCSS + "</head>")
+    .replace("</footer>", legalFooterLinks() + "</footer>")
     .replace(/<script src="data\.js[^"]*"><\/script>\s*/i, "")
     .replace(/((?:src|href)=")((?:style\.css|learn\.css|layers\.svg|books\.js|learn-web-session\.js)(?:\?[^"]*)?)"/gi, '$1/c++/$2"')
     .replace(/learn-web-session\.js\?v=1/g, "learn-web-session.js?v=2")
@@ -298,7 +300,7 @@ async function serveSite(req, env, url, courses) {
       const summary = summaries.find(c=>c.path===p);
       return summary ? publicText(summaryPage(summary),"text/html") : new Response("Not found",{status:404});
     }
-    return publicText(homePage(courses,{summaries}),"text/html");
+    return publicText(homePage(courses,{summaries,website:true}),"text/html");
   }
   if (p === "/privacy") return redirect("/privacy/" + url.search);
   if (p === "/privacy/") {
@@ -307,7 +309,7 @@ async function serveSite(req, env, url, courses) {
     });
   }
   if (p === "/" || p === "/index.html") {
-    return new Response(req.method === "HEAD" ? null : homePage(courses, { preview }), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" } });
+    return new Response(req.method === "HEAD" ? null : homePage(courses, { preview, website:true }), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" } });
   }
   if (p === "/cpp" || p === "/c++") return redirect(SITE_PREFIX + url.search);
   if (p.startsWith("/cpp/")) return redirect(SITE_PREFIX + p.slice(5) + url.search);
