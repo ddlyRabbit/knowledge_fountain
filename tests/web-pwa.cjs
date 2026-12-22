@@ -87,11 +87,14 @@ module.exports=async function checkPwa(browser,worker){
     await page.locator(".day .checklist").waitFor();
     async function open(owner){
       await page.evaluate(async ({owner,bytes})=>{
-        const {openReader}=await import("/c++/annotate.mjs?v=36");
+        const {openReader}=await import("/c++/annotate.mjs?v=41");
+        const {openLayer,digest}=await import("/c++/ink-layer.mjs?v=2");
         const pdf=await import("/c++/vendor/pdfjs/pdf.min.mjs");
         pdf.GlobalWorkerOptions.workerSrc=location.origin+"/c++/vendor/pdfjs/pdf.worker.min.mjs";
-        await openReader(pdf,new Blob([bytes],{type:"application/pdf"}),0,"Test.pdf",null,
-          {key:owner,revision:()=>1});
+        const blob=new Blob([bytes],{type:"application/pdf"});
+        const layer=await openLayer([owner,"cpp","test-book"],await digest(blob),null,{page:1});
+        window.pwaInkTest=layer;
+        await openReader(pdf,blob,0,"Test.pdf",{key:owner,layer,initialPage:1});
       },{owner,bytes:fixture()});
       await page.locator(".ink-paper[data-ready]").first().waitFor();
     }
@@ -121,24 +124,27 @@ module.exports=async function checkPwa(browser,worker){
     const bounds=await pen.boundingBox();
     await page.mouse.move(bounds.x+20,bounds.y+30);
     await page.mouse.down();await page.mouse.move(bounds.x+65,bounds.y+60);await page.mouse.up();
-    await page.getByText("Draft saved on this device.").waitFor();
+    await page.getByText("Saved on this device.",{exact:true}).waitFor();
+    assert.equal(await page.evaluate(async()=> (await window.pwaInkTest.allMarks({localOnly:true})).length),1);
     page.on("dialog",dialog=>dialog.accept());
     await page.locator(".ink-reader #close").click();
     await page.reload();
     await page.locator(".day .checklist").waitFor();
     await open("owner-b");
     assert.equal(await page.locator("#continuous").getAttribute("aria-pressed"),"true");
-    assert.ok(await page.locator(".ink-reader #undo").isDisabled());
+    assert.equal(await page.evaluate(async()=> (await window.pwaInkTest.allMarks({localOnly:true})).length),0);
     await page.locator(".ink-reader #close").click();
     await open("owner-a");
-    await page.getByText(/Recovered local marks/).waitFor();
+    assert.equal(await page.evaluate(async()=> (await window.pwaInkTest.allMarks({localOnly:true})).length),1);
     await ready(2);
     await page.locator(".ink-reader #continuous").click();
     await ready(2);
     assert.equal(await page.locator(".ink-paper").count(),1);
     assert.equal(await page.locator('.ink-reader input[type=number]').inputValue(),"2");
-    assert.ok(await page.locator(".ink-reader #undo").isEnabled());
-    console.log("PASS: actual offline service worker, search, public course reload, gated private access, PDF draft recovery and profile isolation.");
+    const cached=await page.evaluate(async()=>await window.pwaInkTest.allMarks({localOnly:true}));
+    assert.equal(cached[0].page,2);
+    assert.ok(cached[0].points.length>=2);
+    console.log("PASS: actual offline service worker, search, public course reload, gated private access, compressed page ink recovery and profile isolation.");
   }finally{
     await context.close();server.closeAllConnections();server.close();
   }

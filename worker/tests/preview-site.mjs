@@ -38,7 +38,10 @@ test("guest preview renders a website and cannot reach sign-in, DB or upload han
 });
 
 test("compressed preview modules are returned as JavaScript", async () => {
-  const file="vendor/pdf-lib.mjs", code="export const test = true;";
-  const response=previewAsset(file,{}, { [file]:"gzip:"+gzipSync(code).toString("base64") },revision);
-  assert.equal(await response.text(),code);
+  const code="export const test = true;";
+  for(const file of ["vendor/pdf-lib.mjs","ink-codec.mjs","ink-codec-worker.mjs","ink-wire.mjs"]) {
+    const response=previewAsset(file,{}, { [file]:"gzip:"+gzipSync(code).toString("base64") },revision);
+    assert.equal(response.headers.get("Content-Type"),"application/javascript; charset=utf-8");
+    assert.equal(await response.text(),code);
+  }
 });

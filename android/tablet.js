@@ -183,16 +183,61 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
   const control = (action,options={}) => plugin.control({action,...options});
   const showError = error => status.textContent = error.message;
   let dirty = false, busy = true, opened = false, current = page || 1, mode = "pen";
-  let saveTimer, saving=null, closing=false, sourceBlob, baseReady=false, journalError=null;
-  // The native overlay tracks edits relative to its opening snapshot.
-  // Undo can restore an imported mark, or remove one added earlier this session.
-  let layer,previous,unwatch;
-  const initial=new Map();
-  function visible(delta){
-    const visible=new Map(initial);
-    for(const {id} of delta.deleted)visible.delete(id);
-    for(const mark of delta.marks)if(mark.inkId)visible.set(mark.inkId,mark);
-    return visible;
+  let saveTimer, saving=null, closing=false, exporting=false, sourceBlob, baseReady=false, journalError=null;
+  let layer,unwatch,pageTimer,pageJob=null,pageCount=0,visiblePages=[current],drawing=false;
+  const loadedPages=new Set();
+  // The PDF and its native tiles can appear immediately. Keep only the
+  // current viewport and adjacent pages of decoded, rendered annotation data.
+  function desiredPages(){
+    const visible=[...new Set([current,...visiblePages])].filter(n=>n>=1&&n<=pageCount).slice(0,8);
+    const near=[...visible];
+    for(const n of visible)for(const adjacent of [n-1,n+1])
+      if(near.length<10&&adjacent>=1&&adjacent<=pageCount&&!near.includes(adjacent))near.push(adjacent);
+    return near;
+  }
+  function schedulePages(delay=0){
+    clearTimeout(pageTimer);
+    if(!opened||!baseReady||closing||exporting||drawing)return;
+    pageTimer=setTimeout(()=>loadPages().catch(error=>{
+      status.textContent=error.message+" · Retrying annotations…";
+      schedulePages(350);
+    }),delay);
+  }
+  async function trimPages(){
+    const pages=desiredPages();
+    const {evicted}=await control("retainPages",{pages});
+    for(const n of evicted||[]){loadedPages.delete(n);layer.releasePage(n);}
+  }
+  function loadPages(){
+    if(pageJob)return pageJob;
+    pageJob=(async()=>{
+      try{
+        await trimPages();
+        // Re-evaluate priority after each bridge handoff. Fast jumps don't
+        // queue all intervening pages or await an earlier network transfer.
+        for(;;){
+          if(closing||exporting||!opened||drawing)return;
+          const target=desiredPages().find(n=>!loadedPages.has(n));
+          if(target===undefined)break;
+          const marks=await layer.loadPage(target);
+          if(closing||exporting||!opened||drawing||!desiredPages().includes(target)){
+            layer.releasePage(target);continue;
+          }
+          try{
+            await control("loadPage",{page:target,marks});
+            loadedPages.add(target);
+          }catch(error){layer.releasePage(target);throw error;}
+          if(loadedPages.has(current)&&busy){busy=false;controls();}
+          // Let input/paint run before processing another page.
+          await new Promise(resolve=>setTimeout(resolve,0));
+          await trimPages();
+        }
+      }finally{
+        pageJob=null;
+        if(opened&&!closing&&!exporting&&desiredPages().some(n=>!loadedPages.has(n)))schedulePages(150);
+      }
+    })();
+    return pageJob;
   }
   const reconnect=()=>layer?.sync().then(text=>{if(opened&&!dirty)status.textContent=text;});
   window.addEventListener("online",reconnect);
@@ -217,6 +262,9 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
     unwatch?.();
     window.removeEventListener("online",reconnect);
     clearTimeout(saveTimer);
+    clearTimeout(pageTimer);
+    for(const n of loadedPages)layer?.releasePage(n);
+    loadedPages.clear();
     document.removeEventListener('visibilitychange',pause);
     observer.disconnect();
     listeners.forEach(l => { l.remove().catch(()=>{}); });
@@ -224,15 +272,17 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
     dialog.remove();
   }
   async function close() {
-    if (busy || closing) return false;
+    if (busy || closing || exporting) return false;
     closing=true;
+    clearTimeout(pageTimer);
     try {
+      if(pageJob)await pageJob.catch(()=>{});
       await flush();
       await control("close");
       cleanup();
       return true;
     }catch(error){showError(error);return false;}
-    finally{closing=false;}
+    finally{closing=false;if(opened)schedulePages();}
   }
   const checklist = document.querySelector(".day .checklist");
   $("#list").hidden = !checklist;
@@ -283,53 +333,79 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
 
   function schedule(){
     clearTimeout(saveTimer);
-    if(!baseReady || closing)return;
-    saveTimer=setTimeout(()=>flush().catch(error=>{status.textContent="Auto-save pending. "+error.message;scheduleRetry();}),journalError ? 650 : 4000);
+    if(!baseReady || closing || drawing)return;
+    saveTimer=setTimeout(()=>flush().catch(error=>{
+      status.textContent="Auto-save pending. "+error.message;scheduleRetry();
+    }),journalError ? 650 : 500);
   }
   function scheduleRetry(){
     clearTimeout(saveTimer);
-    if(opened&&!closing&&dirty)saveTimer=setTimeout(()=>flush().catch(error=>{showError(error);scheduleRetry();}),3000);
+    if(opened&&!closing)saveTimer=setTimeout(()=>flush().catch(error=>{showError(error);scheduleRetry();}),3000);
   }
   async function flush(){
     clearTimeout(saveTimer);
     if(!baseReady)return;
-    if(saving){await saving;if(dirty)return flush();return;}
-    if(!dirty)return;
+    if(saving){await saving;if(dirty||closing)return flush();return;}
     saving=(async()=>{
-      const {delta}=await control("snapshot");
-      status.textContent="Saving marks automatically…";
-      const next=visible(delta);
-      const added=[...next.values()].filter(m=>!previous.has(m.inkId));
-      const removed=[...previous.keys()].filter(id=>!next.has(id));
-      await layer.edit(added,removed);
-      previous=next;
-      await control("saved",{version:delta.version});
-      dirty=(await control("snapshot")).delta.version!==delta.version;
-      status.textContent="Saved on this tablet.";
-      reconnect();
+      // Native batches come from a compressed durable per-edit log; each
+      // token is retired only after the exact delta is durable in IndexedDB.
+      // Replay after a native or WebView restart is idempotent.
+      for(;;){
+        const {entries}=await control("pendingInk");
+        if(!entries.length)break;
+        const added=new Map(),removed=new Map();
+        for(const {delta} of entries){
+          for(const mark of delta.removed){
+            added.delete(mark.id);
+            removed.set(mark.id,mark);
+          }
+          for(const mark of delta.added)if(!removed.has(mark.inkId))added.set(mark.inkId,mark);
+        }
+        await layer.edit([...added.values()],[...removed.values()]);
+        const ack=await control("ackInk",{tokens:entries.map(e=>e.token)});
+        dirty=ack.dirty;
+      }
       journalError=null;
+      status.textContent=dirty ? "Edits retained locally · Auto-save pending" : "Saved on this tablet.";
+      reconnect();
     })();
     try{await saving;}finally{saving=null;}
     if(dirty && !closing)schedule();
     if(dirty && closing)return flush();
+    if(!closing&&!exporting)schedulePages();
   }
   function pause(){ if(document.visibilityState==="hidden")flush().catch(showError); }
   document.addEventListener('visibilitychange',pause);
   $("#download").onclick=async()=>{
-    if(!baseReady)return;
+    if(!baseReady||exporting||closing)return;
+    exporting=true;
+    busy=true;
+    clearTimeout(pageTimer);
+    controls();
     try{
-      const {delta}=await control("snapshot");
-      const file=await editor.writeTabletInk(await pdfjs(),await source(),[...visible(delta).values()],name);
+      if(pageJob)await pageJob.catch(()=>{});
+      await flush();
+      await control("freeze");
+      status.textContent="Collecting annotations for all pages…";
+      const marks=await layer.allMarks();
+      const file=await editor.writeTabletInk(await pdfjs(),await source(),marks,name);
       await window.tabletDownload(file);
       status.textContent="PDF saved to Downloads.";
     }catch(error){showError(error);}
+    finally{
+      await control("resume").catch(()=>{});
+      exporting=false;busy=false;controls();schedulePages();
+    }
   };
   controls();
   document.body.append(dialog);
   dialog.showModal();
   try {
-    listeners.push(await plugin.addListener("position", ({page,percent}) => {
+    listeners.push(await plugin.addListener("position", ({page,percent,pages}) => {
+      const changed=current!==page || JSON.stringify(visiblePages)!==JSON.stringify(pages||[page]);
       current = page;
+      visiblePages=pages||[page];
+      if(changed)schedulePages();
       if (document.activeElement !== input) input.value = page;
       $("#fit").textContent = percent === 100 ? "Fit" : percent+"%";
       controls();
@@ -341,34 +417,39 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
       else if(!busy&&!saving)status.textContent="All marks saved.";
       controls();
     }));
+    listeners.push(await plugin.addListener("inkGesture",event=>{
+      drawing=event.drawing;
+      if(drawing){clearTimeout(pageTimer);clearTimeout(saveTimer);}
+      else{schedulePages();if(dirty)schedule();}
+    }));
     listeners.push(await plugin.addListener("inkPause",()=>flush().catch(showError)));
     const digest=stored ? (await plugin.inkDigest({owner:stored.owner,book:id,course:stored.course||activeCourse(),generation:stored.generation})).digest :
-      await (await import(new URL("/c++/ink-layer.mjs",location.href).href)).digest(blob);
-    layer=await openInk(digest);
-    for(const mark of layer.marks)initial.set(mark.inkId,mark);
-    previous=new Map(initial);
-    const {count,journal} = stored ? await plugin.openStored({...bounds(),owner:stored.owner,book:stored.book,course:stored.course||activeCourse(),generation:stored.generation,key:(activeCourse()==="cpp"?"":activeCourse()+"-")+stored.owner+"-"+id+"-"+name,page}) :
-      await transferThen(blob, () => plugin.open({...bounds(),key:(activeCourse()==="cpp"?"":activeCourse()+"-")+id+"-"+name,page}));
+      await (await import(new URL("/c++/ink-layer.mjs?v=2",location.href).href)).digest(blob);
+    const {count} = stored ? await plugin.openStored({...bounds(),owner:stored.owner,book:stored.book,course:stored.course||activeCourse(),generation:stored.generation,doc:digest,key:(activeCourse()==="cpp"?"":activeCourse()+"-")+stored.owner+"-"+id+"-"+name,page}) :
+      await transferThen(blob, () => plugin.open({...bounds(),book:id,course:activeCourse(),doc:digest,key:(activeCourse()==="cpp"?"":activeCourse()+"-")+id+"-"+name,page}));
     opened=true;
-    input.max = count;
-    $("#count").textContent = "/ " + count;
+    pageCount=count;
+    input.max=count;
+    $("#count").textContent="/ "+count;
     observer.observe(paper);
-    status.textContent = "You can scroll while annotations load…";
+    status.textContent="You can scroll while annotations load…";
     sourceBlob=blob;
-    const recovered=journal?.delta || undefined;
-    const pending=new Set(recovered?.marks?.map(m=>m.inkId));
-    const marks=layer.marks.filter(m=>!pending.has(m.inkId)).map(m=>({...m,id:m.inkId}));
-    await control("loadMarks",{marks,recovered});
+    const initialPage=current;
+    layer=await openInk(digest,{page:initialPage});
     baseReady=true;
+    // Consume previous-process handoffs before loading cached marks into the
+    // native surface. Recovery is local and never waits on network.
+    await flush();
+    unwatch=layer.watch(()=>opened&&!closing&&!exporting&&!saving&&!dirty&&!pageJob&&!drawing,
+      async(added,removed)=>{
+        await control("remoteInk",{marks:added,removed});
+      });
+    if(!desiredPages().includes(initialPage))layer.releasePage(initialPage);
     busy=false;
     controls();
-    unwatch=layer.watch(()=>opened&&!closing&&!saving&&!dirty&&!busy,async(added,removed)=>{
-      await control("remoteInk",{marks:added.map(m=>({...m,id:m.inkId})),removed});
-      for(const id of removed){initial.delete(id);previous.delete(id);}
-      for(const m of added){initial.set(m.inkId,m);previous.set(m.inkId,m);}
-    });
+    // A resumed page or early scroll may have changed the initial target.
+    schedulePages();
     status.textContent=layer.message;
-    if(dirty)schedule();
   } catch (e) {
     if (opened) await control("close").catch(()=>{});
     cleanup();

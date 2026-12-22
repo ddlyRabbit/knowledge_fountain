@@ -130,6 +130,48 @@ ${catalog.length ? '<footer class="wrap home-footer"><span>Progress saves in thi
     return (account.cookie === true || account.token) && /^[0-9]{1,20}$/.test(String(account.user?.id))
       ? String(account.user.id) : "guest";
   }
+  // Resume durable annotation batches on the launcher as well as course pages.
+  // Never load a PDF or use a different signed-in account's pending queue.
+  let homeInkJob=null,homeInkOwner=null;
+  function resumeHomeInk(){
+    const account=get(),owner=localOwner(account);
+    const native=!!window.tabletOffline;
+    if(owner==="guest"||navigator.onLine===false||
+      (native?!account.token:!sessionReady||account.cookie!==true))return;
+    if(homeInkJob&&homeInkOwner===owner)return;
+    const current=()=>{
+      const active=get();
+      return localOwner(active)===owner&&(native?
+        !!active.token&&active.token===account.token:active.cookie===true&&sessionReady);
+    };
+    homeInkOwner=owner;
+    const job=import("/c++/ink-layer.mjs?v=2").then(ink=>{
+      if(!current())return;
+      return ink.resumeAccountPending(owner,scope=>{
+        if(scope[0]!==owner||!current())throw Error("Account changed.");
+        const prefix="/courses/"+encodeURIComponent(scope[1]);
+        return async(path,opts={})=>{
+          if(!current())throw Error("Account changed.");
+          const headers={...opts.headers};
+          if(native)headers.Authorization="Bearer "+account.token;
+          else headers["X-Learn-Account"]=owner;
+          const response=await fetch(API+prefix+path,{...opts,headers,...(!native?{credentials:"include"}:{})});
+          if(!current())throw Error("Account changed.");
+          if(!response.ok){
+            const detail=await response.json().catch(()=>({}));
+            const error=new Error(detail.error||"Ink sync failed ("+response.status+")");
+            error.status=response.status;
+            throw error;
+          }
+          return response;
+        };
+      });
+    }).catch(()=>{}).finally(()=>{if(homeInkJob===job){homeInkJob=null;homeInkOwner=null;}});
+    homeInkJob=job;
+  }
+  window.addEventListener("online",resumeHomeInk);
+  window.addEventListener("focus",resumeHomeInk);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)resumeHomeInk();});
   function paintProgress(link, owner) {
     let continued = false;
     try {
@@ -241,10 +283,11 @@ ${catalog.length ? '<footer class="wrap home-footer"><span>Progress saves in thi
     if (m) {
       fetch(API + "/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: m[1] }) })
         .then(function (r) { return r.json().then(function (x) { if (!r.ok) throw new Error(x.error || "sign-in failed"); return x; }); })
-        .then(function (x) { store({ token: x.token, user: x.user, dirty: true, first: true, synced: 0 }); })
+        .then(function (x) { store({ token: x.token, user: x.user, dirty: true, first: true, synced: 0 }); resumeHomeInk(); })
         .catch(function (err) { msg("Sign-in didn't finish: " + err.message); });
     }
     paint();
+    resumeHomeInk();
   }
   if (web && web.canonical()) {
     const prior = get();
@@ -270,7 +313,7 @@ ${catalog.length ? '<footer class="wrap home-footer"><span>Progress saves in thi
       store(current);
       updateTools();
       sessionReady = result.enabled === true;
-      if (sessionReady) void refreshAdmitted();
+      if (sessionReady) { void refreshAdmitted(); resumeHomeInk(); }
     }).catch(function(error) { if (m) msg("Sign-in didn't finish: " + error.message); });
   } else if (window.tabletOffline || location.origin !== "https://learn.societyofmind.co") {
     legacyStart();

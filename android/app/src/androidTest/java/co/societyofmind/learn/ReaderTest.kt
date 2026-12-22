@@ -197,7 +197,7 @@ class ReaderTest {
             val stream = ByteArrayOutputStream()
             val doc = PdfDocument()
             try {
-                for (i in 1..3) {
+                for (i in 1..300) {
                     val page = doc.startPage(PdfDocument.PageInfo.Builder(612,792,i).create())
                     page.canvas.drawText("Chapter $i",50f,70f,Paint().apply { textSize = 24f })
                     doc.finishPage(page)
@@ -214,14 +214,17 @@ class ReaderTest {
                   lib.GlobalWorkerOptions.workerSrc = new URL('./vendor/pdfjs/pdf.worker.min.mjs',location.href).href;
                   const blob = new Blob([Uint8Array.from(atob('$data'), c=>c.charCodeAt(0))],{type:'application/pdf'});
                   window.savedFixture=blob;
-                  const {openLayer,drawMark,inkContext}=await import(new URL('/c++/ink-layer.mjs',location.href).href);
+                  const {openLayer,drawMark,inkContext}=await import(new URL('/c++/ink-layer.mjs?v=2',location.href).href);
                   const key=['test','cpp',crypto.randomUUID()];
-                  window.fixtureLayer=async digest=>{
-                    const layer=await openLayer(key,digest);
+                  window.nativePageReads=[];
+                  window.fixtureLayer=async (digest,options)=>{
+                    const layer=await openLayer(key,digest,undefined,options);
+                    const getPage=layer.loadPage;
+                    layer.loadPage=async n=>{window.nativePageReads.push(n);return getPage(n);};
                     const edit=layer.edit;
                     layer.edit=async(add,remove)=>{
                       await edit(add,remove);
-                      const saved=await openLayer(key,digest);
+                      const saved=await openLayer(key,digest,undefined,{page:2,prefetch:false});
                       if(saved.marks.some(m=>!m.outlines.length||!m.samples.length||!m.native))throw Error('Incomplete ink');
                       if(saved.marks.length===1 && !window.webInk){
                         const canvas=document.createElement('canvas');
@@ -236,17 +239,19 @@ class ReaderTest {
                   await tabletReader({id:'test',blob,page:2,name:'test.pdf',editor,pdfjs:async()=>lib,openInk:window.fixtureLayer});
                 })().catch(e=>window.problem=String(e));true
             """)
-            waitFor("document.querySelector('#count')?.textContent==='/ 3'")
+            waitFor("document.querySelector('#count')?.textContent==='/ 300'")
             waitFor("document.querySelector('.ink-reader input[type=number]').value==='2'")
             SystemClock.sleep(900)
             // The reader ignores the pen until existing annotations have loaded,
             // which can take longer than any fixed delay on a busy emulator.
-            fun waitReady() {
+            fun waitReady(page:Int=2) {
                 repeat(120) {
                     var ready=false
                     scenario.onActivity { activity ->
                         val parent=activity.findViewById<ViewGroup>(android.R.id.content)
-                        ready=(parent.getChildAt(parent.childCount-1) as? Reader)?.ready==true
+                        val reader=parent.getChildAt(parent.childCount-1) as? Reader
+                        ready=reader!=null && reader.pageLoaded(page) &&
+                            reader.paper.pageAt(reader.width/2f,120f)?.first==page-1
                     }
                     if(ready)return
                     SystemClock.sleep(150)
@@ -310,6 +315,33 @@ class ReaderTest {
             waitFor("!document.querySelector('#save')")
             waitFor("window.verified===2")
             waitFor("document.querySelector('#close:enabled')")
+            fun jumpTo(n:Int){
+                val start=SystemClock.elapsedRealtime()
+                js("""(()=>{const input=document.querySelector('.ink-reader input[type=number]');input.value='$n';input.dispatchEvent(new Event('change'));})()""")
+                waitReady(n)
+                android.util.Log.i("LayoutRegression","Native 300-page jump to $n: "+(SystemClock.elapsedRealtime()-start)+" ms")
+                scenario.onActivity { activity ->
+                    val parent=activity.findViewById<ViewGroup>(android.R.id.content)
+                    val reader=parent.getChildAt(parent.childCount-1) as Reader
+                    assertTrue("Reader keeps only a bounded page window",reader.loadedPageCount<=10)
+                }
+                if(n==250){
+                    var evicted=false
+                    repeat(100){
+                        if(!evicted){
+                            scenario.onActivity{activity->
+                                val parent=activity.findViewById<ViewGroup>(android.R.id.content)
+                                evicted=!(parent.getChildAt(parent.childCount-1) as Reader).pageLoaded(2)
+                            }
+                            if(!evicted)SystemClock.sleep(75)
+                        }
+                    }
+                    assertTrue("Old page not retained after jump",evicted)
+                }
+            }
+            jumpTo(250)
+            assertEquals("false",js("window.nativePageReads.some(n=>n>10&&n<240)"))
+            jumpTo(2)
             js("document.querySelector('#undo').click()")
             waitFor("window.verified===1")
             js("document.querySelector('#close').click()")
@@ -323,7 +355,7 @@ class ReaderTest {
                   await tabletReader({id:'test',blob:window.savedFixture,page:2,name:'test.pdf',editor,pdfjs:async()=>lib,openInk:window.fixtureLayer});
                 })().catch(e=>window.problem=String(e));true
             """)
-            waitFor("document.querySelector('#count')?.textContent==='/ 3' && document.querySelector('#close:enabled')")
+            waitFor("document.querySelector('#count')?.textContent==='/ 300' && document.querySelector('#close:enabled')")
             waitReady()
             val reopened=raster()
             assertTrue("Native ink changed after reopening",committed.sameAs(reopened))

@@ -104,16 +104,26 @@ class PrivateCourseReaderTest {
                     }
                     if(url.pathname==='$scope/books/$book/ink'){
                         if(!allowed)return json({error:'Not enrolled'},404);
+                        if(url.searchParams.get('v')!=='2')return json({error:'Upgrade required'},426);
+                        const {decodeInkChanges,encodeInkPage}=await import(new URL('/c++/ink-wire.mjs?v=2',location.href).href);
+                        const page=Number(url.searchParams.get('page'));
                         if(method==='PUT'){
-                            const changes=JSON.parse(options.body);
+                            const changes=decodeInkChanges(new Uint8Array(await new Response(options.body).arrayBuffer()));
                             for(const change of changes){
-                                edits.push({...change,seq:edits.length+1});
+                                edits.push({...change,page,seq:edits.length+1});
                                 if(change.mark)window.syncedInk.set(change.id,change.mark);
                                 else window.syncedInk.delete(change.id);
                             }
                             return json({saved:changes.length});
                         }
-                        return json({changes:edits.slice(Number(url.searchParams.get('after'))),more:false});
+                        if(url.searchParams.get('index')==='1'){
+                            const pages=new Map();
+                            for(const change of edits) pages.set(change.page,change.seq);
+                            return json({pages:[...pages].sort((a,b)=>a[0]-b[0]).map(([page,seq])=>({page,seq})),more:false});
+                        }
+                        const after=Number(url.searchParams.get('after')||0);
+                        return new Response(encodeInkPage(edits.filter(e=>e.page===page && e.seq>after),false),
+                            {headers:{'Content-Type':'application/octet-stream'}});
                     }
                     if(url.pathname==='$scope/state'){
                         if(!allowed)return json({error:'Not enrolled'},404);
@@ -163,6 +173,17 @@ class PrivateCourseReaderTest {
                         val parent=activity.findViewById<ViewGroup>(android.R.id.content)
                         assertTrue("Read opens a native reader, not an iframe",parent.getChildAt(parent.childCount-1) is Reader)
                     }
+                    var loaded=false
+                    repeat(100){
+                        if(!loaded){
+                            scenario.onActivity { activity ->
+                                val parent=activity.findViewById<ViewGroup>(android.R.id.content)
+                                loaded=(parent.getChildAt(parent.childCount-1) as? Reader)?.pageLoaded(2)==true
+                            }
+                            if(!loaded)SystemClock.sleep(100)
+                        }
+                    }
+                    assertTrue("Native current page ink cache installed",loaded)
                     assertEquals("false",js("Boolean(document.querySelector('.p-body iframe'))"))
                 }
                 fun closeReader() {
@@ -173,6 +194,7 @@ class PrivateCourseReaderTest {
                 fun stylus(eraser:Boolean=false) = scenario.onActivity { activity ->
                     val parent=activity.findViewById<ViewGroup>(android.R.id.content)
                     val reader=parent.getChildAt(parent.childCount-1) as Reader
+                    assertTrue(reader.ready && reader.pageLoaded(2))
                     assertTrue(reader.width>200 && reader.height>200)
                     val start=SystemClock.uptimeMillis()-60
                     for(i in 0..6){
@@ -192,13 +214,13 @@ class PrivateCourseReaderTest {
                         (async()=>{
                             window.privateInkResult=null;
                             const root=new URL('/c++/',location.href).href;
-                            const {openLayer,digest}=await import(root+'ink-layer.mjs');
+                            const {openLayer,digest}=await import(root+'ink-layer.mjs?v=2');
                             const original=new Blob([Uint8Array.from(atob('$pdf64'),c=>c.charCodeAt(0))]);
                             const hash=await digest(original);
                             for(let i=0;i<90;i++){
                                 const entry=await tabletOffline.info('$owner','$book');
                                 if(entry?.generation===$baseline){
-                                    const layer=await openLayer(['$owner','$courseId','$book'],hash);
+                                    const layer=await openLayer(['$owner','$courseId','$book'],hash,undefined,{page:2,prefetch:false});
                                     if(layer.marks.length===$expected && window.syncedInk.size===$expected &&
                                         layer.marks.every(m=>m.page===2 && m.outlines.length &&
                                             JSON.stringify(m.samples)===JSON.stringify(window.syncedInk.get(m.inkId)?.samples))){
@@ -270,6 +292,7 @@ class PrivateCourseReaderTest {
             try {
                 OfflineBooks(context).setSession("guest",null)
                 File(context.noBackupFilesDir,"book-shelf-v1/_courses/$courseId/$owner").deleteRecursively()
+                File(context.noBackupFilesDir,"native-ink-v2/$owner/$courseId").deleteRecursively()
             } finally {
                 try { CatalogTestData.install(null) }
                 finally { CourseCatalogFixture.setSuppressSyncForTest(context,false) }

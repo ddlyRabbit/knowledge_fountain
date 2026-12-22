@@ -45,7 +45,7 @@ const server = http.createServer((req, res) => {
       const editor = await import("/annotate.mjs");
       const lib = await import("/vendor/pdfjs/pdf.min.mjs");
       lib.GlobalWorkerOptions.workerSrc = location.origin + "/vendor/pdfjs/pdf.worker.min.mjs";
-      editor.openReader(lib, new Blob([bytes], { type: "application/pdf" }), 1, "Layout.pdf", null, { key: "layout", revision: () => 1 });
+      editor.openReader(lib, new Blob([bytes], { type: "application/pdf" }), 1, "Layout.pdf", { key: "layout" });
     }, fixture());
     await open();
     await page.locator(".ink-paper[data-ready]").first().waitFor();

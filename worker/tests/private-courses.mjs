@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { encodeInkChanges,decodeInkPage } from "../../ink-wire.mjs";
 import { DatabaseSync } from "node:sqlite";
 import { sha256Hex } from "../src/s3.js";
 import worker from "../src/index.js";
@@ -101,16 +102,19 @@ console.log("PASS: opt-in flat private master keys are scoped, stable, and not a
 
 // Ink sync is account, course, book and document specific. Exercise real D1 SQL.
 const fingerprint="a".repeat(64);
-const pathInk="/books/emc/ink?doc="+fingerprint;
+const legacyInk="/books/emc/ink?doc="+fingerprint;
+const pathInk=legacyInk+"&v=2&page=1";
 const mark={inkId:crypto.randomUUID(),created:1,page:1,points:[.1,.2],samples:[0,.7,0,0],
   brush:"pen",width:.002,color:[0,0,0],opacity:1,outlines:[[.1,.2,.2,.3,.1,.3]]};
 const putInk=(changes,path=pathInk)=>worker.fetch(new Request("https://api.societyofmind.co"+path,
-  {method:"PUT",headers:{Authorization:"Bearer "+a,"Content-Type":"application/json"},body:JSON.stringify(changes)}),env);
-const getInk=async(path,token=a)=>(await (await req(path,token)).json()).changes;
+  {method:"PUT",headers:{Authorization:"Bearer "+a,"Content-Type":"application/octet-stream"},body:changes.length?encodeInkChanges(changes):new Uint8Array()}),env);
+const getInk=async(path,token=a)=>decodeInkPage(new Uint8Array(await (await req(path,token)).arrayBuffer())).changes;
+assert.equal((await req(legacyInk,a)).status,426);
+assert.equal((await putInk([],legacyInk)).status,426);
 const change={id:mark.inkId,mark};
 assert.equal((await req(pathInk,null)).status,401);
 assert.equal((await putInk([change],"/courses/private-fixture"+pathInk)).status,404);
-assert.equal((await putInk([change,{id:mark.inkId,mark:{...mark,points:[1]}}])).status,400);
+assert.equal((await putInk([change,{id:mark.inkId,mark:{...mark,points:[-1,.2]}}])).status,400);
 assert.deepEqual(await getInk(pathInk),[]);
 assert.equal((await putInk([change])).status,200);
 const [firstInk]=await getInk("/courses/cpp"+pathInk);

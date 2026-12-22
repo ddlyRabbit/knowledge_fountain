@@ -29,6 +29,8 @@ const pdf = blankPdf();
   // Use the actual public Worker route, including its asset-prefix rewrites.
   // The private fixture's /c++/ shell would otherwise mask missing scripts.
   const {default:worker}=await import("../worker/src/index.js");
+  const {homePage}=await import("../worker/src/home.js");
+  const {encodeInkPage,decodeInkChanges}=await import("../ink-wire.mjs");
   const savedFetch=globalThis.fetch;
   let shell;
   try {
@@ -44,10 +46,11 @@ const pdf = blankPdf();
   const browser=await chromium.launch({...(process.env.CHROMIUM_PATH&&{executablePath:process.env.CHROMIUM_PATH}),args:["--no-sandbox"]});
   try {
     for(const viewport of [{width:390,height:844},{width:1280,height:900}]){
-      const context=await browser.newContext({viewport});let who=null;let downloads=0;
+      const context=await browser.newContext({viewport});let who=null;let downloads=0;const uploads=[];
       await context.route("**/*",async route=>{
         const req=route.request(),url=new URL(req.url());
         if(url.origin===origin){
+          if(url.pathname==="/")return route.fulfill({contentType:"text/html",body:homePage(published.courses)});
           if(url.pathname===course.path)return route.fulfill({contentType:"text/html",body:shell});
           if(url.pathname==="/course-catalog/v1.json")return route.fulfill({json:published});
           const full=path.resolve(ROOT,url.pathname.replace(/^\/c\+\+\//,""));
@@ -62,7 +65,15 @@ const pdf = blankPdf();
         if(url.pathname==="/private-course-catalog/v1.json")return route.fulfill({headers,json:{schemaVersion:1,courses:[]}});
         if(url.pathname==="/courses/"+course.id+"/books")return route.fulfill({headers,json:{books:course.plan.booklist.map(b=>({book:b.id,size:pdf.length,name:b.title+".pdf",updated:1}))}});
         if(url.pathname==="/courses/"+course.id+"/books/instructgpt"){downloads++;return route.fulfill({headers,contentType:"application/pdf",body:pdf});}
-        if(url.pathname.endsWith("/ink"))return route.fulfill({headers,json:{changes:[],seq:0}});
+        if(url.pathname.endsWith("/ink")){
+          assert.equal(url.searchParams.get("v"),"2");
+          if(req.method()==="PUT"){
+            const changes=decodeInkChanges(req.postDataBuffer());
+            uploads.push({path:url.pathname,doc:url.searchParams.get("doc"),account:req.headers()["x-learn-account"],ids:changes.map(c=>c.id)});
+            return route.fulfill({headers,json:{saved:changes.length}});
+          }
+          return url.searchParams.has("index")?route.fulfill({headers,json:{pages:[],more:false}}):route.fulfill({headers,contentType:"application/octet-stream",body:Buffer.from(encodeInkPage([],false))});
+        }
         return route.fulfill({headers,json:url.pathname.endsWith("/state")?{data:null,updated:0,conditional:true}:{books:[]}});
       });
       const page=await context.newPage();
@@ -103,8 +114,52 @@ const pdf = blankPdf();
       await closeReader(reader);
       await read.click();await reader.waitFor();assert.equal(downloads,1);await closeReader(reader);
       await page.getByRole("link",{name:"Books",exact:true}).click();await page.getByRole("heading",{name:"Course PDFs",exact:true}).waitFor();assert.equal(await page.getByRole("button",{name:/^Read and annotate /}).count(),7);
+      if(viewport.width===1280){
+        // Simulate two durable outboxes left by a terminated reader on
+        // different courses and a different account's pending mark. Reload
+        // without opening any PDF: only the signed-in account is recovered.
+        const staged=await page.evaluate(async()=>{
+          const {openLayer}=await import("/c++/ink-layer.mjs?v=2");
+          const result=[];
+          for(const [owner,course,book,doc] of [
+            ["42","cpp","emc","a".repeat(64)],["42","python-robotics","intro","b".repeat(64)],
+            ["43","cpp","emc","c".repeat(64)]
+          ]){
+            const layer=await openLayer([owner,course,book],doc,null,{page:1});
+            const mark={inkId:crypto.randomUUID(),page:1,created:Date.now(),brush:"pen",tool:"InputToolType.STYLUS",
+              points:[.1,.1,.2,.1],samples:[0,.2,0,1,20,.7,0,1],width:.01,color:[10,20,30],opacity:1,
+              outlines:[[.1,.099,.2,.099,.2,.101,.1,.101]],native:{frame:[0,0,100,100],xy:[10,10,20,10],size:1,epsilon:.1,argb:-1,unit:0}};
+            await layer.edit([mark]);result.push({owner,course,book,doc,id:mark.inkId});
+          }
+          return result;
+        });
+        await page.reload();await page.locator("#acct-btn.in").waitFor();
+        for(let i=0;i<200&&uploads.length<2;i++)await new Promise(r=>setTimeout(r,25));
+        assert.equal(uploads.length,2,"startup did not recover both document outboxes");
+        for(const pending of staged.filter(p=>p.owner==="42")){
+          const recovered=uploads.find(u=>u.doc===pending.doc);
+          assert.deepEqual(recovered,{path:"/courses/"+pending.course+"/books/"+pending.book+"/ink",doc:pending.doc,account:"42",ids:[pending.id]});
+        }
+        assert.equal(uploads.some(u=>u.doc===staged[2].doc),false,"different account's pending geometry uploaded");
+        assert.equal(downloads,1,"startup recovery reopened a PDF");
+        const homeMark=await page.evaluate(async()=>{
+          const {openLayer,extendOutline}=await import("/c++/ink-layer.mjs?v=2");
+          const layer=await openLayer(["42","cpp","emc"],"d".repeat(64),null,{page:2});
+          const mark={inkId:crypto.randomUUID(),page:2,created:Date.now(),brush:"pen",tool:"pen",
+            points:[.1,.1,.2,.1],samples:[0,.2,0,1,20,.7,0,1],width:.01,color:[10,20,30],opacity:1,
+            outlines:[]};
+          extendOutline(mark,1);
+          await layer.edit([mark]);return mark.inkId;
+        });
+        await page.goto(origin+"/");
+        await page.locator("#acct.in").waitFor();
+        for(let i=0;i<200&&uploads.length<3;i++)await new Promise(r=>setTimeout(r,25));
+        assert.equal(uploads.length,3,"launcher did not resume pending ink");
+        assert.deepEqual(uploads[2],{path:"/courses/cpp/books/emc/ink",doc:"d".repeat(64),account:"42",ids:[homeMark]});
+        assert.equal(downloads,1,"launcher recovery reopened a PDF");
+      }
       await context.close();
     }
-    console.log("PASS: public course paper opens directly in annotation reader; guests sign in, seven books appear, cached reopening avoids repeated downloads, desktop and phone.");
+    console.log("PASS: public course paper opens directly in annotation reader; guests sign in, seven books appear, cached reopening avoids repeated downloads, startup recovers account-scoped pending ink across courses without reopening PDFs, desktop and phone.");
   } finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

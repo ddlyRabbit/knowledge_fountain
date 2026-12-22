@@ -1786,32 +1786,31 @@
       return true;
     }
     if (uploading[id]) throw new Error("Wait for the upload to finish first.");
-    // A closed web editor may still be syncing this book; start from its result.
-    if (!window.tabletReader) await (await import("./annotate.mjs?v=40")).settled(JSON.stringify([tabletScope,courseId,id]));
     var [source, editor, lib] = await Promise.all([
       readBook(id, !window.tabletReader, tabletMode && !!window.tabletReader, progress),
-      import("./annotate.mjs?v=40"),
+      import("./annotate.mjs?v=41"),
       window.tabletReader ? null : pdfjs()
     ]);
     if (!current()) return;
     if (!source.blob && !source.native) throw new Error("Add the PDF again from Books.");
     const scope=[tabletScope,courseId,id];
-    const ink=await import("./ink-layer.mjs");
+    const ink=await import("./ink-layer.mjs?v=2");
     const request=signedIn() ? (path,opts)=>{
       if(acct!==session || !signedIn()) throw Error("Account changed.");
       return api(path,opts);
     } : null;
-    const openInk=doc=>ink.openLayer(scope,doc,request);
+    const openInk=(doc,options)=>ink.openLayer(scope,doc,request,options);
     var name = source.name || bookMeta[id].name;
     if (window.tabletReader) {
       await window.tabletReader({id: id, blob: source.blob, page: page, name: name, openInk, pdfjs: pdfjs, editor: editor, stored:source.native, loadBlob:source.loadBlob});
     } else {
       const doc=await ink.digest(source.blob);
-      const layer=await openInk(doc);
-      if (current()) await editor.openReader(lib, source.blob, page, name, async marks=>{
-        await layer.edit(marks);
-        return layer.sync();
-      }, {key:JSON.stringify(scope),revision:()=>doc,layer});
+      const key=JSON.stringify(scope);
+      let initialPage=page;
+      if(!initialPage)try{initialPage=JSON.parse(localStorage.getItem("learn-position:"+key))?.page;}catch{}
+      initialPage=Number.isSafeInteger(Number(initialPage))&&Number(initialPage)>0&&Number(initialPage)<=1000000?Number(initialPage):1;
+      const layer=await openInk(doc,{page:initialPage});
+      if (current()) await editor.openReader(lib,source.blob,page,name,{key,layer,initialPage});
     }
     if (session === acct) prefetchNext(id).catch(function () {});
   }
@@ -2221,7 +2220,41 @@
       return r;
     });
   }
+  // A durable annotation upload can outlive the editor, course, or process.
+  // Recover only this signed-in account's pending rows; no PDF is opened and
+  // every document uses its own course endpoint, not the current route.
+  var inkResumeTimer=null, inkResumeJob=null, inkResumeAccount=null;
+  function resumeInkPending(){
+    clearTimeout(inkResumeTimer);
+    const session=acct,owner=ownerFor(session);
+    if(previewMode||!signedIn()||navigator.onLine===false||owner==="guest")return;
+    if(inkResumeJob&&inkResumeAccount===session)return;
+    inkResumeTimer=setTimeout(()=>{
+      const current=()=>acct===session&&signedIn()&&ownerFor(acct)===owner&&
+        ownerFor(parseLocal(AKEY,{}))===owner;
+      if(!current())return;
+      if(inkResumeJob&&inkResumeAccount===session)return;
+      inkResumeAccount=session;
+      const job=import("./ink-layer.mjs?v=2").then(ink=>{
+        if(!current())return;
+        return ink.resumeAccountPending(owner,scope=>{
+          if(scope[0]!==owner||!current())throw Error("Account changed.");
+          const prefix="/courses/"+encodeURIComponent(scope[1]);
+          return (path,opts)=>{
+            if(!current())throw Error("Account changed.");
+            // Explicit scoped route prevents courseAPI() prefixing a second
+            // time; /courses/cpp is the legacy namespace alias.
+            return api(prefix+path,opts);
+          };
+        });
+      }).catch(()=>{}).finally(()=>{
+        if(inkResumeJob===job){inkResumeJob=null;inkResumeAccount=null;}
+      });
+      inkResumeJob=job;
+    },150);
+  }
   function dropAccount(msg) {
+    clearTimeout(inkResumeTimer);
     switchTabletScope({}); if (tabletMode) { window.tabletOffline.session({}).catch(function(){}); }
     clearTimeout(pushTimer); syncing=false; syncAccount=null; pushInFlight=null; pushAccount=null; dirtyVersion++;
     acct = {}; cloudBooks = {}; saveAcct(true); acctMsg = msg || ""; paintAcct();
@@ -2534,7 +2567,7 @@
     c.appendChild(who);
     var row2 = el("div", { "class": "row" });
     var sync = el("button", { "class": "btn" }, "Sync now");
-    sync.addEventListener("click", function () { acctMsg = ""; pull(); if(tabletMode) window.tabletOffline.retry().catch(function(){}); });
+    sync.addEventListener("click", function () { acctMsg = ""; pull(); resumeInkPending(); if(tabletMode) window.tabletOffline.retry().catch(function(){}); });
     var out = el("button", { "class": "btn" }, "Sign out");
     out.addEventListener("click", function () {
       var tok = acct.token,session=acct;
@@ -2566,10 +2599,11 @@
           if(guest&&(Object.keys(guest.checks).filter(function(k){return k!=="course-schema-v2";}).length||Object.keys(guest.notes).length||guest.start||guest.off.length)&&!Object.keys(state.checks).filter(function(k){return k!=="course-schema-v2";}).length&&!Object.keys(state.notes).length&&!state.start&&!state.off.length&&confirm("Copy guest study progress into this account? Existing account values keep precedence. The guest copy stays here.")){state=fix(guest);writeLocal();imported=true;}
           acct = { token: b.token, user: b.user, dirty: imported||!!known||Object.keys(state.checks).filter(function(k){return k!=="course-schema-v2";}).length>0||Object.keys(state.notes).length>0||!!state.start||state.off.length>0, first: true, guestImport: imported, synced: known?known.revision:0 }; saveAcct(true); acctMsg = ""; paintAcct();
           if (tabletMode) tabletSession().catch(function(e){ toast("Offline sync setup: "+e.message,4500); });
-          render(); return pull();
+          render(); resumeInkPending(); return pull();
         })
         .catch(function (err) { acctMsg = err.message; render(); });
     } else if (signedIn()) {
+      resumeInkPending();
       if(tabletMode) tabletSession().then(pull).catch(function(e){toast(e.message,4500);}); else pull();
     } else if(tabletMode) tabletSession().catch(function(){});
     }
@@ -2592,7 +2626,7 @@
       if (!Object.hasOwn(fresh,"synced")) fresh.synced = known ? known.revision : 0;
       if (m || !Object.hasOwn(fresh,"first")) fresh.first = true;
       acct = fresh; saveAcct(true); acctMsg = ""; paintAcct(); render();
-      return pull();
+      resumeInkPending(); return pull();
     }
     function startBrowser() {
       if (webSessionReady) return;
@@ -2622,10 +2656,13 @@
     }
     if (previewMode) return;
     if (canonicalWeb && webSession) firstSession=startBrowser(); else if (!canonicalWeb) legacyStart();
-    window.addEventListener("online",function(){ if(canonicalWeb&&webSession&&!webSessionReady) startBrowser(); else if(signedIn()) pull(); if(tabletMode) window.tabletOffline.retry().catch(function(){}); });
+    window.addEventListener("online",function(){ if(canonicalWeb&&webSession&&!webSessionReady) startBrowser(); else if(signedIn()){pull();resumeInkPending();} if(tabletMode) window.tabletOffline.retry().catch(function(){}); });
+    window.addEventListener("focus",resumeInkPending);
     document.addEventListener("visibilitychange", function () {
-      if (document.visibilityState === "visible" && signedIn() && Date.now() - lastPull > 30000) pull();
-
+      if(document.visibilityState==="visible"&&signedIn()){
+        resumeInkPending();
+        if(Date.now()-lastPull>30000)pull();
+      }
     });
   }
 
@@ -2736,4 +2773,3 @@
     paint();
   })();
 })();
-

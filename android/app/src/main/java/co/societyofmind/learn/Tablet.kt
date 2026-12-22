@@ -155,9 +155,18 @@ class Tablet : Plugin() {
 
     private val shelf by lazy { OfflineBooks(context) }
     private var reader: Reader? = null
-    private var journalOwner:String?=null
-    private var journalBook:String?=null
-    private var journalCourse:String=OfflineBooks.LEGACY_COURSE
+    @Volatile private var inkOutbox:NativeInkOutbox?=null
+    private val inkIO=java.util.concurrent.Executors.newSingleThreadExecutor { task ->
+        Thread({
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
+            task.run()
+        },"learn-native-ink-io")
+    }
+    private fun pendingInk(owner:String,book:String,course:String):Boolean {
+        val current=inkOutbox
+        return (current!=null && current.owner==owner && current.book==book && current.course==course && current.hasQueued()) ||
+            NativeInkOutbox.hasPending(context,owner,course,book)
+    }
     private fun course(call:PluginCall)=call.getString("course") ?: OfflineBooks.LEGACY_COURSE
     private val incoming get() = File(context.cacheDir, "incoming.tmp")
 
@@ -257,7 +266,7 @@ class Tablet : Plugin() {
         try {
             val entry=shelf.info(call.getString("owner")!!,call.getString("book")!!,course(call))
             val response=JSObject()
-            response.put("entry", entry?.let { it.json().put("syncing",shelf.syncing(it.owner,it.book,it.course)).put("inkJournal",shelf.journalPending(it.owner,it.book,it.course)) } ?: org.json.JSONObject.NULL)
+            response.put("entry", entry?.let { it.json().put("syncing",shelf.syncing(it.owner,it.book,it.course)).put("inkJournal",shelf.journalPending(it.owner,it.book,it.course) || pendingInk(it.owner,it.book,it.course)) } ?: org.json.JSONObject.NULL)
             call.resolve(response)
         } catch(e:Exception){call.reject(e.message,e)}
     }
@@ -265,7 +274,9 @@ class Tablet : Plugin() {
     @PluginMethod
     fun offlinePut(call: PluginCall) {
         try {
-            val entry=shelf.store(call.getString("owner")!!,call.getString("book")!!,incoming,
+            val owner=call.getString("owner")!!;val book=call.getString("book")!!
+            check(!pendingInk(owner,book,course(call))){"Open and finish pending ink before replacing this PDF"}
+            val entry=shelf.store(owner,book,incoming,
                 call.getString("name") ?: "Book.pdf",(call.data.opt("base") as? Number)?.toLong() ?: error("Missing revision"),
                 call.getString("mode")!!,call.getString("expected"),moveSource=true,course=course(call))
             if(entry.state=="pending") shelf.schedule()
@@ -318,6 +329,7 @@ class Tablet : Plugin() {
         try {
             val owner=call.getString("owner")!!;val book=call.getString("book")!!
             val generation=call.getString("generation")!!;val scope=course(call)
+            check(!pendingInk(owner,book,scope)){"Open and finish pending ink before removing this PDF"}
             if(scope==OfflineBooks.LEGACY_COURSE || shelf.info(owner,book,scope)?.state=="clean")
                 shelf.useCloud(owner,book,generation,scope)
             else shelf.removeLocal(owner,book,generation,scope)
@@ -371,7 +383,13 @@ class Tablet : Plugin() {
     }
 
     @PluginMethod
-    fun open(call: PluginCall) = openPdf(call,incoming,true)
+    fun open(call: PluginCall) {
+        try {
+            val owner=shelf.inkOwner();val book=call.getString("book")!!;val c=course(call)
+            val outbox=NativeInkOutbox(context,owner,c,book,call.getString("doc")!!)
+            openPdf(call,incoming,true,outbox)
+        } catch(e:Exception) { incoming.delete();call.reject(e.message,e) }
+    }
 
     @PluginMethod
     fun openStored(call:PluginCall) {
@@ -379,12 +397,15 @@ class Tablet : Plugin() {
             val owner=call.getString("owner")!!;val book=call.getString("book")!!;val generation=call.getString("generation")!!
             val c=course(call)
             val file=shelf.input(owner,book,generation,c)
-            val journal=shelf.journalOpen(owner,book,generation,c)
-            openPdf(call,file,false,journal,owner,book,c)
+            // V1 marks are disposable test data. Clear only the old ink journal
+            // for this owner/book on first use; keep the original PDF untouched.
+            if(shelf.journalPending(owner,book,c))shelf.journalClear(owner,book,c)
+            val outbox=NativeInkOutbox(context,owner,c,book,call.getString("doc")!!)
+            openPdf(call,file,false,outbox)
         } catch(e:Exception){call.reject(e.message,e)}
     }
 
-    private fun openPdf(call:PluginCall,file:File,temporary:Boolean,journal:JSONObject?=null,owner:String?=null,book:String?=null,course:String=OfflineBooks.LEGACY_COURSE) {
+    private fun openPdf(call:PluginCall,file:File,temporary:Boolean,outbox:NativeInkOutbox) {
         val pdf = try {
             val fd = ParcelFileDescriptor.open(file,ParcelFileDescriptor.MODE_READ_ONLY)
             try { PdfRenderer(fd) } catch (e: Exception) { fd.close(); throw e }
@@ -395,28 +416,41 @@ class Tablet : Plugin() {
             try {
                 check(reader == null && pdf.pageCount > 0)
                 val created = Reader(activity,pdf,call.getString("key")!!,call.getInt("page") ?: 0,
-                    { page, percent -> notifyListeners("position",JSObject().put("page",page).put("percent",percent)) },
-                    {
+                    { page, percent, pages -> notifyListeners("position",JSObject().put("page",page)
+                        .put("percent",percent).put("pages",org.json.JSONArray(pages))) },
+                    { delta ->
                         val current=reader
-                        val event=JSObject().put("dirty",current?.dirty==true)
-                        if(current?.dirty==true && owner!=null && book!=null) {
-                            try{shelf.journalStage(owner,book,current.snapshot(),course)}
-                            catch(e:Exception){event.put("journalError",e.message ?: "Could not retain ink")}
+                        if(delta==null) {
+                            notifyListeners("edits",JSObject().put("dirty",current?.dirty==true))
+                        } else {
+                            // Queue the immutable change immediately. Compression,
+                            // disk I/O and the JSON serialization happen off UI.
+                            outbox.enqueue(delta)
+                            inkIO.execute {
+                                val error=runCatching{outbox.persist()}.exceptionOrNull()
+                                activity.runOnUiThread {
+                                    if(reader===current) {
+                                        val event=JSObject().put("dirty",current?.dirty==true)
+                                        if(error!=null)event.put("journalError",error.message ?: "Could not retain ink")
+                                        notifyListeners("edits",event)
+                                    }
+                                }
+                            }
                         }
-                        notifyListeners("edits",event)
-                    })
+                    },
+                    { drawing -> notifyListeners("inkGesture",JSObject().put("drawing",drawing)) })
                 view = created
                 place(created,call)
                 val parent = activity.findViewById<FrameLayout>(android.R.id.content)
-                parent.addView(created,created.layoutParams)
                 reader = created
-                journalOwner=owner;journalBook=book;journalCourse=course
-                call.resolve(JSObject().put("count",pdf.pageCount).put("journal",journal))
+                inkOutbox = outbox
+                parent.addView(created,created.layoutParams)
+                call.resolve(JSObject().put("count",pdf.pageCount))
             } catch (e: Exception) {
                 if (view != null) {
                     (view.parent as? ViewGroup)?.removeView(view)
                     view.paper.close()
-                    if (reader === view) reader = null
+                    if (reader === view) { reader = null; inkOutbox=null }
                 } else pdf.close()
                 call.reject("Cannot display PDF",e)
             }
@@ -437,11 +471,12 @@ class Tablet : Plugin() {
     fun control(call: PluginCall) {
         activity.runOnUiThread {
             val view = reader
-            if (view == null) { call.reject("Reader closed"); return@runOnUiThread }
+            val outbox = inkOutbox
+            if (view == null || outbox == null) { call.reject("Reader closed"); return@runOnUiThread }
             try {
                 val action = call.getString("action")
-                if (view.busy && action !in setOf("resize","snapshot","saved","appendMarks")) error("Finish the stroke first")
-                if (view.frozen && action !in setOf("resume", "resize")) error("PDF save is in progress")
+                if (view.busy && action !in setOf("resize","pendingInk","ackInk")) error("Finish the stroke first")
+                if (view.frozen && action !in setOf("resume", "resize","pendingInk","ackInk")) error("PDF save is in progress")
                 when (action) {
                     "resize" -> place(view,call)
                     "jump" -> view.paper.jump(call.getInt("page")!!)
@@ -450,23 +485,46 @@ class Tablet : Plugin() {
                     "undo" -> view.undo()
                     "redo" -> view.redo()
                     "remoteInk" -> view.remoteInk(call.getArray("marks")!!,call.getArray("removed")!!)
-                    "appendMarks" -> view.appendMarks(call.getArray("marks") ?: org.json.JSONArray())
-                    "loadMarks" -> view.loadMarks(call.getArray("marks") ?: org.json.JSONArray(),call.getObject("recovered"))
-                    "snapshot" -> { call.resolve(JSObject().put("delta",view.snapshot()));return@runOnUiThread }
-                    "saved" -> view.saved((call.data.opt("version") as? Number)?.toLong()?:error("Version required"))
-                    "export" -> {
-                        view.frozen = true
-                        bridge.execute {
-                            try { call.resolve(JSObject().put("marks",view.export())) }
-                            catch (e: Exception) { call.reject("Export failed",e) }
+                    "loadPage" -> view.loadPage(call.getInt("page")!!,call.getArray("marks")!!)
+                    "retainPages" -> {
+                        val pages=call.getArray("pages")!!
+                        val keep=(0 until pages.length()).map{pages.getInt(it)}.toSet()
+                        val evicted=view.retainPages(keep)
+                        call.resolve(JSObject().put("evicted",org.json.JSONArray(evicted)));return@runOnUiThread
+                    }
+                    "pendingInk" -> {
+                        inkIO.execute {
+                            try {
+                                check(shelf.inkOwner()==outbox.owner){"Account changed"}
+                                val batch=outbox.batch()
+                                call.resolve(JSObject().put("entries",batch))
+                            }catch(e:Exception){call.reject(e.message,e)}
                         }
                         return@runOnUiThread
                     }
-                    "resume" -> {
-                        if (call.getBoolean("saved",false) == true) view.saved()
-                        view.frozen = false
+                    "ackInk" -> {
+                        val tokens=call.getArray("tokens")!!
+                        inkIO.execute {
+                            try {
+                                check(shelf.inkOwner()==outbox.owner){"Account changed"}
+                                val revision=outbox.acknowledge(tokens)
+                                activity.runOnUiThread {
+                                    if(reader===view && revision>0)view.saved(revision)
+                                    call.resolve(JSObject().put("dirty",reader===view && view.dirty))
+                                }
+                            }catch(e:Exception){call.reject(e.message,e)}
+                        }
+                        return@runOnUiThread
                     }
-                    "close" -> { check(!view.dirty){"Pending ink is not saved yet"}; val o=journalOwner;val b=journalBook;if(view.ready&&o!=null&&b!=null)shelf.journalClear(o,b,journalCourse);dismiss() }
+                    "freeze" -> { check(!view.dirty){"Pending ink is not saved yet"};view.frozen=true }
+                    "resume" -> view.frozen=false
+                    "close" -> {
+                        check(!view.dirty){"Pending ink is not saved yet"}
+                        // UI may close only after the v2 outbox handoff finished.
+                        check(!outbox.hasQueued()){"Pending ink is not saved yet"}
+                        dismiss()
+                    }
+                    else -> error("Unsupported reader action")
                 }
                 call.resolve()
             } catch (e: Exception) { call.reject(e.message,e) }
@@ -479,8 +537,8 @@ class Tablet : Plugin() {
             it.paper.close()
         }
         reader = null
-        journalOwner=null;journalBook=null;journalCourse=OfflineBooks.LEGACY_COURSE
+        inkOutbox=null
     }
     override fun handleOnPause() { reader?.paper?.persist();notifyListeners("inkPause",JSObject()) }
-    override fun handleOnDestroy() { dismiss(); incoming.delete() }
+    override fun handleOnDestroy() { dismiss(); inkIO.shutdown(); incoming.delete() }
 }

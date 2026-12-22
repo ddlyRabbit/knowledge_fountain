@@ -23,6 +23,7 @@ const pdf = blankPdf();
 
 (async () => {
   const { manifest } = await import("../multi-robot-planning/tools/build-course.mjs");
+  const {encodeInkPage}=await import("../ink-wire.mjs");
   const course = await manifest();
   const scope = "/courses/" + course.id;
   const hosted = course.plan.booklist.filter(b => b.unit !== "your copy");
@@ -75,7 +76,12 @@ const pdf = blankPdf();
         if (hosted.some(b => b.id === book) || uploads.has(book)) return route.fulfill({ headers, contentType: "application/pdf", body: pdf });
         return route.fulfill({ status: 404, headers, json: { error: "Unknown book." } });
       }
-      return route.fulfill({ headers, json: url.pathname.endsWith("/state") ? { data: null, updated: 0 } : url.pathname.endsWith("/ink") ? { changes: [], more: false } : {} });
+      if(url.pathname.endsWith("/ink")) {
+        if(req.method()==="PUT") return route.fulfill({headers,json:{saved:1}});
+        if(url.searchParams.has("index"))return route.fulfill({headers,json:{pages:[],more:false}});
+        return route.fulfill({headers,contentType:"application/octet-stream",body:Buffer.from(encodeInkPage([],false))});
+      }
+      return route.fulfill({ headers, json: url.pathname.endsWith("/state") ? { data: null, updated: 0 } : {} });
     });
     const page = await context.newPage();
     const errors = [];

@@ -1,4 +1,4 @@
-import { extendOutline, drawMark, inkContext } from "./ink-layer.mjs";
+import { extendOutline, drawMark, inkContext } from "./ink-layer.mjs?v=2";
 // PDF.js 4.10 ink editor serialization. Both the InkList and the appearance
 // stream use PDF points, independent of zoom, page rotation and pixel density.
 function inkRecord(lib, { page, points, color, thickness, opacity }) {
@@ -21,27 +21,58 @@ function inkRecord(lib, { page, points, color, thickness, opacity }) {
   };
 }
 
-// One journal per profile, course, book and PDF revision. Never apply a
-// draft to a replacement document or pass stroke data to the service worker.
-function inkStore(){
-  return new Promise((resolve,reject)=>{
-    const request=indexedDB.open("learn-reader-v1",1);
-    request.onupgradeneeded=()=>request.result.createObjectStore("drafts");
-    request.onerror=()=>reject(request.error);
-    request.onsuccess=()=>resolve(request.result);
-  });
+// Page caches are intentionally bounded. The shared layer owns the durable
+// (compressed) cache and outbox; nothing here may require a network read in
+// order to show the PDF or write a stroke.
+const PAGE_CACHE_LIMIT=8, UNDO_LIMIT=256;
+const orderMarks=(a,b)=>a.created-b.created||a.inkId.localeCompare(b.inkId);
+// Eraser hit testing is scoped to the current page and exact stored outline.
+// Bounds are calculated at most once per mark; only nearby candidates need
+// polygon checks. The swept pen segment catches fast gestures between samples.
+const markBounds=new WeakMap();
+function bounds(mark){
+  let b=markBounds.get(mark);
+  if(b)return b;
+  b=[Infinity,Infinity,-Infinity,-Infinity];
+  for(const ring of mark.outlines)for(let i=0;i<ring.length;i+=2){
+    b[0]=Math.min(b[0],ring[i]);b[1]=Math.min(b[1],ring[i+1]);
+    b[2]=Math.max(b[2],ring[i]);b[3]=Math.max(b[3],ring[i+1]);
+  }
+  markBounds.set(mark,b);return b;
 }
-// Background account syncs that outlive their editor, by book key. Reopening a
-// book waits for its sync so the next edit starts from the uploaded revision.
-const background = new Map();
-export function settled(key) { return background.get(key) || Promise.resolve(); }
-function forget(store,key){
-  if(!store||!key)return;
-  try{store.transaction("drafts","readwrite").objectStore("drafts").delete(key);}catch{}
+function distanceSq(px,py,ax,ay,bx,by){
+  const dx=bx-ax,dy=by-ay;
+  const t=dx||dy?Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/(dx*dx+dy*dy))):0;
+  return (px-ax-t*dx)**2+(py-ay-t*dy)**2;
+}
+function crosses(ax,ay,bx,by,cx,cy,dx,dy){
+  if(Math.max(ax,bx)<Math.min(cx,dx)||Math.max(cx,dx)<Math.min(ax,bx)||
+     Math.max(ay,by)<Math.min(cy,dy)||Math.max(cy,dy)<Math.min(ay,by))return false;
+  const cross=(a,b,c,d,e,f)=>(c-a)*(f-b)-(d-b)*(e-a);
+  return cross(ax,ay,bx,by,cx,cy)*cross(ax,ay,bx,by,dx,dy)<=0&&
+    cross(cx,cy,dx,dy,ax,ay)*cross(cx,cy,dx,dy,bx,by)<=0;
+}
+function erasedBy(mark,a,b,w,h,r=8){
+  const box=bounds(mark),ax=a[0],ay=a[1],bx=b[0],by=b[1];
+  if(box[0]*w>Math.max(ax,bx)+r||box[2]*w<Math.min(ax,bx)-r||
+     box[1]*h>Math.max(ay,by)+r||box[3]*h<Math.min(ay,by)-r)return false;
+  const rr=r*r;
+  for(const ring of mark.outlines){
+    let inside=false;
+    for(let i=0,j=ring.length-2;i<ring.length;j=i,i+=2){
+      const cx=ring[j]*w,cy=ring[j+1]*h,dx=ring[i]*w,dy=ring[i+1]*h;
+      if((cy>by)!==(dy>by)&&bx<(dx-cx)*(by-cy)/(dy-cy)+cx)inside=!inside;
+      if(crosses(ax,ay,bx,by,cx,cy,dx,dy)||
+        Math.min(distanceSq(ax,ay,cx,cy,dx,dy),distanceSq(bx,by,cx,cy,dx,dy),
+          distanceSq(cx,cy,ax,ay,bx,by),distanceSq(dx,dy,ax,ay,bx,by))<=rr)return true;
+    }
+    if(inside)return true;
+  }
+  return false;
 }
 
 const ZOOMS = [0.5, 0.67, 0.8, 1, 1.5, 2, 2.5, 3];
-export async function openReader(lib, blob, start, name, save, resume) {
+export async function openReader(lib, blob, start, name, resume) {
   const dialog = document.createElement("dialog");
   dialog.className = "ink-reader";
   dialog.setAttribute("aria-label", "Annotate PDF");
@@ -52,6 +83,7 @@ export async function openReader(lib, blob, start, name, save, resume) {
       <div><button data-tool="pen" aria-pressed="true">Pen</button>
         <input type="color" aria-label="Pen color" value="#214bcb">
         <button data-tool="highlight" aria-pressed="false">Highlight</button>
+        <button data-tool="erase" aria-pressed="false">Eraser</button>
         <button data-tool="move" aria-pressed="false">Move</button></div>
       <div><button id="undo">Undo</button><label><input type="checkbox"> Finger drawing</label></div>
       <div><button id="prev" aria-label="Previous page">‹</button>
@@ -65,96 +97,147 @@ export async function openReader(lib, blob, start, name, save, resume) {
   const $ = selector => dialog.querySelector(selector);
   const scroll = $(".ink-scroll"), status = $('[role="status"]');
   const input = $("input[type=number]");
-  const strokes = [...(resume?.layer?.marks || [])];
-  let tool = "pen", scale = 1, page = start, pdf, active, observer;
-  let saved = strokes.length, busy = false, pointer, renderedWidth;
-  let unwatch, db, draftKey, saveTimer, restore, journalFailed=false;
-  // Account sync never blocks the pen: it uploads a snapshot of the strokes
-  // while drawing continues, and finishes in the background after closing.
-  let syncing=null, syncCount=0, closed=false, retries=0;
-  const say=text=>{ if(dialog.open) status.textContent=text; };
-  const positionKey=resume && "learn-position:"+resume.key;
+  const layer=resume?.layer;
+  const pages=new Map(), ownUndo=[];
+  let tool="pen",scale=1,page=start,pdf,active,observer,eraseFrame;
+  let busy=false,pointer,renderedWidth,closed=false,closing=false;
+  // Changes reach IndexedDB immediately, not after a network debounce. The
+  // small pending queue holds only edits whose transaction has not committed.
+  // A failed local write is retained for retry and prevents a silent close.
+  const pending=[], localOnly=[];
+  let localJob,syncing,saveTimer,unwatch,restore,journalFailed=false,dirtySinceSync=false,backupIncludesPending=false;
+  // The application has already loaded the chosen opening page once.
+  // Reuse it, then allow normal page-cache eviction/reload.
+  let initial=layer?{page:resume.initialPage??start??1,marks:layer.marks}:null;
+  const say=text=>{if(dialog.open)status.textContent=text;};
+  const positionKey=resume&&"learn-position:"+resume.key;
+  const hint=layer?.account?"Marks save on this device and sync to your account automatically.":
+    layer?"Marks save on this device.":"Use Export PDF to keep an annotated copy.";
   function position(){
     if(!positionKey||!currentSlot()?.view||restore||!dialog.open)return;
-    try{localStorage.setItem(positionKey,JSON.stringify({page,scale,x:scroll.scrollLeft,y:scroll.scrollTop-topOf(currentSlot())}))}catch{}
+    try{localStorage.setItem(positionKey,JSON.stringify({page,scale,x:scroll.scrollLeft,y:scroll.scrollTop-topOf(currentSlot())}));}catch{}
   }
-  function storageError(){
-    journalFailed=true;
-    status.textContent="Local draft unavailable. Save or download before closing.";
+  function touchPage(entry){pages.delete(entry.n);pages.set(entry.n,entry);}
+  function pendingOn(n){
+    return pending.some(op=>op.add.some(m=>m.page===n)||op.remove.some(m=>m.page===n));
   }
-  function checkpoint(){
-    clearTimeout(saveTimer);
-    if(!resume)return;
-    const pending=strokes.slice(saved);
-    if(db)try{
-      const tx=db.transaction("drafts","readwrite"),store=tx.objectStore("drafts");
-      if(pending.length)store.put(pending,draftKey);
-      else store.delete(draftKey);
-      tx.onabort=storageError;
-      tx.oncomplete=()=>{
+  function getPage(n){
+    let entry=pages.get(n);
+    if(entry){touchPage(entry);return entry;}
+    entry={n,marks:new Map(),loaded:!layer,updates:new Map(),generation:0};
+    if(!layer)for(const op of localOnly){
+      for(const mark of op.add)if(mark.page===n)entry.marks.set(mark.inkId,mark);
+      for(const mark of op.remove)if(mark.page===n)entry.marks.delete(mark.id);
+    }
+    pages.set(n,entry);
+    if(initial?.page===n&&Array.isArray(initial.marks)){
+      entry.marks=new Map(initial.marks.filter(m=>m.page===n).map(m=>[m.inkId,m]));
+      entry.loaded=true;initial=null;
+    }else if(layer){
+      entry.promise=Promise.resolve().then(()=>layer.loadPage(n)).then(marks=>{
+        if(closed||pages.get(n)!==entry){layer.releasePage(n);return;}
+        const next=new Map(marks.filter(m=>m.page===n).map(m=>[m.inkId,m]));
+        for(const [id,mark] of entry.updates)mark?next.set(id,mark):next.delete(id);
+        entry.updates.clear();
+        entry.marks=next;entry.loaded=true;entry.generation++;
+        repaint(n);controls();queueFrame();
+      }).catch(error=>{
+        if(closed||pages.get(n)!==entry)return;
+        entry.error=error;queueFrame();
+        say("Couldn’t open saved marks for page "+n+". Reopen the PDF to retry. "+error.message);
+      });
+    }
+    return entry;
+  }
+  function evictPages(needed){
+    for(const [n,entry] of pages){
+      if(pages.size<=PAGE_CACHE_LIMIT)break;
+      if(needed.has(n)||pendingOn(n)||active?.page===n)continue;
+      // Don't release a load while it is still establishing its tracked
+      // revision; the next paint will evict it after settlement.
+      if(!entry.loaded&&!entry.error)continue;
+      pages.delete(n);layer?.releasePage(n);
+      // Undo history may retain complete erased geometry, so keep it only
+      // for cached pages, never an unbounded history across a textbook.
+      for(let i=ownUndo.length-1;i>=0;i--)if(ownUndo[i].page===n)ownUndo.splice(i,1);
+    }
+  }
+  function applyPage(n,id,mark){
+    const entry=pages.get(n);
+    if(!entry)return false;
+    if(!entry.loaded)entry.updates.set(id,mark);
+    const before=entry.marks.get(id);
+    if(mark)entry.marks.set(id,mark);else entry.marks.delete(id);
+    if(before===mark||(!before&&!mark))return false;
+    entry.generation++;return true;
+  }
+  function record(add,remove=[]){
+    if(!layer){localOnly.push({add,remove});return;}
+    pending.push({add,remove});backupIncludesPending=false;
+    say("Saving marks on this device…");
+    void drainLocal();
+  }
+  function drainLocal(){
+    if(localJob)return localJob;
+    if(!layer||!pending.length)return Promise.resolve(true);
+    localJob=(async()=>{
+      try{
+        while(pending.length){
+          const op=pending[0];
+          await layer.edit(op.add,op.remove);
+          pending.shift();dirtySinceSync=true;
+        }
         journalFailed=false;
-        if(!busy&&!syncing&&pending.length&&pending.length===strokes.length-saved)
-          say(resume?.layer&&!resume.layer.account?"Saved on this device.":save?"Saved on this device · Syncs to your account automatically.":"Draft saved on this device.");
-      };
-    }catch{storageError()}
-    else storageError();
-    if(save&&pending.length)scheduleSync(3000);
+        if(!syncing)say(layer.account?"Saved on this device · Syncs to your account automatically.":"Saved on this device.");
+        scheduleSync(3000);
+        return true;
+      }catch(e){
+        journalFailed=true;
+        say("Marks not saved on this device. Retry Save marks. "+e.message);
+        return false;
+      }finally{localJob=null;controls();}
+    })();
+    return localJob;
   }
   function scheduleSync(delay){
     clearTimeout(saveTimer);
-    if(save&&!closed)saveTimer=setTimeout(syncDraft,delay);
+    if(layer?.account&&!closed)saveTimer=setTimeout(syncDraft,delay);
   }
-  function reconnect(){
-    if(resume?.layer)resume.layer.sync().then(say);
-    syncDraft();
-  }
-  function syncDraft(){
-    if((navigator.onLine||resume?.layer)&&save&&strokes.length>saved&&!(active&&!closed))void sync();
-  }
+  function reconnect(){void sync();}
+  function syncDraft(){if(!closed&&!busy&&!active)void sync();else if(!closed)scheduleSync(1500);}
   async function sync(){
     if(syncing)return syncing;
-    if(!save||!pdf||strokes.length===saved||busy)return;
+    if(!layer||!(await drainLocal()))return;
+    if(syncing)return syncing;
     clearTimeout(saveTimer);
-    const count=strokes.length;
-    syncCount=count;
+    if(!layer.account)return;
+    dirtySinceSync=false;
     syncing=(async()=>{
-      let ok=false;
       try{
-        say("Syncing to your account…");
-        const message=await save(strokes.slice(saved,count));
-        saved=Math.max(saved,count);ok=true;retries=0;
-        if(resume){
-          // The original PDF and draft key stay fixed across ink saves.
-          if(strokes.length>saved)checkpoint();
-          else forget(db,draftKey);
-        }
-        say(strokes.length===saved?(message||"Synced to your account."):"Saved on this device · Syncing newer marks soon.");
-      }catch(e){
-        say("Saved on this device · Account sync will retry. "+e.message);
-      }finally{
-        syncing=null;syncCount=0;
-        controls();
-      }
-      if(!closed&&strokes.length>saved){
-        if(ok)scheduleSync(3000);
-        else if(++retries<=5)scheduleSync(60000*retries);
-      }
+        const message=await layer.sync();
+        if(!journalFailed) say(message||"Synced to your account.");
+        if(!closed&&/pending/i.test(message||""))scheduleSync(30000);
+      }catch(e){if(!journalFailed)say("Saved on this device · Sync pending. "+e.message);if(!closed)scheduleSync(30000);}
+      finally{syncing=null;if(dirtySinceSync&&!closed)scheduleSync(1500);controls();}
     })();
-    controls();
+    say("Syncing to your account…");
     return syncing;
   }
-
-  $("strong").textContent = name;
-  const hint = resume?.layer&&!resume.layer.account ? "Marks save on this device." : save ? "Marks save on this device and sync to your account automatically." : "Use Export PDF to keep an annotated copy. Sign in before editing to save across devices.";
+  function undoIndex(){
+    const entry=pages.get(page);
+    if(!entry?.loaded)return -1;
+    return ownUndo.findLastIndex(m=>m.page===page&&(m.kind==="erase"||entry.marks.has(m.id)));
+  }
+  $("strong").textContent=name;
   document.body.append(dialog);
   dialog.showModal();
 
   function controls() {
-    const disabled=busy||!pdf||!slots.length;
+    const disabled=busy||closing||!pdf||!slots.length;
     dialog.querySelectorAll("button,input").forEach(b=>b.disabled=disabled);
-    $("#close").disabled=busy;
-    $("#save").disabled=disabled||!save||saved===strokes.length;
-    $("#undo").disabled=disabled||!strokes.slice(Math.max(saved,syncCount)).some(s=>s.page===page);
+    $("#close").disabled=busy||closing;
+    $("#save").disabled=disabled||!layer||(!layer.account&&!journalFailed);
+    $("#undo").disabled=disabled||undoIndex()<0;
     $("#prev").disabled=disabled||page===1;
     $("#next").disabled=disabled||page===pdf?.numPages;
     $("#less").disabled=disabled||scale<=ZOOMS[0];
@@ -163,14 +246,26 @@ export async function openReader(lib, blob, start, name, save, resume) {
     $("#spread").setAttribute("aria-pressed",String(spread));
     if(document.activeElement!==input)input.value=page;
   }
-  function paint(slot){
+  function clear(ctx){ctx.resetTransform();ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);}
+  function paintFinished(slot){
     if(!slot?.view)return;
-    const {ctx,ink,n}=slot;
-    ctx.resetTransform();
-    ctx.clearRect(0,0,ink.width,ink.height);
-
-    for(const s of strokes)if(s.page===n)drawMark(ctx,s);
-    if(active?.page===n)drawMark(ctx,active);
+    const entry=pages.get(slot.n);
+    if(!entry?.loaded)return;
+    if(slot.painted===entry.generation)return;
+    clear(slot.finishedCtx);
+    const marks=[...entry.marks.values()].sort(orderMarks);
+    for(const mark of marks){bounds(mark);drawMark(slot.finishedCtx,mark);}
+    slot.latest=marks.at(-1);
+    slot.painted=entry.generation;
+    slot.paper.dataset.inkReady="true";
+  }
+  function paintActive(slot){
+    if(!slot?.view)return;
+    clear(slot.ctx);
+    if(active?.page===slot.n&&!active.erasing)drawMark(slot.ctx,active);
+  }
+  function repaint(n){
+    for(const slot of live)if(slot.n===n)paintFinished(slot);
   }
   const ratios=new Map(), live=new Set();
   let slots=[],continuous=false,spread=false,frame,epoch=0;
@@ -190,8 +285,10 @@ export async function openReader(lib, blob, start, name, save, resume) {
     slot.token=null;
     slot.view=null;
     delete slot.paper.dataset.ready;
+    delete slot.paper.dataset.inkReady;
     slot.paper.replaceChildren();
-    slot.ink=slot.ctx=slot.task=null;
+    slot.ink=slot.ctx=slot.finished=slot.finishedCtx=slot.task=null;
+    slot.painted=slot.latest=undefined;
     live.delete(slot);
   }
   function dispose(){
@@ -205,6 +302,7 @@ export async function openReader(lib, blob, start, name, save, resume) {
   async function mount(slot){
     if(live.has(slot))return;
     live.add(slot);
+    getPage(slot.n);
     const token=slot.token={}, generation=epoch;
     const valid=()=>generation===epoch&&slot.token===token&&dialog.open;
     let doc;
@@ -221,19 +319,22 @@ export async function openReader(lib, blob, start, name, save, resume) {
       const density=Math.min(slot.width*devicePixelRatio/unit.width,
         Math.sqrt((continuous?2500000:6000000)/(unit.width*unit.height)),8192/Math.max(unit.width,unit.height));
       const view=doc.getViewport({scale:density});
-      const sheet=document.createElement("canvas"),ink=document.createElement("canvas");
-      sheet.width=ink.width=Math.ceil(view.width);
-      sheet.height=ink.height=Math.ceil(view.height);
-      slot.paper.replaceChildren(sheet,ink);
+      const sheet=document.createElement("canvas"),finished=document.createElement("canvas"),ink=document.createElement("canvas");
+      sheet.width=finished.width=ink.width=Math.ceil(view.width);
+      sheet.height=finished.height=ink.height=Math.ceil(view.height);
+      finished.dataset.ink="finished";finished.style.pointerEvents="none";finished.setAttribute("aria-hidden","true");
+      ink.dataset.ink="active";
+      slot.paper.replaceChildren(sheet,finished,ink);
       slot.task=doc.render({canvasContext:sheet.getContext("2d"),viewport:view});
       await slot.task.promise;
       if(!valid())return;
       slot.view=view;
       slot.ink=ink;
       slot.ctx=inkContext(ink);
-      ink.classList.toggle("move",tool==="move");
+      slot.finished=finished;slot.finishedCtx=inkContext(finished);
+      ink.classList.toggle("move",tool==="move");ink.style.cursor=tool==="erase"?"cell":"";
       bindInk(slot);
-      paint(slot);
+      paintFinished(slot);paintActive(slot);
       slot.paper.dataset.ready="true";
       if(slot.n===page){
         if(restore){scroll.scrollTo(restore.x||0,topOf(slot)+(restore.y||0));restore=null;}
@@ -265,6 +366,11 @@ export async function openReader(lib, blob, start, name, save, resume) {
     const needed=new Set([currentSlot(),...slots.slice(first,last+1)]);
     for(const slot of live)if(!needed.has(slot))release(slot);
     for(const slot of needed)void mount(slot);
+    const retained=new Set([...needed].map(slot=>slot.n));
+    // Single-page navigation can prefetch one page on either side without
+    // rendering it. Skip speculative work during active pen gestures.
+    for(const n of [page,page-1,page+1])if(n>=1&&n<=pdf.numPages){retained.add(n);getPage(n);}
+    evictPages(retained);
     position();
   }
   function queueFrame(){
@@ -357,7 +463,10 @@ export async function openReader(lib, blob, start, name, save, resume) {
   dialog.querySelectorAll("[data-tool]").forEach(button=>button.onclick=()=>{
     tool=button.dataset.tool;
     dialog.querySelectorAll("[data-tool]").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));
-    for(const slot of live)slot.ink?.classList.toggle("move",tool==="move");
+    for(const slot of live)if(slot.ink){
+      slot.ink.classList.toggle("move",tool==="move");
+      slot.ink.style.cursor=tool==="erase"?"cell":"";
+    }
   });
   function bindInk(slot){
     const {ink,view}=slot;
@@ -373,10 +482,13 @@ export async function openReader(lib, blob, start, name, save, resume) {
       }
     }
     ink.onpointerdown=e=>{
-      if(busy||active||e.button!==0||tool==="move"||
+      if(busy||closing||journalFailed||active||!pages.get(slot.n)?.loaded||e.button!==0||tool==="move"||
         (e.pointerType==="touch"&&!$("input[type=checkbox]").checked))return;
       ink.setPointerCapture(pointer=e.pointerId);
       page=slot.n;
+      if(tool==="erase"){
+        active={page,erasing:true,erased:[],last:null};erase(e);return;
+      }
       const marker=tool==="highlight";
       active={page,points:[],outlines:[],inkId:crypto.randomUUID(),created:Date.now(),samples:[],
         start:e.timeStamp,tool:e.pointerType,brush:marker?"highlight":"pen",
@@ -384,33 +496,84 @@ export async function openReader(lib, blob, start, name, save, resume) {
         color:marker?[255,203,0]:$("input[type=color]").value.slice(1).match(/../g).map(v=>parseInt(v,16))};
       append(e);preview();
     };
+    function erase(e){
+      const entry=pages.get(slot.n),rect=ink.getBoundingClientRect();
+      const events=e.getCoalescedEvents?.(),removed=[];
+      for(const event of events?.length?events:[e]){
+        const b=[event.clientX-rect.left,event.clientY-rect.top],a=active.last||b;
+        for(const mark of entry.marks.values()){
+          if(!erasedBy(mark,a,b,rect.width,rect.height))continue;
+          active.erased.push(mark);removed.push({id:mark.inkId,page:mark.page});
+          entry.marks.delete(mark.inkId);
+        }
+        active.last=b;
+      }
+      if(!removed.length)return;
+      entry.generation++;
+      if(!eraseFrame)eraseFrame=requestAnimationFrame(()=>{eraseFrame=null;repaint(slot.n);});
+      record([],removed);
+    }
     function preview(){
       extendOutline(active,ink.height/ink.width);
-      paint(slot);
+      paintActive(slot);
     }
     ink.onpointermove=e=>{
       if(!active||e.pointerId!==pointer)return;
+      if(active.erasing){erase(e);return;}
       append(e);
       preview();
     };
     ink.onpointerup=ink.onlostpointercapture=e=>{
       if(!active||pointer!==e.pointerId)return;
+      if(active.erasing){
+        if(e.type==="pointerup")erase(e);
+        const erased=active.erased;active=null;
+        if(eraseFrame){cancelAnimationFrame(eraseFrame);eraseFrame=null;}
+        repaint(slot.n);
+        if(erased.length){
+          ownUndo.push({kind:"erase",page:slot.n,marks:erased});
+          if(ownUndo.length>UNDO_LIMIT)ownUndo.shift();
+        }
+        controls();if(scroll.clientWidth!==renderedWidth)relayout(scale,continuous);
+        return;
+      }
       if(e.type==="pointerup")append(e);
       delete active.start;
       preview();
-      strokes.push(active);active=null;
-      status.textContent="Unsaved marks · "+hint;
-      checkpoint();controls();
+      const mark=active;active=null;bounds(mark);
+      const entry=pages.get(mark.page);
+      entry.marks.set(mark.inkId,mark);entry.generation++;
+      // Commit one finished path to the persistent canvas without replaying
+      // all marks. Existing paint was already sorted; if another device sent
+      // newer ink for this page, repaint preserves canonical layering.
+      if(slot.painted===entry.generation-1&&(!slot.latest||orderMarks(slot.latest,mark)<=0)){
+        drawMark(slot.finishedCtx,mark);slot.painted=entry.generation;slot.latest=mark;
+      }else paintFinished(slot);
+      paintActive(slot);
+      ownUndo.push({kind:"add",id:mark.inkId,page:mark.page});
+      if(ownUndo.length>UNDO_LIMIT)ownUndo.shift();
+      record([mark]);controls();
       if(scroll.clientWidth!==renderedWidth)relayout(scale,continuous);
     };
   }
   $("#undo").onclick=()=>{
-    for(let i=strokes.length-1;i>=Math.max(saved,syncCount);i--){
-      if(strokes[i].page===page){strokes.splice(i,1);break;}
+    const i=undoIndex();if(i<0)return;
+    const operation=ownUndo.splice(i,1)[0];
+    if(operation.kind==="erase"){
+      const restored=operation.marks.map(mark=>{
+        // Never replay a tombstoned ID. Reinstating exact geometry is a new
+        // mark; preserve the original timestamp and update older local undo
+        // references so undo remains usable after an erase/restore cycle.
+        const inkId=crypto.randomUUID();
+        for(const prior of ownUndo)if(prior.kind==="add"&&prior.id===mark.inkId)prior.id=inkId;
+        const copy={...mark,inkId};applyPage(copy.page,inkId,copy);return copy;
+      });
+      record(restored);
+    }else{
+      applyPage(operation.page,operation.id,null);
+      record([], [{id:operation.id,page:operation.page}]);
     }
-    paint(currentSlot());controls();
-    if(strokes.length===saved)status.textContent=hint;
-    checkpoint();
+    repaint(operation.page);controls();
   };
   async function exportPdf() {
     if (busy || active) return;
@@ -418,13 +581,39 @@ export async function openReader(lib, blob, start, name, save, resume) {
     controls();
     status.textContent = "Preparing download…";
     try {
-      const file=await writeTabletInk(lib,blob,strokes,name);
+      let marks,partial=false,includePending=false;
+      if(layer){
+        if(!(await drainLocal())){
+          // A local-storage write can fail e.g. quota exhausted. Don't trap
+          // the user with no way to preserve geometry held only in memory.
+          if(!confirm("Device storage could not save the latest marks. Export a backup of cached and pending annotations?"))return;
+          marks=await layer.allMarks({localOnly:true}).catch(()=>[...pages.values()].flatMap(p=>[...p.marks.values()]));
+          const combined=new Map(marks.map(mark=>[mark.inkId,mark]));
+          for(const op of pending){
+            for(const mark of op.add)combined.set(mark.inkId,mark);
+            for(const {id} of op.remove)combined.delete(id);
+          }
+          marks=[...combined.values()];partial=true;includePending=true;
+        }else try{marks=await layer.allMarks();}
+        catch(error){
+          // No silent partial export when a device has only cached pages.
+          // Preserve the pre-v2 offline export workflow as an explicit choice.
+          if(!layer.account||!confirm("Couldn’t verify all account marks. Export only cached annotations?"))throw error;
+          marks=await layer.allMarks({localOnly:true});partial=true;
+        }
+      }else{
+        const result=new Map();
+        for(const op of localOnly){for(const mark of op.add)result.set(mark.inkId,mark);for(const {id} of op.remove)result.delete(id);}
+        marks=[...result.values()];
+      }
+      const file=await writeTabletInk(lib,blob,marks,name);
       const link = document.createElement("a");
       link.href = URL.createObjectURL(file);
       link.download = name;
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-      status.textContent = "Download started. " + hint;
+      if(includePending)backupIncludesPending=true;
+      status.textContent=partial?"Cached annotation backup download started. Account pages may be missing.":"Download started. "+hint;
     } catch (e) {
       status.textContent = "Couldn’t download. " + e.message;
     } finally {
@@ -435,88 +624,74 @@ export async function openReader(lib, blob, start, name, save, resume) {
   }
   $("#save").onclick = sync;
   $("#download").onclick = exportPdf;
-  function warn(e) {
-    // Marks in the local draft survive the tab closing and sync on reopen.
-    if (strokes.length !== saved && (journalFailed || !db || !resume)) { e.preventDefault(); e.returnValue = ""; }
+  function warn(e){
+    if(pending.length||(!layer&&localOnly.length)){e.preventDefault();e.returnValue="";}
   }
-  function close() {
-    if(busy||active)return;
-    const durable=db&&!journalFailed;
-    // With an account and a durable draft, closing never waits for the upload.
-    if(strokes.length!==saved && !(save&&durable) && !confirm(durable
-      ?"Close with a local draft? Reopen this PDF to finish saving."
-      :"Close without saving these marks to your account?"))return;
+  async function close(){
+    if(busy||active||closing||closed)return;
+    closing=true;controls();
+    // Only await durable local persistence; a held account upload cannot
+    // prevent closing the reader or reopening from its local page cache.
+    if(layer&&!(await drainLocal())){
+      if(!backupIncludesPending||!confirm("Pending marks could not be saved locally. Close after verifying your exported backup?")){
+        closing=false;controls();say("Couldn’t save pending marks. Retry Save marks or export a backup before closing.");return;
+      }
+    }
+    if(!layer&&localOnly.length&&!confirm("Close without exporting this PDF's marks?")){
+      closing=false;controls();return;
+    }
     position();
     clearTimeout(saveTimer);
-    closed=true;
-    unwatch?.();
-    window.removeEventListener("beforeunload", warn);
-    document.removeEventListener("visibilitychange", hidden);
+    closed=true;unwatch?.();cancelAnimationFrame(eraseFrame);
+    for(const n of pages.keys())layer?.releasePage(n);
+    pages.clear();
+    window.removeEventListener("beforeunload",warn);
+    window.removeEventListener("online",reconnect);
+    document.removeEventListener("visibilitychange",hidden);
     observer?.disconnect();
     window.removeEventListener("keydown",keys);
     dispose();
-    dialog.close();
-    dialog.remove();
-    const finish=()=>{ window.removeEventListener("online",reconnect); db?.close(); pdf?.destroy(); };
-    if(save&&pdf&&(syncing||strokes.length>saved)){
-      const key=resume?.key;
-      const done=(syncing||Promise.resolve()).then(()=>strokes.length>saved&&(navigator.onLine||resume?.layer)?sync():null)
-        .catch(()=>{}).finally(()=>{ finish(); if(key&&background.get(key)===done)background.delete(key); });
-      if(key)background.set(key,done);
-    } else finish();
+    dialog.close();dialog.remove();
+    void pdf?.destroy();
+    // The shared outbox outlives the editor. Request a background flush even
+    // after the window closes; on reopen it is available from IndexedDB.
+    if(layer?.account)void layer.sync().catch(()=>{});
   }
-  // Leaving the tab syncs right away instead of waiting for the idle delay.
-  function hidden(){ if(document.visibilityState==="hidden")syncDraft(); }
-  document.addEventListener("visibilitychange", hidden);
-  $("#close").onclick = close;
-  dialog.oncancel = e => { e.preventDefault(); close(); };
-  window.addEventListener("beforeunload", warn);
+  function hidden(){if(document.visibilityState==="hidden")void sync();}
+  document.addEventListener("visibilitychange",hidden);
+  $("#close").onclick=close;
+  dialog.oncancel=e=>{e.preventDefault();void close();};
+  window.addEventListener("beforeunload",warn);
   controls();
-  try {
-    pdf = await lib.getDocument({data: new Uint8Array(await blob.arrayBuffer())}).promise;
-    if (!dialog.open) return pdf.destroy();
-    const permissions = await pdf.getPermissions();
-    if (permissions && !permissions.includes(lib.PermissionFlag.MODIFY_ANNOTATIONS))
-      throw new Error("This document restricts annotations.");
-    input.max = pdf.numPages;
-    $("#total").textContent = " / " + pdf.numPages;
-    status.textContent = resume?.layer?.message || hint;
+  try{
+    pdf=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise;
+    if(!dialog.open)return pdf.destroy();
+    const permissions=await pdf.getPermissions();
+    if(permissions&&!permissions.includes(lib.PermissionFlag.MODIFY_ANNOTATIONS))
+      throw Error("This document restricts annotations.");
+    input.max=pdf.numPages;
+    $("#total").textContent=" / "+pdf.numPages;
+    status.textContent=layer?.message||hint;
     if(resume){
       if(!start)try{
         restore=JSON.parse(localStorage.getItem(positionKey));
         if(restore)scale=Math.max(ZOOMS[0],Math.min(ZOOMS[ZOOMS.length-1],Number(restore.scale)||1));
       }catch{}
-      draftKey=["ink-v2",resume.key,String(resume.revision()),pdf.fingerprints[0]];
       window.addEventListener("online",reconnect);
     }
     navigate(restore?.page||start||1);
-    if(resume)try{
-      db=await inkStore();
-      if(!dialog.open){db.close();return;}
-      const draft=await new Promise((resolve,reject)=>{
-        const request=db.transaction("drafts").objectStore("drafts").get(draftKey);
-        request.onsuccess=()=>resolve(request.result);
-        request.onerror=()=>reject(request.error);
-      });
-      if(dialog.open && draft?.length){
-        const existing=new Set(strokes.map(m=>m.inkId));
-        strokes.push(...draft.filter(m=>m.inkId&&!existing.has(m.inkId)));
-        for(const slot of live)paint(slot);
-        status.textContent=save?"Recovered local marks · Syncing to your account.":"Recovered local marks · Use Export PDF to keep an annotated copy.";
-        controls();
-        scheduleSync(1500);
-      }
-    }catch{storageError()}
     if(!dialog.open)return;
-    unwatch=resume?.layer?.watch(
-      ()=>!closed&&!active&&!busy&&!syncing&&strokes.length===saved,
-      (added,removed)=>{
-        const erased=new Set(removed);
-        for(let i=strokes.length-1;i>=0;i--)if(erased.has(strokes[i].inkId))strokes.splice(i,1);
-        strokes.push(...added);
-        strokes.sort((a,b)=>a.created-b.created||a.inkId.localeCompare(b.inkId));
-        saved=strokes.length;
-        for(const slot of live)paint(slot);
+    unwatch=layer?.watch(
+      ()=>!closed&&!active&&!busy&&!pending.length,
+      (added,removed,removedPages)=>{
+        const affected=new Set();
+        for(const item of removed){
+          const id=typeof item==="string"?item:item.id,n=typeof item==="string"?(removedPages?.get?.(id)||removedPages?.[id]):item.page;
+          if(n){if(applyPage(n,id,null))affected.add(n);}
+          else for(const entry of pages.values())if(applyPage(entry.n,id,null))affected.add(entry.n);
+        }
+        for(const mark of added)if(applyPage(mark.page,mark.inkId,mark))affected.add(mark.page);
+        for(const n of affected)repaint(n);
         controls();
       });
     observer = new ResizeObserver(() => {
@@ -524,7 +699,7 @@ export async function openReader(lib, blob, start, name, save, resume) {
       else {fitLastPage();queueFrame();}
     });
     observer.observe(scroll);
-  } catch (e) { close(); throw e; }
+  } catch (e) { await close(); throw e; }
 }
 
 // Convert native page-relative ink into the same vector format as the web reader.
