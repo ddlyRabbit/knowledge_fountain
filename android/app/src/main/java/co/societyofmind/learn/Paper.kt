@@ -14,12 +14,13 @@ import kotlin.math.*
 
 /** One renderer thread. Stale work is skipped before allocation on every pan or pinch. */
 internal class Paper(context: Context, private val pdf: PdfRenderer, val key: String, start: Int,
-                     private val report: (Int, Int) -> Unit) : View(context) {
+                     private val report: (Int, Int, List<Int>) -> Unit) : View(context) {
     private val prefs = context.getSharedPreferences("positions", Context.MODE_PRIVATE)
     private val worker = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
     private val count = pdf.pageCount
+    val pageCount get() = count
     private val sizes = mutableMapOf<Int, Point>()
     private val failed = mutableSetOf<Int>()
     private val sizing = mutableSetOf<Int>()
@@ -42,6 +43,7 @@ internal class Paper(context: Context, private val pdf: PdfRenderer, val key: St
     private val span get() = max(width * zoom, 1f)
     private fun ratio(page: Int) = sizes[page]?.let { it.y.toFloat() / it.x } ?: 1.414f
     private var lastReport = -1
+    private var lastVisible = emptyList<Int>()
     private val persistSoon = Runnable { if (!closed) persist() }
 
     fun persist() {
@@ -168,9 +170,11 @@ internal class Paper(context: Context, private val pdf: PdfRenderer, val key: St
         val requests = linkedSetOf<Tile>()
         val pageNumber = (pageAt(width/2f, height/4f)?.first ?: index) + 1
         val percent = (zoom*100).roundToInt()
-        if (lastReport != pageNumber*1000+percent) {
+        val visiblePages = buildList { visible { page, _ -> add(page+1) } }
+        if (lastReport != pageNumber*1000+percent || visiblePages != lastVisible) {
             lastReport = pageNumber*1000+percent
-            report(pageNumber, percent)
+            lastVisible = visiblePages
+            report(pageNumber, percent, visiblePages)
         }
         visible { page, bounds ->
             paint.color = Color.WHITE

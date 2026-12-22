@@ -113,6 +113,7 @@ internal class OfflineBooks(context: Context) {
         }.getOrNull()
         Session(owner,token)
     }
+    fun inkOwner():String = synchronized(lock) { prefs.getString("owner","guest") ?: "guest" }
     private fun activeOwner(owner: String) {
         // The identity is stored separately from its encrypted network token. Reading
         // local bytes never uses that token; avoid a Keystore decrypt per chunk.

@@ -26,6 +26,10 @@ on:
       - 'notebook-copies.mjs'
       - 'tests/notebook-copies-web.cjs'
       - 'annotate.mjs'
+      - 'ink-*.mjs'
+      - 'worker/src/ink.js'
+      - 'worker/tests/ink-v2.mjs'
+      - 'tests/ink-page-store.cjs'
       - 'tests/web-ink-sync.cjs'
       - 'tests/private-cards-cache.cjs'
       - 'tests/pane-tools-web.cjs'
@@ -55,6 +59,10 @@ on:
       - 'notebook-copies.mjs'
       - 'tests/notebook-copies-web.cjs'
       - 'annotate.mjs'
+      - 'ink-*.mjs'
+      - 'worker/src/ink.js'
+      - 'worker/tests/ink-v2.mjs'
+      - 'tests/ink-page-store.cjs'
       - 'tests/web-ink-sync.cjs'
       - 'tests/private-cards-cache.cjs'
       - 'tests/pane-tools-web.cjs'
@@ -74,7 +82,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: node --check app.js && node worker/tests/public-paper-sources.mjs && node worker/tests/web-session.mjs && node worker/tests/progress-cas.mjs && node --test worker/tests/preview-site.mjs worker/tests/site-security.mjs
+      - run: node --check app.js && node worker/tests/ink-v2.mjs && node worker/tests/public-paper-sources.mjs && node worker/tests/web-session.mjs && node worker/tests/progress-cas.mjs && node --test worker/tests/preview-site.mjs worker/tests/site-security.mjs
       - run: npm install --no-save --package-lock=false playwright && npx playwright install --with-deps chromium
-      - run: node tests/web-session.cjs && node tests/private-course-web.cjs && node tests/public-paper-web.cjs && node tests/notebook-copies-web.cjs && node tests/web-ink-sync.cjs && node tests/private-cards-cache.cjs && node tests/pane-tools-web.cjs && node tests/web-pdf-layout.cjs && node tests/mrp-private.cjs
-
+      - run: node tests/web-session.cjs && node tests/private-course-web.cjs && node tests/public-paper-web.cjs && node tests/notebook-copies-web.cjs && node tests/ink-page-store.cjs && node tests/web-ink-sync.cjs && node tests/private-cards-cache.cjs && node tests/pane-tools-web.cjs && node tests/web-pdf-layout.cjs && node tests/mrp-private.cjs

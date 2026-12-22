@@ -21,13 +21,15 @@ import org.json.JSONObject
 import kotlin.math.*
 
 internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: Int,
-                      report: (Int, Int) -> Unit, private val changed: () -> Unit) : FrameLayout(context) {
+                      report: (Int, Int, List<Int>) -> Unit, private val changed: (JSONObject?) -> Unit,
+                      private val gestureState:(Boolean)->Unit = {}) : FrameLayout(context) {
     val paper = Paper(context, pdf, key, start, report)
     private val live = InProgressStrokesView(context)
     private val predictor by lazy { MotionEventPredictor.newInstance(live) }
     private data class Origin(val page: Int, val frame: RectF)
     private class Mark(val data: JSONObject, val origin: Origin? = null, val stroke: Stroke? = null) {
-        val page = data.optInt("page")
+        val page = data.getInt("page")
+        val id = data.getString("inkId")
         // A saved stroke, converted once into a path in page-width units.
         var shape: StoredShape? = null
     }
@@ -39,23 +41,26 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Int, PageInk>): Boolean =
             (size > 12).also { if (it) eldest.value.node.discardDisplayList() }
     }
-    private var inkVersion = 0L
-    private var indexedVersion = -1L
-    private val byPage = HashMap<Int, MutableList<Mark>>()
-    private fun marksOn(page: Int): List<Mark> {
-        if (indexedVersion != inkVersion) {
-            byPage.clear()
-            for (mark in marks) byPage.getOrPut(mark.page) { mutableListOf() }.add(mark)
-            indexedVersion = inkVersion
-        }
-        return byPage[page] ?: emptyList()
+    // Only current/nearby pages live in the reader. The durable store owns all
+    // other pages. RenderNode validity is page-local, so a remote change on
+    // page N does not force every other visible page to re-record.
+    private val byPage = LinkedHashMap<Int, MutableList<Mark>>()
+    private val pageVersion = HashMap<Int, Long>()
+    private val dirtyPages = HashMap<Int, Long>()
+    internal val loadedPageCount get() = byPage.size
+    internal fun pageLoaded(page: Int) = byPage.containsKey(page)
+    private fun marksOn(page: Int): List<Mark> = byPage[page] ?: emptyList()
+    private fun inkChanged(page: Int) {
+        if (pageLoaded(page)) pageVersion[page] = (pageVersion[page] ?: 0L)+1
+        paper.invalidate()
     }
-    private fun inkChanged() { inkVersion++; paper.invalidate() }
     private val pending = mutableMapOf<InProgressStrokeId,Origin>()
-    private val marks = mutableListOf<Mark>()
-    private val history = ArrayDeque<List<Mark>>()
-    private val future = ArrayDeque<List<Mark>>()
-    private val originals = mutableMapOf<String, JSONObject>()
+    // Keep only the changes for the last 64 gestures, not snapshots of the
+    // document (or snapshots of the whole working set).
+    private data class PageEdit(val page:Int, val added:List<Mark>, val removed:List<Mark>)
+    private class Gesture(val pages:MutableList<PageEdit>)
+    private val history = ArrayDeque<Gesture>()
+    private val future = ArrayDeque<Gesture>()
     var version = 0L
         private set
     private var savedVersion = 0L
@@ -119,9 +124,10 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
             override fun onStrokesFinished(strokes: Map<InProgressStrokeId, Stroke>) {
                 for ((id,stroke) in strokes) {
                     val origin = pending.remove(id) ?: continue
-                    edit { marks.add(Mark(record(origin,stroke),origin,stroke)) }
+                    localEdit(PageEdit(origin.page+1,listOf(Mark(record(origin,stroke),origin,stroke)),emptyList()))
                 }
                 live.removeFinishedStrokes(strokes.keys)
+                if(!busy)gestureState(false)
             }
         })
         // The in-progress surface and committed strokes use the same viewport.
@@ -139,13 +145,14 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         val width = bounds.width()
         if (!canvas.isHardwareAccelerated || width < 1f) { drawMarks(canvas, page, bounds); return }
         var ink = pageInk[page]
-        if (ink == null || ink.version != inkVersion || width / ink.width !in .67f..1.5f) {
+        val version = pageVersion[page] ?: 0L
+        if (ink == null || ink.version != version || width / ink.width !in .67f..1.5f) {
             val node = ink?.node ?: RenderNode("ink-$page")
             node.setPosition(0, 0, ceil(width).toInt(), ceil(bounds.height()).toInt())
             val recording = node.beginRecording()
             try { drawMarks(recording, page, RectF(0f, 0f, width, bounds.height())) }
             finally { node.endRecording() }
-            ink = PageInk(node, width, inkVersion)
+            ink = PageInk(node, width, version)
             pageInk[page] = ink
         }
         val scale = width / ink.width
@@ -231,73 +238,172 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         canvas.restore()
     }
 
-    private val recoveredDeletes = mutableSetOf<String>()
-
-    // Late imports belong to the original document in every undo state.
-    fun appendMarks(imported:JSONArray) {
-        val added = mutableListOf<Mark>()
-        for (i in 0 until imported.length()) {
-            val data = imported.getJSONObject(i)
-            val id = data.getString("id")
-            originals[id] = data
-            if (id !in recoveredDeletes) added.add(Mark(data))
-        }
-        if (added.isEmpty()) return
-        marks.addAll(0, added)
-        for (stack in listOf(history, future)) {
-            for (i in stack.indices) stack[i] = added + stack[i]
-        }
-        inkChanged()
+    private fun sorted(marks:MutableList<Mark>) {
+        marks.sortWith(compareBy<Mark>({it.data.optLong("created")},{it.id}))
     }
 
-    // Changes from another device must not become local undo steps.
+    fun loadPage(page:Int, imported:JSONArray) {
+        check(!busy)
+        require(page>0 && page<=paper.pageCount)
+        if (pageLoaded(page)) return
+        check(page !in dirtyPages){"Finish retaining local ink before loading this page"}
+        // The JS store drains the native durable queue before loading a page,
+        // and retains dirty pages until their exact edits have been committed.
+        val list = ArrayList<Mark>(imported.length())
+        for(i in 0 until imported.length()) {
+            val mark = Mark(imported.getJSONObject(i))
+            require(mark.page==page)
+            list.add(mark)
+        }
+        sorted(list)
+        byPage[page]=list
+        ready=true
+        inkChanged(page)
+    }
+
+    fun retainPages(pages:Set<Int>):List<Int> {
+        check(!busy)
+        val evicted=byPage.keys.filter { it !in pages && it !in dirtyPages }
+        for(page in evicted) {
+            byPage.remove(page)
+            pageVersion.remove(page)
+            pageInk.remove(page)?.node?.discardDisplayList()
+        }
+        return evicted
+    }
+
+    // Changes from another device never become local undo steps.
     fun remoteInk(added:JSONArray,removed:JSONArray) {
         check(ready && !busy && !dirty)
-        val ids=(0 until removed.length()).map{ removed.getString(it) }.toSet()
-        fun retained(mark:Mark)=mark.data.optString("inkId") !in ids
-        for(id in ids) originals.remove(id)
-        for(i in 0 until added.length())recoveredDeletes.remove(added.getJSONObject(i).getString("id"))
-        marks.removeAll { !retained(it) }
-        for(stack in listOf(history,future)){
-            for(i in stack.indices)stack[i]=stack[i].filter(::retained)
+        val ids=(0 until removed.length()).map { removed.getString(it) }.toSet()
+        for ((page,list) in byPage) {
+            if(list.removeAll { it.id in ids }) inkChanged(page)
         }
-        appendMarks(added)
-        marks.sortBy { it.data.optLong("created") }
-        inkChanged()
-    }
-
-    fun loadMarks(imported:JSONArray, recovered:JSONObject?) {
-        check(!ready)
-        recovered?.optJSONArray("deleted")?.let { a ->
-            for (i in 0 until a.length()) {
-                val deletion = a.getJSONObject(i)
-                val id = deletion.getString("id")
-                recoveredDeletes.add(id)
-                originals[id] = deletion
+        // An undo must not silently revive ink another device erased.
+        for (stack in listOf(history,future)) {
+            for (gesture in stack) for(i in gesture.pages.indices) {
+                val edit=gesture.pages[i]
+                gesture.pages[i]=edit.copy(
+                    added=edit.added.filter { it.id !in ids },
+                    removed=edit.removed.filter { it.id !in ids })
             }
         }
-        appendMarks(imported)
-        recovered?.optJSONArray("marks")?.let{a->for(i in 0 until a.length())marks.add(Mark(a.getJSONObject(i)))}
-        ready=true
-        if(recovered!=null){version=1; changed()}
-        inkChanged()
+        val additions=HashMap<Int,MutableList<Mark>>()
+        for(i in 0 until added.length()) {
+            val mark=Mark(added.getJSONObject(i))
+            if(pageLoaded(mark.page))additions.getOrPut(mark.page){mutableListOf()}.add(mark)
+        }
+        for((page,incoming) in additions) {
+            val list=byPage[page] ?: continue
+            val existing=list.mapTo(HashSet()){it.id}
+            val fresh=incoming.filter{existing.add(it.id)}
+            if(fresh.isNotEmpty()){
+                list.addAll(fresh)
+                sorted(list)
+                inkChanged(page)
+            }
+        }
     }
 
-    private fun edit(action:()->Unit) {
-        history.addLast(marks.toList())
-        if(history.size>64)history.removeFirst()
-        future.clear(); action(); version++;inkChanged();changed()
+    private fun applyEdit(edit:PageEdit) {
+        val list=byPage[edit.page]
+        if(list!=null){
+            val ids=edit.removed.map { it.id }.toSet()
+            if(ids.isNotEmpty())list.removeAll{it.id in ids}
+            if(edit.added.isNotEmpty())list.addAll(edit.added)
+            sorted(list)
+            inkChanged(edit.page)
+        }
+    }
+
+    private fun commit(edits:List<PageEdit>) {
+        val actual=edits.filter{it.added.isNotEmpty() || it.removed.isNotEmpty()}
+        if(actual.isEmpty())return
+        actual.forEach(::applyEdit)
+        val added=JSONArray()
+        val removed=JSONArray()
+        version++
+        for(edit in actual) {
+            dirtyPages[edit.page]=version
+            for(mark in edit.added)added.put(mark.data)
+            for(mark in edit.removed)removed.put(JSONObject().put("id",mark.id).put("page",mark.page))
+        }
+        // Geometry objects are immutable; ownership passes to the I/O executor.
+        // No JSON serialization, compression or durable writes on the UI thread.
+        changed(JSONObject().put("version",version).put("added",added).put("removed",removed))
+    }
+
+    private fun mergeEdit(before:PageEdit, after:PageEdit):PageEdit {
+        val adds=before.added.associateByTo(LinkedHashMap()) { it.id }
+        val removes=before.removed.associateByTo(LinkedHashMap()) { it.id }
+        for(mark in after.removed) if(adds.remove(mark.id)==null)removes[mark.id]=mark
+        for(mark in after.added)adds[mark.id]=mark
+        return PageEdit(before.page,adds.values.toList(),removes.values.toList())
+    }
+
+    private fun localEdit(edit:PageEdit, group:Boolean=false) {
+        if(edit.added.isEmpty() && edit.removed.isEmpty())return
+        if(group && eraseGrouped) {
+            val last=history.last().pages
+            val i=last.indexOfFirst { it.page==edit.page }
+            if(i<0)last.add(edit) else last[i]=mergeEdit(last[i],edit)
+        } else {
+            history.addLast(Gesture(mutableListOf(edit)))
+            if(history.size>64)history.removeFirst()
+            if(group)eraseGrouped=true
+        }
+        future.clear()
+        commit(listOf(edit))
+    }
+
+    // Delete-wins IDs are immutable. Undo/redo intentionally restoring a mark
+    // creates a new ID, rather than bringing an old tombstoned ID back to life.
+    private fun copyMark(data:JSONObject):JSONObject {
+        val copy=JSONObject()
+        val keys=data.keys()
+        while(keys.hasNext()){val key=keys.next();copy.put(key,data.get(key))}
+        return copy
+    }
+    private fun fresh(mark:Mark):Mark {
+        val copy=copyMark(mark.data)
+        copy.remove("id")
+        copy.put("inkId",java.util.UUID.randomUUID().toString())
+        return Mark(copy,mark.origin,mark.stroke).also{it.shape=mark.shape}
+    }
+    private fun inverse(gesture:Gesture):Gesture {
+        val remapped=HashMap<String,Mark>()
+        val edits=gesture.pages.map { e ->
+            PageEdit(e.page,e.removed.map { mark ->
+                fresh(mark).also { remapped[mark.id]=it }
+            },e.added)
+        }.toMutableList()
+        // Other undo/redo entries referencing a restored stroke must now
+        // address its new identity (draw A, erase A, undo erase, undo draw).
+        fun remap(mark:Mark)=remapped[mark.id] ?: mark
+        for(stack in listOf(history,future))for(entry in stack)for(i in entry.pages.indices) {
+            val e=entry.pages[i]
+            entry.pages[i]=e.copy(added=e.added.map(::remap),removed=e.removed.map(::remap))
+        }
+        return Gesture(edits)
     }
 
     fun undo() {
         val previous=history.removeLastOrNull()?:return
-        future.addLast(marks.toList());marks.clear();marks.addAll(previous);version++;inkChanged();changed()
+        val reversed=inverse(previous)
+        future.addLast(reversed)
+        commit(reversed.pages)
     }
     fun redo() {
         val next=future.removeLastOrNull()?:return
-        history.addLast(marks.toList());marks.clear();marks.addAll(next);version++;inkChanged();changed()
+        val repeated=inverse(next)
+        history.addLast(repeated)
+        commit(repeated.pages)
     }
-    fun saved(revision:Long=version) { savedVersion=revision; changed() }
+    fun saved(revision:Long) {
+        savedVersion=maxOf(savedVersion,revision.coerceAtMost(version))
+        dirtyPages.entries.removeAll { it.value<=savedVersion }
+        changed(null)
+    }
 
     private fun erase(x: Float,y: Float) {
         val (page,bounds)=paper.pageAt(x,y)?:return
@@ -306,10 +412,10 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
             val t=if(dx*dx+dy*dy==0f)0f else ((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)
             return hypot(x-(ax+t.coerceIn(0f,1f)*dx),y-(ay+t.coerceIn(0f,1f)*dy))
         }
+        val marks=marksOn(page+1)
         for(i in marks.lastIndex downTo 0){
-            val d=marks[i].data
-            if(d.getInt("page")!=page+1)continue
-            val id=d.optString("id")
+            val mark=marks[i]
+            val d=mark.data
             if(!erasable(d))continue
             val points=d.getJSONArray("points")
             val radius=10*resources.displayMetrics.density+(d.getDouble("width")*bounds.width()/2).toFloat()
@@ -318,15 +424,14 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
             val hit=if(points.length()==2)hypot(px(0)-x,py(1)-y)<radius else
                 (2 until points.length() step 2).any{j->distance(px(j-2),py(j-1),px(j),py(j+1))<radius}
             if(hit){
-                edit { if(id.isEmpty())marks.removeAt(i) else marks.removeAll{it.data.optString("id")==id} }
+                localEdit(PageEdit(page+1,emptyList(),listOf(mark)))
                 return
             }
         }
     }
 
     private fun erasable(d: JSONObject): Boolean {
-        val id=d.optString("id")
-        return id.isEmpty() || id==d.optString("inkId") || id.matches(Regex("[0-9]+R([0-9]+)?"))
+        return d.has("inkId")
     }
     private val partialRadius get() = 12*resources.displayMetrics.density
 
@@ -339,13 +444,12 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
             val t=if(dx*dx+dy*dy==0f)0f else ((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy)
             return hypot(x-(ax+t.coerceIn(0f,1f)*dx),y-(ay+t.coerceIn(0f,1f)*dy))
         }
-        val result=ArrayList<Mark>(marks.size)
-        val detached=mutableSetOf<String>()
-        var cut=false
-        for(mark in marks){
+        val removed=mutableListOf<Mark>()
+        val added=mutableListOf<Mark>()
+        for(mark in marksOn(page+1)){
             val d=mark.data
             val points=d.optJSONArray("points")
-            if(mark.page!=page+1||!erasable(d)||d.has("quad")||points==null||points.length()<2){result.add(mark);continue}
+            if(!erasable(d)||d.has("quad")||points==null||points.length()<2)continue
             val n=points.length()/2
             val radius=partialRadius+(d.getDouble("width")*bounds.width()/2).toFloat()
             fun px(j:Int)=bounds.left+points.getDouble(2*j).toFloat()*bounds.width()
@@ -353,9 +457,8 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
             val keep=BooleanArray(n){j->hypot(px(j)-x,py(j)-y)>=radius}
             // A long segment can cross the eraser with both ends outside it.
             val breakBefore=BooleanArray(n){j->j>0&&keep[j]&&keep[j-1]&&distance(px(j-1),py(j-1),px(j),py(j))<radius}
-            if(keep.all{it}&&breakBefore.none{it}){result.add(mark);continue}
-            cut=true
-            d.optString("id").takeIf{it.isNotEmpty()}?.let{detached.add(it)}
+            if(keep.all{it}&&breakBefore.none{it})continue
+            removed.add(mark)
             val runs=mutableListOf<MutableList<Int>>()
             for(j in 0 until n){
                 if(!keep[j])continue
@@ -371,9 +474,9 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
                     val inputs=MutableStrokeInputBatch()
                     for(j in run)inputs.add(stroke.inputs[j])
                     val piece=Stroke(stroke.brush,inputs)
-                    result.add(Mark(record(origin,piece),origin,piece))
+                    added.add(Mark(record(origin,piece),origin,piece))
                 }else{
-                    val copy=JSONObject(d.toString())
+                    val copy=copyMark(d)
                     copy.remove("id");copy.remove("popupRef")
                     val subset=JSONArray()
                     for(j in run){subset.put(points.getDouble(2*j));subset.put(points.getDouble(2*j+1))}
@@ -390,26 +493,11 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
                         }
                         copy.put("samples",samples).put("outlines",rings)
                     }
-                    result.add(Mark(copy.put("points",subset)))
+                    added.add(Mark(copy.put("points",subset)))
                 }
             }
         }
-        if(!cut)return
-        // Other parts of a cut PDF annotation become new marks too, so the
-        // original annotation is removed as a whole on save.
-        val final=result.map{m->
-            val id=m.data.optString("id")
-            if(id.isNotEmpty()&&id in detached){
-                val copy=JSONObject(m.data.toString());copy.remove("id");copy.remove("popupRef")
-                Mark(copy,m.origin,m.stroke)
-            }else m
-        }
-        // One undo step per pen gesture.
-        if(!eraseGrouped){
-            history.addLast(marks.toList());if(history.size>64)history.removeFirst()
-            future.clear();eraseGrouped=true
-        }
-        marks.clear();marks.addAll(final);version++;inkChanged();changed()
+        if(removed.isNotEmpty())localEdit(PageEdit(page+1,added,removed),group=true)
     }
 
     // Hover preview: the brush size and colour, or the eraser area, under the S Pen tip.
@@ -508,7 +596,11 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
                 val x = e.getX(index)
                 val y = e.getY(index)
                 val (page,bounds) = paper.pageAt(x,y) ?: return true
+                // Navigation remains enabled while a newly visible page is
+                // loaded, but do not draw over unknown cached ink.
+                if(!pageLoaded(page+1))return true
                 pen = e.getPointerId(index)
+                gestureState(true)
                 lastPen = e.eventTime
                 partial = type == MotionEvent.TOOL_TYPE_STYLUS &&
                     e.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY != 0
@@ -543,6 +635,7 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
                 }
                 pen = -1
                 activeStroke = null
+                if(!busy)gestureState(false)
             } else if (action == MotionEvent.ACTION_MOVE) {
                 if (partial) {
                     // Batched samples matter here: fast strokes would otherwise skip ink.
@@ -563,6 +656,7 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
                 }
                 pen = -1
                 activeStroke = null
+                if(!busy)gestureState(false)
             }
             return true
         }
@@ -639,14 +733,4 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
             .put("color",JSONArray(listOf(Color.red(rgb),Color.green(rgb),Color.blue(rgb))))
             .put("opacity",Color.alpha(rgb)/255.0)
     }
-    fun snapshot():JSONObject {
-        val active=marks.map{it.data.optString("id")}.toSet()
-        val deleted=JSONArray()
-        originals.filterKeys{it !in active}.values.forEach{d->
-            deleted.put(JSONObject().put("id",d.getString("id")).put("page",d.getInt("page")).put("popupRef",d.optString("popupRef")))
-        }
-        return JSONObject().put("marks",JSONArray(marks.filter{it.data.optString("id").isEmpty()}.map{it.data}))
-            .put("deleted",deleted).put("version",version)
-    }
-    fun export():JSONArray = snapshot().getJSONArray("marks")
 }
