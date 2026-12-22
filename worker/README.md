@@ -35,3 +35,39 @@ and scheduled maintenance are disabled there. Test those features with
 the project's isolated fixtures or a deliberately separate staging setup.
 Use the preview URL in the PR to review layout, lessons and catalog before
 merging Worker changes. Production deploys still come only from `main`.
+
+## Optional owner sign-up emails
+
+Learn can make one best-effort email delivery attempt when a successful GitHub
+OAuth callback creates a new account. It does not email on returning logins,
+backfill existing users, or include their login, account ID, token, or email
+address. A registration and its login code are committed first; the email
+runs in the background and a failure never blocks sign-in. Failures log a
+short generic warning; returning logins do not retry or duplicate the alert.
+
+The feature is off by default and needs no data migration or app update.
+To enable it, first onboard a sending domain in Cloudflare Email Sending and
+verify the owner’s destination address in the same Cloudflare account. Cloudflare
+Workers Free supports sending to verified destinations only; these sends are free.
+Outbound sending does not require enabling inbound Email Routing.
+
+After the sender and destination are verified, configure the **production-only**
+Worker email sending binding (do not add a preview binding):
+
+```toml
+[[send_email]]
+name = "SIGNUP_EMAIL"
+```
+
+In production Worker settings set `LEARN_SIGNUP_EMAIL_FROM` to the sender address
+and `LEARN_SIGNUP_EMAIL_TO` to the owner's verified address as private variables
+or Worker secrets. Do not commit the actual addresses. Restrict the binding to
+the configured sender and recipient if available in the deployment settings.
+Finally set `LEARN_SIGNUP_EMAIL_ENABLED` to `1`. Missing or incomplete config
+has no effect on authentication. Leave these settings out of previews; remove
+or set the opt-in flag to `0` to stop future notifications immediately.
+
+See [Cloudflare's Email Sending setup](https://developers.cloudflare.com/email-service/get-started/send-emails/)
+and [send binding settings](https://developers.cloudflare.com/email-service/configuration/send-bindings/).
+Test real delivery using a new, authorized account only after enabling sending;
+existing accounts intentionally do not generate an alert when they log in again.
