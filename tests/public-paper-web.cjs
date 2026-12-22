@@ -76,7 +76,12 @@ const pdf = blankPdf();
           const record=e=>window.paperCloseTrace.push([e.type,e.target?.tagName,e.target?.id,e.clientX,e.clientY]);
           for(const type of ["pointerdown","pointerup","click","close","cancel"]) document.addEventListener(type,record,true);
         });
-        await page.waitForFunction(()=>{const el=document.querySelector(".ink-reader #close");if(!el)return false;const r=el.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el;});
+        console.log("Header geometry",viewport,await page.evaluate(()=>{
+  const header=document.querySelector(".ink-reader header"), cs=getComputedStyle(header);
+  const info=e=>({tag:e.tagName,id:e.id,text:e.textContent?.slice(0,60),rect:e.getBoundingClientRect().toJSON(),position:getComputedStyle(e).position,transform:getComputedStyle(e).transform,z:getComputedStyle(e).zIndex});
+  const close=header.querySelector("#close"),r=close.getBoundingClientRect();
+  return {header:info(header),display:cs.display,grid:cs.gridTemplateColumns,children:[...header.children].map(info),hits:document.elementsFromPoint(r.x+r.width/2,r.y+r.height/2).slice(0,5).map(info)};
+}));
         await close.click();
         try {await reader.waitFor({state:"detached",timeout:6000});}
         catch(e){
