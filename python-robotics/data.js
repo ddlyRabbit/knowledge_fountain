@@ -89,7 +89,7 @@ window.PLAN = {
    "videos": [],
    "vk": [],
    "build": "",
-   "depth": "Optional: read Chapter 10 of <a href=\"https://allendowney.github.io/ThinkPython/\" target=\"_blank\" rel=\"noopener\">Think Python, 3rd edition</a>. The book is available online; no PDF upload is required.",
+   "depth": "Optional: read <a href=\"https://allendowney.github.io/ThinkPython/chap10.html\" target=\"_blank\" rel=\"noopener\">Think Python, 3rd edition — Chapter 10: Dictionaries</a>. The book is available online; no PDF upload is required.",
    "refs": [
     {
      "b": "think-python",
@@ -199,7 +199,7 @@ window.PLAN = {
    "videos": [],
    "vk": [],
    "build": "",
-   "depth": "Optional: read Chapter 13 of <a href=\"https://allendowney.github.io/ThinkPython/\" target=\"_blank\" rel=\"noopener\">Think Python, 3rd edition</a>. The book is available online; no PDF upload is required.",
+   "depth": "Optional: read <a href=\"https://allendowney.github.io/ThinkPython/chap13.html\" target=\"_blank\" rel=\"noopener\">Think Python, 3rd edition — Chapter 13: Files and Databases</a>. The book is available online; no PDF upload is required.",
    "refs": [
     {
      "b": "think-python",

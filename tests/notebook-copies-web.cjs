@@ -175,7 +175,7 @@ course.plan.days[1].slots = {};
     await (await popup).close();
     assert.equal(await page.locator(".p-body iframe").count(), 0);
     // The prompt opens in the viewer.
-    await page.getByRole("button", { name: "Open Problems item 1 here" }).click();
+    await page.getByRole("button", { name: "Open 4.6 Bunny ICP · MIT notebook here" }).click();
     assert.equal(await page.locator(".p-body iframe").getAttribute("src"), prompt);
     assert.equal(await page.getByRole("button", { name: "Jump to section" }).count(), 0);
     assert.equal(await page.locator(".resume-link").count(), 0);

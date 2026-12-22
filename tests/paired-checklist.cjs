@@ -58,6 +58,9 @@ const server=http.createServer((req,res)=>{
   assert.match(await phone.locator('.study-resume').innerText(),/Compilation and linking/);
   await phone.getByRole('searchbox').fill("Compilation and linking");
   assert.match(await phone.locator('.study-results a').first().getAttribute('href'),/course=cpp&item=concept-1-1#\/day\/1/);
+  assert.equal(await phone.locator('.study-count[role=status]').textContent(),'1 match');
+  await phone.getByRole('searchbox').fill('zzzzz non-existent');
+  assert.equal(await phone.locator('.study-count[role=status]').textContent(),'0 matches');
   await phone.evaluate(()=>{location.hash="#/"});
   await phone.locator(".study-downloads summary").click();
   assert.equal(await phone.locator(".study-downloads option").nth(1).textContent(),"Week 1");
@@ -116,6 +119,13 @@ const server=http.createServer((req,res)=>{
    await page.goto('http://127.0.0.1:'+server.address().port+'/#/day/1');
    assert.equal(await page.locator('.sec-videos').count(),0);
    const rows=page.locator('.sec-topics li[data-k]');assert.equal(await rows.count(),3);
+   assert.ok(await page.getByRole('checkbox',{name:'CMake/CTest',exact:true}).isVisible());
+   assert.ok(await page.getByRole('checkbox',{name:'1 Two Sum',exact:true}).isVisible());
+   await rows.nth(1).getByRole('button',{name:'Read CMake/CTest',exact:true}).click();
+   assert.equal(await page.locator('.p-body iframe').count(),0);
+   assert.equal(await page.locator('.p-tools a').getAttribute('href'),'https://cmake.org/cmake/help/latest/guide/tutorial/Testing%20and%20CTest.html');
+   assert.match(await page.locator('.p-body').innerText(),/opens in a new tab/);
+   await page.getByRole('button',{name:'Close viewer',exact:true}).click();
    for (const host of ['www.learncpp.com','en.cppreference.com','isocpp.github.io']) {
     await page.route('https://'+host+'/**', r=>r.fulfill({status:200,contentType:'text/html',body:'<h1>External article fixture</h1><p>'+('More reading. '.repeat(400))+'</p>'}));
    }
@@ -196,7 +206,7 @@ const server=http.createServer((req,res)=>{
    await page.reload();
    assert.ok(await exercise.isChecked());
    await exercise.uncheck();
-   await page.getByRole('button',{name:'Open Problems item 1 here'}).click();
+   await page.getByRole('button',{name:'Open 165 Compare Version Numbers here'}).click();
    assert.doesNotMatch(await page.locator('.p-body').innerText(),/come back and tick|can't be shown/);
    assert.equal(await page.locator('.p-tools a').getAttribute('href'),'https://leetcode.com/problems/compare-version-numbers/');
    await page.locator('.p-tools [aria-label="Close viewer"]').click();

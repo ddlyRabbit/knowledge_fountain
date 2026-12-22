@@ -72,7 +72,7 @@
     ["done", "Done when", "Tick when this is true"]
   ];
   // Sites known to refuse being shown inside another page.
-  var NOFRAME = ["github.com", "leetcode.com", "mathworks.com", "colab.research.google.com"];
+  var NOFRAME = ["github.com", "leetcode.com", "mathworks.com", "colab.research.google.com", "cmake.org"];
 
   // ---------- state ----------
   function load() {
@@ -161,9 +161,10 @@
     state.checks[old] = depthRefs(d).every(function(r) {return !!state.checks[depthId(d,r)];}) ? 1 : 0;
   }
   function depthLabel(r) { return bookInfo(r.b).title + " · " + r.l; }
-  function depthText(r) {
+  function depthText(r, d) {
     var f = pageOf(r.b,r.k + ":" + r.x);
-    var status = !bookMeta[r.b] ? "Add PDF in Books" : !f ? "Set chapter page in Books" :
+    var optionalOnline = d && /no PDF upload is required/i.test(d.depth) && firstHref(d.depth);
+    var status = !bookMeta[r.b] ? (optionalOnline ? "PDF copy optional · add in Books to annotate" : "Add PDF in Books") : !f ? "Set chapter page in Books" :
       "p. " + (f.label || f.p) + (f.ok ? "" : " · check page");
     return '<strong>' + esc(depthLabel(r)) + '</strong><br>' +
       (r.t ? esc(r.t) + ' · ' : '') + '<small>' + esc(status) + '</small>';
@@ -188,7 +189,7 @@
   function list(d, key) {
     if(key==="topics"&&d.concepts) return topicsFor(d).map(conceptSummary);
     if(key==="build" && labDays.has(d)) return []; // Cached five-lab catalogues repeated the problem here.
-    if (key === "depth" && depthRefs(d).length) return depthRefs(d).map(depthText);
+    if (key === "depth" && depthRefs(d).length) return depthRefs(d).map(function(r) { return depthText(r, d); });
     if (key==="depth" && !depthRefs(d).length) return [];
     if (d[key] === "") return []; // An empty single-item section has nothing to tick.
     return Array.isArray(d[key]) ? d[key] : [d[key]];
@@ -527,7 +528,7 @@
         return '<li class="' + (state.checks[sid(d, key, i)] ? 'ok' : '') + '">' + html + '</li>';
       });
       return '<section><h4>' + secLabel(d, s) + '</h4><ul class="cell">' + items.join("") + '</ul>' +
-        (key === "depth" ? (depthNotes(d) || (!depthRefs(d).length?'<p class="muted">'+esc(d.depth)+'</p>':"")) : "") + '</section>';
+        (key === "depth" ? (depthNotes(d) || (!depthRefs(d).length?'<div class="muted depth-note">'+d.depth+'</div>':"")) : "") + '</section>';
     });
     details.innerHTML = '<summary><span class="day-label">' + d.label + '</span>' +
       '<span class="day-theme">' + d.theme + (date ? '<small>' + date + '</small>' : '') + '</span>' +
@@ -804,7 +805,9 @@
       steps.forEach(function (step, k) {
         if (step.sec !== s[0]) return;
         var li = el("li", { "data-k": k });
-        var cb = el("input", { type: "checkbox", "aria-label": step.ref ? depthLabel(step.ref) : sl + " item " + (step.i + 1) });
+        var title = step.ref ? depthLabel(step.ref) + (step.ref.t ? " · " + step.ref.t : "") :
+          step.concept?.title || step.guide?.title || step.brief?.title || plain(step.html).trim();
+        var cb = el("input", { type: "checkbox", "aria-label": title || sl + " item " + (step.i + 1) });
         cb.checked = !!state.checks[step.id];
         if (cb.checked) li.classList.add("checked");
         cb.addEventListener("change", function () { setCheck(step, cb.checked); });
@@ -855,7 +858,7 @@
           notebookSlots.push({ node: notebookSlot, html: step.html });
         }
         if (!step.concept) {
-          var go = el("button", { "class": "open", title: "Open here", "aria-label": "Open " + sl + " item " + (step.i + 1) + " here" }, "▸");
+          var go = el("button", { "class": "open", title: "Open here", "aria-label": "Open " + (title || sl + " item " + (step.i + 1)) + " here" }, "▸");
           go.addEventListener("click", function () { open(k); });
           li.appendChild(go);
         }
@@ -864,7 +867,7 @@
       });
       card.appendChild(ul);
       if (s[0] === "depth" && depthNotes(d)) card.appendChild(el("div",null,depthNotes(d)));
-      if(s[0]==="depth"&&!depthRefs(d).length)card.appendChild(el("p",{"class":"muted"},d.depth));
+      if(s[0]==="depth"&&!depthRefs(d).length)card.appendChild(el("div",{"class":"muted depth-note"},d.depth));
       left.appendChild(card);
     });
     notebookButtons(notebookSlots);
@@ -1759,7 +1762,7 @@
   }
   async function authorizePrivateBook(id) {
     if (!privateOwner) return;
-    if (ownerFor(acct) !== privateOwner) throw Error("Sign in with the enrolled account.");
+    if (ownerFor(acct) !== privateOwner) throw Error("Sign in to the account that opened this course.");
     var remote = await checkBook(id);
     if (!remote || ownerFor(acct) !== privateOwner) throw Error("This PDF is unavailable for your account.");
     recognizePrivateBook(remote);
@@ -1775,10 +1778,10 @@
     }
     if (uploading[id]) throw new Error("Wait for the upload to finish first.");
     // A closed web editor may still be syncing this book; start from its result.
-    if (!window.tabletReader) await (await import("./annotate.mjs?v=39")).settled(JSON.stringify([tabletScope,courseId,id]));
+    if (!window.tabletReader) await (await import("./annotate.mjs?v=40")).settled(JSON.stringify([tabletScope,courseId,id]));
     var [source, editor, lib] = await Promise.all([
       readBook(id, !window.tabletReader, tabletMode && !!window.tabletReader, progress),
-      import("./annotate.mjs?v=39"),
+      import("./annotate.mjs?v=40"),
       window.tabletReader ? null : pdfjs()
     ]);
     if (!current()) return;
@@ -1916,7 +1919,7 @@
     v.appendChild(el("details", { "class": "guide book-guide" },
       '<summary>How PDF matching and storage work</summary>' +
       '<p>We check bookmarks first, then headings. If a title does not match, check the entry marked “?” and edit its PDF page number. Scans without text need bookmarks or manual page numbers.</p>' +
-      '<p>Choose Annotate here or in a day’s PDF viewer to write with a stylus. Save PDF replaces the book in your signed-in account, including your marks. Download saves a separate copy on this device.</p>' +
+      '<p>Open a PDF here or from a day’s Depth section to write with a stylus. Save marks keeps your annotations separate from the original PDF and syncs them privately when you are signed in. Export PDF downloads a separate copy with your marks included.</p>' +
       '<p>PDFs stay in this browser. When you sign in, copies up to 100 MB can sync privately to your account for use on other devices.</p>'));
     available.forEach(function (b) {
       var refs = bookRefs(b.id);

@@ -827,14 +827,14 @@
                   }
                 ],
                 "watch": "https://www.youtube.com/watch?v=VNJ4wiuxJM4",
-                "watchTitle": "Fertig Templates Part 1, 1:04:45 verified on player",
+                "watchTitle": "Fertig: Templates Part 1 · 1:04:45",
                 "watchStatus": "curated",
-                "watchEvidence": "Published chapter/publisher or transcript evidence; timing only as stated",
+                "watchEvidence": "Player duration verified at 1:04:45.",
                 "slug": null,
                 "legacy": [],
                 "watchSteps": [
                   {
-                    "title": "Fertig Templates Part 1, 1:04:45 verified on player",
+                    "title": "Fertig: Templates Part 1 · 1:04:45",
                     "url": "https://www.youtube.com/watch?v=VNJ4wiuxJM4"
                   }
                 ]
@@ -2581,14 +2581,14 @@
                   }
                 ],
                 "watch": "https://www.youtube.com/watch?v=a-O1qM9_S7k",
-                "watchTitle": "00:00–10:07 transcript-supported",
+                "watchTitle": "ROS 2 bag recording and replay · 00:00–10:07",
                 "watchStatus": "curated",
-                "watchEvidence": "Published chapter/publisher or transcript evidence; timing only as stated",
+                "watchEvidence": "Transcript supports the 00:00–10:07 range.",
                 "slug": null,
                 "legacy": [],
                 "watchSteps": [
                   {
-                    "title": "00:00–10:07 transcript-supported",
+                    "title": "ROS 2 bag recording and replay",
                     "url": "https://www.youtube.com/watch?v=a-O1qM9_S7k",
                     "range": "00:00–10:07",
                     "start": 0,
@@ -2719,14 +2719,14 @@
                   }
                 ],
                 "watch": "https://www.youtube.com/watch?v=tbUCHifyT24",
-                "watchTitle": "same-author talk,",
+                "watchTitle": "O'Dwyer: Type erasure · 00:00–45:33",
                 "watchStatus": "curated",
                 "watchEvidence": "Published chapter/publisher or transcript evidence; timing only as stated",
                 "slug": null,
                 "legacy": [],
                 "watchSteps": [
                   {
-                    "title": "same-author talk,",
+                    "title": "O'Dwyer: Type erasure",
                     "url": "https://www.youtube.com/watch?v=tbUCHifyT24",
                     "range": "00:00–45:33",
                     "start": 0,
@@ -3137,10 +3137,10 @@
           ]
         },
         "answers": {
-          "1": "Nothing moves. <code>std::move</code> is a cast to an rvalue reference (<code>static_cast&lt;T&amp;&amp;&gt;</code>). It lets overload resolution pick the move constructor or move assignment, and that is what transfers the resources.",
-          "2": "It isn't declared at all if you declare a copy constructor, copy assignment, move assignment or destructor, so copies get used instead. A defaulted one is defined as deleted when a member or base can't be moved or destroyed.",
+          "1": "Nothing moves. <code>std::move</code> is a cast to an rvalue reference (<code>static_cast&lt;std::remove_reference_t&lt;T&gt;&amp;&amp;&gt;</code>). It lets overload resolution consider move operations, but the selected operation determines whether any resources are transferred.",
+          "2": "An implicit move constructor is not declared if you declare a copy constructor, copy assignment, move assignment or destructor. Copying may still work if a usable copy constructor exists; declaring move assignment alone can also delete the implicit copy constructor. A defaulted move constructor is deleted if a required subobject construction or destruction is unusable; a copy-only subobject with a usable copy constructor may still be copied by it.",
           "3": "Deleting a derived object through a base pointer without it is undefined behavior: usually only the base destructor runs and the derived part leaks. A virtual destructor dispatches to the most-derived destructor first.",
-          "4": "<code>unique_ptr</code>: one owner, the size of a raw pointer, move-only, no overhead; the default. <code>shared_ptr</code>: shared ownership, two pointers wide plus a control block, and every copy is an atomic increment. Use it only when lifetime is really shared.",
+          "4": "<code>unique_ptr</code>: exclusive ownership, move-only; prefer it when there is one owner. It is often pointer-sized with a stateless deleter, but a stateful deleter can increase its size. <code>shared_ptr</code>: shared ownership with a control block and reference counting; commonly two pointer-sized fields per handle, but layout is implementation-dependent. Copies typically incur a synchronized count update. Use it when lifetime must really be shared.",
           "5": "Make one side a <code>weak_ptr</code>, usually the back-pointer (child to parent, observer to subject). Call <code>lock()</code> to get a <code>shared_ptr</code> when you need it, and check it isn't empty.",
           "6": "vector: a reallocation invalidates everything; insert or erase without reallocation invalidates from that point on. unordered_map: a rehash invalidates iterators but not references to elements; erase invalidates only the erased element.",
           "7": "When the element's move constructor isn't <code>noexcept</code> and a copy exists. Copying keeps the strong exception guarantee if something throws midway (<code>std::move_if_noexcept</code>). Mark your moves <code>noexcept</code>.",
@@ -3155,7 +3155,7 @@
           "16": "Each polymorphic class has a vtable of function pointers and each object holds a pointer to it. A call loads that pointer, reads the slot and calls indirectly, so it usually can't be inlined.",
           "17": "Both can take unbounded time: the allocator may lock or touch new pages, and a lock can block behind a lower-priority thread (priority inversion). Preallocate, and pass data with lock-free queues.",
           "18": "Tie a resource to an object's lifetime: acquire in the constructor, release in the destructor, so cleanup runs on every path, exceptions included. <code>std::lock_guard&lt;std::mutex&gt; g(m);</code> unlocks when <code>g</code> goes out of scope.",
-          "19": "It type-erases the lambda: small ones sit in an internal buffer, larger ones go on the heap, and calls go through an indirect pointer. The costs are a possible allocation, no inlining and a copyable callable; use a template parameter in hot code.",
+          "19": "It type-erases the callable. Implementations often store some small callables inline and allocate for others; small size alone does not guarantee inline storage. Calls typically dispatch indirectly, which can inhibit inlining, although optimizers may eliminate the indirection. The stored callable must be copyable. A template parameter can avoid the type-erasure cost in hot code.",
           "20": "A quaternion has four numbers but three degrees of freedom and must stay unit length. The error-state filter estimates a small 3-vector rotation error, which stays near zero and nearly linear with a 3x3 covariance, then folds it into the quaternion and resets."
         },
         "leadList": [
@@ -3870,7 +3870,7 @@
             "videos": [],
             "vk": [],
             "build": "",
-            "depth": "Optional: read Chapter 10 of <a href=\"https://allendowney.github.io/ThinkPython/\" target=\"_blank\" rel=\"noopener\">Think Python, 3rd edition</a>. The book is available online; no PDF upload is required.",
+            "depth": "Optional: read <a href=\"https://allendowney.github.io/ThinkPython/chap10.html\" target=\"_blank\" rel=\"noopener\">Think Python, 3rd edition — Chapter 10: Dictionaries</a>. The book is available online; no PDF upload is required.",
             "refs": [
               {
                 "b": "think-python",
@@ -3987,7 +3987,7 @@
             "videos": [],
             "vk": [],
             "build": "",
-            "depth": "Optional: read Chapter 13 of <a href=\"https://allendowney.github.io/ThinkPython/\" target=\"_blank\" rel=\"noopener\">Think Python, 3rd edition</a>. The book is available online; no PDF upload is required.",
+            "depth": "Optional: read <a href=\"https://allendowney.github.io/ThinkPython/chap13.html\" target=\"_blank\" rel=\"noopener\">Think Python, 3rd edition — Chapter 13: Files and Databases</a>. The book is available online; no PDF upload is required.",
             "refs": [
               {
                 "b": "think-python",

@@ -1,6 +1,15 @@
 const assert = require("node:assert/strict");
 
 module.exports = async function checkLab(page,day) {
+  if(day.num===1 || day.num===2) {
+    const depth=page.locator('.sec-depth');
+    const chapter=day.num===1?'10':'13';
+    assert.match(await depth.innerText(),/PDF copy optional/);
+    assert.doesNotMatch(await depth.innerText(),/Add PDF in Books/);
+    assert.equal(await depth.locator('.depth-note a').getAttribute('href'),
+      'https://allendowney.github.io/ThinkPython/chap'+chapter+'.html');
+    assert.equal(await depth.locator('input[type=checkbox]').count(),1);
+  }
   const guide = day.concepts.find(c=>c.readTitle==="Hands-on lab");
   const problem = page.locator(".sec-problems li[data-k]").filter({hasText:guide.title});
   const read = problem.getByRole("button",{name:"Read "+guide.title+" · "+guide.readTitle,exact:true});

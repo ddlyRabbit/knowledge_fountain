@@ -213,7 +213,7 @@ The true final position is 10.0 m. "Outside 2 sd" counts the steps where the rea
 
 **Poor start.** The first guess is 4 m off with a standard deviation of 4 m, so the uncertainty spans the beacon's valley. The EKF converges faster here, but it is **overconfident**: 11 of 100 errors fall outside its claimed 2-sigma band. The UKF is slower to settle, because its sigma points land on both sides of the beacon and correctly report that the range cannot tell those sides apart yet. But its uncertainty is honest. Downstream code, such as a planner or a safety monitor, trusts `P`, so an overconfident filter is often more dangerous than a slow one.
 
-**Wrong side.** The first guess is 6 m, on the far side of the beacon. Range is symmetric about the beacon, so a cart at 0 m moving forwards gives exactly the same readings as a cart at 10 m moving backwards. Both filters lock onto that mirror track and confidently finish near 0 m. No Gaussian filter can fix this, because the true belief has two separate peaks. The fixes are a better first guess, a second beacon, or a filter that can hold several hypotheses, such as a particle filter.
+**Wrong side.** The first guess is 6 m, on the far side of the beacon. Range is symmetric about the beacon, so a cart at 0 m moving forwards gives exactly the same readings as a cart at 10 m moving backwards. Both filters lock onto that mirror track and confidently finish near 0 m. No Gaussian filter can fix this, because the true belief has two separate peaks. A more informative prior, a second beacon, or a direction measurement can disambiguate the hypotheses. A particle filter can preserve multiple hypotheses until such evidence arrives; it cannot resolve indistinguishable tracks on its own.
 
 ## Habits that keep a filter honest
 
@@ -237,7 +237,7 @@ A visual-inertial odometry filter on a drone uses the same two steps. The IMU dr
 
 1. The uncertainty was small compared with the curvature of the range function, so the tangent line was an accurate stand-in for the curve, and linearising lost almost nothing.
 2. The EKF's covariance claimed more certainty than it had, with 11 of 100 errors outside 2 sigma. Anything that relies on `P`, such as gating, planning margins or fault detection, would be misled. The UKF's uncertainty matched its real error.
-3. Range from a single beacon cannot tell the two sides apart, so the true belief has two peaks, and a single Gaussian can only describe one. A second beacon, a better first guess or a multi-hypothesis filter such as a particle filter would resolve it.
+3. Range from a single beacon cannot tell the two sides apart, so the true belief has two peaks, and a single Gaussian can only describe one. A filter that represents multiple hypotheses, such as a particle filter, can keep both modes. It cannot distinguish them from identical measurements alone; a suitably placed second beacon, known travel direction or informative prior can supply the missing information.
 
 ## References
 

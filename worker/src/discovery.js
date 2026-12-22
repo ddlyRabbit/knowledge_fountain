@@ -6,13 +6,22 @@ const provider = {"@type":"Organization", name:brand, url:origin+"/"};
 export const escape = value => String(value).replace(/[&<>"']/g, c =>
   ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
+function listingTopics(value) {
+  try {
+    const topics = JSON.parse(value);
+    return Array.isArray(topics) && topics.length <= 100 &&
+      topics.every(tag => typeof tag === "string" && tag.length <= 250) ? topics : [];
+  } catch { return []; }
+}
+
 // Only project fields approved for anonymous discovery. A staged import
 // without an access grant must never appear in the public directory.
 export async function listings(db,concept) {
   if (!db) return [];
   const query = db.prepare(`
     SELECT id, json_extract(manifest,'$.title') AS title,
-           json_extract(manifest,'$.tagline') AS description
+           json_extract(manifest,'$.tagline') AS description,
+           json_extract(manifest,'$.topics') AS topics
     FROM private_courses c
     WHERE CASE WHEN json_valid(manifest) THEN
       json_extract(manifest,'$.status')='available' AND json_extract(manifest,'$.id')=c.id END
@@ -28,7 +37,7 @@ export async function listings(db,concept) {
   const {results} = await (concept ? query.bind(concept) : query).all();
   return results.filter(r => isPrivateCourseId(r.id) &&
     typeof r.title==="string" && r.title.trim() && typeof r.description==="string" && r.description.trim())
-    .map(({id,title,description}) => ({title, description, path:"/courses/"+id.slice(8)+"/"}));
+    .map(({id,title,description,topics}) => ({title, description, topics:listingTopics(topics), path:"/courses/"+id.slice(8)+"/"}));
 }
 
 function courseInfo(c) {

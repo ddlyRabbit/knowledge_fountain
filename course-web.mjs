@@ -88,7 +88,7 @@ async function openCourse() {
     }
     if (!course) {
       notice("Course unavailable", privateID
-        ? "Open Courses and sign in with the enrolled account."
+        ? "Open Courses and sign in to Learn. If you are already signed in, check that your account has access to this course."
         : "Choose an available course from the library.", false);
       return;
     }
