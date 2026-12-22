@@ -5,6 +5,10 @@ function esc(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
+function topicTags(topics=[]) {
+  return topics.length ? `<ul class="topics">${topics.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : "";
+}
+
 function card(c) {
   const tag = c.status === "coming-soon" ? "div" : "a";
   const attrs = c.status === "coming-soon" ? ' aria-disabled="true"' : ` href="${esc(c.path)}" data-key="${esc(c.progressKey || "")}"`;
@@ -20,7 +24,7 @@ function card(c) {
       <h2>${esc(c.title)}</h2>
       <p class="tag">${esc(c.tagline)}</p>
       <dl class="stats">${c.stats.map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl>
-      ${c.topics.length ? `<ul class="topics">${c.topics.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
+      ${topicTags(c.topics)}
       <div class="cta">${cta}</div>
     </div>
   </${tag}>`;
@@ -71,6 +75,7 @@ ${catalog.length ? `<style>
     ${summaries.map(c=>`<a class="course listing" href="${esc(c.path)}">
       <div class="body"><div class="eyebrow">Sign-in and course access required</div>
       <h2>${esc(c.title)}</h2><p class="tag">${esc(c.description)}</p>
+      ${topicTags(c.topics)}
       <div class="cta"><span class="go">View course details</span></div></div></a>`).join("")}
   </section>
 ${catalog.length ? `<template id="enrolled-course-card">${card({status:"available",path:"#",mark:"",code:"",eyebrow:"",title:"",tagline:"",stats:[],topics:[]})}</template>` : ""}

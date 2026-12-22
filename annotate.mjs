@@ -145,7 +145,7 @@ export async function openReader(lib, blob, start, name, save, resume) {
   }
 
   $("strong").textContent = name;
-  const hint = resume?.layer&&!resume.layer.account ? "Marks save on this device." : save ? "Marks save on this device and sync to your account automatically." : "Download to keep edits. Sign in before editing to save across devices.";
+  const hint = resume?.layer&&!resume.layer.account ? "Marks save on this device." : save ? "Marks save on this device and sync to your account automatically." : "Use Export PDF to keep an annotated copy. Sign in before editing to save across devices.";
   document.body.append(dialog);
   dialog.showModal();
 
@@ -502,7 +502,7 @@ export async function openReader(lib, blob, start, name, save, resume) {
         const existing=new Set(strokes.map(m=>m.inkId));
         strokes.push(...draft.filter(m=>m.inkId&&!existing.has(m.inkId)));
         for(const slot of live)paint(slot);
-        status.textContent=save?"Recovered local marks · Syncing to your account.":"Recovered local marks · Save PDF or download to keep a copy.";
+        status.textContent=save?"Recovered local marks · Syncing to your account.":"Recovered local marks · Use Export PDF to keep an annotated copy.";
         controls();
         scheduleSync(1500);
       }

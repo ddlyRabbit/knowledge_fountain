@@ -132,8 +132,13 @@ void traverse(const OccupancyGrid&amp; g, double x0, double y0,
     for (int n = 0; n &lt;= max_steps; ++n) {
         visit(Cell{ix, iy});
         if (ix == end-&gt;ix &amp;&amp; iy == end-&gt;iy) return;
-        if (t_max_x &lt; t_max_y) { ix += step_x; t_max_x += t_delta_x; }
-        else                   { iy += step_y; t_max_y += t_delta_y; }
+        // Do not cross a boundary once its axis has reached the endpoint cell.
+        // This also handles an exact endpoint on a mixed-direction corner.
+        if (ix != end-&gt;ix &amp;&amp; (iy == end-&gt;iy || t_max_x &lt; t_max_y)) {
+            ix += step_x; t_max_x += t_delta_x;
+        } else {
+            iy += step_y; t_max_y += t_delta_y;
+        }
     }
 }
 
@@ -176,8 +181,8 @@ int main() {
 (-1.1, 0) m inside? false</code></pre>
 <p><code>#</code> is occupied, <code>.</code> is free and <code>?</code> is still unknown. The first beam crosses from cell (0,0) to its hit at (7,3), and every cell it passed through is now free. It was observed twice, so those cells are more confidently free. The second beam ends at (2,4) on the top row. The last line shows <code>floor</code> rejecting a point just outside the left edge; a truncating cast would have accepted it as cell 0.</p>
 <h2 id="details-that-decide-whether-the-map-is-right">Details that decide whether the map is right</h2>
-<p><strong>Exact corners.</strong> When the beam passes exactly through a grid corner, <code>t_max_x</code> equals <code>t_max_y</code>. This code then steps in y first. Either choice is valid, but pick one on purpose and keep it stable, because tests and replayed logs depend on it.</p>
-<p><strong>Termination.</strong> Floating-point error can, in rare cases, make the walk miss the end cell by a hair. The loop is bounded by the Manhattan distance between the start and end cells, so it can never run away.</p>
+<p><strong>Exact corners.</strong> The endpoint belongs to the half-open cell selected by <code>floor</code>. A tie between two boundaries before the endpoint is resolved y-first when both axes still need steps; this convention includes a zero-length corner contact on that side, and is not a conservative test of every cell touching the corner. At the endpoint, never cross an axis already in its final cell. For example, with 1 m cells, a ray from (0.5, 1.5) to (1.0, 1.0) must visit (0,1) and (1,1), not (0,0). Test mixed directions, corners, and a zero-length ray. For a strictly positive-length free-space update, skip corner-only contacts; for conservative collision detection, check both corner-adjacent cells.</p>
+<p><strong>Termination.</strong> Floating-point error can affect which near-simultaneous boundary is treated as first. Each step moves one unfinished axis toward the endpoint cell, so the Manhattan-distance bound visits the endpoint (including an exact boundary hit) without crossing beyond it.</p>
 <p><strong>Max range readings.</strong> Many lidars report their maximum range when nothing reflected the beam. Treat such a reading as free space along the beam with no hit at the end. Marking a wall at max range is a common source of phantom obstacles.</p>
 <p><strong>Beams leaving the map.</strong> This example ignores beams that start or end outside the grid. A real mapper clips the segment to the map rectangle first, then traverses only the part inside.</p>
 <p><strong>Memory layout.</strong> <code>index()</code> is the single place that knows about row-major order. Keeping it private means the rest of the code cannot swap x and y by accident. For a 4000 × 4000 map at 5 cm, <code>float</code> log-odds take 64 MB; many mappers store <code>int8_t</code> values instead.</p>

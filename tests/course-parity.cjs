@@ -8,6 +8,25 @@ const ORIGIN='https://learn.societyofmind.co',API='https://api.societyofmind.co'
 const PAGES='https://ddlyrabbit.github.io/knowledge_fountain/';
 const user={id:42,login:'parity-fixture'};
 const mime={'.html':'text/html','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.csv':'text/csv','.webp':'image/webp'};
+async function contrast(input) {
+ let ratio=null;
+ for(let attempt=0;attempt<10&&ratio===null;attempt++){
+  await input.waitFor({state:'visible'});
+  ratio=await input.evaluate(el=>{
+   const colors=[getComputedStyle(el,'::placeholder').color,getComputedStyle(el).backgroundColor];
+   // The signed-in home can replace the search input as the catalog loads.
+   if(!el.isConnected||colors.some(c=>!c.match(/[0-9.]+/g)))return null;
+   const rgb=s=>s.match(/[0-9.]+/g).slice(0,3).map(Number);
+   const lum=c=>rgb(c).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4)
+     .reduce((sum,x,i)=>sum+x*[.2126,.7152,.0722][i],0);
+   const values=colors.map(lum).sort((a,b)=>b-a);
+   return (values[0]+.05)/(values[1]+.05);
+  });
+  if(ratio===null)await new Promise(resolve=>setTimeout(resolve,100));
+ }
+ assert.ok(ratio>=4.5,'Placeholder contrast '+ratio);
+ assert.ok(await input.getAttribute('aria-label'));
+}
 const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.startsWith(ROOT+path.sep)&&fs.existsSync(f)&&fs.statSync(f).isFile()?new Response(fs.readFileSync(f),{headers:{'Content-Type':mime[path.extname(f)]||'application/octet-stream'}}):new Response('Not found',{status:404});};
 
 (async()=>{
@@ -76,6 +95,7 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    await page.goto(ORIGIN+"/");
    page.on('pageerror',error=>errors.push(String(error)));
    await page.goto(ORIGIN+'/');
+   await contrast(page.getByRole("searchbox",{name:"Search all courses"}));
    await page.locator(".mind-launch").click();
    const mind=page.locator("#concept-mind");
    await mind.locator(".cm-graph canvas").first().waitFor();
@@ -87,6 +107,7 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    await mind.getByLabel("Python for robotics",{exact:true}).check();
    await mind.getByLabel("Hide courses").click();
    const search=mind.getByLabel("Find a concept");
+   await contrast(search);
    await require("./python-lab-links.cjs")(mind,false);
    await search.fill("Telemetry");
    await search.press("Enter");
@@ -112,6 +133,11 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    await page.getByRole('link',{name:/Python for robotics/}).click();
    await page.getByRole('heading',{name:'Python for robotics',exact:true}).waitFor();
    assert.equal(await page.locator('.lesson').count(),5);
+   await page.locator('.study-downloads summary').click();
+   await page.getByLabel('Download scope').selectOption({label:'Day 1'});
+   assert.match(await page.locator('.study-downloads p:not([role])').innerText(),/ · 1 PDF(?:[. ]|$)/);
+   assert.doesNotMatch(await page.locator('.study-downloads p:not([role])').innerText(),/1 PDFs/);
+   await page.locator('.study-downloads summary').click();
    assert.equal(await page.locator('.lesson .resources h4').getByText('Build',{exact:true}).count(),0);
    assert.equal(await page.getByRole('button',{name:/Lab overview/}).count(),1);
    assert.equal(await page.locator('.top-left .brand').getAttribute('data-course-mark'),'Py');
@@ -127,6 +153,7 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    await page.locator('.day-hero').waitFor();
    assert.doesNotMatch(await page.locator('.day-meta').innerText(),/12.hour/);
    assert.equal(await page.getByRole('textbox',{name:'Notes and gaps'}).inputValue(),'Imported Python note only');
+   await contrast(page.getByRole('textbox',{name:'Notes and gaps'}));
    const problem=page.locator('.sec-problems input').first();
    await problem.check();
    await page.getByRole('button',{name:'Read Functions that return values'}).click();
@@ -166,6 +193,11 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    assert.equal(await page.locator('.lesson').count(),21);
    if(width!==800)await require('./build-briefs.cjs')(page,ORIGIN+'/c++/read/build/','42');
    await page.goto(ORIGIN+'/c++/#/books');
+   await page.locator('.book-guide summary').click();
+   const bookGuide=await page.locator('.book-guide').innerText();
+   assert.match(bookGuide,/Save marks keeps your annotations separate/);
+   assert.match(bookGuide,/Export PDF downloads a separate copy/);
+   assert.doesNotMatch(bookGuide,/Save PDF replaces/);
    const privacy=page.getByRole('link',{name:'Learn privacy notice',exact:true});
    await privacy.waitFor();
    assert.equal(await privacy.getAttribute('href'),'/privacy/');

@@ -6,6 +6,9 @@ on:
     branches: [main, codex/android-app]
     paths:
       - app.js
+      - read/source/10-grid-traversal.md
+      - read/source/19-middleware-concepts.md
+      - read/check_audit_examples.py
       - data.js
       - tests/depth-checklist.cjs
       - tests/depth-progress.cjs
@@ -28,6 +31,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: node --check app.js && node --check data.js && node tests/depth-progress.cjs && node tests/progress-sync.mjs && node tests/paired-progress.mjs
+      - run: node --check app.js && node --check data.js && node tests/depth-progress.cjs && node tests/progress-sync.mjs && node tests/paired-progress.mjs && python3 read/check_audit_examples.py
       - run: npm install --no-save --package-lock=false playwright && npx playwright install --with-deps chromium
       - run: node tests/depth-checklist.cjs && node tests/depth-checklist.cjs --tablet && node tests/paired-checklist.cjs

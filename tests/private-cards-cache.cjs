@@ -23,11 +23,11 @@ for (const day of course.plan.days) for (const concept of day.concepts)
   const browser = await chromium.launch({ ...(process.env.CHROMIUM_PATH && { executablePath: process.env.CHROMIUM_PATH }), args: ["--no-sandbox"] });
   try {
     const context = await browser.newContext({ viewport: { width: 1200, height: 900 } });
-    let who = owner, mode = "ok", hold = null, requests = 0;
+    let who = null, mode = "ok", hold = null, requests = 0;
     await context.route("**/*", async route => {
       const req = route.request(), url = new URL(req.url());
       if (url.origin === origin) {
-        if (url.pathname === "/") return route.fulfill({ contentType: "text/html", body: homePage(published.courses,{summaries:[{path:"/courses/fixture/",title:course.title,description:course.tagline}]}) });
+        if (url.pathname === "/") return route.fulfill({ contentType: "text/html", body: homePage(published.courses,{summaries:[{path:"/courses/fixture/",title:course.title,description:course.tagline,topics:course.topics}]}) });
         if (url.pathname === "/course-catalog/v1.json") return route.fulfill({ json: published });
         const full = path.resolve(ROOT, url.pathname.replace(/^\/c\+\+\//, ""));
         if (!full.startsWith(ROOT + path.sep) || !fs.existsSync(full) || !fs.statSync(full).isFile()) return route.fulfill({ status: 404 });
@@ -53,10 +53,24 @@ for (const day of course.plan.days) for (const concept of day.concepts)
     const card = page.locator(".courses .course[data-key]", { hasText: "Fixture private course" });
     const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("learn-private-courses-v1") || "null"));
 
+    // A guest sees every public chip and no private plan or cached catalog.
+    for (const width of [390,768,1440]) {
+      await page.setViewportSize({width,height:900});
+      await page.goto(origin+"/");
+      await listing.waitFor();
+      assert.deepEqual(await listing.locator(".topics li").allTextContents(),course.topics);
+      assert.equal(await page.evaluate(()=>window.PLAN===undefined),true);
+      assert.equal(await saved(),null);
+      assert.equal(requests,0);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+    }
+    who=owner;
+
     // 1. First visit: the card arrives from the server and is saved for this account.
     await page.goto(origin + "/");
     await card.waitFor();
     assert.equal(await listing.isVisible(),false);
+    assert.deepEqual(await card.locator(".topics li").allTextContents(),course.topics);
     assert.equal((await saved()).owner, "42");
 
     // 2. Saved card shows at once while the server is still answering.
@@ -115,6 +129,7 @@ for (const day of course.plan.days) for (const concept of day.concepts)
     assert.equal(await card.count(), 0);
     assert.ok(await listing.isVisible());
     assert.equal(await listing.getAttribute("href"),"/courses/fixture/");
+    assert.deepEqual(await listing.locator(".topics li").allTextContents(),course.topics);
     console.log("PASS: saved private cards show at once, survive outages, follow refusals and accounts, and clear on sign-out.");
   } finally {
     await browser.close();

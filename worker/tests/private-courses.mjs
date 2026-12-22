@@ -125,9 +125,9 @@ assert.ok(removedInk.seq>firstInk.seq);
 console.log("PASS: ink isolation, validation and incremental erasure");
 
 // Anonymous discovery is independent from authentication. Only the title,
-// description and public route are projected from an active course.
+// description, top-level topic tags and public route are projected from an active course.
 const title = 'Robotics </script><script>alert(1)</script>';
-const sample = {...row, id:"private-robotics", title, tagline:"Robots & motion", plan:{secret:"hidden-course-material"}};
+const sample = {...row, id:"private-robotics", title, tagline:"Robots & motion", topics:["Motion & mapping","Planning","<img src=x onerror=alert(1)>"], plan:{secret:"hidden-course-material"}};
 sqlite.prepare("INSERT INTO private_courses VALUES (?,?)").run(sample.id,JSON.stringify(sample));
 const site = path => req(path,null,"learn.societyofmind.co");
 const details = "/courses/robotics/";
@@ -141,7 +141,11 @@ for (const path of ["/",details]) {
   assert.doesNotMatch(html,/hidden-course-material|<script>alert\(1\)|private-robotics\/books/);
   const schema=JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
   if(path===details)assert.equal(schema.name,title);
-  else assert.ok(html.includes('href="'+details+'"'));
+  else {
+    assert.ok(html.includes('href="'+details+'"'));
+    assert.ok(html.includes('<li>Motion &amp; mapping</li><li>Planning</li><li>&lt;img src=x onerror=alert(1)&gt;</li>'));
+    assert.doesNotMatch(html,/<img src=x onerror=alert\(1\)>/);
+  }
 }
 for (const path of ["/sitemap.xml","/llms.txt"]) {
   const content=await (await site(path)).text();
@@ -150,7 +154,13 @@ for (const path of ["/sitemap.xml","/llms.txt"]) {
 }
 assert.equal((await req("/courses/private-robotics/state",null)).status,401);
 assert.equal((await req("/courses/private-robotics/books",null)).status,401);
-console.log("PASS: staged courses stay hidden, listings expose no private plan or credentials");
+const {listings}=await import("../src/discovery.js");
+const malformed={...sample,topics:["Safe",{secret:"nested-private-metadata"}]};
+sqlite.prepare("UPDATE private_courses SET manifest=? WHERE id=?").run(JSON.stringify(malformed),sample.id);
+assert.deepEqual((await listings(DB)).find(c=>c.path===details).topics,[]);
+assert.doesNotMatch(await (await site("/")).text(),/nested-private-metadata/);
+sqlite.prepare("UPDATE private_courses SET manifest=? WHERE id=?").run(JSON.stringify(sample),sample.id);
+console.log("PASS: staged courses stay hidden, listings expose only approved public metadata");
 
 // A tag may connect the public term to a description, never to private details.
 sample.plan.days=[{theme:"private-title-sentinel",topics:["cm2|private-item-sentinel|mapf:u|graph"]}];

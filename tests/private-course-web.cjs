@@ -87,6 +87,8 @@ Object.assign(pdfLesson, {title:"Annotatable slides",readOptions:[],readTitle:"S
     const deepLink = origin + "/c++/?course=private-fixture";
     await page.goto(deepLink);
     await page.getByRole("heading", { name: "Course unavailable" }).waitFor();
+    assert.match(await page.locator("main").innerText(), /sign in to Learn/);
+    assert.doesNotMatch(await page.locator("main").innerText(), /enrolled account/);
     assert.equal(requests.filter(([p]) => p.includes("private-course-catalog")).length, 0);
     assert.equal(await page.getByText(privateTitle).count(), 0);
     assert.equal(await page.evaluate(() => window.PLAN), undefined);
@@ -94,6 +96,8 @@ Object.assign(pdfLesson, {title:"Annotatable slides",readOptions:[],readTitle:"S
     who = other;
     await page.reload();
     await page.getByRole("heading", { name: "Course unavailable" }).waitFor();
+    assert.match(await page.locator("main").innerText(), /sign in to Learn/);
+    assert.doesNotMatch(await page.locator("main").innerText(), /enrolled account/);
     assert.equal(await page.getByText(privateTitle).count(), 0);
     assert.equal(await page.evaluate(() => window.PLAN), undefined);
 
@@ -161,7 +165,7 @@ Object.assign(pdfLesson, {title:"Annotatable slides",readOptions:[],readTitle:"S
           if (/Downloading PDF|^Retry$/.test(node.textContent)) window.downloadUI.push(node.textContent);
       }).observe(document.body,{subtree:true,childList:true});
     });
-    await page.getByRole("button",{name:"Open Depth item 1 here",exact:true}).click();
+    await page.getByRole("button",{name:"Open Think Python, 3rd edition · Ch. 10 · Dictionaries here",exact:true}).click();
     await reader.waitFor();
     await page.waitForFunction(() => !document.querySelector(".day.open") &&
       document.querySelector(".ink-reader input[type=number]")?.value === "1");
@@ -179,6 +183,8 @@ Object.assign(pdfLesson, {title:"Annotatable slides",readOptions:[],readTitle:"S
     who = null;
     await page.reload();
     await page.getByRole("heading", { name: "Course unavailable" }).waitFor();
+    assert.match(await page.locator("main").innerText(), /sign in to Learn/);
+    assert.doesNotMatch(await page.locator("main").innerText(), /enrolled account/);
     assert.equal(await page.getByText(privateTitle).count(), 0);
     await page.goto(origin + "/c++/");
     await page.getByRole("heading", { name: "C++ refresh", exact: true }).first().waitFor();

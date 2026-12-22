@@ -63,6 +63,15 @@ day1.slots = { problems: ["pose-6", "pose-7"] };
     await page.goto(origin + "/c++/?course=private-tools#/day/1");
     await page.getByRole("heading", { name: "Depth", exact: true }).waitFor();
 
+    await page.getByRole("link",{name:"Full plan",exact:true}).first().click();
+    const dayDetails=page.locator("details.lesson").first();
+    await dayDetails.locator("summary").click();
+    const depthLink=dayDetails.getByRole("link",{name:"DAgger",exact:true});
+    assert.equal(await depthLink.getAttribute("href"),paper);
+    assert.doesNotMatch(await dayDetails.innerText(),/<a href=/);
+    await page.evaluate(()=>location.hash="#/day/1");
+    await page.getByRole("heading", { name: "Depth", exact: true }).waitFor();
+
     // A paper in the Depth note opens in a new tab even before any item is open.
     const popup = page.waitForEvent("popup");
     await page.getByRole("link", { name: "DAgger" }).click();
@@ -71,7 +80,7 @@ day1.slots = { problems: ["pose-6", "pose-7"] };
     await tab.close();
 
     // Viewer zoom: step up twice, remembered for this site.
-    await page.getByRole("button", { name: "Open Problems item 1 here" }).click();
+    await page.getByRole("button", { name: "Open 4.6 Bunny ICP here" }).click();
     const frame = page.locator(".p-body iframe");
     await frame.waitFor();
     const zoom = page.locator(".pane-zoom");
@@ -83,10 +92,10 @@ day1.slots = { problems: ["pose-6", "pose-7"] };
     const box = await frame.boundingBox(), body = await page.locator(".p-body").boundingBox();
     assert.ok(Math.abs(box.width - body.width) < 3, "the scaled frame still fills the pane");
     // Another page from the same site opens at the same zoom; a reload keeps it.
-    await page.getByRole("button", { name: "Open Problems item 2 here" }).click();
+    await page.getByRole("button", { name: "Open 4.7 RANSAC here" }).click();
     await page.waitForFunction(() => document.querySelector(".pane-zoom [aria-label='Reset zoom']")?.textContent === "125%");
     await page.reload();
-    await page.getByRole("button", { name: "Open Problems item 1 here" }).click();
+    await page.getByRole("button", { name: "Open 4.6 Bunny ICP here" }).click();
     await page.waitForFunction(() => document.querySelector(".pane-zoom [aria-label='Reset zoom']")?.textContent === "125%");
     assert.deepEqual(JSON.parse(await page.evaluate(() => localStorage.getItem("learn-pane-zoom-v1"))), { "ddlyrabbit.github.io": 1.25 });
     // Reset returns to the default layout.

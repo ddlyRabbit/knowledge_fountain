@@ -187,10 +187,15 @@ private:
     void on_scan(const sensor_msgs::msg::LaserScan& scan) {
         // Slow work goes here, such as the Day 10 grid update.
         float nearest = scan.range_max;
-        for (float r : scan.ranges)
-            if (std::isfinite(r)) nearest = std::min(nearest, r);
+        bool valid = false;
+        for (float r : scan.ranges) {
+            if (std::isfinite(r) && r >= scan.range_min && r <= scan.range_max) {
+                nearest = std::min(nearest, r);
+                valid = true;
+            }
+        }
         std::lock_guard lock(mutex_);
-        nearest_m_ = nearest;
+        nearest_m_ = valid ? nearest : 0.0;  // no valid returns: stop
     }
 
     void on_control() {
@@ -222,7 +227,7 @@ int main(int argc, char** argv) {
 }
 ```
 
-Add it to an `ament_cmake` package with `find_package(rclcpp REQUIRED)`, `find_package(sensor_msgs REQUIRED)` and `find_package(std_msgs REQUIRED)`, then build with `colcon build`. Two details are easy to miss. The speed defaults to 0 until the first scan arrives, so the robot is stopped rather than driving blind. And the lock is held only to copy one number, never during the slow scan loop.
+Add it to an `ament_cmake` package with `find_package(rclcpp REQUIRED)`, `find_package(sensor_msgs REQUIRED)` and `find_package(std_msgs REQUIRED)`, then build with `colcon build`. Two details are easy to miss. The speed defaults to 0 until the first scan arrives, so the robot is stopped rather than driving blind. The inclusive sensor bounds are checked before taking the minimum; a scan with no valid returns also stops the example rover. A deployed controller must separately test scan freshness (not shown here). And the lock is held only to copy one number, never during the slow scan loop.
 
 ## Record, replay and inspect
 

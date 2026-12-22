@@ -122,8 +122,13 @@ void traverse(const OccupancyGrid& g, double x0, double y0,
     for (int n = 0; n <= max_steps; ++n) {
         visit(Cell{ix, iy});
         if (ix == end->ix && iy == end->iy) return;
-        if (t_max_x < t_max_y) { ix += step_x; t_max_x += t_delta_x; }
-        else                   { iy += step_y; t_max_y += t_delta_y; }
+        // Do not cross a boundary once its axis has reached the endpoint cell.
+        // This also handles an exact endpoint on a mixed-direction corner.
+        if (ix != end->ix && (iy == end->iy || t_max_x < t_max_y)) {
+            ix += step_x; t_max_x += t_delta_x;
+        } else {
+            iy += step_y; t_max_y += t_delta_y;
+        }
     }
 }
 
@@ -178,9 +183,9 @@ Expected output, printed with the top row first so y points up as in the world p
 
 ## Details that decide whether the map is right
 
-**Exact corners.** When the beam passes exactly through a grid corner, `t_max_x` equals `t_max_y`. This code then steps in y first. Either choice is valid, but pick one on purpose and keep it stable, because tests and replayed logs depend on it.
+**Exact corners.** The endpoint belongs to the half-open cell selected by `floor`. A tie between two boundaries before the endpoint is resolved y-first when both axes still need steps; this convention includes a zero-length corner contact on that side, and is not a conservative test of every cell touching the corner. At the endpoint, never cross an axis already in its final cell. For example, with 1 m cells, a ray from (0.5, 1.5) to (1.0, 1.0) must visit (0,1) and (1,1), not (0,0). Test mixed directions, corners, and a zero-length ray. For a strictly positive-length free-space update, skip corner-only contacts; for conservative collision detection, check both corner-adjacent cells.
 
-**Termination.** Floating-point error can, in rare cases, make the walk miss the end cell by a hair. The loop is bounded by the Manhattan distance between the start and end cells, so it can never run away.
+**Termination.** Floating-point error can affect which near-simultaneous boundary is treated as first. Each step moves one unfinished axis toward the endpoint cell, so the Manhattan-distance bound visits the endpoint (including an exact boundary hit) without crossing beyond it.
 
 **Max range readings.** Many lidars report their maximum range when nothing reflected the beam. Treat such a reading as free space along the beam with no hit at the end. Marking a wall at max range is a common source of phantom obstacles.
 

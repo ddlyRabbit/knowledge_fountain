@@ -234,10 +234,15 @@ private:
     void on_scan(const sensor_msgs::msg::LaserScan&amp; scan) {
         // Slow work goes here, such as the Day 10 grid update.
         float nearest = scan.range_max;
-        for (float r : scan.ranges)
-            if (std::isfinite(r)) nearest = std::min(nearest, r);
+        bool valid = false;
+        for (float r : scan.ranges) {
+            if (std::isfinite(r) &amp;&amp; r &gt;= scan.range_min &amp;&amp; r &lt;= scan.range_max) {
+                nearest = std::min(nearest, r);
+                valid = true;
+            }
+        }
         std::lock_guard lock(mutex_);
-        nearest_m_ = nearest;
+        nearest_m_ = valid ? nearest : 0.0;  // no valid returns: stop
     }
 
     void on_control() {
@@ -267,7 +272,7 @@ int main(int argc, char** argv) {
     executor.spin();
     rclcpp::shutdown();
 }</code></pre>
-<p>Add it to an <code>ament_cmake</code> package with <code>find_package(rclcpp REQUIRED)</code>, <code>find_package(sensor_msgs REQUIRED)</code> and <code>find_package(std_msgs REQUIRED)</code>, then build with <code>colcon build</code>. Two details are easy to miss. The speed defaults to 0 until the first scan arrives, so the robot is stopped rather than driving blind. And the lock is held only to copy one number, never during the slow scan loop.</p>
+<p>Add it to an <code>ament_cmake</code> package with <code>find_package(rclcpp REQUIRED)</code>, <code>find_package(sensor_msgs REQUIRED)</code> and <code>find_package(std_msgs REQUIRED)</code>, then build with <code>colcon build</code>. Two details are easy to miss. The speed defaults to 0 until the first scan arrives, so the robot is stopped rather than driving blind. The inclusive sensor bounds are checked before taking the minimum; a scan with no valid returns also stops the example rover. A deployed controller must separately test scan freshness (not shown here). And the lock is held only to copy one number, never during the slow scan loop.</p>
 <h2 id="record-replay-and-inspect">Record, replay and inspect</h2>
 <ul>
 <li><code>ros2 topic hz /scan</code> and <code>ros2 topic echo /speed_cmd</code> show whether data is flowing at the expected rate.</li>

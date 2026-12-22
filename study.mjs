@@ -145,15 +145,18 @@ export function libraryTools(anchor,courses,owner){
   input.type="search";input.placeholder="Search courses, lessons, chapters and quizzes";
   input.setAttribute("aria-label","Search all courses");
   const results=node("div",null,"study-results");
+  const count=node("small",null,"study-count");
+  count.setAttribute("role","status");
+  count.setAttribute("aria-atomic","true");
   let index;
   input.oninput=()=>{
     results.replaceChildren();
     const q=input.value.trim().toLowerCase();
-    if(!q)return;
+    if(!q){count.textContent="";return;}
     index??=records(courses);
     const terms=q.split(/\s+/);
     const found=index.filter(r=>terms.every(t=>r.terms.includes(t)));
-    results.append(node("small",found.length+" matches"+(found.length>40?" · Showing first 40":"")));
+    count.textContent=found.length+(found.length===1?" match":" matches")+(found.length>40?" · Showing first 40":"");
     for(const r of found.slice(0,40)){
       const a=node("a",r.label);a.href=r.href;results.append(a);
     }
@@ -177,7 +180,7 @@ export function libraryTools(anchor,courses,owner){
     };
     search.append(launch);
   }
-  panel.append(search,results);
+  panel.append(search,count,results);
   const mind=document.getElementById("concept-mind");
   try{mind?.refreshMap?.(available,owner)}
   catch{mind?.close()} // A map error must never block a catalog or account change.
@@ -299,7 +302,8 @@ study.downloads=function(parent,course,days,documentFor,book,info,size,discard){
     const token=++run, items=resources();
     const pdfs=items.filter(x=>x.id);
     const bytes=pdfs.reduce((total,x)=>total+(size(x.id)||0),0);
-    detail.textContent=(items.length-pdfs.length)+" hosted articles · "+pdfs.length+" PDFs"+
+    const articles=items.length-pdfs.length;
+    detail.textContent=articles+(articles===1?" hosted article":" hosted articles")+" · "+pdfs.length+(pdfs.length===1?" PDF":" PDFs")+
       (bytes?" · "+(bytes/1048576).toFixed(1)+" MB of known PDFs":"")+
       (course.privateOwner?". Private content needs an online access check.":". External sites and videos need internet.");
     save.disabled=remove.disabled=!items.length;
