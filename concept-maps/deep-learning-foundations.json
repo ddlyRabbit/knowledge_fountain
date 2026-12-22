@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "course": "deep-learning-foundations",
+  "items": {
+    "dl-foundations-1": "foundation representation llm-rl",
+    "dl-foundations-2": "jacobian descent networks training",
+    "ddl-day-2-problems-02a-micrograd-values": "jacobian:p descent:p networks:p training:p",
+    "ddl-day-2-problems-02b-micrograd-networks": "jacobian:p descent:p networks:p training:p",
+    "dl-foundations-3": "probability mle training arrays vectorisation",
+    "ddl-day-3-problems-03-makemore-bigrams": "probability:p mle:p training:p arrays:p vectorisation:p",
+    "dl-foundations-4": "networks learning representation training",
+    "ddl-day-4-problems-04-makemore-mlp": "networks:p learning:p representation:p training:p",
+    "dl-foundations-5": "networks descent training optimization",
+    "ddl-day-5-problems-05-activations-gradients-batchnorm": "networks:p descent:p training:p optimization:p",
+    "dl-foundations-6": "jacobian networks training descent vectorisation",
+    "ddl-day-6-problems-06-backprop-ninja": "jacobian:p networks:p training:p descent:p vectorisation:p",
+    "dl-foundations-7": "networks cnn arrays training",
+    "ddl-day-7-problems-07-wavenet": "networks:p cnn:p arrays:p training:p",
+    "dl-foundations-8": "transformer networks training foundation",
+    "ddl-day-8-problems-08-build-gpt": "transformer:p networks:p training:p foundation:p",
+    "dl-foundations-9": "strings hash foundation arrays",
+    "ddl-day-9-problems-09-tokenizer": "strings:p hash:p foundation:p arrays:p",
+    "dl-foundations-10": "foundation representation training experiments transformer",
+    "ddl-day-10-problems-10-gpt2-capstone": "foundation:p representation:p training:p experiments:p transformer:p"
+  }
+}
