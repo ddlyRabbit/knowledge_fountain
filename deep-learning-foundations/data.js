@@ -477,7 +477,43 @@ window.PLAN = {
   }
  ],
  "legacy_start": "",
- "booklist": [],
+ "booklist": [
+  {
+   "id": "instructgpt",
+   "title": "Training language models to follow instructions with human feedback",
+   "unit": "personal-pdf:https://arxiv.org/abs/2203.02155"
+  },
+  {
+   "id": "deepseek-r1",
+   "title": "DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning",
+   "unit": "personal-pdf:https://arxiv.org/abs/2501.12948"
+  },
+  {
+   "id": "kaiming-init",
+   "title": "Delving Deep into Rectifiers",
+   "unit": "personal-pdf:https://arxiv.org/abs/1502.01852"
+  },
+  {
+   "id": "batchnorm",
+   "title": "Batch Normalization",
+   "unit": "personal-pdf:https://arxiv.org/abs/1502.03167"
+  },
+  {
+   "id": "wavenet",
+   "title": "WaveNet: A Generative Model for Raw Audio",
+   "unit": "personal-pdf:https://arxiv.org/abs/1609.03499"
+  },
+  {
+   "id": "attention",
+   "title": "Attention Is All You Need",
+   "unit": "personal-pdf:https://arxiv.org/abs/1706.03762"
+  },
+  {
+   "id": "gpt3",
+   "title": "Language Models are Few-Shot Learners",
+   "unit": "personal-pdf:https://arxiv.org/abs/2005.14165"
+  }
+ ],
  "showcase": {
   "head": [
    "Day",
