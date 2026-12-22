@@ -90,15 +90,7 @@ window.PLAN = {
    "vk": [],
    "build": "",
    "depth": "Optional: read <a href=\"https://allendowney.github.io/ThinkPython/chap10.html\" target=\"_blank\" rel=\"noopener\">Think Python, 3rd edition — Chapter 10: Dictionaries</a>. The book is available online; no PDF upload is required.",
-   "refs": [
-    {
-     "b": "think-python",
-     "k": "chapter",
-     "x": "10",
-     "l": "Ch. 10",
-     "t": "Dictionaries"
-    }
-   ],
+   "refs": [],
    "problems": [
     "<p>Optional warm-up: <a href=\"https://leetcode.com/problems/running-sum-of-1d-array/\" target=\"_blank\" rel=\"noopener\">1480 Running Sum of 1d Array</a></p>",
     "<p>Clean a telemetry log with Python · 10 exercises with checks.</p><p><a href=\"https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/74eb873fe663b9e21dc721c9b45b64c729fabb3d/python-robotics/notebooks/01-python-files.ipynb\" target=\"_blank\" rel=\"noopener\">Open starter in Colab</a></p>"
@@ -200,15 +192,7 @@ window.PLAN = {
    "vk": [],
    "build": "",
    "depth": "Optional: read <a href=\"https://allendowney.github.io/ThinkPython/chap13.html\" target=\"_blank\" rel=\"noopener\">Think Python, 3rd edition — Chapter 13: Files and Databases</a>. The book is available online; no PDF upload is required.",
-   "refs": [
-    {
-     "b": "think-python",
-     "k": "chapter",
-     "x": "13",
-     "l": "Ch. 13",
-     "t": "Files and Databases"
-    }
-   ],
+   "refs": [],
    "problems": [
     "<p>Optional warm-up: <a href=\"https://leetcode.com/problems/valid-palindrome/\" target=\"_blank\" rel=\"noopener\">125 Valid Palindrome</a></p>",
     "<p>Shape and debug NumPy arrays · 10 exercises with checks.</p><p><a href=\"https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/74eb873fe663b9e21dc721c9b45b64c729fabb3d/python-robotics/notebooks/02-numpy-arrays.ipynb\" target=\"_blank\" rel=\"noopener\">Open starter in Colab</a></p>"
