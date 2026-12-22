@@ -19,7 +19,7 @@ globalThis.fetch = async (address, options) => {
   if (pathname.endsWith("/go")) {
     return new Response(null, { status: 302, headers: { Location: "https://ddlyrabbit.github.io/knowledge_fountain/read/" } });
   }
-  const shell = '<link rel="stylesheet" href="style.css?v=34"><script src="data.js?v=37"></script><script src="app.js?v=51"></script>';
+  const shell = '<html><head><link rel="stylesheet" href="style.css?v=34"></head><body><footer class="wrap foot">Progress</footer><script src="data.js?v=37"></script><script src="app.js?v=51"></script></body></html>';
   const page = pathname === "/knowledge_fountain/" ? shell : "<h1>Fixture</h1>";
   return new Response(options.method === "HEAD" ? null : page, {
     headers: {
@@ -155,4 +155,27 @@ test("Concept Mind publishes a reachable, linked page and a worked example for e
     if(id==="vectorisation")assert.match(html,/python-robotics\/\?item=py-telemetry-numpy-arrays&amp;mind=1#\/day\/2/);
   }
   assert.equal((await worker.fetch(req("/concepts/unknown/"),{})).status,404);
+});
+
+test("legal footer links and copyright section are consistent across the web", async () => {
+  const { homePage } = await import("../src/home.js");
+  const { summaryPage } = await import("../src/discovery.js");
+  // The Android build calls homePage([]) and retains its original offline footer.
+  assert.doesNotMatch(homePage([]), /class="som-legal"/);
+  const pages = [
+    await (await worker.fetch(req("/"), context)).text(),
+    await (await worker.fetch(req("/c++/"), context)).text(),
+    await (await worker.fetch(req("/concepts/"), context)).text(),
+    await (await worker.fetch(req("/privacy/"), context)).text(),
+    summaryPage({ path:"/courses/example/", title:"Example", description:"Example course" }),
+    homePage([], { website:true }),
+  ];
+  for (const html of pages) {
+    assert.match(html, /© \d{4} Society of Mind/);
+    assert.match(html, /href="\/privacy\/">Privacy<\/a>/);
+    assert.match(html, /href="\/privacy\/#copyright">Copyright<\/a>/);
+    assert.equal(html.match(/class="som-legal"/g)?.length, 1);
+  }
+  assert.match(pages[3], /id="copyright">Copyright &amp; course materials/);
+  assert.match(pages[3], /Third-party readings/);
 });

@@ -2,6 +2,7 @@ import {registry,resolve} from "../../concept-graph.mjs";
 import {subjects} from "../../concept-registry.mjs";
 import {examples} from "./concept-examples.js";
 import {escape as h,head,listings,origin} from "./discovery.js";
+import {legalFooterCSS,legalFooterLinks} from "./privacy.js";
 
 const root="/concepts/";
 const entries=[...registry.values()];
@@ -47,10 +48,10 @@ const style=`
 function page(meta,body){
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">${meta}
-<link rel="stylesheet" href="/c++/learn.css"><link rel="icon" href="/c++/layers.svg"><style>${style}</style></head>
+<link rel="stylesheet" href="/c++/learn.css"><link rel="icon" href="/c++/layers.svg"><style>${style}</style>${legalFooterCSS}</head>
 <body class="library"><header><div class="wrap"><a class="brand" href="/">Society of Mind <span>Learn</span></a>
 <a class="browse" href="/">Courses</a></div></header><main class="wrap guide-wrap">${body}
-<footer><a href="${root}">All concepts</a> · <a href="/">Course library</a> · <a href="https://societyofmind.co/">Essays</a></footer></main></body></html>`;
+<footer><a href="${root}">All concepts</a> · <a href="/">Course library</a> · <a href="https://societyofmind.co/">Essays</a>${legalFooterLinks()}</footer></main></body></html>`;
 }
 
 export const filterScript=`

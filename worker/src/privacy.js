@@ -1,3 +1,14 @@
+// Common website legal links. The Android bundle still uses its unchanged
+// offline launcher, so these are added only by the web page renderers.
+export const legalFooterCSS = `<style>
+.som-legal{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 20px;color:var(--mute);font-size:14px}
+.som-legal-links{display:flex;align-items:center;flex-wrap:wrap;gap:0 16px}
+.som-legal-links a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:.2em}
+</style>`;
+export function legalFooterLinks() {
+  return `<div class="som-legal"><span>© ${new Date().getUTCFullYear()} Society of Mind</span><nav class="som-legal-links" aria-label="Legal"><a href="/privacy/">Privacy</a><a href="/privacy/#copyright">Copyright</a></nav></div>`;
+}
+
 // Public, unauthenticated notice for the Learn website and Android app.
 export function privacyPage() {
   return `<!doctype html>
@@ -16,6 +27,7 @@ export function privacyPage() {
   .library .privacy-notice p{color:var(--ink2);margin:.45em 0}
   .library .privacy-notice a{color:var(--accent);text-decoration:underline;text-underline-offset:.18em}
 </style>
+${legalFooterCSS}
 </head>
 <body class="library">
 <header><div class="wrap"><a class="brand" href="/">Society of Mind <span>Learn</span></a></div></header>
@@ -37,8 +49,11 @@ export function privacyPage() {
   <p>Learn labels each copy in your Drive with its course and notebook, so setup on another device finds your existing copies instead of making new ones. If you are signed in, Learn also saves the Drive file IDs of your copies with your account, so the website and Android app can open them on any device. Learn does not store your Google access token, your notebook code, or its outputs. Learn’s use of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements. You can revoke access at any time in your Google Account’s third-party connections. Your notebook copies stay in your Drive until you delete them.</p>
   <h2>External resources</h2>
   <p>Course links and embedded videos can take you to or load content from other providers. Those providers handle your interaction according to their own privacy policies.</p>
+  <h2 id="copyright">Copyright &amp; course materials</h2>
+  <p>Copyright in Society of Mind Learn’s original materials and site design is subject to the licenses expressly provided with that work. Third-party readings, videos, books, notebooks, code and other materials retain their respective authors’ and publishers’ rights and license terms. Course credits and source links acknowledge their origins. Inclusion or linking does not grant additional rights to copy, publish or redistribute third-party material.</p>
   <p><a href="/">Back to Learn</a> · <a href="https://societyofmind.co/privacy/">Blog privacy notice</a></p>
 </main>
+<footer class="wrap">${legalFooterLinks()}</footer>
 </body>
 </html>`;
 }
