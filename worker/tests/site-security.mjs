@@ -77,7 +77,7 @@ test("canonical course entry bootstraps the common catalog and keeps old redirec
   assert.equal(entry.status, 200);
   const html = await entry.text();
   assert.match(html, /href="\/c\+\+\/style\.css\?v=34"/);
-  assert.match(html, /type="module" src="\/c\+\+\/course-web\.mjs\?v=4&amp;app=51"/);
+  assert.match(html, /type="module" src="\/c\+\+\/course-web\.mjs\?v=5&amp;app=51"/);
   assert.doesNotMatch(html, /<script src="(?:data|app)\.js/);
   assert.equal((await worker.fetch(req("/cpp/?a=b"), context)).headers.get("Location"), "/c++/?a=b");
 });
