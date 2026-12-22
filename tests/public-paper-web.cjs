@@ -76,7 +76,7 @@ const pdf = blankPdf();
           const record=e=>window.paperCloseTrace.push([e.type,e.target?.tagName,e.target?.id,e.clientX,e.clientY]);
           for(const type of ["pointerdown","pointerup","click","close","cancel"]) document.addEventListener(type,record,true);
         });
-        console.log("Closing reader",viewport,await close.boundingBox());
+        await page.waitForFunction(()=>{const el=document.querySelector(".ink-reader #close");if(!el)return false;const r=el.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===el;});
         await close.click();
         try {await reader.waitFor({state:"detached",timeout:6000});}
         catch(e){
