@@ -5,6 +5,7 @@ import { INK_SCHEMA } from "./ink.js";
 // Secrets: B2_KEY_ID, B2_APP_KEY, GITHUB_CLIENT_SECRET.
 import { PRIVATE_MASTER_IMPORT_SCHEMA, runPrivateMasterImport } from "./private-master-import.mjs";
 import { sha256Hex } from "./s3.js";
+import { publicPaperMasters } from "./public-paper-sources.mjs";
 import { BOOK_STORAGE_SCHEMA, bookHandlers, sweepBookStorage } from "./book-storage.js";
 import { COURSE_PROGRESS_SCHEMA, courseSync } from "./course-sync.js";
 import { enrolledCourses, isPrivateCourseId, courseMasters, PRIVATE_CATALOG_PATH, PRIVATE_COURSE_SCHEMA } from "./private-courses.mjs";
@@ -410,6 +411,15 @@ async function handle(req, env, courses) {
     };
     const response = await handleCourseSync(env, req, user, p, [allowed]);
     return response ?? err(env, req, 404, "Not found.");
+  }
+  const publicCourse = courses.find(c => c.id === requestedCourse && c.status === "available");
+  if (publicCourse && p.includes("/books") && !p.endsWith("/ink")) {
+    const masters = publicPaperMasters(publicCourse);
+    if (masters.length) {
+      if (req.headers.has("Origin") && !webOrigin(req)) return err(env, req, 403, "Origin not allowed.");
+      const response = await handleCourseSync(env, req, user, p, [{...publicCourse, masters}]);
+      return response ?? err(env, req, 404, "Not found.");
+    }
   }
   const syncResponse = await handleCourseSync(env, req, user, p, courses);
   if (syncResponse) return syncResponse;

@@ -39,7 +39,7 @@ export const COURSES = [
     source: "deep-learning-foundations/data.js",
     path: "/deep-learning-foundations/",
     progressKey: "deep-learning-foundations-progress-v1",
-    syncBooks: [],
+    syncBooks: ["instructgpt", "deepseek-r1", "kaiming-init", "batchnorm", "wavenet", "attention", "gpt3"],
     mark: "DL",
     eyebrow: "Andrej Karpathy · Zero to Hero",
     title: "Deep Learning Foundations",

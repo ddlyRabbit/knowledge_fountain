@@ -1,0 +1,72 @@
+{
+  "instructgpt": {
+    "title": "Training language models to follow instructions with human feedback",
+    "day": 1,
+    "source": "https://arxiv.org/pdf/2203.02155v1",
+    "size": 1797405,
+    "pages": 68,
+    "sha256": "c1984bb50a5b90fddb895fdc3a0f72e5bc977148c9f63ef6040cbe7a3e1f0d98",
+    "read": "https://arxiv.org/abs/2203.02155",
+    "revision": 212859849345627
+  },
+  "deepseek-r1": {
+    "title": "DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning",
+    "day": 1,
+    "source": "https://arxiv.org/pdf/2501.12948v2",
+    "size": 5034998,
+    "pages": 86,
+    "sha256": "b191b0a365a64b4ab2791d117069ed17a2933d03554a662ced58b37df52018f4",
+    "read": "https://arxiv.org/abs/2501.12948",
+    "revision": 195239291872678
+  },
+  "kaiming-init": {
+    "title": "Delving Deep into Rectifiers",
+    "day": 5,
+    "source": "https://arxiv.org/pdf/1502.01852v1",
+    "size": 2290070,
+    "pages": 11,
+    "sha256": "738cb88db1250d9bdbf51569c5ec3a87303c7e946167d58381003d2f93d4127d",
+    "read": "https://arxiv.org/abs/1502.01852",
+    "revision": 127048228909349
+  },
+  "batchnorm": {
+    "title": "Batch Normalization",
+    "day": 5,
+    "source": "https://arxiv.org/pdf/1502.03167v3",
+    "size": 173548,
+    "pages": 11,
+    "sha256": "bdc69e0b568f41d8d3181cc9077a461f58fcdd1c70c9f49efe60a05ee6109655",
+    "read": "https://arxiv.org/abs/1502.03167",
+    "revision": 208660752717455
+  },
+  "wavenet": {
+    "title": "WaveNet: A Generative Model for Raw Audio",
+    "day": 7,
+    "source": "https://arxiv.org/pdf/1609.03499v2",
+    "size": 2853802,
+    "pages": 15,
+    "sha256": "8cc5d189c0cbed8b2da8177ce20b3fe50fa32eb105d699b86859eec71b4ba64e",
+    "read": "https://arxiv.org/abs/1609.03499",
+    "revision": 154781251911883
+  },
+  "attention": {
+    "title": "Attention Is All You Need",
+    "day": 8,
+    "source": "https://arxiv.org/pdf/1706.03762v7",
+    "size": 2215244,
+    "pages": 15,
+    "sha256": "bdfaa68d8984f0dc02beaca527b76f207d99b666d31d1da728ee0728182df697",
+    "read": "https://arxiv.org/abs/1706.03762",
+    "revision": 208884233767300
+  },
+  "gpt3": {
+    "title": "Language Models are Few-Shot Learners",
+    "day": 8,
+    "source": "https://arxiv.org/pdf/2005.14165v4",
+    "size": 6768044,
+    "pages": 75,
+    "sha256": "97fd272f1fdfc18677462d0292f5fbf26ca86b4d1b485c2dba03269b643a0e83",
+    "read": "https://arxiv.org/abs/2005.14165",
+    "revision": 167113539919839
+  }
+}

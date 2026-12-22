@@ -1,5 +1,6 @@
 // The quotas measure current books + reserved positive changes, not retained B2 versions.
 import { signS3 } from "./s3.js";
+import { verifiedPublicPaper } from "./public-paper-sources.mjs";
 
 export const MAX_BOOK_BYTES = 100 * 1024 * 1024;
 export const ACCOUNT_BOOK_BYTES = 150_000_000;
@@ -193,6 +194,14 @@ export function bookHandlers({ json, err, cors }) {
   async function getBook(env, req, user, book, master = null) {
     const row = await currentBook(env.DB,user.id,book);
     if (!row && !master) return err(env,req,404,"Not in your account.");
+    if (!row && master.source) {
+      // A learner requests their own download of the pinned original. Do not
+      // mirror this paper in a shared bucket or publicly redistributable repo.
+      try {
+        const bytes = await verifiedPublicPaper(master);
+        return new Response(bytes, {headers:Object.assign({"Content-Type":"application/pdf","Content-Length":String(bytes.byteLength),"Cache-Control":"private, no-store"}, cors(env,req))});
+      } catch (_) { return err(env,req,502,"The original paper could not be verified or downloaded. Retry shortly."); }
+    }
     const r = await storage(env,"GET",row ? row.object_key || legacyKey(user.id,book) : master.objectKey);
     if (!r.ok) return err(env,req,502,"Storage couldn't send the book ("+r.status+").");
     const h = Object.assign({"Content-Type":"application/pdf","Cache-Control":"private, no-store"},cors(env,req));
@@ -239,3 +248,4 @@ export async function sweepBookStorage(env) {
     } catch { /* keep outbox entry for next eligible sweep */ }
   }
 }
+

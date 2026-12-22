@@ -1450,7 +1450,8 @@
   // copy (see OWN_COPY_UNIT in course-catalog.mjs). Those work like a public
   // course's Depth books: the learner adds a PDF, which syncs to their account.
   function ownCopy(id) { var b = bookInfo(id); return !!(privateOwner && b && b.unit === "your copy"); }
-  function hostedPrivate(id) { return !!privateOwner && !ownCopy(id); }
+  function personalPaper(id) { return !privateOwner && bookInfo(id)?.unit.startsWith("personal-pdf:"); }
+  function hostedPrivate(id) { return !!privateOwner && !ownCopy(id) || personalPaper(id); }
   // Every reference to a book across the plan, once each, with the days that use it.
   function bookRefs(id) {
     var out = [], seen = {};
@@ -1564,6 +1565,8 @@
   // shelf that may acquire local edits while the download is in flight.
   var warmPdf = null;
   async function prefetchNext(id) {
+    // Source downloads are started by the learner, not speculatively.
+    if (personalPaper(id)) return;
     var session = acct, connection = navigator.connection;
     if (!signedIn() || navigator.onLine === false || connection?.saveData ||
         /2g/.test(connection?.effectiveType) || connection?.type === "cellular") return;
@@ -1580,7 +1583,7 @@
     var next = order.slice(at + 1).find(function (key) { return key !== id; });
     if (warmPdf?.ready && warmPdf.id !== next) warmPdf = null;
     var row = cloudBooks[next];
-    if (!next || !row || !(row.size > 0 && row.size <= 16 * 1024 * 1024) || warmPdf) return;
+    if (!next || personalPaper(next) || !row || !(row.size > 0 && row.size <= 16 * 1024 * 1024) || warmPdf) return;
     try {
       var present = tabletMode ? await window.tabletOffline.info(await tabletSession(),next) :
         await idb("readonly", function (st) { return st.getKey(next); });
@@ -1740,7 +1743,11 @@
   async function getBlob(id) { return (await readBook(id, false)).blob; }
 
   function privateDocument(href) {
-    if (!privateOwner || !href) return null;
+    if (!href) return null;
+    if (!privateOwner) {
+      var paper = PLAN.booklist.find(function (book) { return book.unit === "personal-pdf:" + href; });
+      return paper ? {id:paper.id,page:1} : null;
+    }
     try {
       var url = new URL(href);
       var match = /^\/courses\/([^/]+)\/books\/([a-z][a-z0-9-]{0,39})$/.exec(url.pathname);
@@ -1761,10 +1768,12 @@
     }
   }
   async function authorizePrivateBook(id) {
-    if (!privateOwner) return;
-    if (ownerFor(acct) !== privateOwner) throw Error("Sign in to the account that opened this course.");
+    if (!hostedPrivate(id)) return;
+    var owner = ownerFor(acct);
+    if (!signedIn()) throw Error("Sign in with GitHub to download and annotate your copy.");
+    if (privateOwner && owner !== privateOwner) throw Error("Sign in to the account that opened this course.");
     var remote = await checkBook(id);
-    if (!remote || ownerFor(acct) !== privateOwner) throw Error("This PDF is unavailable for your account.");
+    if (!remote || ownerFor(acct) !== owner) throw Error("This PDF is unavailable for your account.");
     recognizePrivateBook(remote);
     return remote;
   }
@@ -1889,11 +1898,11 @@
     if (location.hash === "#/books") render();
   }
   function books(v) {
-    if (privateOwner) {
+    var hostedDocs = PLAN.booklist.filter(function (b) { return hostedPrivate(b.id); });
+    if (hostedDocs.length || privateOwner) {
       // Provisioned course documents are already on the learner's shelf,
       // including those linked only from Read or Build. Fetch lazily on open.
-      var hostedDocs = PLAN.booklist.filter(function (b) { return !ownCopy(b.id); });
-      toolHeader(v, "books", "Course PDFs", "Open a PDF to read and annotate your copy.",
+      toolHeader(v, "books", "Course PDFs", privateOwner ? "Open a PDF to read and annotate your copy." : "Download and annotate your own copy from the original paper source. Marks sync privately.",
         hostedDocs.length + " course PDFs");
       for (var doc of hostedDocs) {
         var shelfCard = el("section", {"class":"card book"});
@@ -1904,15 +1913,16 @@
         shelfOpen.textContent = "Read & annotate";
         shelfOpen.setAttribute("aria-label", "Read and annotate " + doc.title);
         shelfRow.appendChild(shelfOpen);
-        var shelfWhere = el("span", {"class":"where muted","data-place":doc.id}, "Opens online the first time");
+        var shelfWhere = el("span", {"class":"where muted"}, personalPaper(doc.id) ? "Original-source download · private annotations" : "Opens online the first time");
+        if (!personalPaper(doc.id)) shelfWhere.setAttribute("data-place",doc.id);
         shelfRow.appendChild(shelfWhere);
-        if (cloudBooks[doc.id] || bookMeta[doc.id]) bookPlace(doc.id,shelfWhere,shelfRow);
+        if (!personalPaper(doc.id) && (cloudBooks[doc.id] || bookMeta[doc.id])) bookPlace(doc.id,shelfWhere,shelfRow);
         shelfCard.append(shelfHead,shelfRow);
         v.appendChild(shelfCard);
       }
-      if (!PLAN.booklist.some(function (b) { return ownCopy(b.id); })) return;
+      if (!PLAN.booklist.some(function (b) { return !hostedPrivate(b.id) && bookRefs(b.id).length; })) return;
     }
-    var available = PLAN.booklist.filter(function (book) { return bookRefs(book.id).length && (!privateOwner || ownCopy(book.id)); });
+    var available = PLAN.booklist.filter(function (book) { return bookRefs(book.id).length && !hostedPrivate(book.id); });
     var added = available.filter(function (book) { return bookMeta[book.id]; }).length;
     if (privateOwner) v.appendChild(el("div", { "class": "sec-h" }, "<h3>Your copies</h3><small>" + added + " of " + available.length + " added · Learn can’t host these, so add a PDF you have access to</small>"));
     else toolHeader(v, "books", "Books for depth", "Add your PDFs to open the right chapter from each day’s Depth section.", added + " of " + available.length + " books added");
@@ -2726,3 +2736,4 @@
     paint();
   })();
 })();
+
