@@ -1,7 +1,8 @@
 import { gzipSync } from "node:zlib";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { previewAsset } from "../src/preview-site.js";
+import { previewAsset, isPublicPreviewFile } from "../src/preview-site.js";
+import {readFileSync} from "node:fs";
 import worker from "../src/index.js";
 
 const revision = "a".repeat(40);
@@ -39,9 +40,19 @@ test("guest preview renders a website and cannot reach sign-in, DB or upload han
 
 test("compressed preview modules are returned as JavaScript", async () => {
   const code="export const test = true;";
-  for(const file of ["vendor/pdf-lib.mjs","ink-codec.mjs","ink-codec-worker.mjs","ink-wire.mjs"]) {
+  for(const file of ["vendor/pdf-lib.mjs","ink-codec.mjs","ink-codec-worker.mjs","ink-wire.mjs","private-course-client.mjs","course-web.mjs","course-catalog.mjs","notebook-copies.mjs"]) {
     const response=previewAsset(file,{}, { [file]:"gzip:"+gzipSync(code).toString("base64") },revision);
     assert.equal(response.headers.get("Content-Type"),"application/javascript; charset=utf-8");
     assert.equal(await response.text(),code);
+  }
+});
+
+// A 200 course shell is not sufficient: all static module imports must be
+// bundled, otherwise the deployed guest preview has an empty main view.
+test("guest course entry has every static module dependency in preview assets",()=>{
+  for(const file of ["course-web.mjs","private-course-client.mjs","course-catalog.mjs"]){
+    assert.ok(isPublicPreviewFile(file),file);
+    const source=readFileSync(new URL("../../"+file,import.meta.url),"utf8");
+    for(const m of source.matchAll(/from\s+["']\.\/([^"']+)["']/g)) assert.ok(isPublicPreviewFile(m[1]),file+" imports "+m[1]);
   }
 });
