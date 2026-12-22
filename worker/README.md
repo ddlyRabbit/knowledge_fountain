@@ -51,15 +51,16 @@ verify the owner’s destination address in the same Cloudflare account. Cloudfl
 Workers Free supports sending to verified destinations only; these sends are free.
 Outbound sending does not require enabling inbound Email Routing.
 
-After the sender and destination are verified, configure the **production-only**
-Worker email sending binding (do not add a preview binding):
+The **production-only** Worker configuration uses the dedicated sending address
+`learn@notify.societyofmind.co`. Keep the binding out of previews:
 
 ```toml
 [[send_email]]
 name = "SIGNUP_EMAIL"
+allowed_sender_addresses = ["learn@notify.societyofmind.co"]
 ```
 
-In production Worker settings set `LEARN_SIGNUP_EMAIL_FROM` to the sender address
+In production Worker settings set `LEARN_SIGNUP_EMAIL_FROM` to `learn@notify.societyofmind.co`
 and `LEARN_SIGNUP_EMAIL_TO` to the owner's verified address as private variables
 or Worker secrets. Do not commit the actual addresses. Restrict the binding to
 the configured sender and recipient if available in the deployment settings.
