@@ -552,7 +552,7 @@ body:has(.ink-reader[open]){overflow:hidden}
 }
 .ink-reader :is(header,.ink-tools,.ink-tools>div,label){display:flex;align-items:center;gap:6px}
 .ink-reader :is(header,.ink-tools,[role=status]){padding:8px clamp(8px,2vw,24px);background:var(--card)}
-.ink-reader header{display:grid;grid-template-columns:minmax(0,1fr) max-content max-content max-content;border-bottom:1px solid var(--line);min-width:0}
+.ink-reader[open] > header{display:grid;grid-template-columns:minmax(0,1fr) max-content max-content max-content;border-bottom:1px solid var(--line);min-width:0}
 .ink-reader header button{white-space:nowrap;justify-self:stretch}
 .ink-reader header #close{width:42px;justify-self:end}
 @media(max-width:600px){.ink-reader header #close{width:36px}}
