@@ -5,6 +5,16 @@ const http=require("node:http");
 const fs=require("node:fs");
 const path=require("node:path");
 let wire;
+// Playwright waitForFunction checks Promise truthiness, not an async predicate
+//'s eventual boolean. Explicitly await each IndexedDB observation.
+async function eventually(check,description,timeout=15000){
+  const deadline=Date.now()+timeout;
+  do{
+    if(await check())return;
+    await new Promise(resolve=>setTimeout(resolve,25));
+  }while(Date.now()<deadline);
+  assert.fail("Timed out waiting for "+description);
+}
 const {chromium}=require("playwright");
 const ROOT=path.resolve(__dirname,"..");
 const DOC="a".repeat(64), BIG="b".repeat(64), UUID=n=>
@@ -162,7 +172,7 @@ const server=http.createServer(async(req,res)=>{
     const mine=mark(UUID(2),1,2);
     await a.evaluate(()=>window.net=false);
     await a.evaluate(m=>window.edit([m]),mine);
-    await a.waitForFunction(async id=>(await window.dbRows()).some(r=>r.id===id&&!r.raw&&r.pending===1),mine.inkId);
+    await eventually(()=>a.evaluate(async id=>(await window.dbRows()).some(r=>r.id===id&&!r.raw&&r.pending===1),mine.inkId),"durable packed offline stroke");
     const info=(await a.evaluate(()=>window.dbRows())).find(r=>r.id===mine.inkId);
     const plain=Buffer.byteLength(JSON.stringify(mine));
     assert.ok(info.size<plain);assert.ok(info.pending===1);
@@ -238,9 +248,13 @@ const server=http.createServer(async(req,res)=>{
     const closedDoc="d".repeat(64),closedMark=mark(UUID(8),1,8);
     await a.evaluate(doc=>window.openInk({doc}),closedDoc);
     await a.evaluate(()=>{window.net=false;window.stopWatch();window.layer.releasePage(1);});
+    await ctx.setOffline(true);await a.waitForFunction(()=>navigator.onLine===false);
     await a.evaluate(m=>window.edit([m]),closedMark);
-    await a.evaluate(()=>{window.net=true;window.dispatchEvent(new Event("online"));});
-    await a.waitForFunction(async id=>(await window.dbRows()).some(r=>r.id===id&&!r.pending),closedMark.inkId);
+    assert.ok((await a.evaluate(()=>window.dbRows())).some(r=>r.id===closedMark.inkId&&r.pending===1),"stroke not durably queued offline");
+    assert.ok(!accountDoc("owner",closedDoc).has(closedMark.inkId),"offline mark reached server");
+    await a.evaluate(()=>{window.net=true;});
+    await ctx.setOffline(false);await a.waitForFunction(()=>navigator.onLine===true);
+    await eventually(()=>a.evaluate(async id=>(await window.dbRows()).some(r=>r.id===id&&r.pending===0),closedMark.inkId),"closed-reader reconnect and durable ack");
     assert.ok(accountDoc("owner",closedDoc).has(closedMark.inkId));
     // Adaptive smaller batches on a resource limit, with no duplicate edits.
     const resourceDoc="9".repeat(64);

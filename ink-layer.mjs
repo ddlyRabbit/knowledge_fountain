@@ -256,10 +256,19 @@ export async function openLayer(scope,doc,request,{page=1,prefetch=true,resumeOn
     for(const [id,mark] of adds){const state=tracked.get(mark.page);if(state){state.known.add(id);state.localVersion++;}}
     for(const [id,p] of deletes){const state=tracked.get(p);if(state){state.known.delete(id);state.localVersion++;}}
     for(const p of pages){notifyPage(p);queueCompaction(p);}
+    // Install the reconnect handler before returning the durable save. It
+    // must catch a connection transition immediately after the commit, not
+    // wait for the asynchronous outbox-count query below.
+    startRetryListening();
     void updateRetry();
     queueSync(500);
   }
   function retryOnline(){if(online())queueSync();}
+  function startRetryListening(){
+    if(!request||resumeOnly||retryListening||typeof window==="undefined")return;
+    window.addEventListener("online",retryOnline);window.addEventListener("focus",retryOnline);
+    retryListening=true;
+  }
   function stopRetry(){
     clearTimeout(retryTimer);retryTimer=null;retryDelay=5000;
     if(retryListening&&typeof window!=="undefined"){
@@ -277,10 +286,7 @@ export async function openLayer(scope,doc,request,{page=1,prefetch=true,resumeOn
     try{pending=await transaction(false,s=>s.index("outbox").count([key,1]));}
     catch(_){return;}
     if(!pending){stopRetry();return;}
-    if(!retryListening&&typeof window!=="undefined"){
-      window.addEventListener("online",retryOnline);window.addEventListener("focus",retryOnline);
-      retryListening=true;
-    }
+    startRetryListening();
     if(online()&&retryTimer===null){
       retryTimer=setTimeout(()=>{retryTimer=null;if(online())queueSync();},retryDelay);
       retryDelay=Math.min(60000,retryDelay*2);
