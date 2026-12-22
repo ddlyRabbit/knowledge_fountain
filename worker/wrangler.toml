@@ -26,8 +26,17 @@ binding = "INK_DB"
 database_name = "learn-annotations"
 database_id = "e7daf9c9-591c-4d1b-981e-ca17ec156331"
 
+# Optional owner sign-up alert. Sender is dedicated to this purpose; the
+# verified destination and enable flag remain private operator settings.
+# No preview binding (and no remote local-development sends).
+[[send_email]]
+name = "SIGNUP_EMAIL"
+allowed_sender_addresses = ["learn@notify.societyofmind.co"]
+
 # Secrets, set in the dashboard and never committed:
 #   B2_KEY_ID, B2_APP_KEY, GITHUB_CLIENT_SECRET
+#   LEARN_SIGNUP_EMAIL_FROM, LEARN_SIGNUP_EMAIL_TO
+# Optional dashboard variable LEARN_SIGNUP_EMAIL_ENABLED defaults to off.
 
 # Expire abandoned uploads and reconcile retired private objects.
 [triggers]
@@ -40,6 +49,7 @@ command = "node scripts/pin-preview.mjs"
 
 [previews.vars]
 LEARN_PREVIEW = "1"
+LEARN_SIGNUP_EMAIL_ENABLED = "0"
 
 # An empty database dedicated to previews. Never point this at cpp-refresh.
 [[previews.d1_databases]]
