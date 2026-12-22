@@ -20,6 +20,9 @@ on:
       - 'study.mjs'
       - 'scripts/concept-map.mjs'
       - 'tests/concept-graph.mjs'
+      - 'tests/deep-learning-foundations.mjs'
+      - 'deep-learning-foundations/**'
+      - 'notebook-copies.mjs'
       - '.github/workflows/course-publishing.yml'
   push:
     branches: [main]
@@ -41,6 +44,9 @@ on:
       - 'study.mjs'
       - 'scripts/concept-map.mjs'
       - 'tests/concept-graph.mjs'
+      - 'tests/deep-learning-foundations.mjs'
+      - 'deep-learning-foundations/**'
+      - 'notebook-copies.mjs'
       - '.github/workflows/course-publishing.yml'
 permissions:
   contents: read
@@ -60,3 +66,4 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
       - run: node --test worker/tests/course-catalog.mjs
       - run: node scripts/concept-map.mjs check && node tests/concept-graph.mjs
+      - run: node tests/deep-learning-foundations.mjs

@@ -1,0 +1,94 @@
+import assert from "node:assert/strict";
+import {readFileSync,readdirSync} from "node:fs";
+import {join} from "node:path";
+import {validateHostedCourse} from "../course-catalog.mjs";
+import {courseNotebooks,setUpNotebooks,savedCopies,rememberCopies,colabUrl} from "../notebook-copies.mjs";
+import {validCopies} from "../worker/src/notebook-copies.js";
+import {checkMap} from "../concept-map-tools.mjs";
+const catalog=JSON.parse(readFileSync(new URL("../worker/published/course-catalog-v1.json",import.meta.url)));
+const course=catalog.courses.find(c=>c.id==="deep-learning-foundations");
+assert.ok(course);
+validateHostedCourse(course);
+assert.equal(course.title,"Deep Learning Foundations");
+assert.deepEqual(course.plan.days.map(d=>d.concepts.length),Array(10).fill(1));
+const ids=["7xTGNNLPyMI","VMj-3S1tku0","PaCmpygFfXo","TCH_1BHY58I","P6sfmUTpUmc","q8SA3rM6ckI","t3YJ5hKiMQ0","kCc8FmEb1nY","zduSFxRajkE","l8pRSuU81PU"];
+assert.deepEqual(course.plan.days.map(d=>new URL(d.concepts[0].watch).searchParams.get("v")),ids);
+assert.ok(course.plan.days.every(d=>d.concepts[0].watchSteps.length===1));
+assert.equal(course.plan.days[0].problems.length,0);
+assert.equal(course.plan.days[1].problems.length,2);
+assert.ok(course.plan.days.slice(2).every(d=>d.problems.length===1));
+assert.deepEqual(checkMap(course,JSON.parse(readFileSync(new URL("../concept-maps/deep-learning-foundations.json",import.meta.url)))),[]);
+const nbs=courseNotebooks(course.plan.days);
+assert.equal(nbs.length,10);
+const base=new URL("../",import.meta.url);
+const files=readdirSync(new URL("../deep-learning-foundations/notebooks/",import.meta.url)).sort();
+assert.deepEqual(nbs.map(n=>n.name).sort(),files);
+assert.equal(new Set(nbs.map(n=>n.key)).size,10);
+for(const nb of nbs) {
+  assert.match(nb.ref,/^[0-9a-f]{40}$/);
+  const data=JSON.parse(readFileSync(new URL(nb.path,base)));
+  assert.equal(data.nbformat,4);
+  assert.ok(data.cells.length>=5 && data.cells.some(c=>c.cell_type==="code"));
+  assert.equal(new Set(data.cells.map(c=>c.id)).size,data.cells.length);
+  assert.ok(data.cells.filter(c=>c.cell_type==="code").every(c=>c.execution_count===null&&c.outputs.length===0));
+  assert.match(data.cells[0].source.join(""),/karpathy/i);
+}
+const memory=new Map();
+globalThis.localStorage={getItem:k=>memory.get(k)??null,setItem:(k,v)=>memory.set(k,v)};
+globalThis.window={google:{accounts:{oauth2:{hasGrantedAllScopes:()=>true,initTokenClient:o=>({requestAccessToken:()=>o.callback({access_token:"fixture"})})}}}};
+const filesDrive=[];
+let uploads=0;
+globalThis.fetch=async(url,init={})=>{
+  url=String(url);
+  const u=new URL(url);
+  if(u.hostname==="raw.githubusercontent.com"){
+    const nb=nbs.find(n=>n.raw===url);
+    assert.ok(nb);
+    return new Response(readFileSync(new URL(nb.path,base),"utf8"));
+  }
+  assert.equal(u.hostname,"www.googleapis.com");
+  assert.equal(init.headers.Authorization,"Bearer fixture");
+  if(u.pathname==="/drive/v3/files"&&!init.method) return Response.json({files:filesDrive});
+  if(u.pathname==="/drive/v3/files"&&init.method==="POST"){
+    const meta=JSON.parse(init.body);
+    assert.equal(meta.appProperties.learnCourse,course.id);
+    const row={id:"fixture-folder-001",mimeType:meta.mimeType,appProperties:meta.appProperties};
+    filesDrive.push(row);
+    return Response.json({id:row.id});
+  }
+  assert.equal(u.pathname,"/upload/drive/v3/files");
+  const meta=JSON.parse(/\r\n\r\n(\{.*?\})\r\n--/s.exec(init.body)[1]);
+  assert.equal(meta.appProperties.learnCourse,course.id);
+  const notebook=nbs.find(n=>n.key===meta.appProperties.learnNotebook);
+  assert.ok(notebook);
+  assert.ok(init.body.includes(readFileSync(new URL(notebook.path,base),"utf8")));
+  const row={id:"fixture-notebook-"+(++uploads),mimeType:meta.mimeType,appProperties:meta.appProperties};
+  filesDrive.push(row);
+  return Response.json({id:row.id});
+};
+const setup={courseId:course.id,courseTitle:course.title,owner:"42",notebooks:nbs};
+const first=await setUpNotebooks(setup);
+assert.equal(first.created,10);
+assert.equal(validCopies(first.copies).length,10);
+assert.deepEqual(savedCopies(course.id,"42"),first.copies);
+const second=await setUpNotebooks(setup);
+assert.equal(second.created,0);
+assert.deepEqual(second.copies,first.copies);
+assert.equal(uploads,10);
+assert.deepEqual(savedCopies(course.id,"99"),{});
+assert.deepEqual(rememberCopies(course.id,"42",first.copies),first.copies);
+assert.match(colabUrl(Object.values(first.copies)[0]),/^https:\/\/colab\.research\.google\.com\/drive\//);
+console.log("PASS: 10 ordered lectures, 10 independent notebook files, concept map, private Drive copy discovery, correct upload and account isolation.");
+const {default:worker}=await import("../worker/src/index.js");
+const origin="https://learn.societyofmind.co";
+globalThis.fetch=async(url)=>{
+  assert.ok(String(url).startsWith("https://ddlyrabbit.github.io/knowledge_fountain/"));
+  return new Response(readFileSync(new URL("../index.html",import.meta.url),"utf8"),{headers:{"Content-Type":"text/html"}});
+};
+const home=await worker.fetch(new Request(origin+"/"),{}), html=await home.text();
+assert.equal(home.status,200);assert.match(html,/Deep Learning Foundations/);assert.match(html,/Andrej Karpathy/);assert.match(html,/GPT-2 pretraining/);
+const coursePage=await worker.fetch(new Request(origin+course.path),{}), page=await coursePage.text();
+assert.equal(coursePage.status,200);assert.match(page,/Deep Learning Foundations/);assert.match(page,/course-web\.mjs/);
+const served=await worker.fetch(new Request(origin+"/course-catalog/v1.json?cap=optional-read"),{});
+assert.equal(served.status,200);assert.equal((await served.json()).courses.find(x=>x.id===course.id).plan.days.length,10);
+console.log("PASS: Worker homepage/course shell/hosted catalog entry point.");

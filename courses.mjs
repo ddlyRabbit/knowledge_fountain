@@ -31,6 +31,22 @@ export const COURSES = [
     stats: [["5", "days"], ["51", "exercises"], ["5", "Colab notebooks"]],
     topics: ["Python and NumPy", "Gymnasium", "PyTorch", "Experiment scripts"],
     code: "for sensor, values in groups.items():\n    print(sensor, mean(values))"
+  },
+  {
+    id: "deep-learning-foundations",
+    theme: "purple",
+    status: "available",
+    source: "deep-learning-foundations/data.js",
+    path: "/deep-learning-foundations/",
+    progressKey: "deep-learning-foundations-progress-v1",
+    syncBooks: [],
+    mark: "DL",
+    eyebrow: "Andrej Karpathy · Zero to Hero",
+    title: "Deep Learning Foundations",
+    tagline: "Build neural networks, debug training, and train a real GPT-2 model through Andrej Karpathy’s complete hands-on lecture sequence.",
+    stats: [["10", "days"], ["10", "lectures"], ["10", "Colab notebooks"]],
+    topics: ["Autograd and backpropagation", "Neural network training", "PyTorch", "Transformers and self-attention", "Tokenization", "GPT-2 pretraining"],
+    code: "loss = F.cross_entropy(logits, targets)\nloss.backward()\noptimizer.step()"
   }
 ];
 
