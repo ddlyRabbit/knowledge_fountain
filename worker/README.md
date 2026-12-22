@@ -40,8 +40,10 @@ merging Worker changes. Production deploys still come only from `main`.
 
 Learn can make one best-effort email delivery attempt when a successful GitHub
 OAuth callback creates a new account. It does not email on returning logins,
-backfill existing users, or include their login, account ID, token, or email
-address. A registration and its login code are committed first; the email
+backfill existing users, or include their numeric account ID, token, avatar,
+email address or course data. The message contains only a validated GitHub
+username (omitted if malformed) and registration time. A registration and its
+login code are committed first; the email
 runs in the background and a failure never blocks sign-in. Failures log a
 short generic warning; returning logins do not retry or duplicate the alert.
 

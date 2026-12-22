@@ -195,6 +195,7 @@ try {
   assert.deepEqual(notices[0], {
     from:"alerts@example.test", to:"owner@example.test", subject:"New Learn sign-up",
     text:"A new learner registered via GitHub on Society of Mind Learn.\n" +
+      "GitHub username: @private-fixture-login\n" +
       "Registered at: " + new Date(clock).toISOString() + "\n"
   });
   assert.equal((await redeem(new URL(completed[0].headers.get("Location")).hash.slice(7))).status,200);
@@ -237,6 +238,27 @@ try {
   assert.equal((await finish(eventual.state,eventual.cookie)).status,302);
   await flushNotices();
   assert.equal(notices.length,3);
+
+  // GitHub's validated handle and registration time are the only learner
+  // details emailed. Malformed handles (including line breaks and overlong
+  // values) are omitted rather than transformed, and never affect sign-in.
+  for (const [id,login] of [[23,"bad\nBcc: injected@example.test"],[24,"bad\n"],[25,"a".repeat(40)],[26,"--bad"],[27,""],[28,"a".repeat(39)]]) {
+    githubAccount = {id,login,avatar_url:"https://example.test/avatar-private"};
+    const attempt = await start();
+    const result = await finish(attempt.state,attempt.cookie);
+    assert.equal(result.status,302);
+    assert.equal((await redeem(new URL(result.headers.get("Location")).hash.slice(7))).status,200);
+    await flushNotices();
+    const latest = notices.at(-1);
+    assert.equal(latest.text,
+      "A new learner registered via GitHub on Society of Mind Learn.\n" +
+      (id === 28 ? "GitHub username: @" + login + "\n" : "") +
+      "Registered at: " + new Date(clock).toISOString() + "\n");
+  }
+  assert.equal(notices.length,9);
+  const privacy = await worker.fetch(new Request("https://learn.societyofmind.co/privacy/"),env,ctx);
+  assert.equal(privacy.status,200);
+  assert.match(await privacy.text(),/first sign-in may generate an operational email to the site owner containing your GitHub username and registration time/);
   console.log("PASS: Learn OAuth browser binding and cookie flags, concurrent one-time callbacks and redeem, expiry, cancellation, GitHub failure, desktop/Android return contracts, and opt-in first-signup email (concurrent, failed, missing config, rollback)");
 } finally {
   globalThis.fetch=originalFetch;

@@ -27,6 +27,7 @@ export function privacyPage() {
   <p>You can study without signing in. Your progress, notes, study dates, and PDFs you add can be saved in your browser or Android app. Other learners cannot see them. Clearing your browser’s site data or uninstalling the app can remove local copies that haven’t synced or been exported.</p>
   <h2>What GitHub sign-in shares</h2>
   <p>Learn receives your GitHub account ID, username, and avatar URL. It stores these profile fields, first and most recent sign-in times, and session records so it can recognize your account and sync your study data. Learn doesn’t ask for your GitHub password or store your email address as an account field.</p>
+  <p>Your first sign-in may generate an operational email to the site owner containing your GitHub username and registration time. It does not include your email address, numeric account ID, avatar, or study data.</p>
   <h2>What syncs</h2>
   <p>If you sign in and sync, Learn can store your checkmarks, notes, study dates, and book details such as filenames and chapter locations. Cloudflare hosts Learn’s API and database. PDFs you upload for sync are stored in a private Backblaze B2 bucket. Learn stores your handwriting separately on your device and, when you sync, in Cloudflare’s database. This includes stroke shapes, timing, pressure and pen angles when available. Export PDF creates a copy with your marks. Other learners cannot access your uploaded books. Only upload PDFs you have permission to store.</p>
   <h2>Managing your copies</h2>

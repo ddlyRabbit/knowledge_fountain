@@ -197,14 +197,15 @@ async function callback(env, req, url, ctx) {
   }
   // Only committed, first-ever registrations qualify. Failure to send a
   // best-effort owner alert must not delay or invalidate sign-in.
-  if (isNewUser) queueSignupNotice(env, ctx, t);
+  if (isNewUser) queueSignupNotice(env, ctx, t, gu.login);
   // The GitHub token is not kept; it was only needed to learn who signed in.
   return backTo(row.return_to, "login=" + loginCode, state);
 }
 
 // The destination, sender, and opt-in switch are private operator settings.
-// Never use a learner's address, token, profile or request data in an email.
-function queueSignupNotice(env, ctx, created) {
+// Include only a valid public GitHub handle and registration time, never a
+// numeric ID, learner address, avatar, token or course data.
+function queueSignupNotice(env, ctx, created, username) {
   if (env.LEARN_SIGNUP_EMAIL_ENABLED !== "1" || env.LEARN_PREVIEW === "1") return;
   const from = env.LEARN_SIGNUP_EMAIL_FROM;
   const to = env.LEARN_SIGNUP_EMAIL_TO;
@@ -217,11 +218,16 @@ function queueSignupNotice(env, ctx, created) {
     console.warn("Learn signup email is enabled but not configured.");
     return;
   }
+  // GitHub user names are 1–39 ASCII alphanumerics and single hyphens,
+  // with no leading or trailing hyphen. Omit malformed names entirely.
+  const handle = typeof username === "string" && username.length <= 39 &&
+    username === username.trim() && /^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/.test(username)
+    ? "GitHub username: @" + username + "\n" : "";
   const send = Promise.resolve().then(() => env.SIGNUP_EMAIL.send({
     from, to,
     subject: "New Learn sign-up",
     text: "A new learner registered via GitHub on Society of Mind Learn.\n" +
-      "Registered at: " + new Date(created).toISOString() + "\n"
+      handle + "Registered at: " + new Date(created).toISOString() + "\n"
   })).catch(() => {
     // Do not log recipient addresses, provider errors, or learner details.
     console.warn("Learn signup email could not be sent.");
