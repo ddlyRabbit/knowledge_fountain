@@ -26,9 +26,21 @@ function blankPdf() {
 }
 const pdf = blankPdf();
 (async()=>{
-  const shell = fs.readFileSync(path.join(ROOT,"index.html"),"utf8")
-    .replace(/<script src="data\.js[^"]*"><\/script>\s*/i, "")
-    .replace(/<script src="app\.js\?v=([^"]+)"><\/script>/i,'<script type="module" src="/c++/course-web.mjs?app=$1"></script>');
+  // Use the actual public Worker route, including its asset-prefix rewrites.
+  // The private fixture's /c++/ shell would otherwise mask missing scripts.
+  const {default:worker}=await import("../worker/src/index.js");
+  const savedFetch=globalThis.fetch;
+  let shell;
+  try {
+    globalThis.fetch=async url=>{
+      assert.match(String(url),/^https:\/\/ddlyrabbit\.github\.io\/knowledge_fountain\//);
+      return new Response(fs.readFileSync(path.join(ROOT,"index.html"),"utf8"),{headers:{"Content-Type":"text/html"}});
+    };
+    const publicShell=await worker.fetch(new Request(origin+course.path),{});
+    assert.equal(publicShell.status,200);
+    shell=await publicShell.text();
+    assert.match(shell,/src="\/c\+\+\/learn-web-session\.js/);
+  } finally {globalThis.fetch=savedFetch;}
   const browser=await chromium.launch({...(process.env.CHROMIUM_PATH&&{executablePath:process.env.CHROMIUM_PATH}),args:["--no-sandbox"]});
   try {
     for(const viewport of [{width:390,height:844},{width:1280,height:900}]){
@@ -54,9 +66,9 @@ const pdf = blankPdf();
         return route.fulfill({headers,json:url.pathname.endsWith("/state")?{data:null,updated:0,conditional:true}:{books:[]}});
       });
       const page=await context.newPage();const day=origin+course.path+"#/day/1";
-      await page.goto(day);const read=page.getByRole("button",{name:/Read An end-to-end view.*InstructGPT/});await read.waitFor();await read.click();
+      await page.goto(day);const read=page.getByRole("button",{name:/Read An end-to-end view.*InstructGPT/});await read.waitFor();assert.equal(await page.evaluate(()=>window.learnWebSession?.canonical()),true);await read.click();
       await page.getByText(/Sign in with GitHub to download and annotate your copy/).waitFor();assert.equal(downloads,0);
-      who=owner;await page.reload();await page.waitForFunction(()=>/fixture-owner/i.test(document.body.innerText));
+      who=owner;await page.reload();await page.locator("#acct-btn.in").waitFor();assert.match(await page.locator("#acct-btn").textContent(),/fixture-owner/i);
       const reader=page.getByRole("dialog",{name:"Annotate PDF"});await read.click();await reader.waitFor();
       await page.waitForFunction(()=>!document.querySelector(".day.open")&&document.querySelector(".ink-reader input[type=number]")?.value==="1");
       assert.equal(await reader.getByRole("button",{name:"Pen",exact:true}).isEnabled(),true);assert.equal(downloads,1);
