@@ -70,10 +70,18 @@ const pdf = blankPdf();
       page.on("dialog",async d=>{console.error("UNEXPECTED DIALOG",d.type(),d.message());await d.dismiss();});
       const closeReader=async reader=>{
         const close=reader.getByRole("button",{name:"Close PDF editor",exact:true});
+        const instance=await reader.elementHandle();
+        await page.evaluate(()=>{
+          window.paperCloseTrace=[];
+          const record=e=>window.paperCloseTrace.push([e.type,e.target?.tagName,e.target?.id,e.clientX,e.clientY]);
+          for(const type of ["pointerdown","pointerup","click","close","cancel"]) document.addEventListener(type,record,true);
+        });
+        console.log("Closing reader",viewport,await close.boundingBox());
         await close.click();
         try {await reader.waitFor({state:"detached",timeout:6000});}
         catch(e){
-          console.error("Reader remained open",viewport,await page.evaluate(()=>({
+          console.error("Original reader connected",await instance.evaluate(e=>e.isConnected).catch(()=>false));
+          console.error("Reader remained open",viewport,await page.evaluate(()=>({trace:window.paperCloseTrace,
             dialogs:[...document.querySelectorAll(".ink-reader")].map(d=>({open:d.open,closeDisabled:d.querySelector("#close")?.disabled,text:d.innerText.slice(0,600)})),
             active:document.activeElement?.outerHTML.slice(0,200),view:document.querySelector("#view")?.dataset.route,
           })));
