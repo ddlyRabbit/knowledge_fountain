@@ -134,9 +134,9 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    await page.getByRole('heading',{name:'Python for robotics',exact:true}).waitFor();
    assert.equal(await page.locator('.lesson').count(),5);
    await page.locator('.study-downloads summary').click();
-   assert.match(await page.locator('.study-downloads p:not([role])').innerText(),/9 hosted articles · 0 PDFs/);
+   await page.locator('.study-downloads p:not([role])').filter({hasText:/9 hosted articles · 0 PDFs/}).waitFor();
    await page.getByLabel('Download scope').selectOption({label:'Day 1'});
-   assert.match(await page.locator('.study-downloads p:not([role])').innerText(),/3 hosted articles · 0 PDFs/);
+   await page.locator('.study-downloads p:not([role])').filter({hasText:/3 hosted articles · 0 PDFs/}).waitFor();
    await page.locator('.study-downloads summary').click();
    assert.equal(await page.locator('.lesson .resources h4').getByText('Build',{exact:true}).count(),0);
    assert.equal(await page.getByRole('button',{name:/Lab overview/}).count(),1);
