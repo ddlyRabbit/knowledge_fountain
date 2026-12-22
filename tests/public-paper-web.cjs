@@ -65,15 +65,30 @@ const pdf = blankPdf();
         if(url.pathname.endsWith("/ink"))return route.fulfill({headers,json:{changes:[],seq:0}});
         return route.fulfill({headers,json:url.pathname.endsWith("/state")?{data:null,updated:0,conditional:true}:{books:[]}});
       });
-      const page=await context.newPage();const day=origin+course.path+"#/day/1";
+      const page=await context.newPage();
+      page.on("pageerror",e=>console.error("PAGE ERROR",e.stack||e.message));
+      page.on("dialog",async d=>{console.error("UNEXPECTED DIALOG",d.type(),d.message());await d.dismiss();});
+      const closeReader=async reader=>{
+        const close=reader.getByRole("button",{name:"Close PDF editor",exact:true});
+        await close.click();
+        try {await reader.waitFor({state:"detached",timeout:6000});}
+        catch(e){
+          console.error("Reader remained open",viewport,await page.evaluate(()=>({
+            dialogs:[...document.querySelectorAll(".ink-reader")].map(d=>({open:d.open,closeDisabled:d.querySelector("#close")?.disabled,text:d.innerText.slice(0,600)})),
+            active:document.activeElement?.outerHTML.slice(0,200),view:document.querySelector("#view")?.dataset.route,
+          })));
+          throw e;
+        }
+      };
+      const day=origin+course.path+"#/day/1";
       await page.goto(day);const read=page.getByRole("button",{name:/Read An end-to-end view.*InstructGPT/});await read.waitFor();assert.equal(await page.evaluate(()=>window.learnWebSession?.canonical()),true);await read.click();
       await page.getByText(/Sign in with GitHub to download and annotate your copy/).waitFor();assert.equal(downloads,0);
       who=owner;await page.reload();await page.locator("#acct-btn.in").waitFor();assert.match(await page.locator("#acct-btn").textContent(),/fixture-owner/i);
       const reader=page.getByRole("dialog",{name:"Annotate PDF"});await read.click();await reader.waitFor();
       await page.waitForFunction(()=>!document.querySelector(".day.open")&&document.querySelector(".ink-reader input[type=number]")?.value==="1");
       assert.equal(await reader.getByRole("button",{name:"Pen",exact:true}).isEnabled(),true);assert.equal(downloads,1);
-      await reader.getByRole("button",{name:"Close PDF editor",exact:true}).click();await reader.waitFor({state:"detached"});
-      await read.click();await reader.waitFor();assert.equal(downloads,1);await reader.getByRole("button",{name:"Close PDF editor",exact:true}).click();await reader.waitFor({state:"detached"});
+      await closeReader(reader);
+      await read.click();await reader.waitFor();assert.equal(downloads,1);await closeReader(reader);
       await page.getByRole("link",{name:"Books",exact:true}).click();await page.getByRole("heading",{name:"Course PDFs",exact:true}).waitFor();assert.equal(await page.getByRole("button",{name:/^Read and annotate /}).count(),7);
       await context.close();
     }
