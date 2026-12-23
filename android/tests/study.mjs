@@ -6,9 +6,11 @@ const day={n:"d",num:1,label:"Day 1",concepts:[{title:"Intro",id:"lesson",read:u
 const course={id:"cpp",status:"available",path:"/c++/",title:"C++",plan:{days:[day],bank:{rows:[[123,"quiz"]]}}};
 const rows=records([course,{status:"unavailable"}]);
 assert.equal(rows.length,5);
-assert.match(rows[2].href,/item=lesson#\/day\/1/);
-assert.match(rows[3].href,/item=dd-depth-b%3A1%3A2/);
-assert.match(rows[4].href,/question=0#\/bank/);
+assert.match(rows[2].href,/#\/day\/1\/quiz$/);
+assert.match(rows[2].label,/Daily Quiz/);
+assert.match(rows[3].href,/item=lesson#\/day\/1/);
+assert.match(rows[4].href,/item=dd-depth-b%3A1%3A2/);
+assert.ok(rows.every(row=>!row.href.includes("question=")),"Legacy bank entries must not replace daily quiz search results");
 const store=new Map();
 globalThis.localStorage={setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k)};
 study.remember("1","cpp",day,{id:"lesson",concept:day.concepts[0]},url);
