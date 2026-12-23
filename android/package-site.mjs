@@ -6,7 +6,7 @@ const root = assets + 'public/';
 const course = root + 'c++/';
 rmSync(assets,{recursive:true,force:true});
 mkdirSync(course, { recursive: true });
-for (const file of ['app.js','notebook-copies.mjs','learn-web-session.js','progress-sync.mjs','books.js','annotate.mjs','ink-layer.mjs','ink-codec.mjs','ink-codec-worker.mjs','ink-wire.mjs','style.css','learn.css','vendor','observatory.webp','alpine.webp','layers.svg']) {
+for (const file of ['app.js','daily-quiz.mjs','quiz.mjs','notebook-copies.mjs','learn-web-session.js','progress-sync.mjs','books.js','annotate.mjs','ink-layer.mjs','ink-codec.mjs','ink-codec-worker.mjs','ink-wire.mjs','style.css','learn.css','vendor','observatory.webp','alpine.webp','layers.svg']) {
   cpSync('../' + file, course + file, { recursive: true });
 }
 writeFileSync(assets+'capacitor.plugins.json','[]');

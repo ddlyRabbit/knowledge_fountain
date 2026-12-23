@@ -8,6 +8,7 @@ import { publicPaperMasters } from "./public-paper-sources.mjs";
 import { BOOK_STORAGE_SCHEMA, bookHandlers, sweepBookStorage } from "./book-storage.js";
 import { COURSE_PROGRESS_SCHEMA, courseSync } from "./course-sync.js";
 import { enrolledCourses, isPrivateCourseId, courseMasters, PRIVATE_CATALOG_PATH, PRIVATE_COURSE_SCHEMA } from "./private-courses.mjs";
+import { QUIZ_SCHEMA, QUIZ_PACK_PATH, QUIZ_ATTEMPTS_PATH, quizHandlers } from "./quiz.js";
 import { NOTEBOOK_COPIES_SCHEMA, NOTEBOOK_PATH, notebookCopies } from "./notebook-copies.js";
 import {listings,readingGuide,summaryPage,publicCourseHTML,sitemap} from "./discovery.js";
 import { homePage } from "./home.js";
@@ -39,7 +40,8 @@ const SCHEMA = [
   COURSE_PROGRESS_SCHEMA,
   ...PRIVATE_COURSE_SCHEMA,
   ...PRIVATE_MASTER_IMPORT_SCHEMA,
-  NOTEBOOK_COPIES_SCHEMA
+  NOTEBOOK_COPIES_SCHEMA,
+  ...QUIZ_SCHEMA
 ];
 let schemaReady = null;
 function ensureSchema(env) {
@@ -289,6 +291,8 @@ async function putState(env, req, user) {
 }
 
 const handleCourseSync = courseSync({ json, err, books: bookHandlers({ json, err, cors }), getState, putState });
+const publicQuizCourse = (courses, id) => isPrivateCourseId(id) ? null :
+  courses.find(course=>course.status==="available" && course.id===id);
 
 function redirect(to, status) {
   return new Response(null, { status: status || 302, headers: { Location: to, "Cache-Control": "no-store" } });
@@ -314,11 +318,15 @@ function courseEntryHTML(html, preview) {
     .replace(entry, '<script type="module" src="/c++/course-web.mjs?v=5&amp;app=$1"></script>');
 }
 
-async function serveSite(req, env, url, courses) {
+async function serveSite(req, env, url, courses, handleQuiz) {
   const preview = env.LEARN_PREVIEW === "1";
   const pages = env.PAGES_BASE || PAGES_BASE;
   let p = url.pathname.replace(/^\/c%2B%2B(?=\/|$)/i, "/c++");
   if (p === COURSE_CATALOG_PATH) return hostedCourseCatalogResponse(req);
+  // Only published public questions go through this unauthenticated site path.
+  // Private questions and user history use the existing authenticated API.
+  const quizCourse = QUIZ_PACK_PATH.exec(p)?.[1];
+  if (quizCourse) return handleQuiz.getPack(env,req,publicQuizCourse(courses,quizCourse));
   if (req.method !== "GET" && req.method !== "HEAD") return new Response("Method not allowed", { status: 405 });
   const publicText = (body,type) => new Response(req.method === "HEAD" ? null : body, {
     headers: {"Content-Type":type+"; charset=utf-8","Cache-Control":"public, max-age=300"}
@@ -407,17 +415,26 @@ async function serveSite(req, env, url, courses) {
   return new Response(response.body, { status: response.status, headers });
 }
 
-async function handle(req, env, courses, ctx) {
+async function handle(req, env, courses, ctx, handleQuiz) {
   const url = new URL(req.url);
   if (env.LEARN_PREVIEW === "1") {
-    return previewResponse(secureLearnSite(await serveSite(req, env, url, courses), url.protocol === "https:"));
+    return previewResponse(secureLearnSite(await serveSite(req, env, url, courses, handleQuiz), url.protocol === "https:"));
   }
   if (url.hostname === (env.SITE_HOST || SITE_HOST)) {
-    return secureLearnSite(await serveSite(req, env, url, courses), url.protocol === "https:");
+    return secureLearnSite(await serveSite(req, env, url, courses, handleQuiz), url.protocol === "https:");
   }
   const p = url.pathname;
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(env, req) });
   if (p === "/" && req.method === "GET") return json(env, req, { ok: true, service: "cpp-refresh-api" });
+  const quizCourse = QUIZ_PACK_PATH.exec(p)?.[1];
+  const quizAttempts = QUIZ_ATTEMPTS_PATH.exec(p)?.[1];
+  // Public quiz packs work for signed-out Android and web learners; guest
+  // reads neither require authentication nor touch account storage.
+  if (quizCourse && !isPrivateCourseId(quizCourse) && !url.searchParams.has("day") &&
+      !url.searchParams.has("revision") && !req.headers.has("Authorization") &&
+      !req.headers.has("X-Learn-Account")) {
+    return handleQuiz.getPack(env,req,publicQuizCourse(courses,quizCourse));
+  }
   await ensureSchema(env);
   if (p === "/login" && req.method === "GET") return login(env, req, url);
   if (p === "/callback" && req.method === "GET") return callback(env, req, url, ctx);
@@ -428,6 +445,15 @@ async function handle(req, env, courses, ctx) {
   const user = await browserAccount(env, req) || await currentUser(env, req);
   if (!user) return err(env, req, 401, "Not signed in.");
   if (p === "/me" && req.method === "GET") return json(env, req, { user });
+  if (quizCourse || quizAttempts) {
+    if (req.headers.has("Origin") && !webOrigin(req)) return err(env,req,403,"Origin not allowed.");
+    const id = quizCourse || quizAttempts;
+    const entry = isPrivateCourseId(id)
+      ? (await enrolledCourses(env,user,id))[0] : publicQuizCourse(courses,id);
+    if (!entry) return err(env,req,404,"Unknown course.");
+    return quizCourse ? handleQuiz.getPack(env,req,entry,user)
+      : handleQuiz.attempts(env,req,user,entry);
+  }
   if (p === PRIVATE_CATALOG_PATH) {
     // No private manifest is emitted through site or guest routes. Existing
     // client sign-in rules still permit only the course site's allowed origin.
@@ -470,7 +496,8 @@ async function handle(req, env, courses, ctx) {
   return err(env, req, 404, "Not found.");
 }
 
-export function createWorker(courses = publishedRuntimeCourses) {
+export function createWorker(courses = publishedRuntimeCourses, {quizPacks,quizWires}={}) {
+  const handleQuiz=quizHandlers({json,err},quizPacks,quizWires);
   return {
     scheduled(event, env, ctx) {
       if (env.LEARN_PREVIEW === "1") return;
@@ -484,7 +511,7 @@ export function createWorker(courses = publishedRuntimeCourses) {
       }
     },
     async fetch(req, env, ctx) {
-      try { return await handle(req, env, courses, ctx); }
+      try { return await handle(req, env, courses, ctx, handleQuiz); }
       catch (e) { return err(env, req, 500, "Server error."); }
     }
   };

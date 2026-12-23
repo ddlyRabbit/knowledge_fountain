@@ -35,7 +35,13 @@ const unslided = course.plan.days[0].concepts[0];
 Object.assign(unslided,{title:"Video-only lecture",readOptions:[],watch:"https://www.youtube.com/watch?v=NrfIikpUVXQ",watchTitle:"Full recording"});
 for (const key of ["slug","read","readTitle","watchSteps"]) delete unslided[key];
 const pdfLesson = course.plan.days[0].concepts[1];
-const pdfBook = course.plan.booklist[0].id;
+// This fixture tests a protected PDF both as a lesson and a Depth reference.
+// Do not inherit book references from the evolving live Python course, whose
+// optional online textbook no longer requires a PDF.
+const pdfBook = "fixture-slides";
+course.plan.booklist = [{id:pdfBook,title:"Fixture course slides",unit:"chapter"}];
+course.plan.days[0].depth = "";
+course.plan.days[0].refs = [{b:pdfBook,k:"chapter",x:"1",l:"Ch. 1",t:"Cached reading"}];
 delete pdfLesson.slug;
 Object.assign(pdfLesson, {title:"Annotatable slides",readOptions:[],readTitle:"Slides",
   read:api + "/courses/" + course.id + "/books/" + pdfBook + "#page=2"});
@@ -165,7 +171,7 @@ Object.assign(pdfLesson, {title:"Annotatable slides",readOptions:[],readTitle:"S
           if (/Downloading PDF|^Retry$/.test(node.textContent)) window.downloadUI.push(node.textContent);
       }).observe(document.body,{subtree:true,childList:true});
     });
-    await page.getByRole("button",{name:"Open Think Python, 3rd edition · Ch. 10 · Dictionaries here",exact:true}).click();
+    await page.getByRole("button",{name:"Open Fixture course slides · Ch. 1 · Cached reading here",exact:true}).click();
     await reader.waitFor();
     await page.waitForFunction(() => !document.querySelector(".day.open") &&
       document.querySelector(".ink-reader input[type=number]")?.value === "1");

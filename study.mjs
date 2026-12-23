@@ -92,10 +92,7 @@ function materials(courses){
       }
     }
     if(mapped)for(const row of rows.slice(start))row.mapped=true;
-    for(const [question,q] of (c.plan.bank?.rows||[]).entries()){
-      rows.push({kind:"Quiz",course:c.id,dayLabel:"Concept quiz",item:"quiz-"+question,mapped,
-        title:clean(q[1]),heading:clean(q[1]),detail:clean(q[2]),href:link(c,"bank",{question,mind:1})});
-    }
+
   }
   return rows;
 }
@@ -112,15 +109,16 @@ export function records(courses,forMap=false){
       const path="day/"+d.num;
       const title=c.title+" · "+d.label;
       add(title+" · "+clean(d.theme),link(c,path));
+      add(title+" · Daily Quiz · "+clean(d.theme),link(c,path+"/quiz"));
       for(const x of d.concepts||[])add(title+" · "+x.title,link(c,path,{item:x.id}),
         [x.readTitle,x.watchTitle,...(x.readOptions||[]).map(r=>r.title),...(x.watchSteps||[]).map(r=>r.title)].join(" "));
       for(const r of d.refs||[])add(title+" · "+r.l,link(c,path,{item:"d"+d.n+"-depth-"+r.b+":"+r.k+":"+r.x}),r.b+" "+(r.t||""));
-      for(const section of ["build","problems","done"]){
+      for(const section of ["build","problems"]){
         const items=[d[section]].flat().filter(Boolean);
         items.forEach((v,i)=>add(title+" · "+itemLabel(c,d,section,v).slice(0,120),link(c,path,{item:"d"+d.n+"-"+section+"-"+(d.slots?.[section]?.[i]??i)}),v));
       }
     }
-    for(const [i,q] of (c.plan.bank?.rows||[]).entries())add(c.title+" · Quiz "+q[0]+" · "+clean(q[1]).slice(0,90),link(c,"bank",{question:i}),q.join(" "));
+
   }
   return rows;
 }
@@ -268,7 +266,7 @@ export async function article(course,concept,refresh=false){
   return html;
 }
 study.article=article;
-study.downloads=function(parent,course,days,documentFor,book,info,size,discard){
+study.downloads=function(parent,course,days,documentFor,book,info,size,discard,quizDownload,quizRemove,quizCached){
   const box=node("details",null,"study-downloads");
   const select=node("select");
   select.setAttribute("aria-label","Download scope");
@@ -280,7 +278,9 @@ study.downloads=function(parent,course,days,documentFor,book,info,size,discard){
   const status=node("p"), detail=node("p"), save=node("button","Download","btn"), remove=node("button","Remove downloads","btn");
   const cancel=node("button","Stop","btn");
   status.setAttribute("role","status");cancel.hidden=true;
-  box.append(node("summary","Course downloads"),select,detail,save,remove,cancel,status);
+  const quizStatus=node("small",null,"muted");
+  quizStatus.setAttribute("role","status");quizStatus.hidden=true;
+  box.append(node("summary","Course downloads"),select,detail,save,remove,cancel,status,quizStatus);
   parent.append(box);
   let stopping=false,run=0;
   function resources(){
@@ -306,7 +306,8 @@ study.downloads=function(parent,course,days,documentFor,book,info,size,discard){
     detail.textContent=articles+(articles===1?" hosted article":" hosted articles")+" · "+pdfs.length+(pdfs.length===1?" PDF":" PDFs")+
       (bytes?" · "+(bytes/1048576).toFixed(1)+" MB of known PDFs":"")+
       (course.privateOwner?". Private content needs an online access check.":". External sites and videos need internet.");
-    save.disabled=remove.disabled=!items.length;
+    save.disabled=!items.length&&!quizDownload;
+    remove.disabled=!items.length&&!(select.selectedIndex===0&&quizRemove);
     let saved=0,total=0;
     for(const x of items){
       if(token!==run)return;
@@ -316,14 +317,35 @@ study.downloads=function(parent,course,days,documentFor,book,info,size,discard){
       }catch{}
     }
     if(token===run)detail.textContent+=" Saved on device: "+saved+"/"+items.length+" · "+(total/1048576).toFixed(1)+" MB.";
+    if(quizCached){
+      const cached=await Promise.resolve().then(quizCached).catch(()=>false);
+      if(token===run){
+        quizStatus.hidden=false;
+        quizStatus.textContent=cached?"Quiz pack saved on device.":"Quiz pack is not saved on this device.";
+        if(select.selectedIndex!==0)quizStatus.textContent+=" Quiz packs are course-wide and are removed only with Entire course.";
+        remove.disabled=!items.length&&!(select.selectedIndex===0&&quizRemove&&cached);
+      }
+    }
   }
   async function execute(clear){
-    if(clear&&!confirm("Remove cached articles and synced PDFs for this selection? Shared chapters use the same book. Local edits and cloud copies are kept."))return;
+    const all=select.selectedIndex===0;
+    if(clear&&!confirm("Remove cached articles and synced PDFs for this selection? Shared chapters use the same book. Local edits and cloud copies are kept."+
+      (all&&quizRemove?" This also removes the downloaded quiz pack; quiz drafts and results are kept.":" Quiz packs are course-wide and are kept.")))return;
     ++run;
     const items=resources();
     select.disabled=save.disabled=remove.disabled=true;cancel.hidden=false;
     stopping=false;
     let done=0,failed=0;
+    // Course question packs are separate from article/PDF inventory and
+    // downloads. They can be saved in parallel with the selected materials.
+    let quiz=null;
+    if(!clear&&quizDownload){
+      quizStatus.hidden=false;quizStatus.textContent="Saving the course's quiz pack…";
+      quiz=Promise.resolve().then(quizDownload).catch(()=>false);
+    }else if(clear&&all&&quizRemove){
+      quizStatus.hidden=false;quizStatus.textContent="Removing the downloaded quiz pack…";
+      quiz=Promise.resolve().then(quizRemove).catch(()=>false);
+    }
     try{
       for(const x of items){
         if(stopping||!box.isConnected)break;
@@ -345,6 +367,11 @@ study.downloads=function(parent,course,days,documentFor,book,info,size,discard){
         }catch{failed++;}
       }
       status.textContent=(stopping?"Stopped · ":"")+done+(clear?" removed":" saved")+(failed?" · "+failed+" unavailable or protected":"");
+      if(quiz){
+        const ok=await quiz;
+        quizStatus.textContent=clear?(ok?"Quiz pack is not saved on this device.":"Quiz pack could not be removed."):
+          (ok?"Quiz pack saved on device.":"Quiz pack unavailable for offline use. Retry when connected.");
+      }
     }finally{
       select.disabled=save.disabled=remove.disabled=false;cancel.hidden=true;
       void describe();

@@ -9,11 +9,11 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
     for required in (
         "concept-layout.mjs", "c++/vendor/cytoscape-3.33.1.mjs", "concept-mind.mjs", "concept-graph.mjs", "concept-registry.mjs", "concept-mind.css",
         "index.html", "c++/index.html", "course-cache.mjs", "course-shell.mjs",
-        "c++/app.js", "c++/notebook-copies.mjs", "c++/annotate.mjs", "c++/ink-layer.mjs", "c++/ink-codec.mjs", "c++/ink-codec-worker.mjs", "c++/ink-wire.mjs", "c++/vendor/pdf-lib.mjs", "c++/vendor/pdfjs/pdf.min.mjs",
+        "c++/app.js", "c++/daily-quiz.mjs", "c++/quiz.mjs", "c++/notebook-copies.mjs", "c++/annotate.mjs", "c++/ink-layer.mjs", "c++/ink-codec.mjs", "c++/ink-codec-worker.mjs", "c++/ink-wire.mjs", "c++/vendor/pdf-lib.mjs", "c++/vendor/pdfjs/pdf.min.mjs",
     ):
         assert "assets/public/" + required in assets, f"Missing shell asset: {required}"
     for p in apk.namelist():
-        assert not re.search(r"(?:^|/)(?:data\.js|courses\.mjs|course-catalog-build\.mjs|course-catalog[^/]*\.json)$|/(?:read/lessons|python-robotics|projects/waypoint)/", p), f"Course payload packaged: {p}"
+        assert not re.search(r"(?:^|/)(?:data\.js|courses\.mjs|course-catalog-build\.mjs|course-catalog[^/]*\.json)$|/(?:quiz-packs|quizzes|read/lessons|python-robotics|projects/waypoint)/", p), f"Course payload packaged: {p}"
     landing = apk.read("assets/public/index.html")
     course = apk.read("assets/public/c++/index.html")
     assert b'<a class="course' not in landing, "Course cards pre-rendered into the app"
