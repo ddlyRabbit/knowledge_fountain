@@ -1,0 +1,1445 @@
+{
+  "schemaVersion": 1,
+  "courseId": "python-robotics",
+  "days": [
+    {
+      "day": 1,
+      "dayId": "py-telemetry-day-1",
+      "durationSeconds": 900,
+      "questions": [
+        {
+          "id": "py-d01-q01",
+          "type": "mcq",
+          "prompt": "A function average(total, count) computes 120/3, prints 40.0, then reaches the end without return. What is the value of x after x = average(120, 3)?",
+          "explanation": "A Python function that reaches its end without a return expression returns None. Printing only sends text to output.",
+          "source": {
+            "label": "Functions that return values — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/functions-and-returns.html"
+          },
+          "concepts": [
+            "functions"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "120"
+            },
+            {
+              "id": "b",
+              "text": "None"
+            },
+            {
+              "id": "c",
+              "text": "40.0"
+            },
+            {
+              "id": "d",
+              "text": "An exception because a function must return explicitly"
+            }
+          ],
+          "correctOption": "b"
+        },
+        {
+          "id": "py-d01-q02",
+          "type": "numeric",
+          "prompt": "Two batches of readings from one sensor contain 3 samples with total 54 cm and 5 samples with total 82 cm. What is the mean across all eight samples? Enter the exact number in cm.",
+          "explanation": "Combine the totals and counts: (54 + 82)/(3 + 5) = 136/8 = 17 cm. Averaging the two batch means would give unequal weight to individual readings.",
+          "source": {
+            "label": "Aggregate samples with a dictionary — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/aggregate-samples.html"
+          },
+          "concepts": [
+            "aggregation"
+          ],
+          "answer": 17,
+          "tolerance": 0,
+          "units": "cm"
+        },
+        {
+          "id": "py-d01-q03",
+          "type": "mcq",
+          "prompt": "To collect readings per sensor: groups = dict.fromkeys([\"a\",\"b\"], []); groups[\"a\"].append(7). What is groups[\"b\"] now?",
+          "explanation": "dict.fromkeys uses the same mutable list object for both values. Mutating the list through one key also changes what the other key sees; create a separate list for each key.",
+          "source": {
+            "label": "Aggregate samples with a dictionary — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/aggregate-samples.html"
+          },
+          "concepts": [
+            "hash",
+            "aggregation"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "[]"
+            },
+            {
+              "id": "b",
+              "text": "7"
+            },
+            {
+              "id": "c",
+              "text": "KeyError"
+            },
+            {
+              "id": "d",
+              "text": "[7]"
+            }
+          ],
+          "correctOption": "d"
+        },
+        {
+          "id": "py-d01-q04",
+          "type": "mcq",
+          "prompt": "A rover reports \"0\", \"bad\", \"80\", and \"101\" cm. With the inclusive valid interval [0,100], which handling preserves the intended data?",
+          "explanation": "The parser must distinguish conversion failure and out-of-range values from a legitimate zero. The valid interval includes both endpoints.",
+          "source": {
+            "label": "Clean a telemetry log with Python — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/files-and-pandas.html"
+          },
+          "concepts": [
+            "validation",
+            "telemetry"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Convert first, reject \"bad\" and \"101\", keep 0 and 80"
+            },
+            {
+              "id": "b",
+              "text": "Keep 0, 80 and 101; reject only non-numeric strings"
+            },
+            {
+              "id": "c",
+              "text": "Replace \"bad\" with 0 and include it as a measurement"
+            },
+            {
+              "id": "d",
+              "text": "Reject 0 and \"bad\"; keep 80 only"
+            }
+          ],
+          "correctOption": "a"
+        },
+        {
+          "id": "py-d01-q05",
+          "type": "mcq",
+          "prompt": "A Reading dataclass has integer fields episode and step and a floating-point front_cm field. Given Reading(2, 5, 3.0) and Reading(2, 6, 3.0), what does generated equality compare?",
+          "explanation": "A standard dataclass generates field-value equality. The step differs even though the distance and episode match.",
+          "source": {
+            "label": "Clean a telemetry log with Python — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/files-and-pandas.html"
+          },
+          "concepts": [
+            "class"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Only front_cm, so these records are equal"
+            },
+            {
+              "id": "b",
+              "text": "Object identity only, regardless of field values"
+            },
+            {
+              "id": "c",
+              "text": "Only the type, so these records are equal"
+            },
+            {
+              "id": "d",
+              "text": "All three field values, so these records are unequal"
+            }
+          ],
+          "correctOption": "d"
+        },
+        {
+          "id": "py-d01-q06",
+          "type": "mcq",
+          "prompt": "The expected telemetry header is episode,step,front_cm,left_cm,steering. A file swaps the order of the two range columns. Under the lab contract, what should load_log do?",
+          "explanation": "The input contract checks the five headers in their specified order before numeric conversion and aggregation.",
+          "source": {
+            "label": "Clean a telemetry log with Python — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/files-and-pandas.html"
+          },
+          "concepts": [
+            "validation"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Accept the file because the header names are present"
+            },
+            {
+              "id": "b",
+              "text": "Return an empty DataFrame without indicating failure"
+            },
+            {
+              "id": "c",
+              "text": "Raise ValueError for an invalid header"
+            },
+            {
+              "id": "d",
+              "text": "Silently rename the swapped columns from their positions"
+            }
+          ],
+          "correctOption": "c"
+        },
+        {
+          "id": "py-d01-q07",
+          "type": "mcq",
+          "prompt": "A summary should contain one row per episode, sorted by episode, with the sample count and mean of each range column. Which pandas operation is suited to this?",
+          "explanation": "Grouping by episode defines each summary group; aggregation computes counts and means. Sorting specifies the requested output order.",
+          "source": {
+            "label": "Clean a telemetry log with Python — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/files-and-pandas.html"
+          },
+          "concepts": [
+            "aggregation",
+            "telemetry"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "groupby(\"step\").agg(...)"
+            },
+            {
+              "id": "b",
+              "text": "sort_values(\"episode\") alone"
+            },
+            {
+              "id": "c",
+              "text": "drop_duplicates(\"episode\") then retain the original range values"
+            },
+            {
+              "id": "d",
+              "text": "groupby(\"episode\").agg(...) followed by sorting by episode"
+            }
+          ],
+          "correctOption": "d"
+        },
+        {
+          "id": "py-d01-q08",
+          "type": "numeric",
+          "prompt": "A log has four rows with episode/step pairs (0,0), (0,1), (0,2), (0,3). Their front_cm values are 4, 0, 9 and -2. All other fields are valid and the inclusive allowed range is [0,8] cm. How many rows are rejected?",
+          "explanation": "9 is above the inclusive maximum and -2 is below the inclusive minimum. 4 and 0 are valid.",
+          "source": {
+            "label": "Clean a telemetry log with Python — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/files-and-pandas.html"
+          },
+          "concepts": [
+            "validation",
+            "telemetry"
+          ],
+          "answer": 2,
+          "tolerance": 0,
+          "units": "rows"
+        },
+        {
+          "id": "py-d01-q09",
+          "type": "mcq",
+          "prompt": "A mean helper returns None for no samples. Which condition distinguishes this from a valid mean of 0?",
+          "explanation": "None specifically represents the missing-data sentinel; bool(None) and bool(0) are both false, and comparing None with a number using < raises TypeError.",
+          "source": {
+            "label": "Functions that return values — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/functions-and-returns.html"
+          },
+          "concepts": [
+            "functions"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "if mean is None: ..."
+            },
+            {
+              "id": "b",
+              "text": "if mean == 0: ..."
+            },
+            {
+              "id": "c",
+              "text": "if not mean: ..."
+            },
+            {
+              "id": "d",
+              "text": "if mean < 0: ..."
+            }
+          ],
+          "correctOption": "a"
+        },
+        {
+          "id": "py-d01-q10",
+          "type": "mcq",
+          "prompt": "A table with valid individual field values contains two rows with the same episode and step, but different sensor readings. Why should the lab reject the table instead of selecting one arbitrarily?",
+          "explanation": "Duplicate key rejection enforces the stated uniqueness constraint and prevents silently changing the sampling record.",
+          "source": {
+            "label": "Clean a telemetry log with Python — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/files-and-pandas.html"
+          },
+          "concepts": [
+            "validation"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Every equal episode ID should identify a single sample, irrespective of step"
+            },
+            {
+              "id": "b",
+              "text": "Duplicates are safe because a grouped mean implicitly deduplicates its inputs"
+            },
+            {
+              "id": "c",
+              "text": "Repeated episode/step keys imply that one distance is outside the declared range"
+            },
+            {
+              "id": "d",
+              "text": "The episode/step key no longer identifies one sample; arbitrary selection can distort counts or means"
+            }
+          ],
+          "correctOption": "d"
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "dayId": "py-telemetry-day-2",
+      "durationSeconds": 900,
+      "questions": [
+        {
+          "id": "py-d02-q01",
+          "type": "mcq",
+          "prompt": "Given csv.DictReader and an input row whose step field is 006, what is the field value before conversion?",
+          "explanation": "DictReader returns textual fields; conversion to numeric types is an explicit parser task.",
+          "source": {
+            "label": "Read and validate CSV telemetry — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/read-validate-csv.html"
+          },
+          "concepts": [
+            "strings",
+            "validation"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "The float 6.0"
+            },
+            {
+              "id": "b",
+              "text": "None"
+            },
+            {
+              "id": "c",
+              "text": "The integer 6"
+            },
+            {
+              "id": "d",
+              "text": "The string \"006\""
+            }
+          ],
+          "correctOption": "d"
+        },
+        {
+          "id": "py-d02-q02",
+          "type": "mcq",
+          "prompt": "The input contract has the inclusive interval 0–500 cm. Which test distinguishes an upper-bound check of <=500 from both an erroneous <500 check and a missing upper-bound check?",
+          "explanation": "Testing both the boundary and just outside it distinguishes <=500 from <500 and missing upper-limit validation.",
+          "source": {
+            "label": "Test the report at its boundaries — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/test-the-report.html"
+          },
+          "concepts": [
+            "testing"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Assert 499 is accepted and 502 is rejected, without testing the endpoints"
+            },
+            {
+              "id": "b",
+              "text": "Assert only that 250 is accepted"
+            },
+            {
+              "id": "c",
+              "text": "Assert 500 is accepted and 501 raises an error on that row"
+            },
+            {
+              "id": "d",
+              "text": "Assert 500 raises an error and 501 is accepted"
+            }
+          ],
+          "correctOption": "c"
+        },
+        {
+          "id": "py-d02-q03",
+          "type": "numeric",
+          "prompt": "A NumPy prediction p has shape (6,1) and target y has shape (6,). How many elements are in p - y after broadcasting?",
+          "explanation": "The trailing dimensions align as (6,1) and (1,6), giving a 6×6 result, not a six-element column.",
+          "source": {
+            "label": "Shape and debug NumPy arrays — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/numpy-arrays.html"
+          },
+          "concepts": [
+            "arrays",
+            "vectorisation"
+          ],
+          "answer": 36,
+          "tolerance": 0,
+          "units": "elements"
+        },
+        {
+          "id": "py-d02-q04",
+          "type": "mcq",
+          "prompt": "Given a NumPy array x of shape (10,5), the code selects x[:,1:3]. What is the shape and usual memory relationship for this basic slicing operation?",
+          "explanation": "The second axis is sliced at columns 1 and 2 while all ten rows remain. Basic slices share memory with the input array.",
+          "source": {
+            "label": "Shape and debug NumPy arrays — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/numpy-arrays.html"
+          },
+          "concepts": [
+            "arrays"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "(10,2), a view sharing storage"
+            },
+            {
+              "id": "b",
+              "text": "(2,), a view sharing storage"
+            },
+            {
+              "id": "c",
+              "text": "(2,10), an independent copy"
+            },
+            {
+              "id": "d",
+              "text": "(10,3), an independent copy"
+            }
+          ],
+          "correctOption": "a"
+        },
+        {
+          "id": "py-d02-q05",
+          "type": "mcq",
+          "prompt": "For x = np.array([[1,2],[3,4],[5,6]]), which expression gathers rows 2, 0, 2 in that order, with the duplicate retained?",
+          "explanation": "Integer-array indexing selects the specified row positions and retains repeated indices. Basic slicing does not represent arbitrary permutations and duplicates.",
+          "source": {
+            "label": "Shape and debug NumPy arrays — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/numpy-arrays.html"
+          },
+          "concepts": [
+            "arrays"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "x[0:3]"
+            },
+            {
+              "id": "b",
+              "text": "x[:,[2,0,2]]"
+            },
+            {
+              "id": "c",
+              "text": "x[[2,0,2]]"
+            },
+            {
+              "id": "d",
+              "text": "np.unique(x, axis=0)"
+            }
+          ],
+          "correctOption": "c"
+        },
+        {
+          "id": "py-d02-q06",
+          "type": "mcq",
+          "prompt": "A (3,8,2) array holds episode, time and sensor axes. Which operation produces one mean reading per episode and sensor?",
+          "explanation": "Reducing the time axis (axis 1) removes that dimension; episode and sensor axes remain.",
+          "source": {
+            "label": "Shape and debug NumPy arrays — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/numpy-arrays.html"
+          },
+          "concepts": [
+            "arrays",
+            "vectorisation"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "x.mean(axis=0), shape (8,2)"
+            },
+            {
+              "id": "b",
+              "text": "x.mean(axis=1), shape (3,2)"
+            },
+            {
+              "id": "c",
+              "text": "x.mean(), shape (3,2)"
+            },
+            {
+              "id": "d",
+              "text": "x.mean(axis=2), shape (3,8)"
+            }
+          ],
+          "correctOption": "b"
+        },
+        {
+          "id": "py-d02-q07",
+          "type": "numeric",
+          "prompt": "One range row is [12, 20]. A vectorised calculation subtracts the offset [4, 5] and divides by the scale [2, 3] elementwise. What is the second normalised value?",
+          "explanation": "The second column is (20-5)/3 = 5. Offsets and scales apply independently along the column dimension.",
+          "source": {
+            "label": "Shape and debug NumPy arrays — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/numpy-arrays.html"
+          },
+          "concepts": [
+            "arrays",
+            "vectorisation"
+          ],
+          "answer": 5,
+          "tolerance": 0,
+          "units": "unitless"
+        },
+        {
+          "id": "py-d02-q08",
+          "type": "mcq",
+          "prompt": "A NumPy array x has shape (N,2). Which mask selects rows with BOTH values inside the inclusive interval [0,100]?",
+          "explanation": "Elementwise AND checks each value, and all(axis=1) ensures both values in each row satisfy both bounds.",
+          "source": {
+            "label": "Shape and debug NumPy arrays — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/numpy-arrays.html"
+          },
+          "concepts": [
+            "arrays",
+            "validation"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "((x >= 0) & (x <= 100)).all(axis=1)"
+            },
+            {
+              "id": "b",
+              "text": "((x >= 0) & (x <= 100)).any(axis=1)"
+            },
+            {
+              "id": "c",
+              "text": "x.max(axis=0) <= 100"
+            },
+            {
+              "id": "d",
+              "text": "(x >= 0) | (x <= 100)"
+            }
+          ],
+          "correctOption": "a"
+        },
+        {
+          "id": "py-d02-q09",
+          "type": "mcq",
+          "prompt": "Two calls use np.random.default_rng(23).choice(10,4,replace=False), each constructing a new generator. Under the same NumPy implementation, what should happen?",
+          "explanation": "Recreating a generator with the same seed gives the same random sequence; replace=False makes the indices distinct.",
+          "source": {
+            "label": "Shape and debug NumPy arrays — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/numpy-arrays.html"
+          },
+          "concepts": [
+            "arrays",
+            "testing"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Both return the same four indices but necessarily in different order"
+            },
+            {
+              "id": "b",
+              "text": "Both return the same four-index sequence with no repetition"
+            },
+            {
+              "id": "c",
+              "text": "The second call changes the first result by advancing a shared global generator"
+            },
+            {
+              "id": "d",
+              "text": "Each returns all ten indices, shuffled"
+            }
+          ],
+          "correctOption": "b"
+        },
+        {
+          "id": "py-d02-q10",
+          "type": "numeric",
+          "prompt": "For a NumPy coefficient column w = [[2],[-1]], a new NumPy row x = [[3,5]] gives the prediction x @ w. Enter the scalar prediction.",
+          "explanation": "The dot product is 3×2 + 5×(-1) = 1; the array result itself has shape (1,1).",
+          "source": {
+            "label": "Shape and debug NumPy arrays — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/numpy-arrays.html"
+          },
+          "concepts": [
+            "linear",
+            "least"
+          ],
+          "answer": 1,
+          "tolerance": 0,
+          "units": "unitless"
+        }
+      ]
+    },
+    {
+      "day": 3,
+      "dayId": "py-telemetry-day-3",
+      "durationSeconds": 900,
+      "questions": [
+        {
+          "id": "py-d03-q01",
+          "type": "mcq",
+          "prompt": "Using Gymnasium, which assignment correctly unpacks env.reset(seed=7) before the first action?",
+          "explanation": "Reset returns the initial observation and an information dictionary. The five-value tuple belongs to step.",
+          "source": {
+            "label": "Collect and replay trajectories — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/classes-and-arrays.html"
+          },
+          "concepts": [
+            "environment"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "obs, reward, terminated, truncated, info = env.reset(seed=7)"
+            },
+            {
+              "id": "b",
+              "text": "obs, info = env.reset(seed=7)"
+            },
+            {
+              "id": "c",
+              "text": "obs, reward, done = env.reset(seed=7)"
+            },
+            {
+              "id": "d",
+              "text": "obs = env.reset(seed=7)[1]"
+            }
+          ],
+          "correctOption": "b"
+        },
+        {
+          "id": "py-d03-q02",
+          "type": "mcq",
+          "prompt": "Which result from env.step(action) means the trajectory collector should stop, even though the episode did not reach a terminal state in the underlying model?",
+          "explanation": "Truncation signals an external stop, such as the time limit. Collectors stop when either stop flag is true.",
+          "source": {
+            "label": "Collect and replay trajectories — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/classes-and-arrays.html"
+          },
+          "concepts": [
+            "environment"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "terminated=False, truncated=True"
+            },
+            {
+              "id": "b",
+              "text": "terminated=False, truncated=False"
+            },
+            {
+              "id": "c",
+              "text": "A negative reward alone"
+            },
+            {
+              "id": "d",
+              "text": "terminated=True, truncated=False is the only case"
+            }
+          ],
+          "correctOption": "a"
+        },
+        {
+          "id": "py-d03-q03",
+          "type": "numeric",
+          "prompt": "The Pendulum action space has one dimension and bounds [-2,2]. A scalar requested action 3.8 is clipped. What is the resulting value in the array?",
+          "explanation": "The scalar exceeds the upper bound; clipping returns 2. The command helper must also use a one-element float32 array.",
+          "source": {
+            "label": "Collect and replay trajectories — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/classes-and-arrays.html"
+          },
+          "concepts": [
+            "arrays",
+            "environment"
+          ],
+          "answer": 2,
+          "tolerance": 0,
+          "units": "unitless"
+        },
+        {
+          "id": "py-d03-q04",
+          "type": "mcq",
+          "prompt": "To isolate the effect of selecting -1 versus +1 on the next Pendulum observation, which comparison is appropriate?",
+          "explanation": "Using identical initial conditions removes initial-state variation from the comparison; differing observations after the actions can then be attributed to the transition response.",
+          "source": {
+            "label": "Collect and replay trajectories — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/classes-and-arrays.html"
+          },
+          "concepts": [
+            "environment",
+            "testing"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Reset with the same seed before each one-step trial"
+            },
+            {
+              "id": "b",
+              "text": "Use the same seed on only the first trial and reset without a seed for the second"
+            },
+            {
+              "id": "c",
+              "text": "Take the two actions in sequence without resetting the environment between them"
+            },
+            {
+              "id": "d",
+              "text": "Reset to two different seeds and compare the resulting observations"
+            }
+          ],
+          "correctOption": "a"
+        },
+        {
+          "id": "py-d03-q05",
+          "type": "mcq",
+          "prompt": "Each pre-step observation is shape (3,), each action is shape (1,), and rewards are scalars. A rollout records four transitions. What should their stacked shapes be?",
+          "explanation": "Stacking adds a transition axis in front of each observation/action shape. There are four pre-step observations, four actions and four rewards in the collector.",
+          "source": {
+            "label": "Collect and replay trajectories — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/classes-and-arrays.html"
+          },
+          "concepts": [
+            "arrays"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "(3,4), (1,4), (1,4)"
+            },
+            {
+              "id": "b",
+              "text": "(4,4), (4,4), (4,4)"
+            },
+            {
+              "id": "c",
+              "text": "(5,3), (4,1), (4,)"
+            },
+            {
+              "id": "d",
+              "text": "(4,3), (4,1), (4,)"
+            }
+          ],
+          "correctOption": "d"
+        },
+        {
+          "id": "py-d03-q06",
+          "type": "numeric",
+          "prompt": "Replay scores the chosen steering action by negative absolute error against the current logged steering. The chosen action is -0.25 and the logged value is +0.50. What is the reward?",
+          "explanation": "-abs(-0.25 - 0.50) = -0.75. The sign is negative because agreement, not magnitude, determines the score.",
+          "source": {
+            "label": "Collect and replay trajectories — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/classes-and-arrays.html"
+          },
+          "concepts": [
+            "environment",
+            "telemetry"
+          ],
+          "answer": -0.75,
+          "tolerance": 0,
+          "units": "unitless"
+        },
+        {
+          "id": "py-d03-q07",
+          "type": "mcq",
+          "prompt": "In the fixed rover replay environment, two different valid actions are applied at the same logged step after independent resets. Which value must be identical in the two trials?",
+          "explanation": "The next observation is read from the next recorded index. The reward depends on action error, so it can differ.",
+          "source": {
+            "label": "Collect and replay trajectories — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/classes-and-arrays.html"
+          },
+          "concepts": [
+            "environment"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "The exact value of the reward, since the same steering target is used"
+            },
+            {
+              "id": "b",
+              "text": "The next observation, because it comes from the recording"
+            },
+            {
+              "id": "c",
+              "text": "The chosen action array returned by the command helper"
+            },
+            {
+              "id": "d",
+              "text": "All subsequent actions chosen by the learner"
+            }
+          ],
+          "correctOption": "b"
+        },
+        {
+          "id": "py-d03-q08",
+          "type": "mcq",
+          "prompt": "Why should reset of RoverReplayEnv call super().reset(seed=seed) and rewind its local index?",
+          "explanation": "The inherited reset handles the Gymnasium seeding contract. The replay subclass still owns the recorded index and initial observation logic.",
+          "source": {
+            "label": "Collect and replay trajectories — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/classes-and-arrays.html"
+          },
+          "concepts": [
+            "class",
+            "environment"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Seeding the base class sets the replay index to zero automatically"
+            },
+            {
+              "id": "b",
+              "text": "Rewinding the index seeds the random number generator without calling the base method"
+            },
+            {
+              "id": "c",
+              "text": "Calling the base method reconstructs each logged observation from the selected actions"
+            },
+            {
+              "id": "d",
+              "text": "The base API initializes the environment RNG and the index returns to the start of the episode"
+            }
+          ],
+          "correctOption": "d"
+        },
+        {
+          "id": "py-d03-q09",
+          "type": "numeric",
+          "prompt": "The recorded front and left distances are 40 cm and 70 cm. They are divided by max_cm=200. What is the resulting normalised left feature?",
+          "explanation": "The left observation feature is 70/200 = 0.35. Steering is not divided by the range maximum.",
+          "source": {
+            "label": "Collect and replay trajectories — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/classes-and-arrays.html"
+          },
+          "concepts": [
+            "arrays",
+            "telemetry"
+          ],
+          "answer": 0.35,
+          "tolerance": 0.0001,
+          "units": "unitless"
+        },
+        {
+          "id": "py-d03-q10",
+          "type": "mcq",
+          "prompt": "A replay returns a direct reference to self.episode.observations[0]. The caller edits a value. What bug could this create?",
+          "explanation": "A view can share array storage with the recording. Returning a copy prevents consumers changing the stored episode.",
+          "source": {
+            "label": "Collect and replay trajectories — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/classes-and-arrays.html"
+          },
+          "concepts": [
+            "class",
+            "testing"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "The recorded episode can be mutated, altering the next reset"
+            },
+            {
+              "id": "b",
+              "text": "Editing the returned view cannot affect the recording because NumPy indexing returns an independent array"
+            },
+            {
+              "id": "c",
+              "text": "The next episode changes only if the caller reassigns the entire episode object"
+            },
+            {
+              "id": "d",
+              "text": "A view shares the episode index counter, not the observation data"
+            }
+          ],
+          "correctOption": "a"
+        }
+      ]
+    },
+    {
+      "day": 4,
+      "dayId": "py-telemetry-day-4",
+      "durationSeconds": 900,
+      "questions": [
+        {
+          "id": "py-d04-q01",
+          "type": "numeric",
+          "prompt": "A model predicts [[2.0],[5.0]] for an aligned target [[1.0],[3.0]]. What is the mean squared error over the two samples?",
+          "explanation": "The squared residuals are (2−1)^2=1 and (5−3)^2=4. Their mean is 2.5.",
+          "source": {
+            "label": "Train and reload a PyTorch model — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/pytorch-policy.html"
+          },
+          "concepts": [
+            "training",
+            "arrays"
+          ],
+          "answer": 2.5,
+          "tolerance": 0,
+          "units": "unitless"
+        },
+        {
+          "id": "py-d04-q02",
+          "type": "mcq",
+          "prompt": "A PyTorch model performs optimizer.step() repeatedly but never clears gradients. What is the most direct problem?",
+          "explanation": "PyTorch accumulates gradients in parameter .grad buffers by default. Clearing with optimizer.zero_grad() isolates the current step.",
+          "source": {
+            "label": "Train and reload a PyTorch model — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/pytorch-policy.html"
+          },
+          "concepts": [
+            "training",
+            "networks"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Gradients automatically average across all completed optimizer steps"
+            },
+            {
+              "id": "b",
+              "text": "The optimizer silently uses the previous weights instead of current weights"
+            },
+            {
+              "id": "c",
+              "text": "Each backward call overwrites the entire .grad buffer, so only the last update is used"
+            },
+            {
+              "id": "d",
+              "text": "backward() accumulates gradients from earlier iterations"
+            }
+          ],
+          "correctOption": "d"
+        },
+        {
+          "id": "py-d04-q03",
+          "type": "mcq",
+          "prompt": "Episodes 0–8 train the steering model and episodes 9–11 are reserved for evaluation. Why avoid randomly mixing individual rows from the same episodes across both splits?",
+          "explanation": "An episode-level split preserves independent held-out trajectories; correlated rows from one episode can otherwise make evaluation overly optimistic.",
+          "source": {
+            "label": "Train and reload a PyTorch model — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/pytorch-policy.html"
+          },
+          "concepts": [
+            "training",
+            "testing"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Related measurements within an episode can leak information across splits"
+            },
+            {
+              "id": "b",
+              "text": "Random row splitting guarantees balanced independent trajectories"
+            },
+            {
+              "id": "c",
+              "text": "Selecting unseen episode numbers prevents the model from making predictions on them"
+            },
+            {
+              "id": "d",
+              "text": "Using only training episode IDs in evaluation is necessary for learning the range scales"
+            }
+          ],
+          "correctOption": "a"
+        },
+        {
+          "id": "py-d04-q04",
+          "type": "mcq",
+          "prompt": "The linear model is replaced by Linear(2,32), Tanh, Linear(32,1). Why is inserting the activation meaningful?",
+          "explanation": "A composition of affine transforms remains affine unless a nonlinearity is introduced.",
+          "source": {
+            "label": "Train and reload a PyTorch model — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/pytorch-policy.html"
+          },
+          "concepts": [
+            "networks",
+            "training"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Tanh improves expressiveness by making hidden weights independent of the input"
+            },
+            {
+              "id": "b",
+              "text": "Two Linear layers without activation already form a nonlinear two-layer model"
+            },
+            {
+              "id": "c",
+              "text": "Tanh is useful only for output clipping and cannot affect hidden representations"
+            },
+            {
+              "id": "d",
+              "text": "Tanh allows the composed network to represent nonlinear relationships"
+            }
+          ],
+          "correctOption": "d"
+        },
+        {
+          "id": "py-d04-q05",
+          "type": "numeric",
+          "prompt": "A minibatch loop has 6 samples in one batch and 2 in the last. Their mean squared losses are 1.0 and 5.0. What is the mean loss per sample across the epoch?",
+          "explanation": "Weight each batch loss by its sample count: (6×1+2×5)/8 = 16/8 = 2. A plain average across batches would be 3.",
+          "source": {
+            "label": "Train and reload a PyTorch model — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/pytorch-policy.html"
+          },
+          "concepts": [
+            "training",
+            "arrays"
+          ],
+          "answer": 2,
+          "tolerance": 0,
+          "units": "unitless"
+        },
+        {
+          "id": "py-d04-q06",
+          "type": "mcq",
+          "prompt": "Which evaluation pattern avoids constructing a new autograd graph and selects evaluation behavior for the module?",
+          "explanation": "eval() toggles mode-dependent layers; no_grad() disables gradient tracking for operations within its context.",
+          "source": {
+            "label": "Train and reload a PyTorch model — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/pytorch-policy.html"
+          },
+          "concepts": [
+            "training"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Call model.eval() without a no_grad block and rely on eval mode alone"
+            },
+            {
+              "id": "b",
+              "text": "Call model.eval(), then compute prediction inside a with torch.no_grad() block"
+            },
+            {
+              "id": "c",
+              "text": "Run the model inside no_grad while keeping model.train() mode"
+            },
+            {
+              "id": "d",
+              "text": "Clear the optimizer gradient buffers and keep normal gradient tracking"
+            }
+          ],
+          "correctOption": "b"
+        },
+        {
+          "id": "py-d04-q07",
+          "type": "mcq",
+          "prompt": "The model is trained on a GPU but must be restored on a CPU with the same architecture. Which approach matches the lab checkpoint contract?",
+          "explanation": "State dictionaries store the learned parameters and buffers; CPU mapping handles storage placement on reload.",
+          "source": {
+            "label": "Train and reload a PyTorch model — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/pytorch-policy.html"
+          },
+          "concepts": [
+            "training",
+            "testing"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Save only state_dict; instantiate a model with different hidden dimensions and restore into it"
+            },
+            {
+              "id": "b",
+              "text": "Save state_dict(); construct the architecture; load the state dictionary with map_location=\"cpu\""
+            },
+            {
+              "id": "c",
+              "text": "Save the Adam optimizer state instead of model weights, since it identifies the device"
+            },
+            {
+              "id": "d",
+              "text": "Load a state dictionary onto its original CUDA device and then skip CPU placement entirely"
+            }
+          ],
+          "correctOption": "b"
+        },
+        {
+          "id": "py-d04-q08",
+          "type": "mcq",
+          "prompt": "A tensor requires gradients and may be on either CPU or CUDA. The lab requires an independent NumPy array of its values that does not alias the tensor storage, in both cases. Which expression satisfies this?",
+          "explanation": "Detach removes autograd tracking, cpu() moves to host memory and copy() prevents sharing mutable tensor storage.",
+          "source": {
+            "label": "Train and reload a PyTorch model — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/pytorch-policy.html"
+          },
+          "concepts": [
+            "arrays"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "tensor.detach().numpy()"
+            },
+            {
+              "id": "b",
+              "text": "tensor.cpu().numpy().copy()"
+            },
+            {
+              "id": "c",
+              "text": "tensor.detach().cpu().numpy()"
+            },
+            {
+              "id": "d",
+              "text": "tensor.detach().cpu().numpy().copy()"
+            }
+          ],
+          "correctOption": "d"
+        },
+        {
+          "id": "py-d04-q09",
+          "type": "numeric",
+          "prompt": "There are 18 training samples and DataLoader batch_size=7 with drop_last=False. What is the number of minibatches in an epoch?",
+          "explanation": "The batch sizes are 7,7,4. The incomplete final batch remains, so ceil(18/7)=3.",
+          "source": {
+            "label": "Train and reload a PyTorch model — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/pytorch-policy.html"
+          },
+          "concepts": [
+            "training",
+            "arrays"
+          ],
+          "answer": 3,
+          "tolerance": 0,
+          "units": "batches"
+        },
+        {
+          "id": "py-d04-q10",
+          "type": "mcq",
+          "prompt": "A fresh nonlinear model will train for ten epochs with Adam. Why create the optimizer once rather than at the start of each epoch?",
+          "explanation": "Adam stores estimates of the gradient moments and step counters. Recreating it would reset that optimization history.",
+          "source": {
+            "label": "Train and reload a PyTorch model — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/pytorch-policy.html"
+          },
+          "concepts": [
+            "training",
+            "testing"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "It preserves optimizer moment estimates between epochs"
+            },
+            {
+              "id": "b",
+              "text": "It resets the first and second moments at each epoch boundary for a stable learning rate"
+            },
+            {
+              "id": "c",
+              "text": "It stores momentum in the model weights, making optimizer state redundant"
+            },
+            {
+              "id": "d",
+              "text": "It prevents optimizer.step() from updating parameters until an entire epoch finishes"
+            }
+          ],
+          "correctOption": "a"
+        }
+      ]
+    },
+    {
+      "day": 5,
+      "dayId": "py-telemetry-day-5",
+      "durationSeconds": 900,
+      "questions": [
+        {
+          "id": "py-d05-q01",
+          "type": "mcq",
+          "prompt": "A sampling function must not alter global PyTorch random state. Which method meets this requirement?",
+          "explanation": "Using a dedicated generator isolates the sampling stream from the global generator.",
+          "source": {
+            "label": "Run reproducible Python experiments — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/experiment-scripts.html"
+          },
+          "concepts": [
+            "experiments"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Set torch.manual_seed(seed) immediately before every draw"
+            },
+            {
+              "id": "b",
+              "text": "Create a local torch.Generator, seed it, and pass it to torch.randn"
+            },
+            {
+              "id": "c",
+              "text": "Create a local Python random.Random but call torch.randn without a torch generator"
+            },
+            {
+              "id": "d",
+              "text": "Call torch.randn first, then restore the desired seed using torch.manual_seed(seed)"
+            }
+          ],
+          "correctOption": "b"
+        },
+        {
+          "id": "py-d05-q02",
+          "type": "numeric",
+          "prompt": "For a Normal model with independent features, the feature-wise log densities (log_prob) for a single sample are -0.4, -1.2 and -0.7. What is the joint log density?",
+          "explanation": "Independent feature densities multiply, so their natural logarithms add: -0.4-1.2-0.7 = -2.3.",
+          "source": {
+            "label": "Run reproducible Python experiments — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/experiment-scripts.html"
+          },
+          "concepts": [
+            "probability",
+            "gaussian"
+          ],
+          "answer": -2.3,
+          "tolerance": 0.0001,
+          "units": "nats"
+        },
+        {
+          "id": "py-d05-q03",
+          "type": "mcq",
+          "prompt": "A torch.distributions.Normal has loc and scale tensors of shape (4,). Let x = dist.sample((9,)). What is the shape of dist.log_prob(x) before any reduction?",
+          "explanation": "The sample dimension is first, followed by the four-feature batch dimension. Elementwise log_prob preserves both dimensions here, so its shape is (9,4).",
+          "source": {
+            "label": "Run reproducible Python experiments — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/experiment-scripts.html"
+          },
+          "concepts": [
+            "probability",
+            "arrays"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "(4,9)"
+            },
+            {
+              "id": "b",
+              "text": "(9,)"
+            },
+            {
+              "id": "c",
+              "text": "(4,)"
+            },
+            {
+              "id": "d",
+              "text": "(9,4)"
+            }
+          ],
+          "correctOption": "d"
+        },
+        {
+          "id": "py-d05-q04",
+          "type": "numeric",
+          "prompt": "For scalar w=4 and targets [1,5], loss is the mean of (w-target)^2. What is the derivative d(loss)/dw?",
+          "explanation": "The derivative is (2(4−1)+2(4−5))/2 = (6−2)/2 = 2.",
+          "source": {
+            "label": "Run reproducible Python experiments — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/experiment-scripts.html"
+          },
+          "concepts": [
+            "training"
+          ],
+          "answer": 2,
+          "tolerance": 0,
+          "units": "unitless"
+        },
+        {
+          "id": "py-d05-q05",
+          "type": "mcq",
+          "prompt": "A gradient-based update w_next = w - lr*g must itself be differentiable through g. Which autograd.grad option preserves the graph needed for this?",
+          "explanation": "create_graph=True creates the derivative graph, enabling higher-order differentiation through gradient-dependent updates. Detaching g eliminates that dependency.",
+          "source": {
+            "label": "Run reproducible Python experiments — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/experiment-scripts.html"
+          },
+          "concepts": [
+            "training"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Use retain_graph=True alone, without constructing a derivative graph"
+            },
+            {
+              "id": "b",
+              "text": "Use allow_unused=True alone"
+            },
+            {
+              "id": "c",
+              "text": "create_graph=True"
+            },
+            {
+              "id": "d",
+              "text": "Detach the gradient tensor before calculating w_next"
+            }
+          ],
+          "correctOption": "c"
+        },
+        {
+          "id": "py-d05-q06",
+          "type": "numeric",
+          "prompt": "For L(w)=(w−2)^2, start at w=5. Take one gradient descent update with learning rate 0.1. Enter the updated w.",
+          "explanation": "The gradient is 2(5−2)=6; subtract 0.1×6 from 5 to get 4.4.",
+          "source": {
+            "label": "Run reproducible Python experiments — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/experiment-scripts.html"
+          },
+          "concepts": [
+            "training"
+          ],
+          "answer": 4.4,
+          "tolerance": 0.0001,
+          "units": "unitless"
+        },
+        {
+          "id": "py-d05-q07",
+          "type": "mcq",
+          "prompt": "A parser uses required --out, default --seed 7, default --steps 5. Given argv=[\"--out\",\"sample\",\"--steps\",\"12\"], what will it produce?",
+          "explanation": "The supplied flags override their defaults. Omitted --seed uses 7; --out is present and meets the required argument constraint.",
+          "source": {
+            "label": "Run reproducible Python experiments — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/experiment-scripts.html"
+          },
+          "concepts": [
+            "experiments"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "out=\"sample\", seed=7, steps=12"
+            },
+            {
+              "id": "b",
+              "text": "out=None, seed=7, steps=5"
+            },
+            {
+              "id": "c",
+              "text": "The parser rejects argv because default flags must still be present"
+            },
+            {
+              "id": "d",
+              "text": "out=\"sample\", seed=12, steps=5"
+            }
+          ],
+          "correctOption": "a"
+        },
+        {
+          "id": "py-d05-q08",
+          "type": "mcq",
+          "prompt": "A Jupyter cell launches !python lab_run.py. Why must values produced previously in notebook variables be passed as arguments or files?",
+          "explanation": "A new interpreter has its own namespace. Values need an explicit data-transfer interface.",
+          "source": {
+            "label": "Run reproducible Python experiments — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/experiment-scripts.html"
+          },
+          "concepts": [
+            "experiments"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "They are inherited as long as the script is in the same directory as the notebook"
+            },
+            {
+              "id": "b",
+              "text": "The command starts a separate interpreter with its own memory"
+            },
+            {
+              "id": "c",
+              "text": "Using the same seed allows an arbitrary notebook variable to be referenced in the script by name"
+            },
+            {
+              "id": "d",
+              "text": "Only variables containing arrays are automatically transferred to the interpreter"
+            }
+          ],
+          "correctOption": "b"
+        },
+        {
+          "id": "py-d05-q09",
+          "type": "mcq",
+          "prompt": "Which standard pattern keeps a training module importable without launching the full experiment on import?",
+          "explanation": "When imported, __name__ is the module name; running as a script sets it to \"__main__\". The guard controls entry-point execution.",
+          "source": {
+            "label": "Run reproducible Python experiments — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/experiment-scripts.html"
+          },
+          "concepts": [
+            "experiments",
+            "testing"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Put main() behind if __name__ == \"__main__\":"
+            },
+            {
+              "id": "b",
+              "text": "Run main() unconditionally and check the import flag inside the last training epoch"
+            },
+            {
+              "id": "c",
+              "text": "Put main() under if __name__ != \"__main__\":"
+            },
+            {
+              "id": "d",
+              "text": "Define main() and immediately call it at module scope"
+            }
+          ],
+          "correctOption": "a"
+        },
+        {
+          "id": "py-d05-q10",
+          "type": "mcq",
+          "prompt": "A run logs scalar losses for TensorBoard, but the writer is never closed and the script exits immediately. Which change best ensures buffered events are flushed on normal exit?",
+          "explanation": "Closing SummaryWriter flushes pending events. A context manager closes it when execution leaves the block.",
+          "source": {
+            "label": "Run reproducible Python experiments — reading",
+            "url": "https://learn.societyofmind.co/python-robotics/read/lessons/experiment-scripts.html"
+          },
+          "concepts": [
+            "experiments"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Set a unique tag per step without closing the writer"
+            },
+            {
+              "id": "b",
+              "text": "Set a small flush interval, leave immediately, and never close the writer"
+            },
+            {
+              "id": "c",
+              "text": "Store the losses list separately but rely on the writer destructor to flush on exit"
+            },
+            {
+              "id": "d",
+              "text": "Use SummaryWriter as a context manager and write each scalar with its step"
+            }
+          ],
+          "correctOption": "d"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,2789 @@
+{
+  "schemaVersion": 1,
+  "courseId": "deep-learning-foundations",
+  "days": [
+    {
+      "day": 1,
+      "dayId": "dl-day-1",
+      "durationSeconds": 900,
+      "questions": [
+        {
+          "id": "dl-d01-q01",
+          "type": "mcq",
+          "prompt": "Why does a typical large autoregressive language model use a tokenizer before processing text?",
+          "explanation": "The network represents token IDs numerically and predicts vocabulary entries; tokenization maps text into the ID sequence the model operates on.",
+          "source": {
+            "label": "Andrej Karpathy · Deep Dive into LLMs like ChatGPT (3:31:24)",
+            "url": "https://www.youtube.com/watch?v=7xTGNNLPyMI"
+          },
+          "concepts": [
+            "foundation",
+            "representation"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "It converts each token ID into the learned neural embedding itself"
+            },
+            {
+              "id": "b",
+              "text": "It maps text segments into discrete IDs from the model vocabulary"
+            },
+            {
+              "id": "c",
+              "text": "It makes the model output one word per step in every language"
+            },
+            {
+              "id": "d",
+              "text": "It maps every distinct sentence to a single vocabulary ID"
+            }
+          ],
+          "correctOption": "b"
+        },
+        {
+          "id": "dl-d01-q02",
+          "type": "mcq",
+          "prompt": "During ordinary next-token pretraining, where does the training target for a token prediction come from?",
+          "explanation": "The corpus supplies successive tokens as training targets. Human preferences may appear in later alignment stages, not in the basic pretraining target.",
+          "source": {
+            "label": "Andrej Karpathy · Deep Dive into LLMs like ChatGPT (3:31:24)",
+            "url": "https://www.youtube.com/watch?v=7xTGNNLPyMI"
+          },
+          "concepts": [
+            "foundation",
+            "training"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "The token immediately preceding the current prediction position"
+            },
+            {
+              "id": "b",
+              "text": "The next token present in the training text"
+            },
+            {
+              "id": "c",
+              "text": "The model’s sampled prediction from the previous training iteration regardless of the corpus"
+            },
+            {
+              "id": "d",
+              "text": "The preference label assigned to the completion by a human evaluator"
+            }
+          ],
+          "correctOption": "b"
+        },
+        {
+          "id": "dl-d01-q03",
+          "type": "mcq",
+          "prompt": "Given a prompt followed by an autoregressively generated token, and assuming they fit within the model context window, what is used to predict the next token?",
+          "explanation": "Autoregressive generation feeds the chosen token back into the available context and computes a new next-token distribution.",
+          "source": {
+            "label": "Andrej Karpathy · Deep Dive into LLMs like ChatGPT (3:31:24)",
+            "url": "https://www.youtube.com/watch?v=7xTGNNLPyMI"
+          },
+          "concepts": [
+            "foundation"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Only the original prompt, with later positions predicted independently"
+            },
+            {
+              "id": "b",
+              "text": "Only the most recently generated token; the prior context is removed at every step"
+            },
+            {
+              "id": "c",
+              "text": "The hidden state of the ground-truth continuation even if it was not generated"
+            },
+            {
+              "id": "d",
+              "text": "The prompt and newly generated token as context"
+            }
+          ],
+          "correctOption": "d"
+        },
+        {
+          "id": "dl-d01-q04",
+          "type": "mcq",
+          "prompt": "In the InstructGPT methodology, how are demonstration responses provided by human labelers used?",
+          "explanation": "The first alignment stage fits the pretrained model to example responses, using supervision about desired behaviour.",
+          "source": {
+            "label": "An end-to-end view of large language models — reading",
+            "url": "https://arxiv.org/abs/2203.02155"
+          },
+          "concepts": [
+            "llm-rl",
+            "training"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "To train the reward model solely on pairwise rankings"
+            },
+            {
+              "id": "b",
+              "text": "To pretrain a new base model with no instruction conditioning"
+            },
+            {
+              "id": "c",
+              "text": "To select completions at inference without modifying the model weights"
+            },
+            {
+              "id": "d",
+              "text": "To supervise fine-tuning of the pretrained language model"
+            }
+          ],
+          "correctOption": "d"
+        },
+        {
+          "id": "dl-d01-q05",
+          "type": "mcq",
+          "prompt": "Which data specifically trains the preference reward model in the InstructGPT method?",
+          "explanation": "Preference comparisons train a scalar reward function to score responses in a way that matches human judgments.",
+          "source": {
+            "label": "An end-to-end view of large language models — reading",
+            "url": "https://arxiv.org/abs/2203.02155"
+          },
+          "concepts": [
+            "llm-rl"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "A dataset containing only demonstrations of one ideal answer per prompt"
+            },
+            {
+              "id": "b",
+              "text": "The model’s next-token probability distribution on unlabelled pretraining text alone"
+            },
+            {
+              "id": "c",
+              "text": "Rankings comparing several candidate responses to a prompt"
+            },
+            {
+              "id": "d",
+              "text": "A binary classification of whether a prompt contains an instruction, independent of its completions"
+            }
+          ],
+          "correctOption": "c"
+        },
+        {
+          "id": "dl-d01-q06",
+          "type": "mcq",
+          "prompt": "After a reward model is trained, what changes during the reinforcement-learning stage described in InstructGPT?",
+          "explanation": "The reward model supplies a training signal for optimizing the policy; it is not the model that directly generates the user-facing completion.",
+          "source": {
+            "label": "An end-to-end view of large language models — reading",
+            "url": "https://arxiv.org/abs/2203.02155"
+          },
+          "concepts": [
+            "llm-rl",
+            "training"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Only the reward-model weights are updated while the policy remains fixed throughout RL"
+            },
+            {
+              "id": "b",
+              "text": "The policy is updated to reproduce its original pretrained token predictions exactly"
+            },
+            {
+              "id": "c",
+              "text": "The language-model policy is optimized using a reward signal from the reward model"
+            },
+            {
+              "id": "d",
+              "text": "The policy is fitted only to the human-written demonstrations, without using the reward model"
+            }
+          ],
+          "correctOption": "c"
+        },
+        {
+          "id": "dl-d01-q07",
+          "type": "numeric",
+          "prompt": "At one generation step a vocabulary has three possible next tokens with probabilities 0.50, 0.30 and p. Assuming these are the entire distribution, enter p as a decimal.",
+          "explanation": "The probabilities sum to one, so p=1−0.50−0.30=0.20.",
+          "source": {
+            "label": "Andrej Karpathy · Deep Dive into LLMs like ChatGPT (3:31:24)",
+            "url": "https://www.youtube.com/watch?v=7xTGNNLPyMI"
+          },
+          "concepts": [
+            "foundation",
+            "probability"
+          ],
+          "answer": 0.2,
+          "tolerance": 0.0001,
+          "units": "probability"
+        },
+        {
+          "id": "dl-d01-q08",
+          "type": "mcq",
+          "prompt": "A pretrained model predicts fluent completions but often fails to follow explicit instructions. What lesson from InstructGPT explains why further training is useful?",
+          "explanation": "Language-model likelihood and human preference need not agree. Post-training can shift behavior towards the instruction-following objective.",
+          "source": {
+            "label": "An end-to-end view of large language models — reading",
+            "url": "https://arxiv.org/abs/2203.02155"
+          },
+          "concepts": [
+            "foundation"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "The two objectives coincide as soon as language model perplexity is sufficiently low"
+            },
+            {
+              "id": "b",
+              "text": "Predicting plausible next tokens and producing helpful instruction-following responses are distinct objectives"
+            },
+            {
+              "id": "c",
+              "text": "Further training is needed only to add new token IDs to the vocabulary"
+            },
+            {
+              "id": "d",
+              "text": "Instruction following is determined only by parameter count, independent of the training objective"
+            }
+          ],
+          "correctOption": "b"
+        },
+        {
+          "id": "dl-d01-q09",
+          "type": "mcq",
+          "prompt": "A fine-tuned model is preferred over its pretrained baseline by human evaluators on held-out prompts. Which conclusion is justified?",
+          "explanation": "The paper reports improvements while explicitly retaining limitations. Human preference evaluation is evidence of improved behavior, not a proof of truthfulness in all settings.",
+          "source": {
+            "label": "An end-to-end view of large language models — reading",
+            "url": "https://arxiv.org/abs/2203.02155"
+          },
+          "concepts": [
+            "foundation",
+            "llm-rl"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "The preference improvement establishes that each factual answer is now correct"
+            },
+            {
+              "id": "b",
+              "text": "The human preference improvement guarantees equal gains on every benchmark"
+            },
+            {
+              "id": "c",
+              "text": "Preference alignment improved on the evaluated distribution; factual errors can still occur"
+            },
+            {
+              "id": "d",
+              "text": "The evaluation demonstrates that increasing model size alone caused the improvement"
+            }
+          ],
+          "correctOption": "c"
+        },
+        {
+          "id": "dl-d01-q10",
+          "type": "mcq",
+          "prompt": "When generating repeatedly from the same prompt using stochastic token sampling, why can the resulting answers differ without retraining the model?",
+          "explanation": "Sampling can choose different continuations; later autoregressive steps condition on the chosen continuation.",
+          "source": {
+            "label": "Andrej Karpathy · Deep Dive into LLMs like ChatGPT (3:31:24)",
+            "url": "https://www.youtube.com/watch?v=7xTGNNLPyMI"
+          },
+          "concepts": [
+            "foundation"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Different token draws can change later contexts and therefore the later distributions"
+            },
+            {
+              "id": "b",
+              "text": "The tokenizer is randomly re-trained before each decode pass"
+            },
+            {
+              "id": "c",
+              "text": "A fixed prompt implies a fixed full completion even under non-degenerate stochastic sampling"
+            },
+            {
+              "id": "d",
+              "text": "The current token is sampled independently of the previously generated tokens and never reused as context"
+            }
+          ],
+          "correctOption": "a"
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "dayId": "dl-day-2",
+      "durationSeconds": 900,
+      "questions": [
+        {
+          "id": "dl-d02-q01",
+          "type": "numeric",
+          "prompt": "For f(x)=2x²−5x+1, compute f′(4). Enter the exact derivative.",
+          "explanation": "f′(x)=4x−5. At x=4, 16−5=11.",
+          "source": {
+            "label": "Assigned notebook — Build a scalar automatic differentiation engine and check gradients against finite differences.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/02a-micrograd-values.ipynb"
+          },
+          "concepts": [
+            "jacobian"
+          ],
+          "answer": 11,
+          "tolerance": 0,
+          "units": "unitless"
+        },
+        {
+          "id": "dl-d02-q02",
+          "type": "numeric",
+          "prompt": "Let L=(a*b+c)*d. For b=−3 and d=4, what is the derivative ∂L/∂a when b,c,d are fixed?",
+          "explanation": "The local derivative of a*b+c with respect to a is b. Multiplication by d gives b*d=−3×4=−12.",
+          "source": {
+            "label": "Assigned notebook — Build a scalar automatic differentiation engine and check gradients against finite differences.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/02a-micrograd-values.ipynb"
+          },
+          "concepts": [
+            "jacobian"
+          ],
+          "answer": -12,
+          "tolerance": 0,
+          "units": "unitless"
+        },
+        {
+          "id": "dl-d02-q03",
+          "type": "mcq",
+          "prompt": "A scalar appears more than once in the computational graph, e.g. L=x*x+x. When running reverse-mode differentiation, how should updates to x.grad be combined?",
+          "explanation": "Derivatives of a scalar result with respect to a shared variable sum over the graph paths that depend on it.",
+          "source": {
+            "label": "Assigned notebook — Build a scalar automatic differentiation engine and check gradients against finite differences.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/02a-micrograd-values.ipynb"
+          },
+          "concepts": [
+            "jacobian"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Keep only the contribution encountered first"
+            },
+            {
+              "id": "b",
+              "text": "Add contributions from every usage path"
+            },
+            {
+              "id": "c",
+              "text": "Multiply the separate gradient contributions"
+            },
+            {
+              "id": "d",
+              "text": "Overwrite the old gradient on every usage"
+            }
+          ],
+          "correctOption": "b"
+        },
+        {
+          "id": "dl-d02-q04",
+          "type": "numeric",
+          "prompt": "A tanh neuron has output 0.6. Using the identity tanh′(z)=1−tanh(z)², enter its local derivative.",
+          "explanation": "1−0.6²=1−0.36=0.64.",
+          "source": {
+            "label": "Assigned notebook — Build a scalar automatic differentiation engine and check gradients against finite differences.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/02a-micrograd-values.ipynb"
+          },
+          "concepts": [
+            "jacobian",
+            "networks"
+          ],
+          "answer": 0.64,
+          "tolerance": 0.0001,
+          "units": "unitless"
+        },
+        {
+          "id": "dl-d02-q05",
+          "type": "mcq",
+          "prompt": "Why is the reverse of a forward topological order useful when implementing backward() for a scalar loss graph?",
+          "explanation": "In reversed dependency order, downstream contributions arrive before a node distributes its gradient upstream.",
+          "source": {
+            "label": "Assigned notebook — Build a scalar automatic differentiation engine and check gradients against finite differences.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/02a-micrograd-values.ipynb"
+          },
+          "concepts": [
+            "jacobian"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "It guarantees all shared nodes can be updated in arbitrary order without accumulation"
+            },
+            {
+              "id": "b",
+              "text": "It lets each operation receive its accumulated output gradient before propagating it to its inputs"
+            },
+            {
+              "id": "c",
+              "text": "It evaluates the forward graph again before each local derivative"
+            },
+            {
+              "id": "d",
+              "text": "It ensures leaf partial derivatives are applied before the output gradient is initialized"
+            }
+          ],
+          "correctOption": "b"
+        },
+        {
+          "id": "dl-d02-q06",
+          "type": "mcq",
+          "prompt": "A numerical gradient computed from (f(x+h)−f(x−h))/(2h) is very different from your scalar engine gradient at a smooth point. What is the best next check?",
+          "explanation": "A finite difference estimates the derivative. Very small h can amplify floating-point error, so compare over reasonable step sizes and inspect backward rules.",
+          "source": {
+            "label": "Assigned notebook — Build a scalar automatic differentiation engine and check gradients against finite differences.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/02a-micrograd-values.ipynb"
+          },
+          "concepts": [
+            "jacobian",
+            "testing"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Choose h as small as floating point can represent and trust the result automatically"
+            },
+            {
+              "id": "b",
+              "text": "Check the analytical derivative only at a known stationary point"
+            },
+            {
+              "id": "c",
+              "text": "Check only that f(x+h) and f(x−h) are different, ignoring the measured slope"
+            },
+            {
+              "id": "d",
+              "text": "Evaluate at a reasonably small finite h and inspect local derivatives and gradient accumulation"
+            }
+          ],
+          "correctOption": "d"
+        },
+        {
+          "id": "dl-d02-q07",
+          "type": "numeric",
+          "prompt": "A neuron has weights [2,−1], input [3,5], and bias 0.5. Before applying activation, what is the affine preactivation?",
+          "explanation": "2×3 + (−1)×5 + 0.5 = 6−5+0.5=1.5.",
+          "source": {
+            "label": "Assigned notebook — Build and train a tiny neural network; inspect accumulated gradients.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/02b-micrograd-networks.ipynb"
+          },
+          "concepts": [
+            "networks",
+            "jacobian"
+          ],
+          "answer": 1.5,
+          "tolerance": 0,
+          "units": "unitless"
+        },
+        {
+          "id": "dl-d02-q08",
+          "type": "numeric",
+          "prompt": "A scalar loss has derivative −6 with respect to parameter p=1.2. One gradient-descent step uses learning rate 0.1. What is p after the step?",
+          "explanation": "p_next = p−lr×gradient = 1.2−0.1×(−6)=1.8.",
+          "source": {
+            "label": "Assigned notebook — Build and train a tiny neural network; inspect accumulated gradients.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/02b-micrograd-networks.ipynb"
+          },
+          "concepts": [
+            "training",
+            "descent"
+          ],
+          "answer": 1.8,
+          "tolerance": 0.0001,
+          "units": "unitless"
+        },
+        {
+          "id": "dl-d02-q09",
+          "type": "mcq",
+          "prompt": "You run backward twice with the same graph semantics, after constructing an equivalent loss each time, without resetting leaf gradients. How does the engine with gradient accumulation behave?",
+          "explanation": "Gradient accumulation adds to existing buffers; resetting leaf gradients before independent updates avoids unintended accumulation.",
+          "source": {
+            "label": "Assigned notebook — Build and train a tiny neural network; inspect accumulated gradients.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/02b-micrograd-networks.ipynb"
+          },
+          "concepts": [
+            "training",
+            "jacobian"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "The leaf gradient includes the contributions of both passes"
+            },
+            {
+              "id": "b",
+              "text": "The leaf gradient is divided by the number of passes"
+            },
+            {
+              "id": "c",
+              "text": "The second pass automatically erases the first gradient"
+            },
+            {
+              "id": "d",
+              "text": "The model parameters update even without a step rule"
+            }
+          ],
+          "correctOption": "a"
+        },
+        {
+          "id": "dl-d02-q10",
+          "type": "mcq",
+          "prompt": "A tiny MLP is being trained on fixed examples with a squared-error objective. Which action directly uses the computed gradients to change the model?",
+          "explanation": "Gradient descent changes trainable parameters in the local loss-decreasing direction rather than changing the supervision.",
+          "source": {
+            "label": "Assigned notebook — Build and train a tiny neural network; inspect accumulated gradients.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/02b-micrograd-networks.ipynb"
+          },
+          "concepts": [
+            "training",
+            "networks"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Update each parameter by subtracting learning-rate times its gradient"
+            },
+            {
+              "id": "b",
+              "text": "Add the same scalar loss to every parameter, independent of local derivatives"
+            },
+            {
+              "id": "c",
+              "text": "Replace each parameter with its gradient instead of taking a step from its current value"
+            },
+            {
+              "id": "d",
+              "text": "Add learning-rate times the gradient to minimize the loss"
+            }
+          ],
+          "correctOption": "a"
+        }
+      ]
+    },
+    {
+      "day": 3,
+      "dayId": "dl-day-3",
+      "durationSeconds": 900,
+      "questions": [
+        {
+          "id": "dl-d03-q01",
+          "type": "mcq",
+          "prompt": "In a bigram character model, what is the defining conditioning assumption for predicting the next character?",
+          "explanation": "The bigram approximation uses one preceding token; this limits long-range dependencies.",
+          "source": {
+            "label": "Assigned notebook — Build count-based and neural bigram models; evaluate held-out likelihood and try a longer context.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/03-makemore-bigrams.ipynb"
+          },
+          "concepts": [
+            "probability"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Condition on the previous two tokens jointly"
+            },
+            {
+              "id": "b",
+              "text": "Use unigram frequencies without checking preceding tokens"
+            },
+            {
+              "id": "c",
+              "text": "Condition on both the preceding and following token when predicting the next"
+            },
+            {
+              "id": "d",
+              "text": "Condition only on the immediately preceding token"
+            }
+          ],
+          "correctOption": "d"
+        },
+        {
+          "id": "dl-d03-q02",
+          "type": "numeric",
+          "prompt": "For one preceding token, transition counts to three vocabulary entries are [5,3,2]. Without smoothing, what is the probability assigned to the second entry? Enter a decimal.",
+          "explanation": "Normalize the row by its total: 3/(5+3+2)=0.3.",
+          "source": {
+            "label": "Assigned notebook — Build count-based and neural bigram models; evaluate held-out likelihood and try a longer context.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/03-makemore-bigrams.ipynb"
+          },
+          "concepts": [
+            "probability",
+            "mle"
+          ],
+          "answer": 0.3,
+          "tolerance": 0.0001,
+          "units": "probability"
+        },
+        {
+          "id": "dl-d03-q03",
+          "type": "numeric",
+          "prompt": "A bigram count row is [4,0,2]. With add-one smoothing for all three next-token entries, what is the probability assigned to the previously unobserved entry? Enter as a decimal to four places.",
+          "explanation": "Smoothing produces [5,1,3] with total 9. The unseen entry receives 1/9 rather than zero.",
+          "source": {
+            "label": "Assigned notebook — Build count-based and neural bigram models; evaluate held-out likelihood and try a longer context.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/03-makemore-bigrams.ipynb"
+          },
+          "concepts": [
+            "probability",
+            "mle"
+          ],
+          "answer": 0.1111111111111111,
+          "tolerance": 0.0001,
+          "units": "probability"
+        },
+        {
+          "id": "dl-d03-q04",
+          "type": "mcq",
+          "prompt": "For a count matrix N of shape (V,V) with a positive sum in every row, each row represents one preceding character. Which expression normalizes each row independently?",
+          "explanation": "Each preceding-character row defines a distinct conditional distribution. Summing across axis 1 with keepdim permits row-wise broadcasting.",
+          "source": {
+            "label": "Assigned notebook — Build count-based and neural bigram models; evaluate held-out likelihood and try a longer context.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/03-makemore-bigrams.ipynb"
+          },
+          "concepts": [
+            "arrays",
+            "probability"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "P = N.float()/N.sum(0,keepdim=True)"
+            },
+            {
+              "id": "b",
+              "text": "P = N.float()/V"
+            },
+            {
+              "id": "c",
+              "text": "P = N.float()/N.sum()"
+            },
+            {
+              "id": "d",
+              "text": "P = N.float()/N.sum(1,keepdim=True)"
+            }
+          ],
+          "correctOption": "d"
+        },
+        {
+          "id": "dl-d03-q05",
+          "type": "numeric",
+          "prompt": "A particular two-transition sequence has conditional probabilities 0.2 and 0.5. What is its likelihood under the bigram model, including only these two transitions?",
+          "explanation": "Multiply the conditional probabilities: 0.2×0.5 = 0.1.",
+          "source": {
+            "label": "Assigned notebook — Build count-based and neural bigram models; evaluate held-out likelihood and try a longer context.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/03-makemore-bigrams.ipynb"
+          },
+          "concepts": [
+            "probability",
+            "mle"
+          ],
+          "answer": 0.1,
+          "tolerance": 0.0001,
+          "units": "probability"
+        },
+        {
+          "id": "dl-d03-q06",
+          "type": "numeric",
+          "prompt": "Two target events have respective probabilities exp(−1) and exp(−3). What is the mean negative natural-log likelihood?",
+          "explanation": "The negative log likelihoods are 1 and 3; their mean is (1+3)/2=2.",
+          "source": {
+            "label": "Assigned notebook — Build count-based and neural bigram models; evaluate held-out likelihood and try a longer context.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/03-makemore-bigrams.ipynb"
+          },
+          "concepts": [
+            "mle",
+            "probability"
+          ],
+          "answer": 2,
+          "tolerance": 0,
+          "units": "nats/token"
+        },
+        {
+          "id": "dl-d03-q07",
+          "type": "mcq",
+          "prompt": "A one-hot row x selects vocabulary index 2, and W has shape (V,V). Which calculation is equivalent to x @ W?",
+          "explanation": "Only the third entry of x is one. Matrix multiplication selects the corresponding row of W.",
+          "source": {
+            "label": "Assigned notebook — Build count-based and neural bigram models; evaluate held-out likelihood and try a longer context.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/03-makemore-bigrams.ipynb"
+          },
+          "concepts": [
+            "arrays",
+            "vectorisation"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "W.sum(0)"
+            },
+            {
+              "id": "b",
+              "text": "W @ W[2]"
+            },
+            {
+              "id": "c",
+              "text": "W[2]"
+            },
+            {
+              "id": "d",
+              "text": "W[:,2]"
+            }
+          ],
+          "correctOption": "c"
+        },
+        {
+          "id": "dl-d03-q08",
+          "type": "mcq",
+          "prompt": "Which PyTorch loss operation is the direct counterpart to computing negative log likelihood from row-wise softmax probabilities and taking their mean, for integer class targets?",
+          "explanation": "Cross entropy expects raw logits and class indices. It applies the log-softmax and NLL internally.",
+          "source": {
+            "label": "Assigned notebook — Build count-based and neural bigram models; evaluate held-out likelihood and try a longer context.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/03-makemore-bigrams.ipynb"
+          },
+          "concepts": [
+            "mle",
+            "training"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "F.cross_entropy(softmax(logits),targets) as the required input"
+            },
+            {
+              "id": "b",
+              "text": "F.mse_loss(logits,targets)"
+            },
+            {
+              "id": "c",
+              "text": "F.cross_entropy(logits,targets)"
+            },
+            {
+              "id": "d",
+              "text": "logits.mean()"
+            }
+          ],
+          "correctOption": "c"
+        },
+        {
+          "id": "dl-d03-q09",
+          "type": "mcq",
+          "prompt": "A trigram model outperforms the bigram model on training names but has worse validation loss. What should guide choosing between them?",
+          "explanation": "More context can memorize the training distribution more strongly. Held-out validation estimates generalization and the untouched test assesses the selected configuration.",
+          "source": {
+            "label": "Assigned notebook — Build count-based and neural bigram models; evaluate held-out likelihood and try a longer context.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/03-makemore-bigrams.ipynb"
+          },
+          "concepts": [
+            "training",
+            "testing"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Choose the context with the lowest train loss, because increased context cannot overfit"
+            },
+            {
+              "id": "b",
+              "text": "Use validation performance to choose context/smoothing, then evaluate the chosen model on test once"
+            },
+            {
+              "id": "c",
+              "text": "Select the context by evaluating candidates on the test set and report that minimum as unbiased"
+            },
+            {
+              "id": "d",
+              "text": "Choose context length from validation but tune smoothing repeatedly against the test split"
+            }
+          ],
+          "correctOption": "b"
+        },
+        {
+          "id": "dl-d03-q10",
+          "type": "mcq",
+          "prompt": "The model uses the same special boundary token at the start and end of names. During generation, what typically signals that the name is finished?",
+          "explanation": "The boundary token is included as a target at sequence end and terminates sampling when selected.",
+          "source": {
+            "label": "Assigned notebook — Build count-based and neural bigram models; evaluate held-out likelihood and try a longer context.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/03-makemore-bigrams.ipynb"
+          },
+          "concepts": [
+            "probability"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Drawing any previously unseen bigram"
+            },
+            {
+              "id": "b",
+              "text": "Sampling the boundary token again"
+            },
+            {
+              "id": "c",
+              "text": "Repeating one of the letters already generated"
+            },
+            {
+              "id": "d",
+              "text": "Exceeding the mean training name length regardless of emitted tokens"
+            }
+          ],
+          "correctOption": "b"
+        }
+      ]
+    },
+    {
+      "day": 4,
+      "dayId": "dl-day-4",
+      "durationSeconds": 900,
+      "questions": [
+        {
+          "id": "dl-d04-q01",
+          "type": "mcq",
+          "prompt": "An embedding table C maps V discrete tokens to vectors of dimension E. If X contains a batch of B sequences each with T context IDs, what is the shape of C[X]?",
+          "explanation": "Each integer in X is replaced by its E-dimensional trainable vector.",
+          "source": {
+            "label": "Assigned notebook — Train an MLP with embeddings, tune dimensions and learning rate using the dev split, and evaluate held-out data.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/04-makemore-mlp.ipynb"
+          },
+          "concepts": [
+            "representation"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "(V,T,E)"
+            },
+            {
+              "id": "b",
+              "text": "(B,T,E)"
+            },
+            {
+              "id": "c",
+              "text": "(B,E,V)"
+            },
+            {
+              "id": "d",
+              "text": "(T,B) regardless of E"
+            }
+          ],
+          "correctOption": "b"
+        },
+        {
+          "id": "dl-d04-q02",
+          "type": "numeric",
+          "prompt": "A vocabulary has 30 entries and embeddings have 8 components each. How many scalar trainable parameters are in the embedding table alone?",
+          "explanation": "The table has shape (30,8), giving 30×8=240 entries.",
+          "source": {
+            "label": "Assigned notebook — Train an MLP with embeddings, tune dimensions and learning rate using the dev split, and evaluate held-out data.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/04-makemore-mlp.ipynb"
+          },
+          "concepts": [
+            "representation",
+            "networks"
+          ],
+          "answer": 240,
+          "tolerance": 0,
+          "units": "parameters"
+        },
+        {
+          "id": "dl-d04-q03",
+          "type": "numeric",
+          "prompt": "An MLP concatenates embeddings of 4 context positions, each 6-dimensional. Its hidden layer has width 12. How many scalar weights connect the concatenated input to this hidden layer, excluding biases?",
+          "explanation": "The flattened input has 4×6=24 features. The hidden weight matrix has shape (24,12), so 24×12=288 weights.",
+          "source": {
+            "label": "Assigned notebook — Train an MLP with embeddings, tune dimensions and learning rate using the dev split, and evaluate held-out data.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/04-makemore-mlp.ipynb"
+          },
+          "concepts": [
+            "networks"
+          ],
+          "answer": 288,
+          "tolerance": 0,
+          "units": "weights"
+        },
+        {
+          "id": "dl-d04-q04",
+          "type": "mcq",
+          "prompt": "The last hidden activation array is shape (8,12). The output weight matrix is (12,31) with a bias of length 31. What is the logits shape?",
+          "explanation": "Matrix multiplication retains the batch dimension and produces one logit per vocabulary token.",
+          "source": {
+            "label": "Assigned notebook — Train an MLP with embeddings, tune dimensions and learning rate using the dev split, and evaluate held-out data.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/04-makemore-mlp.ipynb"
+          },
+          "concepts": [
+            "networks",
+            "arrays"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "(31,8)"
+            },
+            {
+              "id": "b",
+              "text": "(8,12,31)"
+            },
+            {
+              "id": "c",
+              "text": "(8,31)"
+            },
+            {
+              "id": "d",
+              "text": "(12,31)"
+            }
+          ],
+          "correctOption": "c"
+        },
+        {
+          "id": "dl-d04-q05",
+          "type": "mcq",
+          "prompt": "When forming context windows from short isolated names, which padding policy matches the makemore dataset construction?",
+          "explanation": "Boundary IDs supply a defined prefix for the first prediction; sliding context then includes the preceding tokens.",
+          "source": {
+            "label": "Assigned notebook — Train an MLP with embeddings, tune dimensions and learning rate using the dev split, and evaluate held-out data.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/04-makemore-mlp.ipynb"
+          },
+          "concepts": [
+            "representation"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Initialize each name context with start/boundary IDs and slide as targets are appended"
+            },
+            {
+              "id": "b",
+              "text": "Begin every name with the final characters of the previous name"
+            },
+            {
+              "id": "c",
+              "text": "Discard all initial targets until a complete unpadded context exists"
+            },
+            {
+              "id": "d",
+              "text": "Fill initial context positions with the first actual letter of the current name as many times as needed"
+            }
+          ],
+          "correctOption": "a"
+        },
+        {
+          "id": "dl-d04-q06",
+          "type": "mcq",
+          "prompt": "Why reduce the learning rate if an MLP has highly fluctuating loss and repeatedly overshoots an improvement region?",
+          "explanation": "Learning rate controls step size; large steps may bounce over a local descent region, though reduction alone does not guarantee convergence.",
+          "source": {
+            "label": "Assigned notebook — Train an MLP with embeddings, tune dimensions and learning rate using the dev split, and evaluate held-out data.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/04-makemore-mlp.ipynb"
+          },
+          "concepts": [
+            "training"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "It reduces the number of trainable dimensions and therefore model capacity"
+            },
+            {
+              "id": "b",
+              "text": "It rescales the loss but leaves the magnitude of each SGD parameter step unchanged"
+            },
+            {
+              "id": "c",
+              "text": "Smaller parameter updates can reduce overshooting"
+            },
+            {
+              "id": "d",
+              "text": "It increases each step length, helping the model move away from the overshoot region"
+            }
+          ],
+          "correctOption": "c"
+        },
+        {
+          "id": "dl-d04-q07",
+          "type": "mcq",
+          "prompt": "Which data should determine the choice of embedding dimension and hidden width in the train/dev/test setup?",
+          "explanation": "The development split is reserved for selection, while the test split is kept for evaluation after selection.",
+          "source": {
+            "label": "Assigned notebook — Train an MLP with embeddings, tune dimensions and learning rate using the dev split, and evaluate held-out data.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/04-makemore-mlp.ipynb"
+          },
+          "concepts": [
+            "learning",
+            "training"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Fit hyperparameters on test because it has not contributed to gradient updates"
+            },
+            {
+              "id": "b",
+              "text": "Use all data to update parameters, then report performance on the training subset"
+            },
+            {
+              "id": "c",
+              "text": "Train models on train, compare hyperparameters on dev, report chosen result on test"
+            },
+            {
+              "id": "d",
+              "text": "Select dimensions on validation, then continue choosing learning rates on the test split"
+            }
+          ],
+          "correctOption": "c"
+        },
+        {
+          "id": "dl-d04-q08",
+          "type": "numeric",
+          "prompt": "A tiny language MLP has a 10×3 embedding table, a flattened three-position context, 5 hidden units with biases, and 10 output units with biases. How many trainable scalars in total?",
+          "explanation": "Embedding 10×3=30; hidden 9×5+5=50; output 5×10+10=60. Total 140.",
+          "source": {
+            "label": "Assigned notebook — Train an MLP with embeddings, tune dimensions and learning rate using the dev split, and evaluate held-out data.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/04-makemore-mlp.ipynb"
+          },
+          "concepts": [
+            "networks"
+          ],
+          "answer": 140,
+          "tolerance": 0,
+          "units": "parameters"
+        },
+        {
+          "id": "dl-d04-q09",
+          "type": "mcq",
+          "prompt": "Why can an embedding plot reveal that some characters are used similarly by a trained model without proving they have the same meaning?",
+          "explanation": "Embeddings are optimized for the model objective. Similar values may indicate related predictive roles, but do not establish semantic equivalence.",
+          "source": {
+            "label": "Assigned notebook — Train an MLP with embeddings, tune dimensions and learning rate using the dev split, and evaluate held-out data.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/04-makemore-mlp.ipynb"
+          },
+          "concepts": [
+            "representation"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Embedding proximity means two token IDs always map to identical target distributions in every context"
+            },
+            {
+              "id": "b",
+              "text": "Distances in embedding space directly define ground-truth semantic categories used to train the model"
+            },
+            {
+              "id": "c",
+              "text": "Learned proximity reflects the fitted representation of the prediction task, not necessarily a universal semantic identity"
+            },
+            {
+              "id": "d",
+              "text": "Since embeddings start randomly, their distances must remain independent of all subsequent updates"
+            }
+          ],
+          "correctOption": "c"
+        },
+        {
+          "id": "dl-d04-q10",
+          "type": "mcq",
+          "prompt": "A minibatch training step chooses 32 indices from a large train array. Why use such minibatches instead of a full pass per parameter update?",
+          "explanation": "Minibatches trade per-update cost for stochastic gradient approximation. The benefit is computational and optimization-related, not a universal test-error guarantee.",
+          "source": {
+            "label": "Assigned notebook — Train an MLP with embeddings, tune dimensions and learning rate using the dev split, and evaluate held-out data.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/04-makemore-mlp.ipynb"
+          },
+          "concepts": [
+            "training"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Minibatch gradients are guaranteed identical to the full-data gradient at every update"
+            },
+            {
+              "id": "b",
+              "text": "A minibatch changes the model context length to the batch size"
+            },
+            {
+              "id": "c",
+              "text": "They estimate the full objective gradient more cheaply, with some sampling noise"
+            },
+            {
+              "id": "d",
+              "text": "Minibatching guarantees a strictly lower held-out error than full-batch optimization"
+            }
+          ],
+          "correctOption": "c"
+        }
+      ]
+    },
+    {
+      "day": 5,
+      "dayId": "dl-day-5",
+      "durationSeconds": 900,
+      "questions": [
+        {
+          "id": "dl-d05-q01",
+          "type": "mcq",
+          "prompt": "If tanh preactivations are large in magnitude for nearly all examples, how is gradient flow affected?",
+          "explanation": "Saturated tanh outputs approach ±1; its local derivative 1−tanh²(z) approaches zero.",
+          "source": {
+            "label": "Assigned notebook — Diagnose saturated activations and gradient distributions; experiment with zero initialization and BatchNorm folding.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/05-activations-gradients-batchnorm.ipynb"
+          },
+          "concepts": [
+            "networks",
+            "descent"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Tanh becomes nearly flat, so gradients entering preceding layers can be very small"
+            },
+            {
+              "id": "b",
+              "text": "Tanh slope approaches its maximum of one in the saturated regions"
+            },
+            {
+              "id": "c",
+              "text": "The local derivative changes sign at each saturation boundary"
+            },
+            {
+              "id": "d",
+              "text": "Gradients become large because the slope of tanh increases with absolute preactivation"
+            }
+          ],
+          "correctOption": "a"
+        },
+        {
+          "id": "dl-d05-q02",
+          "type": "numeric",
+          "prompt": "A rectified-linear layer has fan-in 50. For He initialization with zero-mean independent weights and variance 2/fan_in, enter the weight variance.",
+          "explanation": "2 divided by 50 equals 0.04. The specified variance compensates for the ReLU gating under the initialization assumptions.",
+          "source": {
+            "label": "Activations, initialization, gradients and BatchNorm — reading",
+            "url": "https://arxiv.org/abs/1502.01852"
+          },
+          "concepts": [
+            "networks"
+          ],
+          "answer": 0.04,
+          "tolerance": 0.0001,
+          "units": "unitless"
+        },
+        {
+          "id": "dl-d05-q03",
+          "type": "mcq",
+          "prompt": "Before learning any preferred tokens, a near-uniform output distribution is a reasonable starting point. Why is a large spread of random logits usually undesirable?",
+          "explanation": "Spread-out random logits concentrate softmax mass on arbitrary classes. Close-to-uniform logits make the initial loss easier to interpret.",
+          "source": {
+            "label": "Assigned notebook — Diagnose saturated activations and gradient distributions; experiment with zero initialization and BatchNorm folding.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/05-activations-gradients-batchnorm.ipynb"
+          },
+          "concepts": [
+            "training"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Large magnitude logits make softmax invariant to score differences, causing a uniform distribution"
+            },
+            {
+              "id": "b",
+              "text": "They produce overly confident arbitrary predictions, often raising initial cross entropy"
+            },
+            {
+              "id": "c",
+              "text": "Larger logits reduce cross entropy independently of the target class"
+            },
+            {
+              "id": "d",
+              "text": "Large logits automatically increase output probabilities equally for every token"
+            }
+          ],
+          "correctOption": "b"
+        },
+        {
+          "id": "dl-d05-q04",
+          "type": "numeric",
+          "prompt": "Suppose an eight-class output has equal logits. With natural-log cross entropy, enter the single-target loss to three decimal places. Use ln(2)≈0.6931.",
+          "explanation": "The target probability is 1/8, giving −ln(1/8)=ln(8)=3ln(2)≈2.079.",
+          "source": {
+            "label": "Assigned notebook — Diagnose saturated activations and gradient distributions; experiment with zero initialization and BatchNorm folding.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/05-activations-gradients-batchnorm.ipynb"
+          },
+          "concepts": [
+            "training"
+          ],
+          "answer": 2.0794415416798357,
+          "tolerance": 0.001,
+          "units": "nats"
+        },
+        {
+          "id": "dl-d05-q05",
+          "type": "mcq",
+          "prompt": "All hidden neurons in a dense layer receive identical weights and biases initially and have perfectly symmetric outgoing weights. What risk does this create under ordinary gradient descent?",
+          "explanation": "Symmetric parameterization can produce identical hidden activity and gradients; asymmetric random initialization breaks this symmetry.",
+          "source": {
+            "label": "Assigned notebook — Diagnose saturated activations and gradient distributions; experiment with zero initialization and BatchNorm folding.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/05-activations-gradients-batchnorm.ipynb"
+          },
+          "concepts": [
+            "networks",
+            "training"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Different batch rows are enough to guarantee different neuron gradients even when all outgoing weights match"
+            },
+            {
+              "id": "b",
+              "text": "Identical initialization will force the neurons into different representations after the first full-batch update"
+            },
+            {
+              "id": "c",
+              "text": "They can remain symmetric because the same gradients update them"
+            },
+            {
+              "id": "d",
+              "text": "The shared gradients break symmetry because a gradient descent step reverses the sign of every second neuron’s update"
+            }
+          ],
+          "correctOption": "c"
+        },
+        {
+          "id": "dl-d05-q06",
+          "type": "numeric",
+          "prompt": "A BatchNorm transform uses mean 2, standard deviation 3 (ignore epsilon), gamma 4, and beta −1. For x=8, what is the transformed output?",
+          "explanation": "Normalize to (8−2)/3=2, scale to 4×2=8 and shift by −1, giving 7.",
+          "source": {
+            "label": "Optional: Ioffe and Szegedy 2015 — Batch Normalization",
+            "url": "https://arxiv.org/abs/1502.03167"
+          },
+          "concepts": [
+            "networks"
+          ],
+          "answer": 7,
+          "tolerance": 0,
+          "units": "unitless"
+        },
+        {
+          "id": "dl-d05-q07",
+          "type": "mcq",
+          "prompt": "During inference with a single example, which statistics should a trained BatchNorm layer normally use?",
+          "explanation": "Evaluation uses the stored training-derived population estimates. Single-example batch statistics can be ill-defined or inconsistent with training.",
+          "source": {
+            "label": "Assigned notebook — Diagnose saturated activations and gradient distributions; experiment with zero initialization and BatchNorm folding.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/05-activations-gradients-batchnorm.ipynb"
+          },
+          "concepts": [
+            "training",
+            "networks"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Its running mean and variance estimated during training"
+            },
+            {
+              "id": "b",
+              "text": "The current example alone, recomputed for each new prediction"
+            },
+            {
+              "id": "c",
+              "text": "Fresh estimates over the held-out dataset using training mode for each validation batch"
+            },
+            {
+              "id": "d",
+              "text": "Only the learned gamma and beta, without centering or scaling by any statistics"
+            }
+          ],
+          "correctOption": "a"
+        },
+        {
+          "id": "dl-d05-q08",
+          "type": "numeric",
+          "prompt": "A running batch mean is 4.0, the next observed batch mean is 10.0, and momentum is 0.25 using new=(1−m)old+m*batch. What is the updated running mean?",
+          "explanation": "0.75×4+0.25×10=3+2.5=5.5.",
+          "source": {
+            "label": "Assigned notebook — Diagnose saturated activations and gradient distributions; experiment with zero initialization and BatchNorm folding.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/05-activations-gradients-batchnorm.ipynb"
+          },
+          "concepts": [
+            "training"
+          ],
+          "answer": 5.5,
+          "tolerance": 0,
+          "units": "unitless"
+        },
+        {
+          "id": "dl-d05-q09",
+          "type": "mcq",
+          "prompt": "An affine projection is followed immediately by BatchNorm in training mode. Why is the projection bias often unnecessary?",
+          "explanation": "A bias shared across all examples shifts the inputs and their batch mean equally, so centered values are unchanged. BatchNorm supplies its own learnable beta.",
+          "source": {
+            "label": "Assigned notebook — Diagnose saturated activations and gradient distributions; experiment with zero initialization and BatchNorm folding.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/05-activations-gradients-batchnorm.ipynb"
+          },
+          "concepts": [
+            "networks"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "The projection bias is needed only for the batch-mean update but does not add to the forward activation"
+            },
+            {
+              "id": "b",
+              "text": "Removing the bias forces every output feature to have zero post-BatchNorm mean regardless of beta"
+            },
+            {
+              "id": "c",
+              "text": "The projection bias cancels only if each input example has zero mean across its channels"
+            },
+            {
+              "id": "d",
+              "text": "Subtracting the per-feature batch mean cancels a common additive bias; BatchNorm has its own shift"
+            }
+          ],
+          "correctOption": "d"
+        },
+        {
+          "id": "dl-d05-q10",
+          "type": "mcq",
+          "prompt": "When folding a BatchNorm layer into its preceding affine layer at inference, which values must be fixed?",
+          "explanation": "With fixed statistics, BatchNorm is an affine transform and can be algebraically combined with the preceding affine projection.",
+          "source": {
+            "label": "Assigned notebook — Diagnose saturated activations and gradient distributions; experiment with zero initialization and BatchNorm folding.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/05-activations-gradients-batchnorm.ipynb"
+          },
+          "concepts": [
+            "networks",
+            "training"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Current batch normalization statistics that vary with the inference input"
+            },
+            {
+              "id": "b",
+              "text": "Gamma and beta but no mean or variance from training"
+            },
+            {
+              "id": "c",
+              "text": "Only the preceding linear weights and no learned normalization parameters"
+            },
+            {
+              "id": "d",
+              "text": "The trained running statistics and the learned gamma/beta"
+            }
+          ],
+          "correctOption": "d"
+        }
+      ]
+    },
+    {
+      "day": 6,
+      "dayId": "dl-day-6",
+      "durationSeconds": 900,
+      "questions": [
+        {
+          "id": "dl-d06-q01",
+          "type": "numeric",
+          "prompt": "A small computational graph has u=x+y, v=x*y, L=u+v. At x=2 and y=4, what is ∂L/∂x?",
+          "explanation": "The two paths contribute ∂u/∂x=1 and ∂v/∂x=y=4, so the sum is 5.",
+          "source": {
+            "label": "Assigned notebook — Complete the four manual backward exercises: atomic graph, cross entropy, BatchNorm, and training without autograd.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/06-backprop-ninja.ipynb"
+          },
+          "concepts": [
+            "jacobian"
+          ],
+          "answer": 5,
+          "tolerance": 0,
+          "units": "unitless"
+        },
+        {
+          "id": "dl-d06-q02",
+          "type": "mcq",
+          "prompt": "Given H=X @ W + b for a batch, backpropagation produces G=∂L/∂H with shape (B,C). What is the bias gradient if b has shape (C,) and is shared across samples?",
+          "explanation": "Each bias entry broadcasts to the corresponding output feature for all examples, so contributions add across the batch axis.",
+          "source": {
+            "label": "Assigned notebook — Complete the four manual backward exercises: atomic graph, cross entropy, BatchNorm, and training without autograd.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/06-backprop-ninja.ipynb"
+          },
+          "concepts": [
+            "jacobian"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "G.sum(dim=1)"
+            },
+            {
+              "id": "b",
+              "text": "G.mean() without regard to shape"
+            },
+            {
+              "id": "c",
+              "text": "G.T @ G"
+            },
+            {
+              "id": "d",
+              "text": "G.sum(dim=0)"
+            }
+          ],
+          "correctOption": "d"
+        },
+        {
+          "id": "dl-d06-q03",
+          "type": "numeric",
+          "prompt": "For z=exp(x) and L=2z, compute dL/dx at x=0.",
+          "explanation": "The chain rule gives 2exp(x); exp(0)=1, so the derivative is 2.",
+          "source": {
+            "label": "Assigned notebook — Complete the four manual backward exercises: atomic graph, cross entropy, BatchNorm, and training without autograd.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/06-backprop-ninja.ipynb"
+          },
+          "concepts": [
+            "jacobian"
+          ],
+          "answer": 2,
+          "tolerance": 0,
+          "units": "unitless"
+        },
+        {
+          "id": "dl-d06-q04",
+          "type": "mcq",
+          "prompt": "For the batched linear operation H = X @ W, X has shape (B,A), W has shape (A,C), and the incoming gradient G = ∂L/∂H has shape (B,C). Which expression computes ∂L/∂W?",
+          "explanation": "The derivative for a weight sums each input-feature value times its corresponding output gradient across the batch. X.T @ G contracts the batch axis and returns shape (A,C), matching W.",
+          "source": {
+            "label": "Assigned notebook — Complete the four manual backward exercises: atomic graph, cross entropy, BatchNorm, and training without autograd.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/06-backprop-ninja.ipynb"
+          },
+          "concepts": [
+            "jacobian"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "X.T @ G"
+            },
+            {
+              "id": "b",
+              "text": "G.T @ X"
+            },
+            {
+              "id": "c",
+              "text": "X @ G.T"
+            },
+            {
+              "id": "d",
+              "text": "G.sum(dim=0)"
+            }
+          ],
+          "correctOption": "a"
+        },
+        {
+          "id": "dl-d06-q05",
+          "type": "numeric",
+          "prompt": "Two examples are used in mean cross entropy. For the first example, softmax probabilities are [0.2,0.3,0.5] and its correct target is class 1 (zero-based indexing). Enter the derivative with respect to its class-1 logit.",
+          "explanation": "Subtract one for the target class, then divide by batch size: (0.3−1)/2 = −0.35.",
+          "source": {
+            "label": "Assigned notebook — Complete the four manual backward exercises: atomic graph, cross entropy, BatchNorm, and training without autograd.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/06-backprop-ninja.ipynb"
+          },
+          "concepts": [
+            "jacobian"
+          ],
+          "answer": -0.35,
+          "tolerance": 0.0001,
+          "units": "unitless"
+        },
+        {
+          "id": "dl-d06-q06",
+          "type": "mcq",
+          "prompt": "Why subtract the maximum logit from each row before exponentiation in a manual softmax?",
+          "explanation": "Softmax is invariant to adding/subtracting a common row-wise constant; the shift keeps exponentials no larger than exp(0)=1.",
+          "source": {
+            "label": "Assigned notebook — Complete the four manual backward exercises: atomic graph, cross entropy, BatchNorm, and training without autograd.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/06-backprop-ninja.ipynb"
+          },
+          "concepts": [
+            "jacobian",
+            "networks"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "It forces the largest softmax probability to equal exactly one"
+            },
+            {
+              "id": "b",
+              "text": "It limits overflow without changing the normalized probabilities"
+            },
+            {
+              "id": "c",
+              "text": "It changes the ratio between every pair of unmasked softmax probabilities"
+            },
+            {
+              "id": "d",
+              "text": "It reduces the vocabulary size by deleting the largest logit"
+            }
+          ],
+          "correctOption": "b"
+        },
+        {
+          "id": "dl-d06-q07",
+          "type": "mcq",
+          "prompt": "An embedding lookup uses the same vocabulary row in two different sample positions. A manual backward pass receives a contribution from each. Which update is correct?",
+          "explanation": "The indexed table entry is a shared parameter, so gradients through all appearances sum according to the chain rule.",
+          "source": {
+            "label": "Assigned notebook — Complete the four manual backward exercises: atomic graph, cross entropy, BatchNorm, and training without autograd.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/06-backprop-ninja.ipynb"
+          },
+          "concepts": [
+            "jacobian",
+            "vectorisation"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Scatter-add both contributions into the corresponding embedding row"
+            },
+            {
+              "id": "b",
+              "text": "Overwrite with the larger of the two contributions to avoid counting a token twice"
+            },
+            {
+              "id": "c",
+              "text": "Average the two contributions independently of how the loss was reduced"
+            },
+            {
+              "id": "d",
+              "text": "Place each contribution into a separate table row and keep only the first original row updated"
+            }
+          ],
+          "correctOption": "a"
+        },
+        {
+          "id": "dl-d06-q08",
+          "type": "mcq",
+          "prompt": "In manually deriving BatchNorm input gradient, why must the dependence of batch mean and variance on every input be included?",
+          "explanation": "During training the statistics are calculated from the current input; their derivatives couple sample gradients.",
+          "source": {
+            "label": "Assigned notebook — Complete the four manual backward exercises: atomic graph, cross entropy, BatchNorm, and training without autograd.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/06-backprop-ninja.ipynb"
+          },
+          "concepts": [
+            "jacobian",
+            "training"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "The batch statistics should be treated as constants just like running statistics at evaluation"
+            },
+            {
+              "id": "b",
+              "text": "The mean contributes to the gradient, but variance can always be omitted when using a mean loss"
+            },
+            {
+              "id": "c",
+              "text": "Only the input’s own direct normalized term contributes; changes to other normalized values do not matter"
+            },
+            {
+              "id": "d",
+              "text": "Each input can affect normalized values of all samples in its feature"
+            }
+          ],
+          "correctOption": "d"
+        },
+        {
+          "id": "dl-d06-q09",
+          "type": "numeric",
+          "prompt": "A manual backward pass and autograd produce vectors [0.3, −0.1, 0.5] and [0.3, −0.2, 0.4]. What is the maximum absolute componentwise difference?",
+          "explanation": "The absolute differences are 0,0.1,0.1; the maximum is 0.1.",
+          "source": {
+            "label": "Assigned notebook — Complete the four manual backward exercises: atomic graph, cross entropy, BatchNorm, and training without autograd.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/06-backprop-ninja.ipynb"
+          },
+          "concepts": [
+            "jacobian",
+            "descent"
+          ],
+          "answer": 0.1,
+          "tolerance": 0.0001,
+          "units": "unitless"
+        },
+        {
+          "id": "dl-d06-q10",
+          "type": "mcq",
+          "prompt": "A learner computes manual parameter gradients but discards them, calling loss.backward() to populate the gradients that are actually used in updates. Why does this not demonstrate a successful manual-gradient training loop?",
+          "explanation": "The manual exercise verifies independence from autograd in the actual update; comparing to autograd separately is useful for verification.",
+          "source": {
+            "label": "Assigned notebook — Complete the four manual backward exercises: atomic graph, cross entropy, BatchNorm, and training without autograd.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/06-backprop-ninja.ipynb"
+          },
+          "concepts": [
+            "jacobian",
+            "training"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Both manual and automatic gradients are unnecessary if the forward loss is already finite"
+            },
+            {
+              "id": "b",
+              "text": "Autograd is supplying the update gradients; the manually derived gradients must actually be used"
+            },
+            {
+              "id": "c",
+              "text": "Using autograd during training always overwrites the model parameter values"
+            },
+            {
+              "id": "d",
+              "text": "A comparison with autograd is impossible if any manual gradients were first computed"
+            }
+          ],
+          "correctOption": "b"
+        }
+      ]
+    },
+    {
+      "day": 7,
+      "dayId": "dl-day-7",
+      "durationSeconds": 900,
+      "questions": [
+        {
+          "id": "dl-d07-q01",
+          "type": "mcq",
+          "prompt": "What distinguishes the hierarchical context model from a model that flattens all context token embeddings into one wide vector immediately?",
+          "explanation": "The staged grouping creates intermediate representations over local subsets before broader context representations.",
+          "source": {
+            "label": "Assigned notebook — Build the hierarchical context model; trace tensor shapes and compare its validation loss with an MLP.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/07-wavenet.ipynb"
+          },
+          "concepts": [
+            "networks",
+            "cnn"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "It flattens the complete context into one vector, but uses a different learning rate"
+            },
+            {
+              "id": "b",
+              "text": "It uses only the final pair of context tokens and ignores all earlier groups"
+            },
+            {
+              "id": "c",
+              "text": "It calculates separate next-token distributions for each token and never combines positions"
+            },
+            {
+              "id": "d",
+              "text": "It composes neighboring positions in stages before combining their summaries"
+            }
+          ],
+          "correctOption": "d"
+        },
+        {
+          "id": "dl-d07-q02",
+          "type": "numeric",
+          "prompt": "FlattenConsecutive(2) receives an array of shape (5,8,6), where axes are batch, position and channels. What is the output channel count?",
+          "explanation": "Pairs of six-channel neighboring positions are concatenated into twelve channels, giving shape (5,4,12).",
+          "source": {
+            "label": "Assigned notebook — Build the hierarchical context model; trace tensor shapes and compare its validation loss with an MLP.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/07-wavenet.ipynb"
+          },
+          "concepts": [
+            "cnn",
+            "arrays"
+          ],
+          "answer": 12,
+          "tolerance": 0,
+          "units": "channels"
+        },
+        {
+          "id": "dl-d07-q03",
+          "type": "mcq",
+          "prompt": "FlattenConsecutive(2) receives shape (4,2,9). The supplied implementation removes the time axis if exactly one position remains. What is its output shape?",
+          "explanation": "Pairing reduces position count to one and doubles channels; squeeze(1) removes the singleton position dimension.",
+          "source": {
+            "label": "Assigned notebook — Build the hierarchical context model; trace tensor shapes and compare its validation loss with an MLP.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/07-wavenet.ipynb"
+          },
+          "concepts": [
+            "arrays",
+            "cnn"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "(4,2,9)"
+            },
+            {
+              "id": "b",
+              "text": "(4,18)"
+            },
+            {
+              "id": "c",
+              "text": "(2,36)"
+            },
+            {
+              "id": "d",
+              "text": "(4,1,18)"
+            }
+          ],
+          "correctOption": "b"
+        },
+        {
+          "id": "dl-d07-q04",
+          "type": "numeric",
+          "prompt": "A hierarchy combines non-overlapping pairs of adjacent token positions three times. Assuming no padding and enough input positions, how many original positions influence one final group?",
+          "explanation": "Each stage doubles the covered positions. Three pair-combination stages cover 2³=8 original positions.",
+          "source": {
+            "label": "Assigned notebook — Build the hierarchical context model; trace tensor shapes and compare its validation loss with an MLP.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/07-wavenet.ipynb"
+          },
+          "concepts": [
+            "cnn"
+          ],
+          "answer": 8,
+          "tolerance": 0,
+          "units": "positions"
+        },
+        {
+          "id": "dl-d07-q05",
+          "type": "mcq",
+          "prompt": "For a causal sequence convolution producing a next-token prediction at time t, why must the input at times after t be excluded?",
+          "explanation": "The prediction must be usable before the future tokens are known, so the receptive field is restricted to available context.",
+          "source": {
+            "label": "Hierarchical context and WaveNet-style networks — reading",
+            "url": "https://arxiv.org/abs/1609.03499"
+          },
+          "concepts": [
+            "cnn"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Causal masks are used only to prevent information flowing from earlier positions"
+            },
+            {
+              "id": "b",
+              "text": "Future positions may be included whenever the final loss averages over the sequence"
+            },
+            {
+              "id": "c",
+              "text": "Future tokens must be excluded only in inference, not next-token training"
+            },
+            {
+              "id": "d",
+              "text": "Otherwise information from the future would leak into the prediction"
+            }
+          ],
+          "correctOption": "d"
+        },
+        {
+          "id": "dl-d07-q06",
+          "type": "numeric",
+          "prompt": "A four-layer causal convolution stack has kernel width 2, stride 1 and layer dilations 1,2,4,8. How many input positions can the final output at an interior time depend on, including the current one?",
+          "explanation": "For this stack the maximal receptive field is 1+(2−1)(1+2+4+8)=16.",
+          "source": {
+            "label": "Hierarchical context and WaveNet-style networks — reading",
+            "url": "https://arxiv.org/abs/1609.03499"
+          },
+          "concepts": [
+            "cnn"
+          ],
+          "answer": 16,
+          "tolerance": 0,
+          "units": "positions"
+        },
+        {
+          "id": "dl-d07-q07",
+          "type": "mcq",
+          "prompt": "In the hierarchical notebook a Linear layer acts on an input shaped (B,T,C). Its matrix multiplies the last axis, with weight shape (C,D). What is the output?",
+          "explanation": "The weight matrix broadcasts over the leading batch and position axes, transforming each C-dimensional position to D features.",
+          "source": {
+            "label": "Assigned notebook — Build the hierarchical context model; trace tensor shapes and compare its validation loss with an MLP.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/07-wavenet.ipynb"
+          },
+          "concepts": [
+            "arrays",
+            "cnn"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "(B,C,D), averaging positions automatically"
+            },
+            {
+              "id": "b",
+              "text": "(B,T,C,D), returning an outer product at each position"
+            },
+            {
+              "id": "c",
+              "text": "(B,T,D), applying the same weights at every position"
+            },
+            {
+              "id": "d",
+              "text": "(T,D), removing the batch dimension"
+            }
+          ],
+          "correctOption": "c"
+        },
+        {
+          "id": "dl-d07-q08",
+          "type": "mcq",
+          "prompt": "Why does the notebook BatchNorm for a three-dimensional (batch, position, channel) tensor reduce statistics along axes (0,1), not only axis 0?",
+          "explanation": "Reducing batch and position leaves channel-specific statistics. This matches the shared channel transformation at each position.",
+          "source": {
+            "label": "Assigned notebook — Build the hierarchical context model; trace tensor shapes and compare its validation loss with an MLP.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/07-wavenet.ipynb"
+          },
+          "concepts": [
+            "training",
+            "networks"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "It computes one statistic per position across all samples and channels"
+            },
+            {
+              "id": "b",
+              "text": "It estimates one set of statistics for each channel over all samples and positions"
+            },
+            {
+              "id": "c",
+              "text": "It computes one scalar statistic over all positions, channels and samples"
+            },
+            {
+              "id": "d",
+              "text": "It computes independent statistics for every position without sharing across positions"
+            }
+          ],
+          "correctOption": "b"
+        },
+        {
+          "id": "dl-d07-q09",
+          "type": "mcq",
+          "prompt": "A hierarchical model and flat MLP have similar parameter counts but different held-out loss. Which comparison is more informative than comparing training loss alone?",
+          "explanation": "Controlled comparisons assess architecture-related generalization and avoid confounding differences in splits, context or evaluation behavior.",
+          "source": {
+            "label": "Assigned notebook — Build the hierarchical context model; trace tensor shapes and compare its validation loss with an MLP.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/07-wavenet.ipynb"
+          },
+          "concepts": [
+            "training",
+            "testing"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Choose the model with the lower training loss even if evaluated validation loss is higher"
+            },
+            {
+              "id": "b",
+              "text": "Compare validation loss on identical split and context length while keeping evaluation mode consistent"
+            },
+            {
+              "id": "c",
+              "text": "Compare validation loss using different context lengths and splits to favor each architecture"
+            },
+            {
+              "id": "d",
+              "text": "Select a model based on an individual sample that resembles a training name"
+            }
+          ],
+          "correctOption": "b"
+        },
+        {
+          "id": "dl-d07-q10",
+          "type": "mcq",
+          "prompt": "Why does grouping tokens at several layers not automatically imply a better next-token model than a flat MLP?",
+          "explanation": "An inductive bias can help feature reuse and context organization, but its effect must be evaluated rather than assumed.",
+          "source": {
+            "label": "Assigned notebook — Build the hierarchical context model; trace tensor shapes and compare its validation loss with an MLP.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/07-wavenet.ipynb"
+          },
+          "concepts": [
+            "networks"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "The hierarchy imposes an inductive bias whose benefit depends on data, capacity and optimization"
+            },
+            {
+              "id": "b",
+              "text": "Stacking local groups is mathematically guaranteed to attain lower cross entropy for every data distribution"
+            },
+            {
+              "id": "c",
+              "text": "The flattened and hierarchical architectures always optimize to exactly the same parameter values"
+            },
+            {
+              "id": "d",
+              "text": "Once receptive fields match, the architectures necessarily have identical held-out performance"
+            }
+          ],
+          "correctOption": "a"
+        }
+      ]
+    },
+    {
+      "day": 8,
+      "dayId": "dl-day-8",
+      "durationSeconds": 900,
+      "questions": [
+        {
+          "id": "dl-d08-q01",
+          "type": "mcq",
+          "prompt": "For one query in dot-product self-attention, which vectors are combined using the normalized weights produced from query–key comparisons?",
+          "explanation": "The query and keys determine attention scores, then masking and softmax form weights. The weighted sum is over value vectors, yielding the head output.",
+          "source": {
+            "label": "Assigned notebook — Implement a character-level GPT, train it and generate text; combine attention heads into a batched implementation.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/08-build-gpt.ipynb"
+          },
+          "concepts": [
+            "transformer"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Query vectors from allowed positions"
+            },
+            {
+              "id": "b",
+              "text": "Key vectors from allowed positions"
+            },
+            {
+              "id": "c",
+              "text": "Unprojected position embeddings only"
+            },
+            {
+              "id": "d",
+              "text": "Value vectors from allowed positions"
+            }
+          ],
+          "correctOption": "d"
+        },
+        {
+          "id": "dl-d08-q02",
+          "type": "numeric",
+          "prompt": "A single attention head has key dimension d_k=16. An unscaled query-key dot product is 8. In scaled dot-product attention, what is this score after dividing by sqrt(d_k), before softmax?",
+          "explanation": "sqrt(16)=4, so the score is scaled to 8/4=2.",
+          "source": {
+            "label": "Self-attention and Transformers from scratch — reading",
+            "url": "https://arxiv.org/abs/1706.03762"
+          },
+          "concepts": [
+            "transformer"
+          ],
+          "answer": 2,
+          "tolerance": 0,
+          "units": "unitless"
+        },
+        {
+          "id": "dl-d08-q03",
+          "type": "mcq",
+          "prompt": "Why are the masked future-position logits set to negative infinity before softmax (or a suitably equivalent implementation)?",
+          "explanation": "Exponentiating negative infinity gives zero, so future positions do not contribute to the attention output.",
+          "source": {
+            "label": "Assigned notebook — Implement a character-level GPT, train it and generate text; combine attention heads into a batched implementation.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/08-build-gpt.ipynb"
+          },
+          "concepts": [
+            "transformer"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Assigning zero to masked logits before softmax would always produce identical zero probabilities"
+            },
+            {
+              "id": "b",
+              "text": "It assigns the same nonzero weight to each future position without comparing its dot products"
+            },
+            {
+              "id": "c",
+              "text": "Their softmax probabilities become zero"
+            },
+            {
+              "id": "d",
+              "text": "It ensures all unmasked logits are equal before softmax"
+            }
+          ],
+          "correctOption": "c"
+        },
+        {
+          "id": "dl-d08-q04",
+          "type": "numeric",
+          "prompt": "At a given position, attention weights for two visible tokens are 0.25 and 0.75. Their one-dimensional value vectors equal 4 and 12. What is the attention output?",
+          "explanation": "The weighted sum is 0.25×4+0.75×12=1+9=10.",
+          "source": {
+            "label": "Assigned notebook — Implement a character-level GPT, train it and generate text; combine attention heads into a batched implementation.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/08-build-gpt.ipynb"
+          },
+          "concepts": [
+            "transformer"
+          ],
+          "answer": 10,
+          "tolerance": 0,
+          "units": "unitless"
+        },
+        {
+          "id": "dl-d08-q05",
+          "type": "mcq",
+          "prompt": "What role do token-position embeddings play in the notebook GPT implementation?",
+          "explanation": "The model adds a position-dependent vector to the token embedding, so identical token IDs at different positions can have different representations.",
+          "source": {
+            "label": "Assigned notebook — Implement a character-level GPT, train it and generate text; combine attention heads into a batched implementation.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/08-build-gpt.ipynb"
+          },
+          "concepts": [
+            "transformer",
+            "representation"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "They replace the vocabulary-sized output classifier by a position classifier"
+            },
+            {
+              "id": "b",
+              "text": "They make tokens at the same position identical even if their token IDs differ"
+            },
+            {
+              "id": "c",
+              "text": "They introduce information about token position in addition to token identity"
+            },
+            {
+              "id": "d",
+              "text": "They are trained as an independent target label describing the following token"
+            }
+          ],
+          "correctOption": "c"
+        },
+        {
+          "id": "dl-d08-q06",
+          "type": "numeric",
+          "prompt": "An attention block has 4 heads, each returning 8 features per position. After concatenating the heads, how many channels per position are present before the output projection?",
+          "explanation": "Concatenating features across heads gives 4×8=32 channels.",
+          "source": {
+            "label": "Assigned notebook — Implement a character-level GPT, train it and generate text; combine attention heads into a batched implementation.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/08-build-gpt.ipynb"
+          },
+          "concepts": [
+            "transformer",
+            "arrays"
+          ],
+          "answer": 32,
+          "tolerance": 0,
+          "units": "channels"
+        },
+        {
+          "id": "dl-d08-q07",
+          "type": "mcq",
+          "prompt": "A Transformer residual sublayer computes out = x + f(x). What is the principal structural benefit?",
+          "explanation": "A residual path allows f to adjust the input while the identity contribution facilitates optimization.",
+          "source": {
+            "label": "Self-attention and Transformers from scratch — reading",
+            "url": "https://arxiv.org/abs/1706.03762"
+          },
+          "concepts": [
+            "transformer",
+            "networks"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "There is a direct identity path for the representation and for gradient propagation"
+            },
+            {
+              "id": "b",
+              "text": "It forces the residual branch itself to be invertible"
+            },
+            {
+              "id": "c",
+              "text": "It removes the need for compatible input and output feature dimensions"
+            },
+            {
+              "id": "d",
+              "text": "It guarantees a constant gradient of one regardless of the residual branch derivatives"
+            }
+          ],
+          "correctOption": "a"
+        },
+        {
+          "id": "dl-d08-q08",
+          "type": "mcq",
+          "prompt": "In next-token training on a sequence of token IDs [3,8,2,7], if the input segment is [3,8,2], what are its position-wise targets?",
+          "explanation": "Targets are the immediately following tokens for each input position, using a one-token shift.",
+          "source": {
+            "label": "Assigned notebook — Implement a character-level GPT, train it and generate text; combine attention heads into a batched implementation.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/08-build-gpt.ipynb"
+          },
+          "concepts": [
+            "transformer",
+            "training"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "[8,2,7]"
+            },
+            {
+              "id": "b",
+              "text": "[2,7,3]"
+            },
+            {
+              "id": "c",
+              "text": "[7,2,8]"
+            },
+            {
+              "id": "d",
+              "text": "[3,8,2]"
+            }
+          ],
+          "correctOption": "a"
+        },
+        {
+          "id": "dl-d08-q09",
+          "type": "mcq",
+          "prompt": "During generation, a model with context limit T receives a history longer than T. Which action matches the notebook generation method?",
+          "explanation": "Generation retains its growing output history but crops the active context to stay within the model block size.",
+          "source": {
+            "label": "Assigned notebook — Implement a character-level GPT, train it and generate text; combine attention heads into a batched implementation.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/08-build-gpt.ipynb"
+          },
+          "concepts": [
+            "transformer",
+            "training"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Feed the oldest T input tokens and discard recent ones"
+            },
+            {
+              "id": "b",
+              "text": "Feed a crop of the most recent T input tokens to the next forward pass"
+            },
+            {
+              "id": "c",
+              "text": "Feed only the new token at every step without carrying any previous context or cached state"
+            },
+            {
+              "id": "d",
+              "text": "Pass the complete sequence and rely on existing learned position embeddings beyond their limit"
+            }
+          ],
+          "correctOption": "b"
+        },
+        {
+          "id": "dl-d08-q10",
+          "type": "mcq",
+          "prompt": "A batched multi-head attention rewrite should be equivalent to the original separately evaluated heads. Which is a useful test?",
+          "explanation": "Matching weights, inputs, masks and stochastic behavior isolates implementation differences and permits direct numerical comparison.",
+          "source": {
+            "label": "Assigned notebook — Implement a character-level GPT, train it and generate text; combine attention heads into a batched implementation.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/08-build-gpt.ipynb"
+          },
+          "concepts": [
+            "transformer",
+            "testing"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Copy equivalent weights but compare both models with independent active dropout masks"
+            },
+            {
+              "id": "b",
+              "text": "Copy equivalent head weights, disable dropout, run the same input and mask, and compare outputs numerically"
+            },
+            {
+              "id": "c",
+              "text": "Use the same architecture and input but independently initialize its parameters before comparison"
+            },
+            {
+              "id": "d",
+              "text": "Compare validation loss after training the two models on distinct token sequences"
+            }
+          ],
+          "correctOption": "b"
+        }
+      ]
+    },
+    {
+      "day": 9,
+      "dayId": "dl-day-9",
+      "durationSeconds": 900,
+      "questions": [
+        {
+          "id": "dl-d09-q01",
+          "type": "numeric",
+          "prompt": "A byte-level tokenizer begins with the 256 byte tokens and learns exactly 80 distinct merge tokens, with no special tokens. What is the final vocabulary size?",
+          "explanation": "Each merge contributes one new token ID, so 256+80=336.",
+          "source": {
+            "label": "Assigned notebook — Implement a byte-pair tokenizer, add regex boundaries and match GPT-4 token IDs against tiktoken.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/09-tokenizer.ipynb"
+          },
+          "concepts": [
+            "strings",
+            "arrays"
+          ],
+          "answer": 336,
+          "tolerance": 0,
+          "units": "tokens"
+        },
+        {
+          "id": "dl-d09-q02",
+          "type": "mcq",
+          "prompt": "During basic byte-pair encoding training, which pair is selected at each iteration under the frequency-based rule?",
+          "explanation": "The merge rule counts neighboring token ID pairs, including previously learned tokens, then creates a token for the selected pair.",
+          "source": {
+            "label": "Assigned notebook — Implement a byte-pair tokenizer, add regex boundaries and match GPT-4 token IDs against tiktoken.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/09-tokenizer.ipynb"
+          },
+          "concepts": [
+            "strings",
+            "hash"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "The most frequent pair of nonadjacent tokens anywhere in the corpus"
+            },
+            {
+              "id": "b",
+              "text": "The most frequent adjacent pair of current token IDs over the training data"
+            },
+            {
+              "id": "c",
+              "text": "The pair with the highest previously assigned merge rank"
+            },
+            {
+              "id": "d",
+              "text": "The rarest adjacent token pair to make the vocabulary grow most quickly"
+            }
+          ],
+          "correctOption": "b"
+        },
+        {
+          "id": "dl-d09-q03",
+          "type": "numeric",
+          "prompt": "In token sequence [1,2,1,2,1], replace every non-overlapping occurrence of pair (1,2) with token 9, scanning left to right. How many tokens remain?",
+          "explanation": "The first two pairs become 9,9 and the final one stays 1, giving [9,9,1].",
+          "source": {
+            "label": "Assigned notebook — Implement a byte-pair tokenizer, add regex boundaries and match GPT-4 token IDs against tiktoken.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/09-tokenizer.ipynb"
+          },
+          "concepts": [
+            "strings",
+            "arrays"
+          ],
+          "answer": 3,
+          "tolerance": 0,
+          "units": "tokens"
+        },
+        {
+          "id": "dl-d09-q04",
+          "type": "mcq",
+          "prompt": "Suppose pair (a,b) was learned first and (b,c) second, and both pairs occur in [a,b,c] during encoding. Which must be preferred under learned-rank BPE?",
+          "explanation": "Encoding applies the available pair with lowest learned merge rank before reconsidering current neighbors.",
+          "source": {
+            "label": "Assigned notebook — Implement a byte-pair tokenizer, add regex boundaries and match GPT-4 token IDs against tiktoken.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/09-tokenizer.ipynb"
+          },
+          "concepts": [
+            "strings",
+            "hash"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Choose the token with the larger text representation"
+            },
+            {
+              "id": "b",
+              "text": "Merge (b,c) first because it appears latest"
+            },
+            {
+              "id": "c",
+              "text": "Merge (a,b) first, then reconsider the remaining pairs"
+            },
+            {
+              "id": "d",
+              "text": "Merge both overlapping pairs simultaneously"
+            }
+          ],
+          "correctOption": "c"
+        },
+        {
+          "id": "dl-d09-q05",
+          "type": "mcq",
+          "prompt": "For a byte-level tokenizer containing learned token IDs, why does correct decoding concatenate the underlying bytes before performing UTF-8 decoding?",
+          "explanation": "Some tokens contain partial byte sequences. Combining the original byte stream yields the correct UTF-8 input.",
+          "source": {
+            "label": "Assigned notebook — Implement a byte-pair tokenizer, add regex boundaries and match GPT-4 token IDs against tiktoken.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/09-tokenizer.ipynb"
+          },
+          "concepts": [
+            "strings"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Every merge token is guaranteed to end at a complete Unicode code point, so concatenation only improves speed"
+            },
+            {
+              "id": "b",
+              "text": "Learned token IDs encode Unicode scalar values directly"
+            },
+            {
+              "id": "c",
+              "text": "Decoding each token first and concatenating strings gives the same result even if byte sequences are partial"
+            },
+            {
+              "id": "d",
+              "text": "A multibyte character may span several tokens; decoding each token independently can corrupt it"
+            }
+          ],
+          "correctOption": "d"
+        },
+        {
+          "id": "dl-d09-q06",
+          "type": "numeric",
+          "prompt": "A text contains one ASCII character (1 UTF-8 byte), two accented characters (2 UTF-8 bytes each) and one emoji (4 UTF-8 bytes). In a basic byte tokenizer before any merges, how many token IDs are needed?",
+          "explanation": "Initial byte tokens correspond one-to-one to UTF-8 bytes: 1+2×2+4=9, even though the text has fewer Unicode code points.",
+          "source": {
+            "label": "Assigned notebook — Implement a byte-pair tokenizer, add regex boundaries and match GPT-4 token IDs against tiktoken.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/09-tokenizer.ipynb"
+          },
+          "concepts": [
+            "strings",
+            "arrays"
+          ],
+          "answer": 9,
+          "tolerance": 0,
+          "units": "tokens"
+        },
+        {
+          "id": "dl-d09-q07",
+          "type": "mcq",
+          "prompt": "Why use regex-based pre-tokenization boundaries before applying BPE?",
+          "explanation": "The pre-tokenizer partitions the byte stream. Both merge training and encoding can respect the same boundary constraints.",
+          "source": {
+            "label": "Assigned notebook — Implement a byte-pair tokenizer, add regex boundaries and match GPT-4 token IDs against tiktoken.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/09-tokenizer.ipynb"
+          },
+          "concepts": [
+            "strings"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "To learn a different full merge vocabulary independently for every chunk in every sentence"
+            },
+            {
+              "id": "b",
+              "text": "To make every regex match exactly one final token regardless of frequency"
+            },
+            {
+              "id": "c",
+              "text": "To merge across chunk boundaries preferentially, before searching within each chunk"
+            },
+            {
+              "id": "d",
+              "text": "To restrict candidate merges to appropriate chunks and avoid joins across those boundaries"
+            }
+          ],
+          "correctOption": "d"
+        },
+        {
+          "id": "dl-d09-q08",
+          "type": "mcq",
+          "prompt": "A learned tokenizer and a reference tokenizer both decode their encoded text to the original string. Which further check is necessary before claiming their encodings are interchangeable for a pretrained model?",
+          "explanation": "A pretrained model expects IDs with specific meanings; two distinct encodings can both round-trip but still be incompatible with the same model weights.",
+          "source": {
+            "label": "Assigned notebook — Implement a byte-pair tokenizer, add regex boundaries and match GPT-4 token IDs against tiktoken.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/09-tokenizer.ipynb"
+          },
+          "concepts": [
+            "strings",
+            "foundation"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Match only the number of returned tokens even if IDs are permuted"
+            },
+            {
+              "id": "b",
+              "text": "Check that the maximum token ID is the same and ignore individual token sequences"
+            },
+            {
+              "id": "c",
+              "text": "Verify that the sequence of token IDs also exactly matches the reference"
+            },
+            {
+              "id": "d",
+              "text": "Compare the decoded text after dropping one leading token in each result"
+            }
+          ],
+          "correctOption": "c"
+        },
+        {
+          "id": "dl-d09-q09",
+          "type": "mcq",
+          "prompt": "A decoder encounters a token ID from the merge vocabulary. What should it retrieve to reconstruct the original byte stream?",
+          "explanation": "Learned vocabulary entries represent byte sequences, not literal decimal IDs or sampled text.",
+          "source": {
+            "label": "Assigned notebook — Implement a byte-pair tokenizer, add regex boundaries and match GPT-4 token IDs against tiktoken.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/09-tokenizer.ipynb"
+          },
+          "concepts": [
+            "strings",
+            "hash"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "The bytes represented by that token, built by concatenating its two constituent tokens"
+            },
+            {
+              "id": "b",
+              "text": "The UTF-8 bytes of the integer ID’s displayed decimal representation"
+            },
+            {
+              "id": "c",
+              "text": "The two constituent token IDs directly converted to individual bytes, even if those IDs represent merges"
+            },
+            {
+              "id": "d",
+              "text": "The Unicode character with the numeric value of the merge token ID"
+            }
+          ],
+          "correctOption": "a"
+        },
+        {
+          "id": "dl-d09-q10",
+          "type": "mcq",
+          "prompt": "After a BPE training step merges frequent adjacent token pair (A,B) into a new token C, why recompute adjacent-pair counts before selecting the next merge?",
+          "explanation": "Replacing (A,B) shrinks the sequence and changes neighboring pairs. The next merge should be chosen from updated frequencies over the current token sequences.",
+          "source": {
+            "label": "Assigned notebook — Implement a byte-pair tokenizer, add regex boundaries and match GPT-4 token IDs against tiktoken.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/09-tokenizer.ipynb"
+          },
+          "concepts": [
+            "strings",
+            "foundation"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "The original pair counts are still sufficient because no other pair can change"
+            },
+            {
+              "id": "b",
+              "text": "The merge changes adjacency: neighbors of the original pairs can now form new pairs with C"
+            },
+            {
+              "id": "c",
+              "text": "Every adjacent-pair count must increase by exactly one"
+            },
+            {
+              "id": "d",
+              "text": "Only the token IDs of A and B change; their adjacency to neighbors is unchanged"
+            }
+          ],
+          "correctOption": "b"
+        }
+      ]
+    },
+    {
+      "day": 10,
+      "dayId": "dl-day-10",
+      "durationSeconds": 900,
+      "questions": [
+        {
+          "id": "dl-d10-q01",
+          "type": "numeric",
+          "prompt": "A GPT-2 configuration has model width 768 and 12 equal-sized attention heads. What is the per-head dimension?",
+          "explanation": "Divide the model width by head count: 768/12=64.",
+          "source": {
+            "label": "Assigned notebook — Train the real 124M GPT-2 architecture in a bounded single-GPU run; benchmark throughput, save checkpoints and assess held-out loss. Full-scale training is optional.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/10-gpt2-capstone.ipynb"
+          },
+          "concepts": [
+            "transformer"
+          ],
+          "answer": 64,
+          "tolerance": 0,
+          "units": "channels"
+        },
+        {
+          "id": "dl-d10-q02",
+          "type": "mcq",
+          "prompt": "The GPT-2 implementation assigns lm_head.weight to the same parameter as token embeddings. What is the purpose of this weight tying?",
+          "explanation": "The input lookup and transpose-based output classifier can share the token matrix without storing independent copies.",
+          "source": {
+            "label": "Assigned notebook — Train the real 124M GPT-2 architecture in a bounded single-GPU run; benchmark throughput, save checkpoints and assess held-out loss. Full-scale training is optional.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/10-gpt2-capstone.ipynb"
+          },
+          "concepts": [
+            "transformer",
+            "representation"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "It makes input and output representations independent by assigning distinct parameter storage"
+            },
+            {
+              "id": "b",
+              "text": "Input embeddings and output classifier share one trainable matrix, reducing unique parameter count"
+            },
+            {
+              "id": "c",
+              "text": "It forces token embeddings to be identical to the positional embedding table"
+            },
+            {
+              "id": "d",
+              "text": "It shares the full attention projection matrices with the output layer in addition to the embeddings"
+            }
+          ],
+          "correctOption": "b"
+        },
+        {
+          "id": "dl-d10-q03",
+          "type": "numeric",
+          "prompt": "A single-GPU optimizer update accumulates 6 equal microbatches, each with 4 sequences of length 128. How many token prediction targets contribute to one optimizer step?",
+          "explanation": "6×4×128=3072 prediction targets.",
+          "source": {
+            "label": "Assigned notebook — Train the real 124M GPT-2 architecture in a bounded single-GPU run; benchmark throughput, save checkpoints and assess held-out loss. Full-scale training is optional.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/10-gpt2-capstone.ipynb"
+          },
+          "concepts": [
+            "training",
+            "experiments"
+          ],
+          "answer": 3072,
+          "tolerance": 0,
+          "units": "tokens"
+        },
+        {
+          "id": "dl-d10-q04",
+          "type": "mcq",
+          "prompt": "Suppose four equal-size microbatches each return a mean cross-entropy loss. To obtain the gradient of the mean loss over all four, what do you do?",
+          "explanation": "Equal microbatch means contribute equally; accumulate their scaled gradients before one optimizer step to match the aggregate mean.",
+          "source": {
+            "label": "Assigned notebook — Train the real 124M GPT-2 architecture in a bounded single-GPU run; benchmark throughput, save checkpoints and assess held-out loss. Full-scale training is optional.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/10-gpt2-capstone.ipynb"
+          },
+          "concepts": [
+            "training"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Backpropagate each microbatch loss divided by four, and step once at the end"
+            },
+            {
+              "id": "b",
+              "text": "Backpropagate each undivided mean loss; step once; assume the sum equals the mean"
+            },
+            {
+              "id": "c",
+              "text": "Average the loss values for logging, but only backpropagate the final microbatch"
+            },
+            {
+              "id": "d",
+              "text": "Call optimizer.zero_grad() before each microbatch and step once after accumulating only the final gradient"
+            }
+          ],
+          "correctOption": "a"
+        },
+        {
+          "id": "dl-d10-q05",
+          "type": "numeric",
+          "prompt": "An optimizer step processes 2400 tokens in 0.20 seconds. What measured training throughput is this?",
+          "explanation": "Throughput is token count over elapsed time: 2400/0.20 = 12000 tokens/s.",
+          "source": {
+            "label": "Assigned notebook — Train the real 124M GPT-2 architecture in a bounded single-GPU run; benchmark throughput, save checkpoints and assess held-out loss. Full-scale training is optional.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/10-gpt2-capstone.ipynb"
+          },
+          "concepts": [
+            "experiments"
+          ],
+          "answer": 12000,
+          "tolerance": 0,
+          "units": "tokens/s"
+        },
+        {
+          "id": "dl-d10-q06",
+          "type": "numeric",
+          "prompt": "At a sustained training rate of 10,000 tokens/s, estimate training time for 72,000,000 tokens, ignoring all setup and evaluation overhead. Enter hours.",
+          "explanation": "72,000,000/10,000=7200 seconds. Divide by 3600 to get 2 hours.",
+          "source": {
+            "label": "Assigned notebook — Train the real 124M GPT-2 architecture in a bounded single-GPU run; benchmark throughput, save checkpoints and assess held-out loss. Full-scale training is optional.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/10-gpt2-capstone.ipynb"
+          },
+          "concepts": [
+            "experiments"
+          ],
+          "answer": 2,
+          "tolerance": 0,
+          "units": "hours"
+        },
+        {
+          "id": "dl-d10-q07",
+          "type": "mcq",
+          "prompt": "A valid checkpoint restores model parameters into the same architecture but omits the optimizer state and batch random-generator state. On resume, what cannot be assumed?",
+          "explanation": "The moments/counter and RNG state influence subsequent parameter updates and sample order. Model weights alone do not restore the full training trajectory.",
+          "source": {
+            "label": "Assigned notebook — Train the real 124M GPT-2 architecture in a bounded single-GPU run; benchmark throughput, save checkpoints and assess held-out loss. Full-scale training is optional.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/10-gpt2-capstone.ipynb"
+          },
+          "concepts": [
+            "training",
+            "experiments"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Measuring a validation loss from the restored weights"
+            },
+            {
+              "id": "b",
+              "text": "Exactly continuing the same optimizer and sampled-batch trajectory"
+            },
+            {
+              "id": "c",
+              "text": "Loading the saved model parameters at all"
+            },
+            {
+              "id": "d",
+              "text": "Computing a forward pass on a valid token sequence"
+            }
+          ],
+          "correctOption": "b"
+        },
+        {
+          "id": "dl-d10-q08",
+          "type": "mcq",
+          "prompt": "Why must the bounded capstone validation tokens remain separate from the training stream when measuring held-out loss?",
+          "explanation": "A disjoint validation interval provides an independent check of generalization; it should not enter model parameter updates.",
+          "source": {
+            "label": "Assigned notebook — Train the real 124M GPT-2 architecture in a bounded single-GPU run; benchmark throughput, save checkpoints and assess held-out loss. Full-scale training is optional.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/10-gpt2-capstone.ipynb"
+          },
+          "concepts": [
+            "training",
+            "experiments"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "To assess prediction on data not used for updates rather than memorization of training tokens"
+            },
+            {
+              "id": "b",
+              "text": "Disjoint validation guarantees its loss will improve after every training update"
+            },
+            {
+              "id": "c",
+              "text": "Keeping validation separate allows gradients computed on it to tune hyperparameters in every training loop"
+            },
+            {
+              "id": "d",
+              "text": "Using disjoint tokens changes the architecture to account for unseen data"
+            }
+          ],
+          "correctOption": "a"
+        },
+        {
+          "id": "dl-d10-q09",
+          "type": "mcq",
+          "prompt": "An activation-memory-limited capstone run uses microbatch size 4, accumulation steps 6, and fixed sequence length. Which adjustment reduces microbatch size while preserving the effective tokens per optimizer update?",
+          "explanation": "Each optimizer step originally uses 4×6=24 sequences. Using 2×12 keeps 24 sequences, but the activation load in any one microbatch is smaller.",
+          "source": {
+            "label": "Assigned notebook — Train the real 124M GPT-2 architecture in a bounded single-GPU run; benchmark throughput, save checkpoints and assess held-out loss. Full-scale training is optional.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/10-gpt2-capstone.ipynb"
+          },
+          "concepts": [
+            "training"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Microbatch size 2, accumulation steps 6"
+            },
+            {
+              "id": "b",
+              "text": "Microbatch size 4, accumulation steps 3"
+            },
+            {
+              "id": "c",
+              "text": "Microbatch size 2, accumulation steps 12"
+            },
+            {
+              "id": "d",
+              "text": "Microbatch size 8, accumulation steps 3"
+            }
+          ],
+          "correctOption": "c"
+        },
+        {
+          "id": "dl-d10-q10",
+          "type": "mcq",
+          "prompt": "The demonstration runs the real GPT-2 124M architecture on a bounded data subset for far fewer steps than full pretraining. What claim is justified after successful completion?",
+          "explanation": "Model size alone does not reproduce an experiment. Data, training schedule and comparable evaluation also matter.",
+          "source": {
+            "label": "Assigned notebook — Train the real 124M GPT-2 architecture in a bounded single-GPU run; benchmark throughput, save checkpoints and assess held-out loss. Full-scale training is optional.",
+            "url": "https://colab.research.google.com/github/ddlyRabbit/knowledge_fountain/blob/7def552737339717b855380237b792f6208f4557/deep-learning-foundations/notebooks/10-gpt2-capstone.ipynb"
+          },
+          "concepts": [
+            "training",
+            "experiments"
+          ],
+          "options": [
+            {
+              "id": "a",
+              "text": "Because the architecture is identical, the original training loss curve has been reproduced"
+            },
+            {
+              "id": "b",
+              "text": "The architecture and driver ran, producing a training curve and measured throughput for this bounded setting"
+            },
+            {
+              "id": "c",
+              "text": "Matching the parameter count alone establishes comparable zero-shot evaluation quality"
+            },
+            {
+              "id": "d",
+              "text": "Bounded-data validation loss is directly interchangeable with the published loss on other data and evaluation protocols"
+            }
+          ],
+          "correctOption": "b"
+        }
+      ]
+    }
+  ]
+}

@@ -86,7 +86,7 @@ const server = createServer((req, res) => {
     assert.match(await panel.innerText(), /open this course on the Learn website/);
     assert.equal(await panel.getByRole("button").count(), 0);
     await page.locator(".lesson summary").first().click();
-    assert.deepEqual(await page.locator(".lesson").first().locator(".resources h4").allTextContents(), ["Learn concepts", "Problems"]);
+    assert.deepEqual(await page.locator(".lesson").first().locator(".resources h4").allTextContents(), ["Learn concepts", "Problems", "Daily Quiz"]);
     await page.evaluate(() => location.hash = "#/day/1");
     await page.getByRole("heading", { name: "Problems", exact: true }).waitFor();
     for (const name of ["Build", "Done when", "Depth"]) assert.equal(await page.getByRole("heading", { name, exact: true }).count(), 0);

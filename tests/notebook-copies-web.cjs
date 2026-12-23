@@ -131,8 +131,8 @@ course.plan.days[1].slots = {};
     await panel.getByText("Copy all 2 starter notebooks into your Google Drive once.", { exact: false }).waitFor();
     await page.locator(".lesson summary").first().click();
     const resources = page.locator(".lesson").first().locator(".resources h4");
-    assert.deepEqual(await resources.allTextContents(), ["Learn concepts", "Problems"]);
-    assert.deepEqual(await page.locator(".lesson").nth(1).locator(".resources h4").allTextContents(), ["Learn concepts"]);
+    assert.deepEqual(await resources.allTextContents(), ["Learn concepts", "Problems", "Daily Quiz"]);
+    assert.deepEqual(await page.locator(".lesson").nth(1).locator(".resources h4").allTextContents(), ["Learn concepts", "Daily Quiz"]);
 
     // Declined consent leaves everything unchanged.
     await page.evaluate(() => { window.__granted = false; });
@@ -217,7 +217,7 @@ course.plan.days[1].slots = {};
     await cpp.locator(".plan-hero").first().waitFor();
     await cpp.locator(".lesson summary").first().click();
     assert.deepEqual(await cpp.locator(".lesson").first().locator(".resources h4").allTextContents(),
-      ["Learn concepts", "Depth", "Build", "Problems", "Done when"]);
+      ["Learn concepts", "Depth", "Build", "Problems", "Daily Quiz"]);
     await cpp.waitForTimeout(300);
     assert.equal(await cpp.locator(".notebook-setup").count(), 0);
     console.log("notebook copies web: ok");

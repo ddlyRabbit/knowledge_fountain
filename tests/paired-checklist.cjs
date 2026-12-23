@@ -1,8 +1,9 @@
 const { chromium }=require('playwright');
 const fs=require('node:fs'),path=require('node:path'),http=require('node:http'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
-let home;
+let home, quizPack;
 const server=http.createServer((req,res)=>{
+ if(req.url.startsWith("/quiz-packs/v1/cpp.json")){res.writeHead(200,{"content-type":"application/json"}).end(JSON.stringify(quizPack));return;}
  if(req.url==="/home"){res.writeHead(200,{"content-type":"text/html"});res.end(home);return;}
  if(req.url.startsWith("/c++/learn.css")){res.writeHead(200,{"content-type":"text/css"});fs.createReadStream(path.join(root,"learn.css")).pipe(res);return;}
  const file=path.join(root,new URL(req.url,'http://localhost').pathname==='/'?'index.html':new URL(req.url,'http://localhost').pathname);
@@ -11,7 +12,9 @@ const server=http.createServer((req,res)=>{
  res.writeHead(200,{'content-type':types[path.extname(file)]||'application/octet-stream'});fs.createReadStream(file).pipe(res);
 });
 (async()=>{
- home=(await import('../worker/src/home.js')).homePage((await import('../worker/src/course-catalog.js')).publishedRuntimeCourses);
+ const courses=(await import('../worker/src/course-catalog.js')).publishedRuntimeCourses;
+ home=(await import('../worker/src/home.js')).homePage(courses);
+ quizPack=await require('./quiz-fixture.cjs').fixturePack(courses.find(c=>c.id==='cpp'));
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),headless:true,args:['--no-sandbox']});
  const hostile=`<html><body><h1>Hosted article</h1><pre><code>int x = 1;</code></pre><script>window.parent.compromised=true</script><img src="https://invalid.example/test" onerror="window.parent.compromised=true"><a href="javascript:alert(1)" onclick="window.parent.compromised=true">bad</a><a href="https://example.com/reference">ref</a><a href="https://sourceware.org/gdb/current/onlinedocs/gdb.html/Sample-Session.html">GDB duplicate</a><a href="https://clang.llvm.org/docs/AddressSanitizer.html">ASan duplicate</a><p>${'Reading material. '.repeat(800)}</p></body></html>`;
@@ -107,15 +110,16 @@ const server=http.createServer((req,res)=>{
    await quiz.first().click();
    await page.getByRole('heading',{name:'Concept Quiz',exact:true}).waitFor();
    assert.equal(await page.title(),'Concept Quiz | C++ refresh');
+   await page.locator(".quiz-summary-row").first().waitFor();
+   assert.equal(await page.locator(".quiz-summary-row").count(),21);
+   assert.equal(await page.locator(".quiz-stat").nth(1).locator("strong").textContent(),"0 / 21");
+   // Old search/Concept Mind links still reveal that individual archived question.
+   await page.goto('http://127.0.0.1:'+server.address().port+'/?question=0#/bank');
    const answer = page.locator('details.ans').first();
    await answer.locator('summary').click();
    assert.equal(await answer.evaluate(el=>el.open),true);
-   const question = page.locator('.questions input[type=checkbox]').first();
-   const questionLabel = await question.getAttribute('aria-label');
-   await question.check();
-   await page.reload();
-   assert.equal(await page.getByRole('checkbox',{name:questionLabel,exact:true}).isChecked(),true);
-   await page.getByRole('checkbox',{name:questionLabel,exact:true}).uncheck();
+   await page.getByRole('button',{name:'Back to performance'}).click();
+   await page.locator('.quiz-summary-row').first().waitFor();
    await page.goto('http://127.0.0.1:'+server.address().port+'/#/day/1');
    assert.equal(await page.locator('.sec-videos').count(),0);
    const rows=page.locator('.sec-topics li[data-k]');assert.equal(await rows.count(),3);

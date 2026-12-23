@@ -68,8 +68,7 @@
     ["topics", "Learn concepts", "Read or Watch each outcome · one shared checkbox"],
     ["depth", "Depth", "Book chapters"],
     ["build", "Build", "Apply the day's outcomes"],
-    ["problems", "Problems", "Apply concepts through coding exercises"],
-    ["done", "Done when", "Tick when this is true"]
+    ["problems", "Problems", "Apply concepts through coding exercises"]
   ];
   // Sites known to refuse being shown inside another page.
   var NOFRAME = ["github.com", "leetcode.com", "mathworks.com", "colab.research.google.com", "cmake.org"];
@@ -214,6 +213,60 @@
   }
   // A section with nothing to show is left out; Depth may still have a note.
   function emptySection(d, key) { return !list(d, key).length && !(key === "depth" && d.depth); }
+
+  // ---------- daily assessments ----------
+  // Learning checklist percentages measure study activities, while the assessment
+  // tab measures demonstrated understanding. Historic "Done when" checks stay
+  // intact in the progress store; they never become invented quiz results.
+  var quizUI = null, quizOwner = null, quizPromise = null, closeQuizView = null;
+  function quizForScope() {
+    var scope = tabletScope;
+    if (quizUI && quizOwner === scope) return Promise.resolve(quizUI);
+    if (quizPromise && quizOwner === scope) return quizPromise;
+    if (quizUI) quizUI.dispose();
+    quizUI = null; quizOwner = scope;
+    var job = Promise.resolve(firstSession).catch(function(){}).then(async function () {
+      if (tabletScope !== scope || quizOwner !== scope) return null;
+      var mod = await import(new URL("daily-quiz.mjs?v=1", assetBase).href);
+      if (tabletScope !== scope || quizOwner !== scope) return null;
+      var packPath = "/quiz-packs/v1/" + encodeURIComponent(courseId) + ".json";
+      var attemptsPath = "/courses/" + encodeURIComponent(courseId) + "/quiz-attempts";
+      function ownerCurrent() {
+        return quizOwner === scope && tabletScope === scope && ownerFor(parseLocal(AKEY, {})) === scope;
+      }
+      function accountReady() { return ownerCurrent() && signedIn() && !previewMode; }
+      function timeout() { return AbortSignal.timeout ? AbortSignal.timeout(12000) : undefined; }
+      function accountJson(path, opts) {
+        if (!accountReady()) return Promise.reject(new Error("Sign in to sync quiz results."));
+        return api(path, Object.assign({ cache: "no-store", signal: timeout() }, opts)).then(r=>r.json());
+      }
+      async function getPack() {
+        if (!ownerCurrent()) throw Error("Account changed.");
+        if (privateOwner || courseId.startsWith("private-") || accountReady())
+          return accountJson(packPath);
+        // Web previews use their own reviewed packs; Android fetches the same
+        // anonymous API resource instead of shipping course questions in the app.
+        var response = await fetch((tabletMode ? API : "") + packPath, { credentials:"omit", cache:"no-store", signal:timeout() });
+        if (!response.ok) { var error=Error("Quiz unavailable.");error.status=response.status;throw error; }
+        return response.json();
+      }
+      quizUI = mod.createQuizUI({courseId:courseId,days:PLAN.days,owner:scope,current:ownerCurrent,
+        signedIn:accountReady,privateCourse:!!privateOwner||courseId.startsWith("private-"),getPack:getPack,
+        getAttempts:after=>accountJson(attemptsPath+(after?"?after="+encodeURIComponent(after):"")),
+        sendAttempt:attempt=>accountJson(attemptsPath,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(attempt)}),
+        getRevision:(day,revision)=>accountJson(packPath+"?day="+encodeURIComponent(day)+"&revision="+encodeURIComponent(revision)),
+        getConcepts:()=>import(new URL(tabletMode?"/concept-registry.mjs":"concept-registry.mjs",assetBase).href).then(m=>m.concepts)});
+      return quizUI;
+    }).catch(function(e){ console.warn("Daily quiz unavailable",e); return null; }).finally(function () {
+      if (quizPromise === job) quizPromise = null;
+    });
+    quizPromise = job;
+    return job;
+  }
+  function releaseQuizView() {
+    if (closeQuizView) {closeQuizView();closeQuizView=null;}
+  }
+  function quizHref(day) { return dayHref(day)+"/quiz"; }
 
   // ---------- notebook copies ----------
   // Courses whose exercises link Colab notebooks on GitHub can copy them into the
@@ -465,7 +518,8 @@
   function nav(route) {
     var tabs = document.getElementById("tabs"), t = todayN();
     tabs.innerHTML = "";
-    var current = route.startsWith("#/day/") && byNum(route.split("/").pop());
+    var dayRoute = route.match(/^#\/day\/(\d+)(?:\/quiz)?$/);
+    var current = dayRoute && byNum(dayRoute[1]);
     var links = [["#/", "Full plan"], ["#/bank", "Concept Quiz"], ["#/books", "Books"], ["#/settings", "Progress"]];
     links.forEach(function (l) {
       var a = el("a", { href: l[0] }, l[1]);
@@ -534,7 +588,7 @@
       '<span class="day-theme">' + d.theme + (date ? '<small>' + date + '</small>' : '') + '</span>' +
       '<span class="day-kind">' + badgeText(d) + '</span>' +
       '<span class="completion"><span class="bar"><i style="width:' + pct + '%"></i></span>' + pct + '%</span></summary>' +
-      '<div class="resources">' + sections.join("") + '</div>';
+      '<div class="resources">' + sections.join("") + '<section><h4>Daily Quiz</h4><ul class="cell"><li><a href="' + quizHref(d) + '">Timed self-assessment</a></li></ul></section></div>';
     var row = el("div", { "class": "plan-row" });
     row.appendChild(details);
     row.appendChild(el("a", { href: dayHref(d), "aria-label": "Open " + d.label }, "Open →"));
@@ -562,7 +616,10 @@
 
     window.learnStudy?.downloads(v,course,PLAN.days,privateDocument,readBook,
       tabletMode ? async id=>window.tabletOffline.info(await tabletSession(),id) : webDownloadInfo,
-      id=>cloudBooks[id]?.size||bookMeta[id]?.size,tabletMode ? null : removeWebDownload);
+      id=>cloudBooks[id]?.size||bookMeta[id]?.size,tabletMode ? null : removeWebDownload,
+      ()=>quizForScope().then(q=>q?.download()||false),
+      ()=>quizForScope().then(q=>q?.removeDownload()||false),
+      ()=>quizForScope().then(q=>q?.downloaded()||false));
     var guide = el("details", { "class": "guide" }, '<summary>How the course works</summary><div class="lead-groups">' +
       PLAN.leadGroups.map(function (g) {
         return '<section class="lg"><h3>' + g.title + '</h3><ul class="lead-list">' +
@@ -704,7 +761,7 @@
     return grip;
   }
 
-  function dayView(v, k) {
+  function dayView(v, k, autoQuiz) {
     var d = /^w/.test(k) ? byKey(k) : byNum(k);
     if (!d) { v.appendChild(el("p", null, "No such day.")); return; }
     document.body.classList.add("plan-page", "day-page");
@@ -738,7 +795,7 @@
     var left = el("div", { "class": "checklist", id: "day-checklist" });
     var pane = el("aside", { "class": "pane", "aria-label": "Resource viewer" });
     var outline = el("nav", { "class": "outline", "aria-label": "Day sections" },
-      '<div class="outline-head"><strong>Day progress</strong><b></b></div>' +
+      '<div class="outline-head"><strong>Learning progress</strong><b></b></div>' +
       '<div class="bar"><i></i></div><small aria-live="polite"></small>');
     var shortcuts = el("div", { "class": "shortcuts", id: "shortcuts" });
     outline.appendChild(shortcuts);
@@ -778,7 +835,7 @@
       outline.querySelector(".bar i").style.width = pct + "%";
       outline.querySelector("small").textContent = total + " of " + steps.length + " items complete";
       var k = nextOpen(0);
-      startBtn.textContent = k < 0 ? "Day complete: review" : (k === 0 ? "Start the day" : "Continue: " + steps[k].label + " item " + (steps[k].i + 1));
+      startBtn.textContent = k < 0 ? "Daily quiz: assess your learning" : (k === 0 ? "Start the day" : "Continue: " + steps[k].label + " item " + (steps[k].i + 1));
       overall();
       var selected = document.querySelector(".day-switch option:checked");
       if (selected) selected.textContent = selected.textContent.replace(/ ✓$/, "") + (pct === 100 ? " ✓" : "");
@@ -871,6 +928,21 @@
       left.appendChild(card);
     });
     notebookButtons(notebookSlots);
+
+    var quizCard = el("section", { "class": "card sec sec-quiz" },
+      '<div class="sec-h"><h2>Daily Quiz</h2><small>Test your understanding</small></div>');
+    var quizDetails = el("div", {"class":"quiz-card-details"});
+    var quizFallback=el("button",{"class":"btn primary",type:"button"},"Open quiz");
+    quizFallback.onclick=openQuiz;
+    quizDetails.append(quizFallback);
+    quizCard.append(quizDetails);
+    left.appendChild(quizCard); addShortcut(quizCard,"Daily Quiz");
+    quizForScope().then(function(q) {
+      if (q && quizDetails.isConnected) {
+        quizDetails.replaceChildren();
+        q.card(d.num,quizDetails,openQuiz);
+      }
+    });
 
     var notes = el("section", { "class": "card notes" }, '<div class="sec-h"><h2>Notes and gaps</h2><small>Saved as you type</small></div>');
     addShortcut(notes, "Notes and gaps");
@@ -1182,9 +1254,11 @@
       var tools = el("div", { "class": "p-tools" }), x = el("button", { "class": "btn", "aria-label": "Close viewer" }, "✕");
       x.addEventListener("click", close); tools.appendChild(x); pHead.appendChild(tools);
       pBody.className = "p-body text";
-      pBody.innerHTML = '<div class="p-card"><p>Every item for today is ticked.</p>' +
+      pBody.innerHTML = '<div class="p-card"><p>All learning activities for today are complete. Check your understanding with the daily quiz.</p><p class="quiz-finish-link"></p>' +
         (nextD ? '<p><a class="btn primary" href="' + dayHref(nextD) + '">Go to ' + nextD.label + " →</a></p>" : '<p><a class="btn primary" href="#/">Full plan</a></p>') + "</div>";
       pFoot.innerHTML = "";
+      var assess=el("button",{"class":"btn primary",type:"button"},"Open daily quiz");assess.onclick=openQuiz;
+      pBody.querySelector(".quiz-finish-link").appendChild(assess);
       focusViewer();
       Object.keys(lis).forEach(function (k) { lis[k].classList.remove("current"); });
     }
@@ -1222,8 +1296,60 @@
         if (cur >= 0) lis[steps[cur].id].scrollIntoView({ block: "nearest" });
       }
     }
+    function openQuiz() {
+      releaseQuizView();
+      if(location.hash!==quizHref(d)) {history.replaceState(null,"",quizHref(d));v.dataset.route=quizHref(d);}
+      var epoch=++openEpoch;
+      cur=-1;
+      Object.keys(lis).forEach(function (id) { lis[id].classList.remove("current"); });
+      steps.forEach(function(item){(item.sourceButtons||[]).forEach(function(source){source.button.setAttribute("aria-pressed","false");});});
+      setFullscreenRead(false);
+      revealViewer();
+      pHead.innerHTML='<div class="p-crumb">Daily Quiz</div><div class="p-title">'+esc(d.label+' · '+d.theme)+'</div>';
+      var tools=el("div",{"class":"p-tools"});
+      var x=el("button",{"class":"btn","aria-label":"Close viewer",type:"button"},"✕");x.onclick=close;
+      tools.appendChild(x);pHead.appendChild(tools);
+      pBody.style.removeProperty("position");pBody.style.removeProperty("overflow");pBody.className="p-body quiz-pane";
+      pBody.replaceChildren(el("p",{"class":"quiz-status",role:"status"},"Opening daily quiz…"));
+      pFoot.replaceChildren();pFoot.classList.add("quiz-foot");focusViewer();
+      quizForScope().then(function(q){
+        if (epoch!==openEpoch || !layout.isConnected) return;
+        if (!q) {pBody.replaceChildren(el("p",{"class":"quiz-status",role:"status"},"Quiz unavailable. Try reopening the course."));return;}
+        function reviewMaterials(){close(false);var first=left.querySelector(".sec-topics")||left.querySelector(".card");first?.scrollIntoView({block:"start"});first?.focus({preventScroll:true});}
+        function sourceControl(source){
+          var managed=privateDocument(source.url);
+          if(!managed){
+            // A citation to today's Build item should reuse the same signed-in
+            // course pane rather than open a second browser/login session.
+            // Only the exact current course/day/Build identity is eligible.
+            try{
+              var url=new URL(source.url,"https://learn.societyofmind.co/"),params=url.searchParams;
+              var courseIDs=params.getAll("course"),items=params.getAll("item");
+              if(url.origin!=="https://learn.societyofmind.co"||url.username||url.password||
+                !["/c++/","/c++/index.html"].includes(url.pathname)||url.hash!==dayHref(d)||
+                courseIDs.length!==1||courseIDs[0]!==courseId||items.length!==1||
+                Array.from(params.keys()).some(key=>key!=="course"&&key!=="item"))return null;
+              var buildIndex=steps.findIndex(step=>step.sec==="build"&&step.id===items[0]);
+              if(buildIndex<0)return null;
+              var buildButton=el("button",{"class":"btn quiz-source",type:"button"},"Review material: "+esc(source.label));
+              buildButton.onclick=function(){open(buildIndex);};
+              return buildButton;
+            }catch{return null;}
+          }
+          var i=steps.findIndex(step=>step.concept?.read===source.url || step.sourceButtons?.some(x=>x.url===source.url) ||
+            step.href===source.url || step.ref?.b===managed.id);
+          if(i<0)i=steps.findIndex(step=>[step.href,step.concept?.read,...(step.sourceButtons||[]).map(x=>x.url)].some(url=>privateDocument(url)?.id===managed.id));
+          var b=el("button",{"class":"btn quiz-source",type:"button"},"Review material: "+esc(source.label));
+          b.onclick=i>=0?function(){open(i,source.url);}:reviewMaterials;
+          return b;
+        }
+        closeQuizView=q.open(d.num,pBody,pFoot,{reviewMaterials:reviewMaterials,sourceControl:sourceControl});
+      });
+    }
     function open(k, href, resume) {
       if (k < 0 || k >= steps.length) return;
+      releaseQuizView(); pFoot.classList.remove("quiz-foot");
+      if(location.hash===quizHref(d)){history.replaceState(null,"",dayHref(d));v.dataset.route=dayHref(d);}
       var epoch = ++openEpoch, step = steps[k], ref = step.ref;
       var chapter = ref && pageOf(ref.b, ref.k + ":" + ref.x);
       if (ref && !hostedPrivate(ref.b) && !chapter) { location.hash = "#/books"; return; }
@@ -1233,6 +1359,12 @@
       var li = lis[steps[k].id];
       li.classList.add("current");
       revealViewer();
+      var explicitPdf=href&&privateDocument(href);
+      if(ref&&explicitPdf?.id===ref.b){
+        showManagedPdf({id:ref.b,page:resume?0:explicitPdf.page},href,step);
+        focusViewer();
+        return;
+      }
       if (ref && window.learnStudy && !hostedPrivate(ref.b) && !window.tabletReader) {
         showManagedPdf({id:ref.b,page:resume ? 0 : chapter.p},null,step);
         focusViewer();
@@ -1294,8 +1426,11 @@
       focusViewer();
     }
     function close(restore) {
+      var quizWasOpen=pBody.classList.contains("quiz-pane");
+      releaseQuizView();pFoot.classList.remove("quiz-foot");
+      if(location.hash===quizHref(d)){history.replaceState(null,"",dayHref(d));v.dataset.route=dayHref(d);}
       openEpoch++;
-      var active = cur >= 0 && lis[steps[cur].id];
+      var active = cur >= 0 ? lis[steps[cur].id] : quizWasOpen ? quizDetails : null;
       layout.classList.remove("open", "collapsed");
       pBody.innerHTML = ""; pBody.style.removeProperty("position"); pBody.style.removeProperty("overflow");
       document.body.classList.remove("viewing");
@@ -1308,13 +1443,13 @@
       cur = -1;
       if (active && restore !== false) {
         active.scrollIntoView({ block: "nearest" });
-        active.querySelector(".open, .concept-routes button")?.focus({ preventScroll: true });
+        active.querySelector(".open, .concept-routes button, button")?.focus({ preventScroll: true });
       }
     }
 
     startBtn.addEventListener("click", function () {
       var k = nextOpen(0);
-      if (k < 0) open(0); else open(k);
+      if (k < 0) openQuiz(); else open(k);
     });
 
     // Links in the checklist or the pane open in the pane; Ctrl/Cmd-click still opens a tab.
@@ -1358,6 +1493,7 @@
       if (e.key === "Escape" && !document.querySelector(".ink-reader") && layout.classList.contains("open")) close();
     }
     refresh();
+    if(autoQuiz){openQuiz();return;}
     var back = resumeNext && resumeNext.day === d.num ? resumeNext : null;
     resumeNext = null;
     if (back) {
@@ -1367,7 +1503,7 @@
       });
       if (bk >= 0) open(bk, steps[bk].sourceButtons && steps[bk].sourceButtons[back.source] ? steps[bk].sourceButtons[back.source].url : null, true);
     } else if(window.learnStudy)Promise.resolve(firstSession).then(function(){
-      if(!layout.isConnected||cur!==-1)return;
+      if(!layout.isConnected||cur!==-1||pBody.classList.contains("quiz-pane")&&layout.classList.contains("open"))return;
       var target=window.learnStudy.target(tabletScope,courseId,d,steps);
       if(target?.mind && steps[target.k].ref && !hostedPrivate(steps[target.k].ref.b)){
         var ref=steps[target.k].ref;
@@ -1392,53 +1528,29 @@
   }
 
   function bank(v) {
-    var rows = PLAN.bank.rows;
-    toolHeader(v, "bank", "Concept Quiz", "Explain your reasoning, reveal the answer, then tick the question.", rows.length + " questions");
-    var layout = el("div", { "class": "practice-layout" });
-    var index = el("nav", { "class": "outline", "aria-label": "Question navigator" },
-      '<div class="outline-head"><strong>Practice progress</strong><b></b></div>' +
-      '<div class="bar"><i></i></div><small aria-live="polite"></small>');
-    var jumps = el("div", { "class": "question-jumps" });
-    index.appendChild(jumps);
-    var list = el("ul", { "class": "items questions" });
-    function refreshPractice() {
-      var done = rows.filter(function (r) { return state.checks["bank-" + r[0]]; }).length;
-      var pct = Math.round(100 * done / rows.length) + "%";
-      index.querySelector("b").textContent = pct;
-      index.querySelector(".bar i").style.width = pct;
-      index.querySelector("small").textContent = done + " of " + rows.length + " questions complete";
-    }
-    rows.forEach(function (r) {
-      var id = "bank-" + r[0], label = "Question " + r[0];
-      var li = el("li", { tabindex: "-1" });
-      var cb = el("input", { type: "checkbox", "aria-label": label });
-      var jump = el("button", { type: "button" }, r[0]);
-      jump.onclick = function () {
-        li.scrollIntoView({ block: "start" });
-        li.focus({ preventScroll: true });
+    var legacyIndex = new URLSearchParams(location.search).get("question");
+    var row = legacyIndex !== null && /^\d+$/.test(legacyIndex) ? PLAN.bank.rows[Number(legacyIndex)] : null;
+    if (row) {
+      toolHeader(v,"bank","Concept Quiz","Archived practice question from the previous course bank.","Legacy question");
+      var card=el("section",{"class":"card legacy-quiz"}),back=el("button",{"class":"btn",type:"button"},"Back to performance");
+      back.onclick=function(){
+        var url=new URL(location.href);url.searchParams.delete("question");url.searchParams.delete("mind");
+        history.replaceState(null,"",url.href);render();
       };
-      jumps.appendChild(jump);
-      function paint() {
-        li.classList.toggle("answered", cb.checked);
-        jump.classList.toggle("complete", cb.checked);
-        jump.setAttribute("aria-label", label + (cb.checked ? ", complete" : ""));
-      }
-      cb.checked = !!state.checks[id];
-      paint();
-      cb.addEventListener("change", function () {
-        if (cb.checked) state.checks[id] = 1; else delete state.checks[id];
-        save(); paint(); refreshPractice();
-      });
-      li.appendChild(cb);
-      var ans = (PLAN.answers || {})[r[0]];
-      li.appendChild(el("div", { "class": "txt" }, '<div class="prompt"><span>' + r[0] + '.</span> ' + r[1] + '</div>' +
-        '<div class="source">' + r[2] + ' ↗</div>' +
-        (ans ? '<details class="ans"><summary><span class="sa">Show answer</span><span class="ha">Hide answer</span></summary><p>' + ans + "</p></details>" : "")));
-      list.appendChild(li);
+      card.append(back,el("h2",null,"Question "+esc(String(row[0]))),el("p",null,row[1]),el("p",{"class":"muted"},row[2]));
+      var ans=(PLAN.answers||{})[row[0]];
+      if(ans)card.appendChild(el("details",{"class":"ans"},"<summary>Show answer</summary><p>"+ans+"</p>"));
+      v.appendChild(card);return;
+    }
+    toolHeader(v,"bank","Concept Quiz","Review your daily quiz results and assess your understanding.","Course performance");
+    var host=el("div",{"class":"quiz-dashboard-host"});v.appendChild(host);
+    host.appendChild(el("p",{"class":"quiz-status",role:"status"},"Opening quiz history…"));
+    quizForScope().then(function(q){
+      if (!host.isConnected) return;
+      host.replaceChildren();
+      if (!q) {host.appendChild(el("p",{"class":"quiz-status",role:"status"},"Quiz history unavailable. Try reopening the course."));return;}
+      q.dashboard(host,quizHref);
     });
-    refreshPractice();
-    layout.appendChild(index); layout.appendChild(list); v.appendChild(layout);
-    window.learnStudy?.quiz(list);
   }
 
   // ---------- books: each visitor's own PDFs, kept in this browser ----------
@@ -1471,6 +1583,7 @@
   function switchTabletScope(account) {
     var next = ownerFor(account);
     if (next === tabletScope) return;
+    releaseQuizView();if(quizUI)quizUI.dispose();quizUI=null;quizPromise=null;quizOwner=null;
     writeLocal();
     warmPdf = null;
     Object.keys(urls).forEach(dropURL);
@@ -2151,12 +2264,12 @@
     });
     var reset = el("button", { "class": "btn danger" }, "Reset all progress");
     reset.addEventListener("click", function () {
-      if (confirm("Clear every tick and note in this browser?")) { state = { checks: {"course-schema-v2":1}, notes: {}, start: state.start, off: state.off }; save(); render(); }
+      if (confirm("Clear all learning ticks and notes? Quiz history and books stay in place.")) { state = { checks: {"course-schema-v2":1}, notes: {}, start: state.start, off: state.off }; save(); render(); }
     });
     [exp, imp, file].forEach(function (b) { row.appendChild(b); });
     c2.appendChild(row); panels.appendChild(c2);
     var clear = el("section", { "class": "card clear" },
-      '<div class="sec-h"><h3>Reset progress</h3><small>Clear all checkmarks and notes. Your dates and books stay in place.</small></div>');
+      '<div class="sec-h"><h3>Reset progress</h3><small>Clear learning checkmarks and notes. Your dates, books and quiz history stay in place.</small></div>');
     clear.appendChild(reset); panels.appendChild(clear);
   }
 
@@ -2183,6 +2296,8 @@
   function signedIn() { return !!(webSessionReady&&acct&&ownerFor(acct)!=="guest"); }
   function saveAcct(replaceIdentity) {
     try {
+      // A stale sync from a different tab cannot replace a newer identity.
+      if (!replaceIdentity && ownerFor(parseLocal(AKEY,{}))!==ownerFor(acct)) return;
       if(!localCourse){localStorage.setItem(AKEY,JSON.stringify(acct));return;}
       var owner=ownerFor(acct);
       if(owner!=="guest"){
@@ -2385,7 +2500,7 @@
   function redraw() {
     // An authorized PDF is still opening before the native reader exists.
     // Replacing its day pane during progress sync would cancel that open.
-    if (document.querySelector(".ink-reader, .day.open [data-opening-course-pdf]") || (window.learnStudy && document.querySelector(".day.open"))) return;
+    if (document.querySelector(".ink-reader, .quiz-flow, .day.open [data-opening-course-pdf]") || (window.learnStudy && document.querySelector(".day.open"))) return;
     // Leave a page alone while someone is typing in it.
     var a = document.activeElement;
     if (a && (a.tagName === "TEXTAREA" || a.tagName === "INPUT")) return;
@@ -2684,6 +2799,7 @@
   var planPosition = null, pageTitle = document.title;
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   function render() {
+    releaseQuizView();
     if (privateOwner && ownerFor(acct) !== privateOwner) {
       document.getElementById("view").replaceChildren();
       location.replace("/");
@@ -2705,9 +2821,9 @@
     v.dataset.route = route;
     v.innerHTML = "";
     document.body.classList.remove("wide", "viewing", "reading-fullscreen", "plan-page", "day-page", "tools-page", "bank-page", "books-page", "settings-page");
-    var m = route.match(/^#\/day\/(w?\d+)$/);
+    var m = route.match(/^#\/day\/(w?\d+)(\/quiz)?$/);
     if (m && /^w/.test(m[1]) && byKey(m[1])) { location.replace(dayHref(byKey(m[1]))); return; }
-    if (m) dayView(v, m[1]);
+    if (m) dayView(v, m[1], !!m[2]);
     else if (route === "#/bank") bank(v);
     else if (route === "#/books") books(v);
     else if (route === "#/settings") settings(v);
@@ -2718,9 +2834,24 @@
       v.querySelector(".guide").open = planPosition.guide;
       v.querySelectorAll(".lesson").forEach(function (item, i) { item.open = planPosition.expanded[i]; });
       window.scrollTo(0, planPosition.y);
-    } else window.scrollTo(0, previousY);
+    } else {
+      window.scrollTo(0, previousY);
+      if(m?.[2]&&window.innerWidth>900)requestAnimationFrame(function(){
+        v.querySelector(".day.open")?.scrollIntoView({block:"start"});
+      });
+    }
   }
   window.addEventListener("hashchange", render);
+  window.addEventListener("storage", function(event){
+    if(event.key!==AKEY || ownerFor(parseLocal(AKEY,{}))===tabletScope)return;
+    releaseQuizView();if(quizUI)quizUI.dispose();
+    document.getElementById("view").replaceChildren();
+    if(privateOwner)location.replace("/");
+    else {
+      if(/\/quiz$/.test(location.hash))history.replaceState(null,"",location.hash.replace(/\/quiz$/,""));
+      location.reload();
+    }
+  });
   window.addEventListener("resize", function () { setTopH(); updateSplit(); syncViewerFocus(); });
   cloudStart();
   render();

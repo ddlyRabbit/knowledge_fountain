@@ -1,0 +1,61 @@
+name: Daily quiz checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'quizzes/**'
+      - 'quiz.mjs'
+      - 'daily-quiz.mjs'
+      - 'app.js'
+      - 'style.css'
+      - 'learn-sw.js'
+      - 'android/package-site.mjs'
+      - 'tests/daily-quiz.cjs'
+      - 'tests/quiz-fixture.cjs'
+      - 'scripts/publish-quiz.mjs'
+      - 'worker/src/index.js'
+      - 'worker/src/quiz*'
+      - 'worker/published/course-catalog-v1.json'
+      - 'worker/published/quiz-packs.mjs'
+      - 'worker/tests/quizzes.mjs'
+      - '.github/workflows/quiz-checks.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'quizzes/**'
+      - 'quiz.mjs'
+      - 'daily-quiz.mjs'
+      - 'app.js'
+      - 'style.css'
+      - 'learn-sw.js'
+      - 'android/package-site.mjs'
+      - 'tests/daily-quiz.cjs'
+      - 'tests/quiz-fixture.cjs'
+      - 'scripts/publish-quiz.mjs'
+      - 'worker/src/index.js'
+      - 'worker/src/quiz*'
+      - 'worker/published/course-catalog-v1.json'
+      - 'worker/published/quiz-packs.mjs'
+      - 'worker/tests/quizzes.mjs'
+      - '.github/workflows/quiz-checks.yml'
+
+permissions:
+  contents: read
+jobs:
+  quizzes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node scripts/publish-quiz.mjs --check
+      - run: node worker/tests/quizzes.mjs
+      - name: Exercise daily quizzes in the web and Android shell
+        run: |
+          (cd android && node package-site.mjs)
+          npm install --prefix "$RUNNER_TEMP/quiz-browser" --no-save --package-lock=false playwright
+          NODE_PATH="$RUNNER_TEMP/quiz-browser/node_modules" "$RUNNER_TEMP/quiz-browser/node_modules/.bin/playwright" install --with-deps chromium
+          NODE_PATH="$RUNNER_TEMP/quiz-browser/node_modules" node tests/daily-quiz.cjs

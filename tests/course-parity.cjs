@@ -34,6 +34,7 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
  const {buildHostedCourseCatalog}=await import('../course-catalog-build.mjs');
  const {courses}=await buildHostedCourseCatalog(file=>fs.readFileSync(path.join(ROOT,file),'utf8'));
  const admitted=fixtures(courses.find(c=>c.id==='python-robotics'));
+ const quizPacks=new Map(await Promise.all([...courses,...admitted].map(async c=>[c.id,await require("./quiz-fixture.cjs").fixturePack(c)])));
  const oldFetch=global.fetch;
  global.fetch=async(input,options)=>{
   const url=new URL(input instanceof Request?input.url:input);
@@ -73,6 +74,11 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
      if(owner==='42'&&pauseOwnerRequest){const pause=pauseOwnerRequest;pauseOwnerRequest=null;pause.start();await pause.wait;}
      return route.fulfill({status:200,headers,json:{schemaVersion:1,courses}}).catch(()=>{});
     }
+    if(url.pathname.startsWith("/quiz-packs/v1/")){
+     const pack=quizPacks.get(url.pathname.split("/").pop().replace(/\.json$/,""));
+     return route.fulfill({status:pack?200:404,headers,json:pack||{}});
+    }
+    if(url.pathname.endsWith("/quiz-attempts"))return route.fulfill({status:200,headers,json:{attempts:[],nextCursor:null}});
     assert.equal(req.headers()['x-learn-account'],'42');
     if(url.pathname.endsWith('/books'))return route.fulfill({status:200,headers,json:{books:[]}});
     if (url.pathname === '/courses/python-robotics/notebooks') {

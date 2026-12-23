@@ -1,6 +1,6 @@
 import { previewRevision, previewFiles } from "./preview-revision.js";
 
-const publicFiles = /^(?:(?:app|books|data|learn-web-session)\.js|(?:annotate|ink-layer|ink-codec|ink-codec-worker|ink-wire|course-catalog|course-web|private-course-client|progress-sync|notebook-copies)\.mjs|(?:style|learn)\.css|layers\.svg|(?:alpine|observatory)\.webp|index\.html|vendor\/pdf-lib\.mjs|vendor\/pdfjs\/[a-zA-Z0-9_.\/-]+|(?:[a-z0-9-]+\/)?(?:read\/|projects\/|examples\/)[a-zA-Z0-9_.\/-]+|[a-z0-9-]+\/data\.js)$/;
+const publicFiles = /^(?:(?:app|books|data|learn-web-session)\.js|(?:annotate|ink-layer|ink-codec|ink-codec-worker|ink-wire|course-catalog|course-web|private-course-client|progress-sync|notebook-copies|quiz|daily-quiz)\.mjs|(?:style|learn)\.css|layers\.svg|(?:alpine|observatory)\.webp|index\.html|vendor\/pdf-lib\.mjs|vendor\/pdfjs\/[a-zA-Z0-9_.\/-]+|(?:[a-z0-9-]+\/)?(?:read\/|projects\/|examples\/)[a-zA-Z0-9_.\/-]+|[a-z0-9-]+\/data\.js)$/;
 const type = {
   html: "text/html; charset=utf-8", js: "application/javascript; charset=utf-8",
   mjs: "application/javascript; charset=utf-8", css: "text/css; charset=utf-8",
