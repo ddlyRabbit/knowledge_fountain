@@ -35,15 +35,6 @@ const ROOT=path.resolve(__dirname,".."),port=18766,origin="http://localhost:"+po
     if(window.__holdReady&&document.querySelector("#docName")?.textContent.includes("C++"))await window.__readyWait;
     return original.apply(this,args);
    };
-   // Responsive layout can legitimately invoke showPage while the library
-   // list is pending. Hold that real ink read too, so the tested viewport
-   // transition cannot complete the page before we send stale input.
-   const {InkStore}=await import("/c++/notebooks/src/ink.js"),originalInk=InkStore.prototype.getPage;
-   window.__rawInkGetPage=originalInk;
-   InkStore.prototype.getPage=async function(...args){
-    if(window.__holdReady&&document.querySelector("#docName")?.textContent.includes("C++"))await window.__readyWait;
-    return originalInk.apply(this,args);
-   };
   });
   await page.getByRole("button",{name:"Connect Google Drive",exact:true}).click();
   await iframe.locator("#courseContext").getByText("Compilation and linking",{exact:false}).waitFor();
@@ -58,11 +49,15 @@ const ROOT=path.resolve(__dirname,".."),port=18766,origin="http://localhost:"+po
     const doc=docs.find(x=>x.title===document.querySelector("#docName").textContent);
     const index=Number(document.querySelector("#pageLabel").textContent.split("/")[0])-1;
     if(!doc||!doc.pages[index])throw Error("Missing contextual page in actual journal");
-    return (await window.__rawInkGetPage.call(ink,inkDocumentId(doc),doc.pages[index].id)).length;
+    return (await ink.getPage(inkDocumentId(doc),doc.pages[index].id)).length;
    }finally{lib.db.close();ink.close();}
   });
   assert.equal(await rawCount(),0);
   await page.setViewportSize({width:390,height:844});
+  // Force the real ResizeObserver/reflow while only Library.list is held.
+  // It must not publish a ready raster independently of pending openDoc.
+  await page.waitForTimeout(350);
+  assert.equal(await iframe.locator("#pageFrame").getAttribute("data-page-ready"),"false","Pending document open must remain non-writable across responsive reflow");
   const held=await iframe.locator("#pageLoading").evaluate(el=>{
    const r=el.getBoundingClientRect(),x=r.x+r.width*.5,y=r.y+r.height*.5;
    return {w:r.width,h:r.height,hit:document.elementFromPoint(x,y)?.id};
@@ -86,13 +81,25 @@ const ROOT=path.resolve(__dirname,".."),port=18766,origin="http://localhost:"+po
   await iframe.locator("#pageFrame[data-page-ready=true]").waitFor();
   assert.equal(await iframe.locator("#pageArea").getAttribute("aria-busy"),"false");
   assert.equal(await iframe.locator("#pageLoading").isVisible(),false);
-  await page.waitForFunction(()=>{
-   const frame=document.querySelector(".study-notes-panel iframe"),canvas=frame?.contentDocument?.querySelector("#inkCanvas");
-   return canvas&&learnPencilHost.isCaptureEnabled(canvas);
-  });
-  const visible=await page.evaluate(()=>{
-   const frame=document.querySelector(".study-notes-panel iframe"),bounds=frame.getBoundingClientRect();
-   return {bounds:bounds.toJSON(),region:registrations.at(-1).regions[0]};
+  // A deferred sync/resize can briefly invalidate an acknowledged region.
+  // Wait for the actual ready canvas and its acknowledged native geometry
+  // to remain unchanged across the resize debounce, without accepting stale IDs.
+  const visible=await page.evaluate(async()=>{
+   let stableSince=0,last="",current=null;
+   const deadline=performance.now()+3000;
+   while(performance.now()<deadline){
+    const frame=document.querySelector(".study-notes-panel iframe"),canvas=frame?.contentDocument?.querySelector("#inkCanvas");
+    const region=registrations.at(-1)?.regions?.[0],snapshot=learnPencilHost.fixtureSnapshot();
+    const good=canvas&&region&&learnPencilHost.isCaptureEnabled(canvas)&&snapshot.some(s=>s.id===region.id&&s.epoch===region.epoch);
+    const key=good?JSON.stringify(region):"";
+    if(!key||key!==last){stableSince=performance.now();last=key;}
+    if(key&&performance.now()-stableSince>=250){
+     current={bounds:frame.getBoundingClientRect().toJSON(),region};break;
+    }
+    await new Promise(r=>requestAnimationFrame(r));
+   }
+   if(!current)throw Error("Native capture did not settle to acknowledged ready geometry within 3 seconds");
+   return current;
   });
   const r=visible.region;assert.ok(r.clipWidth>100&&r.clipHeight>100);
   assert.ok(r.clipLeft>=visible.bounds.left-1&&r.clipTop>=visible.bounds.top-1&&r.clipLeft+r.clipWidth<=visible.bounds.right+1&&r.clipTop+r.clipHeight<=visible.bounds.bottom+1);

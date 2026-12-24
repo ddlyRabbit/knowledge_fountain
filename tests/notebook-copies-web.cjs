@@ -213,7 +213,17 @@ course.plan.days[1].slots = {};
     assert.ok(workspaceRoot);
     await page.waitForFunction(()=>!JSON.stringify(localStorage).includes("fixture-token"));
     assert.ok(await page.evaluate(()=>!Object.keys(window.__somStudyDriveHost).includes("getDriveAccess")));
-    await study.locator("#inkCanvas").scrollIntoViewIfNeeded();
+    // Course metadata appears before the actual ink journal/raster finishes.
+    // The shared readiness guard intentionally blocks input until that page
+    // is ready; use the visible, enabled canvas exactly as a learner would.
+    await study.locator("#pageFrame[data-page-ready=true]").waitFor();
+    await study.locator("#inkCanvas[aria-disabled=false]").scrollIntoViewIfNeeded();
+    await study.locator("#pageFrame[data-page-ready=true]").waitFor();
+    const validTarget=await study.locator("#inkCanvas").evaluate(c=>{
+      const r=c.getBoundingClientRect();
+      return c.getAttribute("aria-disabled")==="false"&&document.elementFromPoint(r.x+30,r.y+35)===c;
+    });
+    assert.equal(validTarget,true,"Visible ready canvas receives actual pointer input");
     const inkArea=await study.locator("#inkCanvas").boundingBox();
     await page.mouse.move(inkArea.x+30,inkArea.y+35);
     await page.mouse.down();await page.mouse.move(inkArea.x+75,inkArea.y+80,{steps:8});await page.mouse.up();
@@ -254,6 +264,7 @@ course.plan.days[1].slots = {};
     await fresh.getByRole("button",{name:"Connect Google Drive",exact:true}).click();
     const freshStudy=fresh.frameLocator(".study-notes-panel iframe");
     await freshStudy.locator("#courseContext").getByText("4.6 Bunny ICP",{exact:false}).waitFor();
+    await freshStudy.locator("#pageFrame[data-page-ready=true]").waitFor();
     assert.equal(await fresh.getByRole("button",{name:"Create private workspace",exact:true}).count(),0);
     assert.equal(await fresh.evaluate(()=>window.__consents),1);
     assert.equal(await fresh.evaluate(()=>JSON.parse(localStorage.getItem("som-learn-drive-v1:42")).folderId),"private-workspace");
