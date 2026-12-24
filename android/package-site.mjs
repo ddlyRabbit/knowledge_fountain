@@ -6,7 +6,7 @@ const root = assets + 'public/';
 const course = root + 'c++/';
 rmSync(assets,{recursive:true,force:true});
 mkdirSync(course, { recursive: true });
-for (const file of ['app.js','study-mode.mjs','study-mode.css','drive-session.mjs','notebooks','daily-quiz.mjs','quiz.mjs','notebook-copies.mjs','learn-web-session.js','progress-sync.mjs','books.js','annotate.mjs','ink-layer.mjs','ink-codec.mjs','ink-codec-worker.mjs','ink-wire.mjs','handwriting-recognition.mjs','handwriting-cleanup.mjs','style.css','learn.css','vendor','observatory.webp','alpine.webp','layers.svg','page-cleanup.mjs','local-ocr.mjs','local-ocr-assets.mjs','local-ocr-worker.mjs','local-ocr-ctc.mjs']) {
+for (const file of ['app.js','tour.mjs','tour.css','study-mode.mjs','study-mode.css','drive-session.mjs','notebooks','daily-quiz.mjs','quiz.mjs','notebook-copies.mjs','learn-web-session.js','progress-sync.mjs','books.js','annotate.mjs','ink-layer.mjs','ink-codec.mjs','ink-codec-worker.mjs','ink-wire.mjs','handwriting-recognition.mjs','handwriting-cleanup.mjs','style.css','learn.css','vendor','observatory.webp','alpine.webp','layers.svg','page-cleanup.mjs','local-ocr.mjs','local-ocr-assets.mjs','local-ocr-worker.mjs','local-ocr-ctc.mjs']) {
   cpSync('../' + file, course + file, { recursive: true });
 }
 writeFileSync(assets+'capacitor.plugins.json','[]');

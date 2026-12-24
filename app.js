@@ -2298,6 +2298,8 @@
     var panels = el("div", { "class": "settings-grid" });
     v.appendChild(panels);
     panels.appendChild(accountCard());
+    const help=el("section",{"class":"card"});help.appendChild(el("div",{"class":"sec-h"},"<h3>Help</h3><small>Explore the learning tools at your own pace.</small>"));
+    help.appendChild(el("button",{"class":"btn","type":"button","data-som-tour-replay":""},"Quick tour"));panels.appendChild(help);
     if (window.tabletUpdates) panels.appendChild(window.tabletUpdates.card());
     var c1 = el("section", { "class": "card schedule" }, '<div class="sec-h"><h3>Your dates</h3><small>Set a start date for Day 1. The plan skips any days off you add.</small></div>');
     var r1 = el("div", { "class": "row" });
