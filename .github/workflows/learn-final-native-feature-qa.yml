@@ -1,0 +1,132 @@
+# QA branch only. Product parent byte-identical to exact final integrated Learn PR105.
+name: Final integrated Learn native feature gate (test-only)
+on:
+  push:
+    branches: [dot/learn-final-native-feature-qa-v2]
+    paths: ['.github/workflows/learn-final-native-feature-qa.yml']
+permissions:
+  contents: read
+concurrency:
+  group: learn-final-native-feature-qa-v2
+  cancel-in-progress: false
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    name: Integrated Learn native features / ${{ matrix.profile.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        profile:
+          - {name: s8-ultra-landscape-240, size: 2960x1848, density: 240, gpu: swiftshader}
+          - {name: s8-ultra-portrait-240, size: 1848x2960, density: 240, gpu: swiftshader}
+          - {name: s8-ultra-landscape-320, size: 2960x1848, density: 320, gpu: swiftshader}
+          - {name: phone-portrait, size: 1080x2400, density: 420, gpu: swiftshader}
+          - {name: phone-landscape, size: 2400x1080, density: 420, gpu: swiftshader}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Build debug test from exact integrated candidate source
+        working-directory: android
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = d405951529e00119006f44278b7ef51fa720d88b
+          test "$(git diff --name-only HEAD^ HEAD | wc -l)" -eq 3
+          git diff --name-only HEAD^ HEAD | grep -Fx ".github/workflows/learn-final-native-feature-qa.yml"
+          git diff --name-only HEAD^ HEAD | grep -Fx "android/app/src/androidTest/java/co/societyofmind/learn/PrivateDriveCoursePickerTest.kt"
+          git diff --name-only HEAD^ HEAD | grep -Fx "android/app/src/androidTest/java/co/societyofmind/learn/SharedWorkspaceNativeFeatureTest.kt"
+          node ../scripts/vendor-notebooks.mjs
+          npm ci --ignore-scripts
+          gradle --console=plain :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest
+      - name: Actual API36 WebView private ZIP picker and integrated shared editor
+        timeout-minutes: 25
+        working-directory: android
+        env:
+          PROFILE: ${{ matrix.profile.name }}
+          SCREEN_SIZE: ${{ matrix.profile.size }}
+          SCREEN_DENSITY: ${{ matrix.profile.density }}
+          GPU_MODE: ${{ matrix.profile.gpu }}
+        run: |
+          set -euo pipefail
+          sudo chmod 666 /dev/kvm
+          ulimit -c 0
+          export ANDROID_USER_HOME="$RUNNER_TEMP/android-user"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME" "$RUNNER_TEMP/baseline-diagnostic"
+          sdk_bin="$ANDROID_HOME/cmdline-tools/latest/bin"
+          if [ ! -x "$sdk_bin/sdkmanager" ]; then
+            sdk_bin=$(dirname "$(find -L "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)")
+          fi
+          export PATH="$sdk_bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          timeout -k 5s 5m "$sdk_bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platform-tools" "emulator" "system-images;android-36;google_apis;x86_64"
+          printf 'no\n' | timeout -k 5s 30s "$sdk_bin/avdmanager" create avd -f -n device -p "$ANDROID_AVD_HOME/device.avd" -k "system-images;android-36;google_apis;x86_64"
+          config="$ANDROID_AVD_HOME/device.avd/config.ini"
+          sed -i -E '/^hw\.lcd\.(width|height|density)[[:space:]]*=/d' "$config"
+          printf '\nhw.lcd.width=%s\nhw.lcd.height=%s\nhw.lcd.density=%s\n' "${SCREEN_SIZE%x*}" "${SCREEN_SIZE#*x}" "$SCREEN_DENSITY" >> "$config"
+          export ANDROID_SERIAL=emulator-5554
+          out="$RUNNER_TEMP/baseline-diagnostic"
+          device(){ timeout -k 3s 10s adb -s "$ANDROID_SERIAL" "$@"; }
+          online(){ [ "$(timeout -k 2s 4s adb -s "$ANDROID_SERIAL" get-state 2>/dev/null)" = device ]; }
+          cleanup(){
+            result=$?;trap - EXIT;set +e
+            if online; then
+              device logcat -d -b crash > "$out/last-crash.log"
+              device logcat -d -s LayoutRegression:I AndroidRuntime:E TestRunner:E chromium:E > "$out/device.log"
+              adb exec-out screencap -p > "$out/final-screen.png" || true
+              device shell dumpsys window > "$out/window.txt" || true
+              device emu kill
+            fi
+            kill -TERM "$emulator_pid" 2>/dev/null
+            exit "$result"
+          }
+          grep -E '^Pkg\.Revision[[:space:]]*=' "$ANDROID_HOME/emulator/source.properties" || true
+          echo "Exact candidate source $(git rev-parse HEAD); API36 x86_64; $PROFILE; $SCREEN_SIZE @ $SCREEN_DENSITY; GPU=$GPU_MODE"
+          "$ANDROID_HOME/emulator/emulator" -avd device -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu "$GPU_MODE" -memory 4096 -skin "$SCREEN_SIZE" > "$out/emulator.log" 2>&1 &
+          emulator_pid=$!;trap cleanup EXIT
+          for _ in $(seq 1 60); do
+            kill -0 "$emulator_pid"
+            if online && device shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | grep -qx 1; then break; fi
+            sleep 3
+          done
+          online
+          device shell getprop sys.boot_completed | tr -d '\r' | grep -qx 1
+          device shell wm size | tr -d '\r' | grep -Fx "Physical size: $SCREEN_SIZE"
+          device shell wm density | tr -d '\r' | grep -Fx "Physical density: $SCREEN_DENSITY"
+          device shell getprop ro.build.fingerprint | tee "$out/system-image.txt"
+          device shell input keyevent 82
+          timeout -k 5s 90s adb install -r app/build/outputs/apk/debug/app-debug.apk
+          timeout -k 5s 90s adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          package=co.societyofmind.learn.preview
+          runner="$package.test/androidx.test.runner.AndroidJUnitRunner"
+          device logcat -c -b crash || true
+          timeout -k 10s 8m adb shell am instrument -w -e class co.societyofmind.learn.PrivateDriveCoursePickerTest "$runner" | tee "$out/picker.txt"
+          grep -Eq '^OK \(1 tests?\)' "$out/picker.txt"
+          device logcat -d -b crash > "$out/picker-crash.log"
+          test ! -s "$out/picker-crash.log"
+          device shell am force-stop "$package"
+          device shell am force-stop "$package.test"
+          device shell pm clear "$package" | grep -q Success
+          device logcat -c -b crash || true
+          timeout -k 10s 10m adb shell am instrument -w -e class co.societyofmind.learn.SharedWorkspaceNativeFeatureTest "$runner" | tee "$out/shared-features.txt"
+          grep -Eq '^OK \(1 tests?\)' "$out/shared-features.txt"
+          device logcat -d -b crash > "$out/shared-crash.log"
+          test ! -s "$out/shared-crash.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: learn-final-native-features-${{ matrix.profile.name }}
+          path: ${{ runner.temp }}/baseline-diagnostic
+          retention-days: 7
