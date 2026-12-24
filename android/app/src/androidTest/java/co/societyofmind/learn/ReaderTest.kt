@@ -320,7 +320,9 @@ class ReaderTest {
             }
             val restoreStarted=SystemClock.elapsedRealtime()
             js("document.querySelector('.study-notes-panel [aria-label=\"Close notebook\"]').click()")
+            val restoreDispatch=SystemClock.elapsedRealtime()-restoreStarted
             waitFor("!document.querySelector('.ink-reader.study-mode-open') && document.querySelector('.ink-reader input[type=number]').value==='2'")
+            val restoreDom=SystemClock.elapsedRealtime()-restoreStarted
             // Study close schedules a real native resize on animation frame;
             // a loaded PDF page can still be INVISIBLE during that handoff.
             // Require the original full-screen native geometry, correct page
@@ -342,8 +344,8 @@ class ReaderTest {
                 }
             } while(!restored&&SystemClock.elapsedRealtime()-restoreStarted<2000)
             val restoreElapsed=SystemClock.elapsedRealtime()-restoreStarted
-            android.util.Log.i("LayoutRegression","Native reader restore: ${restoreElapsed}ms; $observed")
-            assertTrue("Native reader must regain exact full geometry, page 2 and VISIBLE within 2s: ${restoreElapsed}ms; $observed",restored&&restoreElapsed<=2000)
+            android.util.Log.i("LayoutRegression","Native reader restore: ${restoreElapsed}ms (dispatch=${restoreDispatch}ms, DOM=${restoreDom}ms); $observed")
+            assertTrue("Native reader must regain exact full geometry, page 2 and VISIBLE within 2s: ${restoreElapsed}ms (dispatch=${restoreDispatch}ms, DOM=${restoreDom}ms); $observed",restored&&restoreElapsed<=2000)
             waitReady()
             assertEquals("1",js("window.verified"))
             val committed=raster()

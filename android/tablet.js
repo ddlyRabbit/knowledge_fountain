@@ -264,7 +264,31 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
     const {x,y,width,height} = paper.getBoundingClientRect();
     return {x,y,width,height,viewport:innerWidth,studyHidden:dialog.classList.contains("study-focus")||dialog.classList.contains("study-expanded")};
   };
-  const resize = () => { if (opened) control("resize",bounds()).catch(showError); };
+  // Course Study Mode changes the native view's visibility and geometry at
+  // once. Send the measured current bounds immediately, not one animation
+  // frame later, and keep only the latest pending layout while the prior
+  // Capacitor call settles. A ResizeObserver still corrects later reflows.
+  // Ordinary readers without Study Mode retain their existing resize path.
+  let studyResize=false, resizeInFlight=false, queuedResize=null, appliedResizeKey=null;
+  async function drainStudyResize(){
+    if(resizeInFlight||!opened)return;
+    resizeInFlight=true;
+    try{
+      while(opened&&queuedResize){
+        const {next,key}=queuedResize;queuedResize=null;
+        if(key===appliedResizeKey)continue;
+        try{await control("resize",next);appliedResizeKey=key;}
+        catch(error){appliedResizeKey=null;showError(error);}
+      }
+    }finally{resizeInFlight=false;}
+  }
+  const resize = () => {
+    if(!opened)return;
+    const next=bounds();
+    if(!studyResize){control("resize",next).catch(showError);return;}
+    queuedResize={next,key:JSON.stringify(next)};
+    void drainStudyResize();
+  };
   const observer = new ResizeObserver(resize);
   function controls() {
     dialog.querySelectorAll("button,input").forEach(b => {if(!b.closest(".study-notes-panel"))b.disabled=busy;});
@@ -273,7 +297,7 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
     $("#clean-ink").disabled=busy||drawing||closing||exporting||cleaning||!baseReady||!loadedPages.has(current);
   }
   function cleanup() {
-    opened = false;
+    opened = false;queuedResize=null;
     unwatch?.();
     window.removeEventListener("online",reconnect);
     clearTimeout(saveTimer);
@@ -336,8 +360,9 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
       studyHost=createStudyHost(dialog,{
         loginHref:study.loginHref,onOpen:()=>{study.bind?.();wasListHidden=list.hidden;list.hidden=true;$("#list").setAttribute("aria-pressed","false");},
         onClose:()=>{list.hidden=wasListHidden;$("#list").setAttribute("aria-pressed",String(!list.hidden));},
-        onResize:()=>requestAnimationFrame(resize),sourceProvider:context=>study.sourceProvider?.(context,current)||context
+        onResize:resize,sourceProvider:context=>study.sourceProvider?.(context,current)||context
       });
+      studyResize=true;
       studyHost.setContext(study.context);
       studyHost.attachButton(dialog.querySelector("header"),$("#close"));
 
