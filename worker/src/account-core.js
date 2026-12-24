@@ -76,6 +76,10 @@ export async function processAccountDeletions(env,{revokeApple=async()=>{},detac
   const uid=row.uid,prefix="users/"+uid+"/";
   try{
    if(row.stage==="queued"){
+    // Reject unexpected keys before deleting any pointer. Never guess that an
+    // unknown prefix belongs to the account or erase its storage association.
+    const unexpected=await db.prepare("SELECT object_key FROM book_objects WHERE uid=? AND object_key IS NOT NULL AND SUBSTR(object_key,1,?)!=? UNION ALL SELECT object_key FROM book_uploads WHERE uid=? AND SUBSTR(object_key,1,?)!=? LIMIT 1").bind(uid,prefix.length,prefix,uid,prefix.length,prefix).first();
+    if(unexpected)throw Error("Unexpected private object prefix");
     // S3 object keys come only from account-owned storage rows. The existing
     // durable cleanup outbox handles transient B2 failures and lifecycle.
     await db.batch([
@@ -91,7 +95,16 @@ export async function processAccountDeletions(env,{revokeApple=async()=>{},detac
    const ink=env.INK_DB||db;
    await ink.batch(INK_SCHEMA.map(sql=>ink.prepare(sql)));
    await ink.batch([ink.prepare("DELETE FROM ink_v2 WHERE uid=?").bind(uid),ink.prepare("DELETE FROM ink_v2_heads WHERE uid=?").bind(uid)]);
-   if(ink!==db){
+   async function legacyInk(binding){
+    const legacy=(await binding.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('ink','ink_heads','ink_v1','ink_v1_heads')").all()).results||[];
+    for(const {name} of legacy){
+      const columns=(await binding.prepare("PRAGMA table_info("+name+")").all()).results||[];
+      if(!columns.some(c=>c.name==="uid"))throw Error("Unknown legacy annotation ownership");
+      await binding.prepare("DELETE FROM "+name+" WHERE uid=?").bind(uid).run();
+    }
+   }
+   await legacyInk(ink);
+   if(ink!==db){await legacyInk(db);
     const known=(await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('ink_v2','ink_v2_heads')").all()).results||[];
     if(known.length)await db.batch(known.map(x=>db.prepare("DELETE FROM "+x.name+" WHERE uid=?").bind(uid)));
    }

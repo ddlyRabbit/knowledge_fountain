@@ -73,6 +73,7 @@ export async function appleComplete(env,req,{json,err,randomToken},fetcher=fetch
  const input=await boundedBody(req);
  if(!input||Object.keys(input).sort().join(",")!=="authorizationCode,challenge,identityToken,platform"||!proof.test(input.challenge||"")||!Object.hasOwn(PLATFORMS,input.platform)||!token.test(input.authorizationCode||"")||typeof input.identityToken!=="string")return err(env,req,400,"Invalid Apple proof.");
  const db=env.DB,now=Date.now(),hash=await sha256Hex(input.challenge),link=await nativeAccount(env,req);
+ if((req.headers.has("Cookie")||req.headers.has("Authorization"))&&!link)return err(env,req,401,"Invalid linked account session.");
  // Claim only a correctly bound native attempt. Replay/expired proof cannot
  // mint another session even if Apple authorization code remains available.
  const attempt=await db.prepare("DELETE FROM apple_attempts WHERE attempt_hash=? AND platform=? AND created>? AND created<=? AND ((purpose='sign-in' AND uid IS NULL AND ? IS NULL) OR (purpose='link' AND uid=?)) RETURNING *")
@@ -165,7 +166,10 @@ function appleReturn(a,fragment,redeem=null){
 export async function appleWebCallback(env,req,fetcher=fetch){
  if(!appleWebEnabled(env)||req.method!=="POST"||new URL(req.url).origin!==API||!/^application\/x-www-form-urlencoded(?:\s*;|$)/i.test(req.headers.get("Content-Type")||""))return bad();
  const browser=getCookie(req,attemptCookieName);if(!browser)return bad();
- const raw=await req.text();if(raw.length>32768)return bad();
+ const reader=req.body?.getReader();if(!reader)return bad();
+ let size=0,chunks=[];try{for(;;){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;if(size>32768){await reader.cancel();return bad();}chunks.push(value);}}catch{return bad();}
+ const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}
+ let raw;try{raw=dec.decode(bytes);}catch{return bad();}
  const body=new URLSearchParams(raw),state=body.get("state")||"";
  if(!proof.test(state)||body.getAll("state").length!==1)return bad();
  const db=env.DB,now=Date.now(),a=await db.prepare("DELETE FROM apple_web_attempts WHERE attempt_hash=? RETURNING *").bind(await sha256Hex(state+"|"+browser)).first();

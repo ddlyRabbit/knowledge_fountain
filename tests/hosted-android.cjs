@@ -288,7 +288,7 @@ const server=createServer(async(req,res)=>{
   await googlePage.goto(url+"/c++/index.html#/settings");
   const card=googlePage.locator(".card.account");
   await card.getByRole("link",{name:"Sign in with Google",exact:true}).waitFor();
-  await card.getByRole("link",{name:"Sign in without Drive access"}).click();
+  await card.getByRole("link",{name:"Sign in with Google",exact:true}).click();
   await googlePage.waitForFunction(()=>sessionStorage.getItem("native-login-options"));
   assert.deepEqual(await googlePage.evaluate(()=>JSON.parse(sessionStorage.getItem("native-login-options"))),{course:"cpp",google:true,requestDrive:false});
   await googlePage.goto(url+"/c++/index.html?native-test=1#native-google-login");

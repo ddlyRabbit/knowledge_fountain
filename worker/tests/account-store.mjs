@@ -34,11 +34,47 @@ assert.equal((await call('/account/delete','POST',{confirm:'no'},token)).status,
 assert.equal((await call('/account/delete','POST',{confirm:'DELETE MY ACCOUNT'},token,'https://evil.invalid')).status,403);
 db.exec('CREATE TABLE membership_inflight(account_id TEXT);CREATE TABLE membership_rate(account_id TEXT);CREATE TABLE membership_purchases(account_id TEXT);');
 for(const t of ['membership_inflight','membership_rate','membership_purchases'])db.prepare('INSERT INTO '+t+' VALUES(?)').run(u.canonicalId);
+db.exec('CREATE TABLE ink(uid INTEGER, mark TEXT)');
+db.prepare('INSERT INTO ink VALUES(?,?)').run(u.id,'mine');db.prepare('INSERT INTO ink VALUES(?,?)').run(other.user.id,'other');
+db.prepare('INSERT INTO books VALUES(?,?,?,?,?)').run(u.id,'fixture',500,'My PDF',1);
+db.prepare('INSERT INTO books VALUES(?,?,?,?,?)').run(other.user.id,'fixture',500,'Other PDF',1);
+db.prepare('INSERT INTO book_objects VALUES(?,?,?,?)').run(u.id,'fixture','users/'+u.id+'/fixture.pdf',1);
+db.prepare('INSERT INTO book_objects VALUES(?,?,?,?)').run(other.user.id,'fixture','users/'+other.user.id+'/fixture.pdf',1);
 const deletion=await call('/account/delete','POST',{confirm:'DELETE MY ACCOUNT'},token);assert.equal(deletion.status,202);const receipt=await deletion.json();assert.match(receipt.ticket,/^[A-Za-z0-9_-]{43}$/);assert.equal((await call('/account/me','GET',null,token)).status,401);assert.equal((await (await call('/account/deletion/status','POST',{ticket:receipt.ticket})).json()).status,'queued');
 assert.equal((await complete(await challenge())).status,409);
 await processAccountDeletions(env,{revokeApple:revokeAppleTokens,now:Date.now()+16*60000});
+assert.equal((await (await call('/account/deletion/status','POST',{ticket:receipt.ticket})).json()).status,'queued');
+assert.deepEqual(db.prepare('SELECT object_key FROM book_cleanup').all().map(x=>x.object_key),['users/'+u.id+'/fixture.pdf']);
+assert.equal(db.prepare('SELECT COUNT(*) n FROM books WHERE uid=?').get(other.user.id).n,1);
+assert.equal(db.prepare('SELECT COUNT(*) n FROM ink WHERE uid=?').get(u.id).n,0);
+assert.equal(db.prepare('SELECT COUNT(*) n FROM ink WHERE uid=?').get(other.user.id).n,1);
+db.prepare('DELETE FROM book_cleanup WHERE object_key=?').run('users/'+u.id+'/fixture.pdf'); // durable outbox confirmed by existing storage worker
+await processAccountDeletions(env,{revokeApple:revokeAppleTokens,now:Date.now()+32*60000});
 assert.equal((await (await call('/account/deletion/status','POST',{ticket:receipt.ticket})).json()).status,'completed');assert.equal(revoked,1);
 assert(!db.prepare('SELECT * FROM users WHERE id=?').get(u.id));
 assert(db.prepare('SELECT * FROM users WHERE id=?').get(other.user.id));assert.equal(db.prepare('SELECT COUNT(*) n FROM membership_inflight').get().n,0);assert.equal(db.prepare('SELECT COUNT(*) n FROM membership_purchases').get().n,1);
 const again=await(await complete(await challenge())).json();assert.notEqual(again.user.id,u.id);assert.notEqual(again.user.canonicalId,u.canonicalId);
 console.log('PASS account Apple JWT, single-use challenge, encrypted refresh, explicit link conflict, cross-origin refusal, deletion receipt and isolated idempotent cleanup, billing record retention, new identity after deletion.');
+
+// Apple Services-ID web and Android proof, using the same signed provider
+// subject as native. Neither platform can redeem another platform's proof.
+env.SOM_APPLE_WEB_CLIENT_ID='co.societyofmind.account.web';
+const make=(path,method='GET',headers={},body)=>worker.fetch(new Request('https://api.societyofmind.co'+path,{method,headers,body}),env,{waitUntil(){}});
+const cookieValue=(resp,name)=>resp.headers.getSetCookie().find(s=>s.startsWith(name+'='))?.split(';')[0];
+async function webStart(path){const r=await make(path);assert.equal(r.status,302);const u=new URL(r.headers.get('location'));nonce=u.searchParams.get('nonce');return {u,cookie:cookieValue(r,'__Host-som-apple-attempt'),state:u.searchParams.get('state')};}
+async function webCallback(a,cookie=a.cookie){return make('/apple/callback','POST',{'Content-Type':'application/x-www-form-urlencoded',...(cookie?{Cookie:cookie}:{})},new URLSearchParams({state:a.state,code:'fixture-web-code',id_token:await jwt(env.SOM_APPLE_WEB_CLIENT_ID)}));}
+const w=await webStart('/apple-login?return='+encodeURIComponent('https://learn.societyofmind.co/account/delete/'));
+assert.equal((await webCallback(w,'')).status,400);
+const cb=await webCallback(w);assert.equal(cb.status,303);const code=new URL(cb.headers.get('location')).hash.split('=')[1],redeem=cookieValue(cb,'__Host-som-apple-redeem');
+assert.equal((await webCallback(w)).status,400);
+const wr=await make('/apple-web-session','POST',{'Content-Type':'application/json',Origin:'https://learn.societyofmind.co',Cookie:redeem},JSON.stringify({code}));assert.equal(wr.status,200);
+assert.equal((await wr.json()).user.canonicalId,again.user.canonicalId);
+assert.equal((await make('/apple-web-session','POST',{'Content-Type':'application/json',Origin:'https://learn.societyofmind.co',Cookie:redeem},JSON.stringify({code}))).status,401);
+const verifier='A'.repeat(43),nativeNonce='B'.repeat(43),pkce=enc(await crypto.subtle.digest('SHA-256',Buffer.from(verifier)));
+const android=await webStart('/notebooks-apple-login?state='+nativeNonce+'&challenge='+pkce),ac=await webCallback(android);
+const returned=new URL(ac.headers.get('location'));assert.equal(returned.protocol,'co.societyofmind.notebooks:');assert.equal(returned.hostname,'account');
+const proof={code:returned.pathname.split('/').at(-1),nonce:nativeNonce,verifier};
+assert.equal((await make('/learn-apple-session','POST',{'Content-Type':'application/json'},JSON.stringify(proof))).status,401);
+assert.equal((await make('/notebooks-apple-session','POST',{'Content-Type':'application/json'},JSON.stringify({...proof,verifier:'C'.repeat(43)}))).status,401);
+const native=await make('/notebooks-apple-session','POST',{'Content-Type':'application/json'},JSON.stringify(proof));assert.equal(native.status,200);assert.equal((await native.json()).user.canonicalId,again.user.canonicalId);
+console.log('PASS Apple Services-ID web browser state/replay/cookie redemption, exact deletion return, native PKCE and cross-platform isolation.');
