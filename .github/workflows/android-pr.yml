@@ -58,7 +58,7 @@ jobs:
     name: Android 16 / ${{ matrix.profile.name }}
     if: github.base_ref == 'main'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
@@ -87,7 +87,7 @@ jobs:
           gradle-version: '8.14.3'
       - run: npm ci --ignore-scripts
       - name: Test geometry, launcher and reader without signing secrets
-        timeout-minutes: 30
+        timeout-minutes: 40
         env:
           PROFILE: ${{ matrix.profile.name }}
           SCREEN_SIZE: ${{ matrix.profile.size }}
@@ -125,6 +125,9 @@ jobs:
             cp "$RUNNER_TEMP/boot.log" "$RUNNER_TEMP/layout/emulator.log"
             if online; then
               device logcat -d -s LayoutRegression:I AndroidRuntime:E TestRunner:E chromium:E Capacitor/Console:E > "$RUNNER_TEMP/layout/device.log"
+              device logcat -d -b crash > "$RUNNER_TEMP/layout/crash-buffer.log"
+              device logcat -d -b system -s ActivityManager:I lmkd:I lowmemorykiller:I > "$RUNNER_TEMP/layout/system-memory.log"
+              device shell dumpsys meminfo > "$RUNNER_TEMP/layout/meminfo-final.txt"
               tail -100 "$RUNNER_TEMP/layout/device.log"
               device pull /sdcard/Pictures/SoMLayout/ "$RUNNER_TEMP/layout/"
               if [ "$result" = 0 ] && [ "$SUITE" != layout ] && ! find "$RUNNER_TEMP/layout/" -name 'python-day-2*.png' -size +0c | grep -q .; then
@@ -166,14 +169,52 @@ jobs:
           device shell input keyevent 82
           args=()
           case "$SUITE" in
-            full) args+=(-Pandroid.testInstrumentationRunnerArguments.notClass=co.societyofmind.learn.PrivateCourseReaderTest) ;;
-            reader) args+=(-Pandroid.testInstrumentationRunnerArguments.class=co.societyofmind.learn.ScreenLayoutTest,co.societyofmind.learn.ReaderTest,co.societyofmind.learn.HostedCatalogTest) ;;
+            full) args+=(-Pandroid.testInstrumentationRunnerArguments.notClass=co.societyofmind.learn.PrivateCourseReaderTest,co.societyofmind.learn.ReaderTest,co.societyofmind.learn.StudyDriveBridgeTest,co.societyofmind.learn.StudyVideoFrameSecurityTest) ;;
+            reader) args+=(-Pandroid.testInstrumentationRunnerArguments.class=co.societyofmind.learn.ScreenLayoutTest,co.societyofmind.learn.HostedCatalogTest) ;;
             layout) args+=(-Pandroid.testInstrumentationRunnerArguments.class=co.societyofmind.learn.ScreenLayoutTest) ;;
             *) exit 2 ;;
           esac
           timeout -k 10s 12m gradle --console=plain :app:connectedDebugAndroidTest "${args[@]}"
           kill -0 "$emulator_pid"
           online
+          if [ "$SUITE" = full ] || [ "$SUITE" = reader ]; then
+            # ReaderTest renders many PDFs and exercises native ink, which can
+            # retain Chromium renderer memory even after Activity recreation.
+            # Keep every original assertion but run each method in its own fresh
+            # app/test process. Also execute the security tests independently so
+            # a reader failure cannot mask a missing security test result.
+            package=co.societyofmind.learn.preview
+            runner="$package.test/androidx.test.runner.AndroidJUnitRunner"
+            timeout -k 5s 90s adb install -r app/build/outputs/apk/debug/app-debug.apk
+            timeout -k 5s 90s adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            # Preserve baseline screenshots and crash evidence before clean app state.
+            device pull /sdcard/Pictures/SoMLayout/ "$RUNNER_TEMP/layout/"
+            device logcat -d -b crash > "$RUNNER_TEMP/layout/baseline-crash.log"
+            isolated_failed=0
+            isolated_test() {
+              local label="$1" class="$2" stage_result=0
+              echo "::group::Fresh instrumentation: $label"
+              device shell am force-stop "$package" || return 1
+              device shell am force-stop "$package.test" || return 1
+              device shell pm clear "$package" | grep -q Success || return 1
+              device shell dumpsys meminfo "$package" > "$RUNNER_TEMP/layout/$label-memory-before.txt" || true
+              device logcat -c -b crash || true
+              timeout -k 10s 7m adb shell am instrument -w -e class "$class" "$runner" | tee "$RUNNER_TEMP/layout/$label.txt" || stage_result=1
+              grep -Eq '^OK \(1 test\)' "$RUNNER_TEMP/layout/$label.txt" || stage_result=1
+              device logcat -d -b crash > "$RUNNER_TEMP/layout/$label-crash.log" || true
+              device logcat -d -b system -s ActivityManager:I lmkd:I lowmemorykiller:I > "$RUNNER_TEMP/layout/$label-system.log" || true
+              device shell dumpsys meminfo > "$RUNNER_TEMP/layout/$label-memory-after.txt" || true
+              echo "::endgroup::"
+              return "$stage_result"
+            }
+            isolated_test reader-resources 'co.societyofmind.learn.ReaderTest#selectedResourcesOpenInPackagedCourse' || isolated_failed=1
+            isolated_test reader-ink 'co.societyofmind.learn.ReaderTest#libraryCourseReaderAndInk' || isolated_failed=1
+            if [ "$SUITE" = full ]; then
+              isolated_test drive-security co.societyofmind.learn.StudyDriveBridgeTest || isolated_failed=1
+              isolated_test video-security co.societyofmind.learn.StudyVideoFrameSecurityTest || isolated_failed=1
+            fi
+            test "$isolated_failed" = 0
+          fi
           if [ "$SUITE" = full ]; then
             # Real in-place upgrade, exercised only on this fresh synthetic emulator device.
             current="$GITHUB_WORKSPACE/android"
@@ -205,7 +246,7 @@ jobs:
             package=co.societyofmind.learn.preview
             runner="$package.test/androidx.test.runner.AndroidJUnitRunner"
             if [ "$SUITE" = reader ]; then
-              # connectedDebugAndroidTest uninstalls both APKs at the end.
+              # Reinstall current pair for the private-course case.
               # Full already installed the current pair in the upgrade test.
               timeout -k 5s 90s adb install -r app/build/outputs/apk/debug/app-debug.apk
               timeout -k 5s 90s adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
