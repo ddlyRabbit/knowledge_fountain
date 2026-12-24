@@ -49,6 +49,7 @@ ${catalog.length && !preview ? libraryHead(catalog,summaries) : '<title>Learn ·
 <meta name="theme-color" content="#131419" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/c++/layers.svg?v=2">
 <link rel="stylesheet" href="/c++/learn.css?v=41">
+<link rel="stylesheet" href="/c++/tour.css"><script type="module" src="/c++/tour.mjs"></script>
 ${catalog.length ? `<style>
 .library .concept-directory{display:inline-block;margin-top:12px;font-weight:600;color:var(--accent);text-decoration:underline;text-underline-offset:4px}
 .library .course[hidden]{display:none}
@@ -87,7 +88,7 @@ ${catalog.length ? `<style>
   </section>
 ${catalog.length ? `<template id="enrolled-course-card">${card({status:"available",path:"#",mark:"",code:"",eyebrow:"",title:"",tagline:"",stats:[],topics:[]})}</template>` : ""}
 ${catalog.length ? '' : '  <p class="blog-nudge">More from Society of Mind: <a href="https://societyofmind.co/" target="_blank" rel="noopener noreferrer">visit the blog</a>.</p>\n'}</main>
-${website ? `<footer class="wrap home-footer"><span>Progress saves in this browser. Sign in with ${providerName} to sync across devices.</span>${legalFooterLinks()}</footer>` : '<footer class="wrap">Progress saves in this browser. Sign in with GitHub to sync across devices.</footer>'}
+${website ? `<footer class="wrap home-footer"><span>Progress saves in this browser. Sign in with ${providerName} to sync across devices.</span>${legalFooterLinks()}<button type="button" data-som-tour-replay>Quick tour</button></footer>` : '<footer class="wrap">Progress saves in this browser. Sign in with GitHub to sync across devices. <button type="button" data-som-tour-replay>Quick tour</button></footer>'}
 <script src="/c++/learn-web-session.js?v=2"></script>
 <script>
 (function () {
