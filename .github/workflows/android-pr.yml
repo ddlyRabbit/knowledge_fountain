@@ -241,19 +241,56 @@ jobs:
             grep -Eq 'OK \(1 test\)' "$RUNNER_TEMP/layout/upgrade-verify.txt"
           fi
           if [ "$SUITE" = full ] || [ "$SUITE" = reader ]; then
-            # Run the synthetic private course in a clean process, separately
-            # from existing reader/layout tests and the upgrade seed/verify.
+            # The Android 16 x86_64 emulator had a native HWUI RenderThread
+            # SIGSEGV in this test even after a fresh app process. Preserve
+            # every preceding test and artifact, then cold-boot a separate
+            # renderer/runtime on exactly the same geometry and GPU mode.
+            # This is isolation, not a retry or a change to the tested APK.
             package=co.societyofmind.learn.preview
             runner="$package.test/androidx.test.runner.AndroidJUnitRunner"
-            if [ "$SUITE" = reader ]; then
-              # Reinstall current pair for the private-course case.
-              # Full already installed the current pair in the upgrade test.
-              timeout -k 5s 90s adb install -r app/build/outputs/apk/debug/app-debug.apk
-              timeout -k 5s 90s adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            device logcat -d -s LayoutRegression:I AndroidRuntime:E TestRunner:E chromium:E Capacitor/Console:E > "$RUNNER_TEMP/layout/baseline-device.log"
+            device logcat -d -b crash > "$RUNNER_TEMP/layout/baseline-final-crash.log"
+            grep -F "Native reader restore:" "$RUNNER_TEMP/layout/baseline-device.log" || true
+            device pull /sdcard/Pictures/SoMLayout/ "$RUNNER_TEMP/layout/" || true
+            cp "$RUNNER_TEMP/boot.log" "$RUNNER_TEMP/layout/baseline-emulator.log"
+            device emu kill
+            for _ in $(seq 1 30); do
+              if ! kill -0 "$emulator_pid" 2>/dev/null; then break; fi
+              sleep 1
+            done
+            if kill -0 "$emulator_pid" 2>/dev/null; then
+              kill -TERM "$emulator_pid"
+              for _ in $(seq 1 10); do if ! kill -0 "$emulator_pid" 2>/dev/null; then break; fi; sleep 1; done
+              if kill -0 "$emulator_pid" 2>/dev/null; then kill -KILL "$emulator_pid"; fi
             fi
+            wait "$emulator_pid" || true
+            for _ in $(seq 1 10); do if ! online; then break; fi; sleep 1; done
+            if online; then echo "::error::Prior emulator is still connected"; exit 1; fi
+
+            echo "Fresh private-reader emulator: $PROFILE; graphics mode: $gpu_mode; geometry: $SCREEN_SIZE @ $SCREEN_DENSITY"
+            "$ANDROID_HOME/emulator/emulator" -avd device -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -wipe-data -gpu "$gpu_mode" -memory 4096 -skin "$SCREEN_SIZE" > "$RUNNER_TEMP/boot.log" 2>&1 &
+            emulator_pid=$!
+            for _ in $(seq 1 60); do
+              kill -0 "$emulator_pid" || { echo "::error::Fresh private-reader emulator exited during startup"; exit 1; }
+              if online && device shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | grep -qx 1; then break; fi
+              sleep 3
+            done
+            online
+            device shell getprop sys.boot_completed | tr -d '\r' | grep -qx 1
+            device shell wm size | tr -d '\r' | grep -Fx "Physical size: $SCREEN_SIZE"
+            device shell wm density | tr -d '\r' | grep -Fx "Physical density: $SCREEN_DENSITY"
+            device shell input keyevent 82
+            timeout -k 5s 90s adb install -r app/build/outputs/apk/debug/app-debug.apk
+            timeout -k 5s 90s adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
             device shell am force-stop "$package"
-            timeout -k 10s 4m adb shell am instrument -w -e class co.societyofmind.learn.PrivateCourseReaderTest "$runner" | tee "$RUNNER_TEMP/layout/private-reader.txt"
-            grep -Eq 'OK \(1 test\)' "$RUNNER_TEMP/layout/private-reader.txt"
+            device shell am force-stop "$package.test"
+            private_status=0
+            timeout -k 10s 4m adb shell am instrument -w -e class co.societyofmind.learn.PrivateCourseReaderTest "$runner" | tee "$RUNNER_TEMP/layout/private-reader.txt" || private_status=1
+            grep -Eq '^OK \(1 test\)' "$RUNNER_TEMP/layout/private-reader.txt" || private_status=1
+            device logcat -d -b crash > "$RUNNER_TEMP/layout/private-reader-crash.log" || true
+            device logcat -d -b system -s ActivityManager:I lmkd:I lowmemorykiller:I > "$RUNNER_TEMP/layout/private-reader-system.log" || true
+            device shell dumpsys meminfo > "$RUNNER_TEMP/layout/private-reader-memory.txt" || true
+            test "$private_status" = 0
           fi
       - uses: actions/upload-artifact@v4
         if: always()
