@@ -6,8 +6,8 @@
 // copy carries its course and notebook in appProperties, so a later setup (on
 // any device, same Google account) finds existing copies and never overwrites
 // one. Nothing is stored on Learn's server.
-const CLIENT_ID = "1029426721779-4bbc11tes012flcho0f3n4k7o13n0j0q.apps.googleusercontent.com";
-const SCOPE = "https://www.googleapis.com/auth/drive.file";
+import {loadGoogle,getDriveAccess,driveSessionStatus,driveRequest,assertDriveAccess,invalidateDriveAccess} from "./drive-session.mjs";
+export {loadGoogle};
 const DRIVE = "https://www.googleapis.com/drive/v3/files";
 const UPLOAD = "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id";
 const COLAB_FILE = "application/vnd.google.colaboratory";
@@ -68,49 +68,24 @@ export function rememberCopies(courseId, owner, account) {
   return copies;
 }
 
-let gis;
-export function loadGoogle() {
-  if (window.google?.accounts?.oauth2) return Promise.resolve();
-  gis ||= new Promise((resolve, reject) => {
-    const script = document.createElement("script");
-    script.src = "https://accounts.google.com/gsi/client";
-    script.async = true;
-    script.onload = () => window.google?.accounts?.oauth2 ? resolve() : reject(Error("Google sign-in unavailable"));
-    script.onerror = () => { gis = null; reject(Error("Google sign-in could not load. Check your connection.")); };
-    document.head.appendChild(script);
-  });
-  return gis;
-}
-
-// Must start from the click itself so the browser allows Google's consent window.
-function requestToken() {
-  return new Promise((resolve, reject) => {
-    const client = window.google.accounts.oauth2.initTokenClient({
-      client_id: CLIENT_ID, scope: SCOPE,
-      callback: r => r?.access_token && window.google.accounts.oauth2.hasGrantedAllScopes(r, SCOPE)
-        ? resolve(r.access_token) : reject(Error("Google Drive access was not granted.")),
-      error_callback: e => reject(Error(e?.type === "popup_closed" ? "Google sign-in was closed before finishing." :
-        e?.type === "popup_failed_to_open" ? "Allow pop-ups for Learn, then try again." : "Google sign-in failed.")),
-    });
-    client.requestAccessToken();
-  });
-}
-
-async function drive(token, url, init = {}) {
-  const response = await fetch(url, { ...init, headers: { ...init.headers, Authorization: "Bearer " + token } });
+async function drive(token, url, init = {}, owner) {
+  assertDriveAccess({owner,token});
+  const response = await driveRequest(url, { ...init, headers: { ...init.headers, Authorization: "Bearer " + token } });
+  assertDriveAccess({owner,token});
+  if(response.status===401)invalidateDriveAccess({owner,token});
   if (!response.ok) throw Error(response.status === 401 || response.status === 403
     ? "Google Drive refused the request. Try setup again." : "Google Drive is unavailable (" + response.status + ").");
   return response.json();
 }
 
 const quote = value => "'" + value.replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'";
-async function listOwn(token, courseId) {
+async function listOwn(token, courseId, owner) {
   const q = "appProperties has { key='learnCourse' and value=" + quote(courseId) + " } and trashed = false";
   const files = [];
   let page = "";
   do {
     const data = await drive(token, DRIVE + "?" + new URLSearchParams({ q, spaces: "drive", pageSize: "1000",
-      fields: "nextPageToken,files(id,mimeType,appProperties)", ...(page && { pageToken: page }) }));
+      fields: "nextPageToken,files(id,mimeType,appProperties)", ...(page && { pageToken: page }) }), {}, owner);
     files.push(...(data.files || []));
     page = data.nextPageToken || "";
   } while (page);
@@ -127,19 +102,23 @@ async function starter(nb) {
   return body;
 }
 
-async function upload(token, metadata, body) {
+async function upload(token, metadata, body, owner) {
   const boundary = "learn" + crypto.getRandomValues(new Uint32Array(2)).join("");
   const payload = "--" + boundary + "\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n" + JSON.stringify(metadata) +
     "\r\n--" + boundary + "\r\nContent-Type: " + COLAB_FILE + "\r\n\r\n" + body + "\r\n--" + boundary + "--";
-  return drive(token, UPLOAD, { method: "POST", headers: { "Content-Type": "multipart/related; boundary=" + boundary }, body: payload });
+  return drive(token, UPLOAD, { method: "POST", headers: { "Content-Type": "multipart/related; boundary=" + boundary }, body: payload }, owner);
 }
 
 // Copies every missing notebook. Existing copies are kept as they are.
 export async function setUpNotebooks({ courseId, courseTitle, owner, notebooks, progress = () => {} }) {
   await loadGoogle();
-  const token = await requestToken();
+  const token = await getDriveAccess({ owner, interactive:true });
+  const accountId = driveSessionStatus().accountId;
+  const assertAccount = () => { const s = driveSessionStatus(); if(!s.connected || s.owner !== owner || s.accountId !== accountId) throw Error("Drive account changed while setting up course notebooks."); };
+  assertAccount();
   progress("Checking your Google Drive…");
-  const own = await listOwn(token, courseId);
+  const own = await listOwn(token, courseId, owner);
+  assertAccount();
   const copies = {};
   for (const file of own) {
     const key = file.appProperties?.learnNotebook;
@@ -150,14 +129,18 @@ export async function setUpNotebooks({ courseId, courseTitle, owner, notebooks, 
   if (!missing.length) return { copies, created: 0 };
   let folder = own.find(file => file.mimeType === FOLDER && file.appProperties?.learnFolder === "1")?.id;
   if (!folder) {
+    assertAccount();
     folder = (await drive(token, DRIVE + "?fields=id", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: courseTitle + " notebooks", mimeType: FOLDER, appProperties: { learnCourse: courseId, learnFolder: "1" } }) })).id;
+      body: JSON.stringify({ name: courseTitle + " notebooks", mimeType: FOLDER, appProperties: { learnCourse: courseId, learnFolder: "1" } }) }, owner)).id;
   }
   let created = 0;
   for (const nb of missing) {
     progress("Copying " + (created + 1) + " of " + missing.length + ": " + nb.name);
+    const source = await starter(nb);
+    assertAccount();
     const file = await upload(token, { name: nb.name, mimeType: COLAB_FILE, parents: [folder],
-      appProperties: { learnCourse: courseId, learnNotebook: nb.key } }, await starter(nb));
+      appProperties: { learnCourse: courseId, learnNotebook: nb.key } }, source, owner);
+    assertAccount();
     copies[nb.key] = file.id;
     created++;
     saveCopies(courseId, owner, copies);

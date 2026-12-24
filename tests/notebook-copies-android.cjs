@@ -70,6 +70,10 @@ const server = createServer((req, res) => {
       if (u.origin !== "https://api.societyofmind.co") return route.abort();
       const headers = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "Authorization, Content-Type", "Access-Control-Allow-Methods": "GET, PUT, OPTIONS" };
       if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+      if(u.pathname==="/auth-config"){
+        assert.equal(req.headers().authorization,undefined);
+        return route.fulfill({headers,json:{enabled:true,authProvider:"github"}});
+      }
       assert.equal(req.headers().authorization, "Bearer " + "A".repeat(43));
       if (u.pathname === "/private-course-catalog/v1.json") return route.fulfill({ headers, json: { schemaVersion: 1, courses: [course] } });
       if (u.pathname === "/courses/" + course.id + "/notebooks")

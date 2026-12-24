@@ -12,13 +12,37 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.addCallback
 import androidx.core.view.WindowCompat
 import com.getcapacitor.BridgeActivity
 import com.getcapacitor.BridgeWebChromeClient
+import com.getcapacitor.BridgeWebViewClient
 import java.util.UUID
+import android.util.Base64
+import java.security.SecureRandom
+import java.security.MessageDigest
+import javax.net.ssl.HttpsURLConnection
+import java.net.URL
+import org.json.JSONObject
+
+// Apply to every packaged canonical-origin response, including HTML aliases,
+// SPA fallbacks and local errors, without consuming or rewriting the body.
+internal fun learnFrameHeaders(response: WebResourceResponse, url: Uri): WebResourceResponse {
+    if (url.scheme != "https" || url.host != "learn.societyofmind.co" ||
+        (url.port != -1 && url.port != 443)) return response
+    val headers = response.responseHeaders?.toMutableMap() ?: mutableMapOf()
+    val cspKey = headers.keys.firstOrNull { it.equals("Content-Security-Policy", true) } ?: "Content-Security-Policy"
+    val existing = headers[cspKey].orEmpty().trim()
+    val ancestor = "frame-ancestors 'self'"
+    val localWorker = if (url.path == "/c++/local-ocr-worker.mjs") ", default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'; worker-src 'none'" else ""
+    headers[cspKey] = (if (existing.isEmpty()) ancestor else "$existing, $ancestor") + localWorker
+    if (headers.keys.none { it.equals("X-Frame-Options", true) }) headers["X-Frame-Options"] = "SAMEORIGIN"
+    response.responseHeaders = headers
+    return response
+}
 
 class MainActivity : BridgeActivity() {
     private val topBar = ColorDrawable(Color.TRANSPARENT)
@@ -111,7 +135,14 @@ class MainActivity : BridgeActivity() {
     override fun load() {
         registerPlugin(Tablet::class.java)
         registerPlugin(HandwritingNative::class.java)
+        registerPlugin(StudyDriveNative::class.java)
         super.load()
+        val learnBridge = bridge
+        learnBridge.setWebViewClient(object : BridgeWebViewClient(learnBridge) {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                return super.shouldInterceptRequest(view, request)?.let { learnFrameHeaders(it, request.url) }
+            }
+        })
         openNewWindowsOutside()
     }
 
@@ -154,13 +185,36 @@ class MainActivity : BridgeActivity() {
 
     private val courseIdPattern = Regex("[a-z][a-z0-9-]{0,39}")
 
-    fun signIn(course: String = OfflineBooks.LEGACY_COURSE) {
+    private data class GoogleProof(val nonce:String,val verifier:String,val created:Long)
+    private var googleProof:GoogleProof?=null
+    private var googleSignInResult:JSONObject?=null
+    private var googleSignInExpires=0L
+    private var signInGeneration=0L
+    private fun proof64(bytes:ByteArray)=Base64.encodeToString(bytes,Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+    private fun randomProof()=proof64(ByteArray(32).also{SecureRandom().nextBytes(it)})
+    fun takeGoogleSignIn():JSONObject? {
+        val result=googleSignInResult.takeIf{System.currentTimeMillis()<googleSignInExpires}
+        googleSignInResult=null;googleSignInExpires=0
+        return result
+    }
+    fun signIn(course: String = OfflineBooks.LEGACY_COURSE, google:Boolean=false, requestDrive:Boolean=true) {
         require(courseIdPattern.matches(course))
-        val nonce = UUID.randomUUID().toString().replace("-", "")
+        if(google) {
+            val current=Uri.parse(bridge.webView.url ?: "")
+            require(androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.WEB_MESSAGE_LISTENER) && current.scheme=="https" && current.host=="learn.societyofmind.co" && (current.port==-1||current.port==443)) { "Secure Google sign-in unavailable." }
+        }
+        signInGeneration++
+        googleSignInResult=null;googleSignInExpires=0
+        googleProof=if(google)GoogleProof(randomProof(),randomProof(),System.currentTimeMillis()) else null
+        val nonce = googleProof?.nonce ?: UUID.randomUUID().toString().replace("-", "")
         getPreferences(MODE_PRIVATE).edit().putString("pending", nonce)
             .putString("pending-course",course).putLong("started", System.currentTimeMillis()).apply()
         val target = "https://learn.societyofmind.co/c++/android-return.html?state=$nonce"
-        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://api.societyofmind.co/login?return=" + Uri.encode(target))))
+        val url=googleProof?.let{proof->
+            val challenge=proof64(MessageDigest.getInstance("SHA-256").digest(proof.verifier.toByteArray(Charsets.UTF_8)))
+            "https://api.societyofmind.co/android-login?challenge=$challenge&state=$nonce"+(if(requestDrive)"" else "&drive=0")
+        } ?: ("https://api.societyofmind.co/login?return=" + Uri.encode(target))
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -181,6 +235,31 @@ class MainActivity : BridgeActivity() {
         // Keep the course from the original intent, never from reply parameters. Force a
         // new document even if sign-in began on the Progress page.
         val scope=if(course==OfflineBooks.LEGACY_COURSE) "" else "&course="+course
-        bridge.webView.loadUrl("https://learn.societyofmind.co/c++/index.html?app=" + pieces[0] + scope + "#login=" + pieces[1])
+        if(pieces[0].length==43){
+            val proof=googleProof ?: return
+            if(proof.nonce!=pieces[0] || System.currentTimeMillis()-proof.created !in 0..900000L)return
+            googleProof=null
+            val code=pieces[1];val generation=signInGeneration
+            Thread{
+                val result=try {
+                    val connection=URL("https://api.societyofmind.co/android-session").openConnection() as HttpsURLConnection
+                    try {
+                        connection.instanceFollowRedirects=false;connection.connectTimeout=30000;connection.readTimeout=30000
+                        connection.requestMethod="POST";connection.doOutput=true;connection.setRequestProperty("Content-Type","application/json")
+                        connection.outputStream.use{it.write(JSONObject().put("code",code).put("nonce",proof.nonce).put("verifier",proof.verifier).toString().toByteArray(Charsets.UTF_8))}
+                        if(connection.responseCode!=200)null else connection.inputStream.bufferedReader().use{reader->
+                            val resultBuffer=CharArray(16385);var length=0;while(length<resultBuffer.size){val count=reader.read(resultBuffer,length,resultBuffer.size-length);if(count<0)break;length+=count};if(length>16384)null else JSONObject(String(resultBuffer,0,length)).takeIf{it.optString("token").matches(Regex("[A-Za-z0-9_-]{43}"))&&it.optJSONObject("user")?.optString("provider")=="google"}
+                        }
+                    } finally {connection.disconnect()}
+                }catch(_:Exception){null}
+                runOnUiThread {
+                    // A newer sign-in or destroyed activity must never adopt a stale reply.
+                    if(isFinishing||isDestroyed||googleProof!=null||generation!=signInGeneration)return@runOnUiThread
+                    if(result==null){android.widget.Toast.makeText(this,"Sign-in could not be completed. Please try again.",android.widget.Toast.LENGTH_LONG).show();return@runOnUiThread}
+                    googleSignInResult=result;googleSignInExpires=System.currentTimeMillis()+120000L
+                    bridge.webView.loadUrl("https://learn.societyofmind.co/c++/index.html?app="+proof.nonce+scope+"#native-google-login")
+                }
+            }.start()
+        }else bridge.webView.loadUrl("https://learn.societyofmind.co/c++/index.html?app=" + pieces[0] + scope + "#login=" + pieces[1])
     }
 }

@@ -1,12 +1,12 @@
 import { previewRevision, previewFiles } from "./preview-revision.js";
 
-const publicFiles = /^(?:(?:app|books|data|learn-web-session)\.js|(?:annotate|handwriting-cleanup|handwriting-recognition|ink-layer|ink-codec|ink-codec-worker|ink-wire|course-catalog|course-web|private-course-client|progress-sync|notebook-copies|quiz|daily-quiz)\.mjs|(?:style|learn)\.css|layers\.svg|(?:alpine|observatory)\.webp|index\.html|vendor\/pdf-lib\.mjs|vendor\/handwriting\/(?:caveat-outline\.mjs|OFL\.txt)|vendor\/pdfjs\/[a-zA-Z0-9_.\/-]+|(?:[a-z0-9-]+\/)?(?:read\/|projects\/|examples\/)[a-zA-Z0-9_.\/-]+|[a-z0-9-]+\/data\.js)$/;
+const publicFiles = /^(?:(?:app|books|data|learn-web-session)\.js|(?:study-mode|drive-session|annotate|handwriting-cleanup|handwriting-recognition|page-cleanup|local-ocr|local-ocr-assets|local-ocr-worker|local-ocr-ctc|ink-layer|ink-codec|ink-codec-worker|ink-wire|course-catalog|course-web|private-course-client|progress-sync|notebook-copies|quiz|daily-quiz)\.mjs|(?:study-mode|style|learn)\.css|layers\.svg|(?:alpine|observatory)\.webp|index\.html|notebooks\/(?:index\.html|style\.css|src\/[A-Za-z0-9.-]+\.(?:js|txt)|fonts\/[A-Za-z0-9.-]+\.(?:ttf|txt))|vendor\/pdf-lib\.mjs|vendor\/ocr\/(?:ort\.wasm\.bundle\.min\.mjs|ort-wasm-simd-threaded\.mjs|latin-vocab\.mjs|(?:ONNX-)?LICENSE\.txt|NOTICE\.txt)|vendor\/handwriting\/(?:caveat-outline\.mjs|OFL\.txt)|vendor\/pdfjs\/[a-zA-Z0-9_.\/-]+|(?:[a-z0-9-]+\/)?(?:read\/|projects\/|examples\/)[a-zA-Z0-9_.\/-]+|[a-z0-9-]+\/data\.js)$/;
 const type = {
   html: "text/html; charset=utf-8", js: "application/javascript; charset=utf-8",
   mjs: "application/javascript; charset=utf-8", css: "text/css; charset=utf-8",
   svg: "image/svg+xml", webp: "image/webp", png: "image/png", jpg: "image/jpeg",
   jpeg: "image/jpeg", pdf: "application/pdf", json: "application/json",
-  csv: "text/csv; charset=utf-8", wasm: "application/wasm", woff2: "font/woff2",
+  csv: "text/csv; charset=utf-8", wasm: "application/wasm", woff2: "font/woff2", ttf:"font/ttf",
   txt: "text/plain; charset=utf-8", py: "text/plain; charset=utf-8", md: "text/plain; charset=utf-8",
 };
 
@@ -45,7 +45,7 @@ export function previewResponse(response) {
   headers.set("Cache-Control", "no-store");
   if (/^text\/html\b/i.test(headers.get("Content-Type") || "")) {
     // Preview pages must not make credentialed requests to live Learn services.
-    headers.append("Content-Security-Policy", "connect-src 'self'; form-action 'self'");
+    headers.append("Content-Security-Policy", "connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://cdn.jsdelivr.net; form-action 'self'");
   }
   return new Response(response.body, { status: response.status, headers });
 }

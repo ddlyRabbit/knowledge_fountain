@@ -1,20 +1,21 @@
 // Only the public shell is handled here. Course data is validated by the
 // renderer. Auth, user PDFs, API requests and third-party content bypass us.
 const prefix="learn-public-shell-";
-const version=prefix+"18";
+const version=prefix+"21";
 const root="/c++/";
+const lazyAssets=new Set(["vendor/ocr/ort.wasm.bundle.min.mjs","vendor/ocr/ort-wasm-simd-threaded.mjs","vendor/ocr/latin-vocab.mjs"].map(x=>root+x));
 const assets=new Set([
   "learn.webmanifest","layers.svg","learn-192.png","learn-512.png",
   "learn-web-session.js","books.js","course-web.mjs","app.js","learn.css","style.css",
   "vendor/cytoscape-3.33.1.mjs","concept-layout.mjs","concept-mind.mjs","concept-graph.mjs","concept-registry.mjs","concept-mind.css",
-  "study.css","study.mjs","web-study.mjs","course-catalog.mjs","private-course-client.mjs",
-  "daily-quiz.mjs","quiz.mjs","annotate.mjs","ink-layer.mjs","ink-codec.mjs","ink-codec-worker.mjs","ink-wire.mjs","handwriting-recognition.mjs","handwriting-cleanup.mjs","vendor/handwriting/caveat-outline.mjs","vendor/handwriting/OFL.txt","vendor/pdf-lib.mjs","progress-sync.mjs","vendor/pdfjs/pdf.min.mjs","vendor/pdfjs/pdf.worker.min.mjs",
+  "study-mode.mjs","study-mode.css","drive-session.mjs","study.css","study.mjs","web-study.mjs","course-catalog.mjs","private-course-client.mjs","daily-quiz.mjs","quiz.mjs","annotate.mjs","ink-layer.mjs","ink-codec.mjs","ink-codec-worker.mjs","ink-wire.mjs","handwriting-recognition.mjs","handwriting-cleanup.mjs","vendor/handwriting/caveat-outline.mjs","vendor/handwriting/OFL.txt","vendor/pdf-lib.mjs","progress-sync.mjs","vendor/pdfjs/pdf.min.mjs","vendor/pdfjs/pdf.worker.min.mjs","page-cleanup.mjs","local-ocr.mjs","local-ocr-assets.mjs","local-ocr-worker.mjs","local-ocr-ctc.mjs",
   "alpine.webp","observatory.webp"
 ].map(x=>root+x));
+const notebookAssets=new Set(["notebooks/fonts/Caveat-Bold.ttf","notebooks/fonts/Caveat-OFL.txt","notebooks/fonts/Caveat-Regular.ttf","notebooks/index.html","notebooks/src/app.js","notebooks/src/audio.js","notebooks/src/cloud.js","notebooks/src/config.js","notebooks/src/course-notebooks.js","notebooks/src/handwriting.js","notebooks/src/ink-pako-LICENSE.txt","notebooks/src/ink-pako.js","notebooks/src/ink-tools.js","notebooks/src/ink.js","notebooks/src/library.js","notebooks/src/native-pencil-adapter.js","notebooks/src/object-history.js","notebooks/src/object-model.js","notebooks/src/objects.js","notebooks/src/page-cleanup.js","notebooks/src/reader.js","notebooks/src/study.js","notebooks/src/sync.js","notebooks/src/updates.js","notebooks/style.css","notebooks/src/host-cloud.js"].map(x=>root+x));
 function shellKey(url,mode) {
   if(url.origin!==self.location.origin)return;
   const path=url.pathname;
-  if(assets.has(path))return path;
+  if(assets.has(path)||lazyAssets.has(path)||notebookAssets.has(path))return path;
   if(mode!=="navigate")return;
   if(path==="/"||path==="/index.html")return "/";
   if(path==="/privacy/")return path;
@@ -26,7 +27,7 @@ async function fresh(path){
   const response=await fetch(path===root ? root+"?shell=1" : path,{credentials:"omit",redirect:"error",cache:"no-cache"});
   const mime=response.headers.get("content-type")||"";
   if(!response.ok || response.redirected || /no-store|private/i.test(response.headers.get("cache-control")||"") ||
-    (path.endsWith("/") ? !mime.includes("text/html") : mime.includes("text/html")))throw Error("Unavailable shell asset "+path);
+    (path.endsWith("/") || path.endsWith("/notebooks/index.html") ? !mime.includes("text/html") : mime.includes("text/html")))throw Error("Unavailable shell asset "+path);
   return response;
 }
 self.addEventListener("install",event=>event.waitUntil((async()=>{
@@ -68,7 +69,10 @@ self.addEventListener("fetch",event=>{
     return;
   }
   const update=lookup.then(async hit=>{
-    if(!hit)return fetch(request);
+    if(!hit){
+      if(!notebookAssets.has(key)&&!lazyAssets.has(key))return fetch(request);
+      const response=await fresh(key);await (await cache).put(key,response.clone());return response;
+    }
     const response=await fresh(key);
     await (await cache).put(key,response);
   });

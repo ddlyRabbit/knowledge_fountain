@@ -1,0 +1,45 @@
+name: Local handwriting model checks
+on:
+  pull_request:
+    branches: [main, codex/android-app]
+    paths:
+      - '.github/workflows/local-ocr-checks.yml'
+      - 'local-ocr*.mjs'
+      - 'handwriting-*.mjs'
+      - 'page-cleanup.mjs'
+      - 'vendor/ocr/**'
+      - 'tests/local-ocr-browser.cjs'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/local-ocr-checks.yml'
+      - 'local-ocr*.mjs'
+      - 'handwriting-*.mjs'
+      - 'page-cleanup.mjs'
+      - 'vendor/ocr/**'
+      - 'tests/local-ocr-browser.cjs'
+permissions:
+  contents: read
+jobs:
+  local-model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-save --package-lock=false playwright && npx playwright install --with-deps chromium
+      - name: Download only verified, publicly licensed model assets
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/local-ocr"
+          curl --fail --location --retry 3 --max-time 120 'https://huggingface.co/PleIAs/Pleias-OCR/resolve/62cdc1b3e666d80e03c27183315808670ab22a9c/onnx/rec_hw_latin.onnx' -o "$RUNNER_TEMP/local-ocr/inference.onnx"
+          curl --fail --location --retry 3 --max-time 120 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort-wasm-simd-threaded.wasm' -o "$RUNNER_TEMP/local-ocr/ort-wasm-simd-threaded.wasm"
+          cd "$RUNNER_TEMP/local-ocr"
+          echo 'aac8821e08f16c465e492ca8c74e2a19ef1a99d6713c1f4f8fe90b3303aeb87f  inference.onnx' | sha256sum -c -
+          echo '71aef04959c5c1b6de461b6538e2058e306610034a85aad2742d0c7fd4533fe4  ort-wasm-simd-threaded.wasm' | sha256sum -c -
+      - name: Real isolated model inference and page planner
+        run: OCR_MODEL_FIXTURES="$RUNNER_TEMP/local-ocr" node tests/local-ocr-browser.cjs

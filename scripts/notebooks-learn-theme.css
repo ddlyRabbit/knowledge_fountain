@@ -1,0 +1,36 @@
+
+/* Learn's embedded chrome uses the exact Learn palette. The paper itself
+   stays white so original pen/highlighter colors remain legible. */
+body.embedded-notebooks{
+  --bg:#F1E7DE;--panel:#FFF2E4;--ink:#1C1E2A;--muted:#58585F;
+  --border:#DFCBB9;--accent:#4D418D;--accent2:#4E418E;--soft:#EED6C5
+}
+@media(prefers-color-scheme:dark){body.embedded-notebooks{
+  --bg:#131419;--panel:#1C1E26;--ink:#EDD7C3;--muted:#ABA39F;
+  --border:#34353F;--accent:#B29FC8;--accent2:#514491;--soft:#2C2B3F
+}}
+body.embedded-notebooks #library{position:absolute;inset:0 auto 0 0;max-width:min(340px,100%);z-index:4;display:none}
+body.embedded-notebooks #library.open,body.embedded-notebooks.library-empty #library{display:flex}
+body.embedded-notebooks :is(#libraryToggle,#closeLibrary){display:inline-flex!important}
+body.embedded-notebooks .shell{height:100dvh}
+body.embedded-notebooks #library{top:0}
+body.embedded-notebooks .dochead{padding:4px 6px;gap:4px}
+body.embedded-notebooks .header-actions{gap:4px}
+body.embedded-notebooks #cloudOpen{min-width:44px;padding:4px}
+body.embedded-notebooks #networkState{display:block;font-size:11px;line-height:1.2;max-width:none}
+body.embedded-notebooks .doc-title{min-width:0}
+body.embedded-notebooks .tools{padding:4px 6px;gap:4px}
+body.embedded-notebooks #moreTools{display:inline-flex;order:-2}
+body.embedded-notebooks #insertText{order:-1}
+body.embedded-notebooks .bottom{padding:4px 6px}
+body.embedded-notebooks #pageArea{padding:6px}
+@media(max-height:480px){
+ body.embedded-notebooks .extra-tools{display:none}
+ body.embedded-notebooks .dochead .title{font-size:14px}
+ body.embedded-notebooks #docSub{display:none}
+ body.embedded-notebooks #courseContext{max-height:36px;overflow:auto;padding:4px 6px}
+ body.embedded-notebooks #exportPDF span{display:none}
+ body.embedded-notebooks #exportPDF .ui-icon{display:inline}
+ body.embedded-notebooks #exportPDF{padding:4px;min-width:44px}
+ body.embedded-notebooks .tools button{min-height:44px}
+}

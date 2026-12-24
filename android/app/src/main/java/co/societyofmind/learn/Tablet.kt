@@ -125,7 +125,7 @@ class Tablet : Plugin() {
     fun login(call: PluginCall) {
         activity.runOnUiThread {
             try {
-                (activity as MainActivity).signIn(course(call))
+                (activity as MainActivity).signIn(course(call),call.getBoolean("google",false)==true,call.getBoolean("requestDrive",true)==true)
                 call.resolve()
             } catch (e: Exception) { call.reject("Open a browser to sign in.", e) }
         }
@@ -465,6 +465,12 @@ class Tablet : Plugin() {
         params.leftMargin = px("x")
         params.topMargin = px("y")
         view.layoutParams = params
+        // No visibility mutation for the historical ordinary PDF payload.
+        // Only actual Study Mode geometry transitions explicitly vote hide/show.
+        call.getBoolean("studyHidden")?.let { hidden->
+            val desired=if(hidden)android.view.View.INVISIBLE else android.view.View.VISIBLE
+            if(view.visibility!=desired)view.visibility=desired
+        }
     }
 
     @PluginMethod
@@ -483,7 +489,7 @@ class Tablet : Plugin() {
                         val aspect=view.beginCleanup(call.getInt("page")!!)
                         call.resolve(JSObject().put("aspect",aspect.toDouble()));return@runOnUiThread
                     }
-                    "insertCleanup" -> view.insertCleanup(call.getInt("page")!!,call.getArray("marks")!!)
+                    "insertCleanup" -> view.insertCleanup(call.getInt("page")!!,call.getArray("marks")!!,call.getArray("remove")!!)
                     "endCleanup" -> view.finishCleanup()
                     "resize" -> place(view,call)
                     "jump" -> view.paper.jump(call.getInt("page")!!)

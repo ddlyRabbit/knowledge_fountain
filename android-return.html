@@ -20,7 +20,7 @@ h1{margin:0;font-size:1.5rem}a{display:inline-block;padding:12px 20px;background
 const nonce = new URLSearchParams(location.search).get("state");
 const login = /^#login=([A-Za-z0-9_-]{32})$/.exec(location.hash);
 history.replaceState(null, "", location.pathname);
-if (window === top && /^[a-f0-9]{32}$/.test(nonce) && login) {
+if (window === top && /^(?:[a-f0-9]{32}|[A-Za-z0-9_-]{43})$/.test(nonce) && login) {
   const link = document.querySelector("a");
   link.href = "intent://signin/" + nonce + "/" + login[1] +
     "#Intent;scheme=co.societyofmind.learn.preview;package=co.societyofmind.learn.preview;end";

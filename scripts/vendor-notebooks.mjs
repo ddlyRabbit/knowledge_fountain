@@ -1,0 +1,96 @@
+// Verify the reproducibly pinned browser-only Notebooks engine. Normal CI does
+// not need access to the other repository; updating the pin requires its
+// exact source snapshot. Usage: node scripts/vendor-notebooks.mjs [--source
+// /path/to/notebooks/web] [--sync] [--revision <git-sha>]
+import {createHash} from "node:crypto";
+import {readFileSync,writeFileSync,readdirSync,mkdirSync,statSync} from "node:fs";
+import {join,dirname,resolve} from "node:path";
+import {fileURLToPath} from "node:url";
+import assert from "node:assert/strict";
+const root=fileURLToPath(new URL("../",import.meta.url)), dest=join(root,"notebooks");
+const manifest=join(root,"notebooks-vendor.json"), args=process.argv.slice(2);
+const source=args.includes("--source")?resolve(args[args.indexOf("--source")+1]):null;
+const sync=args.includes("--sync"),revision=args.includes("--revision")?args[args.indexOf("--revision")+1]:null;
+const hash=b=>createHash("sha256").update(b).digest("hex");
+function listing(dir){return readdirSync(dir,{recursive:true}).filter(p=>statSync(join(dir,p)).isFile()).sort();}
+function transform(p,bytes){
+  if(p==="src/app.js"){
+    const old="if(embedded){\n document.body.classList.add('embedded-notebooks');";
+    const replacement=`if(embedded){
+ // Learn Android does not request microphone permission. Existing voice notes remain playable.
+ if(window.parent.tabletOffline){$('recordAudio').hidden=true;$('docSub').title='Voice recording is available on Learn web and in Notebooks.';}
+ // Compact embedded chrome: retain the actual editor controls (same DOM
+ // instances), but avoid duplicating the surrounding Learn toolbar.
+ const head=document.querySelector('.dochead'),actions=head.querySelector('.header-actions');
+ head.prepend($('libraryToggle'));$('back').hidden=true;
+ actions.prepend($('cloudOpen'));$('cloudOpen').setAttribute('aria-label','Storage connections');$('cloudOpen').title='Storage connections';
+ for(const child of [...$('cloudOpen').childNodes])if(child.nodeType===3)child.remove();
+ $('docSub').after($('networkState'));document.querySelector('.top').hidden=true;
+ const drawingTools=document.querySelector('nav[aria-label="Drawing tools"]');
+ drawingTools.append($('moreTools'),$('insertText'));
+ document.body.classList.add('embedded-notebooks');`;
+    assert.ok(bytes.toString().includes(old),"Review upstream embedded mode before repinning");
+    assert.ok(bytes.toString().includes("import('../local-ocr.mjs')"),"Review shared local OCR path before repinning");
+    return Buffer.from(bytes.toString().replace(old,replacement)
+      .replace("jump('Record voice note','recordAudio');","jump('Record voice note','recordAudio');if(embedded&&$('recordAudio').hidden)toolsList.append(el('p','Voice recording is available on Learn web and in Notebooks.',{class:'muted small'}));")
+      .replace("jump('Lasso ink','lasso');","jump('Type text','insertText');jump('Insert image','insertImage');jump('Paper style','paperStyle');jump('Lasso ink','lasso');")
+      .replace("scale=Math.min(aw/w,ah/h)*zoom","scale=(embedded&&area.clientHeight<260?aw/w:Math.min(aw/w,ah/h))*zoom")
+      .replace("import('../local-ocr.mjs')","import('../../local-ocr.mjs')"));
+  }
+  if(p==="src/reader.js")return Buffer.from(bytes.toString().replaceAll("../vendor/pdf","../../vendor/pdf"));
+  if(p==="src/handwriting.js"){
+    const old="const bridgeDefault=()=>globalThis.Capacitor?.Plugins?.HandwritingNative;";
+    const replacement=`const bridgeDefault=()=>{
+  const own=globalThis.Capacitor?.Plugins?.HandwritingNative||globalThis.learnIOSHandwritingBridge;
+  if(own)return own;
+  // The pinned embedded editor may use the same on-device recognizer as the
+  // Learn PDF reader, without exporting ink or obtaining cloud credentials.
+  try{
+    if(window.parent!==window&&window.parent.location.origin===window.location.origin&&
+       new URLSearchParams(location.search).get('embed')==='1')
+      return window.parent.Capacitor?.Plugins?.HandwritingNative||window.parent.learnIOSHandwritingBridge;
+  }catch{}
+};`;
+    assert.ok(bytes.toString().includes(old),"Review upstream handwriting bridge before repinning");
+    return Buffer.from(bytes.toString().replace(old,replacement));
+  }
+  if(p==="style.css"){
+    return Buffer.concat([bytes,readFileSync(join(root,"scripts/notebooks-learn-theme.css"))]);
+  }
+  return bytes;
+}
+// Shared model runtime and license bytes are identical. Import them from
+// Learn's existing root so the PDF reader and embedded notebooks use one
+// local worker implementation/cache, with no duplicate model bundle.
+const reused=["vendor/pdf-lib.mjs","vendor/pdf-lib-LICENSE.md","vendor/pdfjs/pdf.min.mjs","vendor/pdfjs/pdf.worker.min.mjs","vendor/pdfjs/LICENSE",
+  "local-ocr.mjs","local-ocr-assets.mjs","local-ocr-worker.mjs","local-ocr-ctc.mjs",
+  "vendor/ocr/LICENSE.txt","vendor/ocr/NOTICE.txt","vendor/ocr/ONNX-LICENSE.txt","vendor/ocr/latin-vocab.mjs","vendor/ocr/ort-wasm-simd-threaded.mjs","vendor/ocr/ort.wasm.bundle.min.mjs"];
+// Standalone owns its Capacitor native host; Learn iOS uses a separate
+// origin-gated UIKit/WKWebView host with the same shared adapter contract.
+const standaloneOnly=["native-pencil-host.js"];
+const embeddedFiles=dir=>listing(dir).filter(p=>!reused.includes(p)&&!standaloneOnly.includes(p)&&!hostFiles.includes(p));
+const hostFiles=["src/host-cloud.js"];
+if(sync){
+  assert.ok(source,"--sync needs an explicit reviewed source snapshot");
+  const files=embeddedFiles(source);
+  const records={};
+  for(const p of files){
+    assert.match(p,/^(?:index\.html|style\.css|src\/[\w.-]+|fonts\/[\w.-]+)$/);
+    const bytes=readFileSync(join(source,p)),target=transform(p,bytes);
+    mkdirSync(dirname(join(dest,p)),{recursive:true});writeFileSync(join(dest,p),target);
+    records[p]={upstream:hash(bytes),learn:hash(target)};
+  }
+  for(const p of hostFiles)records[p]={upstream:null,learn:hash(readFileSync(join(dest,p)))};
+  const shared={};
+  for(const p of reused){const sha=hash(readFileSync(join(source,p)));assert.equal(hash(readFileSync(join(root,p))),sha,"Shared asset version mismatch "+p);shared[p]=sha;}
+  writeFileSync(manifest,JSON.stringify({schemaVersion:1,revision:revision||null,files:records,reused:shared},null,2)+"\n");
+}
+const pin=JSON.parse(readFileSync(manifest));assert.equal(pin.schemaVersion,1);
+assert.deepEqual(listing(dest),Object.keys(pin.files).sort(),"Unexpected/missing vendored file");
+for(const [p,entry] of Object.entries(pin.files)){
+  const local=readFileSync(join(dest,p));assert.equal(hash(local),entry.learn,"Learn vendored file changed: "+p);
+  if(source&&entry.upstream){const upstream=readFileSync(join(source,p));assert.equal(hash(upstream),entry.upstream,"Upstream file changed: "+p);assert.equal(hash(transform(p,upstream)),entry.learn,"Transformation changed: "+p);}
+}
+if(source)assert.deepEqual(embeddedFiles(source),Object.entries(pin.files).filter(([,v])=>v.upstream).map(([p])=>p).sort(),"Unexpected upstream browser asset");
+for(const [p,sha] of Object.entries(pin.reused)){assert.equal(hash(readFileSync(join(root,p))),sha,"Reused shared model/PDF asset changed");if(source)assert.equal(hash(readFileSync(join(source,p))),sha);}
+console.log("PASS: "+Object.keys(pin.files).length+" exact shared editor files and "+Object.keys(pin.reused).length+" reused PDF/OCR assets"+(source?" match the upstream snapshot and documented transforms.":"."));

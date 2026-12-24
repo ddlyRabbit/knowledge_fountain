@@ -9,10 +9,11 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
     for required in (
         "concept-layout.mjs", "c++/vendor/cytoscape-3.33.1.mjs", "concept-mind.mjs", "concept-graph.mjs", "concept-registry.mjs", "concept-mind.css",
         "index.html", "c++/index.html", "course-cache.mjs", "course-shell.mjs",
-        "c++/app.js", "c++/daily-quiz.mjs", "c++/quiz.mjs", "c++/notebook-copies.mjs", "c++/annotate.mjs", "c++/ink-layer.mjs", "c++/ink-codec.mjs", "c++/ink-codec-worker.mjs", "c++/ink-wire.mjs", "c++/handwriting-recognition.mjs", "c++/handwriting-cleanup.mjs", "c++/vendor/handwriting/caveat-outline.mjs", "c++/vendor/handwriting/OFL.txt", "c++/vendor/pdf-lib.mjs", "c++/vendor/pdfjs/pdf.min.mjs",
+        "c++/app.js", "c++/study-mode.mjs", "c++/study-mode.css", "c++/drive-session.mjs", "c++/notebooks/index.html", "c++/notebooks/src/app.js", "c++/notebooks/src/native-pencil-adapter.js", "c++/notebooks/src/page-cleanup.js", "c++/daily-quiz.mjs", "c++/quiz.mjs", "c++/notebook-copies.mjs", "c++/annotate.mjs", "c++/ink-layer.mjs", "c++/ink-codec.mjs", "c++/ink-codec-worker.mjs", "c++/ink-wire.mjs", "c++/handwriting-recognition.mjs", "c++/handwriting-cleanup.mjs", "c++/vendor/handwriting/caveat-outline.mjs", "c++/vendor/handwriting/OFL.txt", "c++/vendor/pdf-lib.mjs", "c++/vendor/pdfjs/pdf.min.mjs", "c++/page-cleanup.mjs", "c++/local-ocr.mjs", "c++/local-ocr-assets.mjs", "c++/local-ocr-worker.mjs", "c++/local-ocr-ctc.mjs", "c++/vendor/ocr/ort.wasm.bundle.min.mjs", "c++/vendor/ocr/ort-wasm-simd-threaded.mjs", "c++/vendor/ocr/latin-vocab.mjs", "c++/vendor/ocr/LICENSE.txt", "c++/vendor/ocr/ONNX-LICENSE.txt", "c++/vendor/ocr/NOTICE.txt",
     ):
         assert "assets/public/" + required in assets, f"Missing shell asset: {required}"
     for p in apk.namelist():
+        assert not re.search(r"/vendor/ocr/.*\.(?:onnx|wasm)$",p), f"OCR model or WASM weights packaged: {p}"
         assert not re.search(r"(?:^|/)(?:data\.js|courses\.mjs|course-catalog-build\.mjs|course-catalog[^/]*\.json)$|/(?:quiz-packs|quizzes|read/lessons|python-robotics|projects/waypoint)/", p), f"Course payload packaged: {p}"
     landing = apk.read("assets/public/index.html")
     course = apk.read("assets/public/c++/index.html")

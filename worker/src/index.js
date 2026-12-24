@@ -19,6 +19,9 @@ import { secureLearnSite } from "./site-security.js";
 import { previewAsset, previewResponse } from "./preview-site.js";
 import { attemptCookie, attemptKey, browserNonce, clearAttemptCookie, OAUTH_ATTEMPT_MS } from "./oauth-attempt.js";
 import { WEB_SCHEMA, webOrigin, browserAccount, browserSession } from "./web-session.js";
+import { IOS_RETURN, IOS_SCHEMA, iosAttemptParams, iosBeginWrites, claimIosAttempt, iosCodeWrite, iosCallbackLocation, iosWebSession } from "./ios-auth.js";
+
+import { GOOGLE_SCHEMA, authProvider, googleEnabled, nativeGoogleProof, googleStart, googleCallback, redeemGoogle, accountUser, identitySelect, identityJoin } from "./google-auth.js";
 
 const DEFAULT_SITES = ["https://learn.societyofmind.co/c++/", "https://ddlyrabbit.github.io/knowledge_fountain/", "https://learn.societyofmind.co/"];
 // learn.societyofmind.co is the course home page; /c++/ serves the C++ site from GitHub Pages, which stays the source.
@@ -30,6 +33,8 @@ const SESSION_DAYS = 30;
 
 const SCHEMA = [
   WEB_SCHEMA,
+  ...IOS_SCHEMA,
+  ...GOOGLE_SCHEMA,
   "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, login TEXT NOT NULL, avatar TEXT, created INTEGER NOT NULL, seen INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, uid INTEGER NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS oauth_states (state TEXT PRIMARY KEY, return_to TEXT NOT NULL, created INTEGER NOT NULL)",
@@ -95,27 +100,28 @@ async function currentUser(env, req) {
   const m = (req.headers.get("Authorization") || "").match(/^Bearer\s+([A-Za-z0-9_-]{20,})$/);
   if (!m) return null;
   const row = await env.DB.prepare(
-    "SELECT u.id, u.login, u.avatar FROM sessions s JOIN users u ON u.id = s.uid WHERE s.token_hash = ? AND s.expires > ?"
+    identitySelect+" FROM sessions s"+identityJoin+"WHERE s.token_hash=? AND s.expires>?"
   ).bind(await sha256Hex(m[1]), now()).first();
-  return row || null;
+  return accountUser(row);
 }
 
 function githubBase(env) { return (env.GITHUB_BASE || "https://github.com").replace(/\/$/, ""); }
 function githubApi(env) { return (env.GITHUB_API || "https://api.github.com").replace(/\/$/, ""); }
 function callbackUrl(env, req) { return new URL("/callback", req.url).toString(); }
 
-async function login(env, req, url) {
-  const ret = safeReturn(env, url.searchParams.get("return") || sites(env)[0]);
+async function login(env, req, url, iosProof = null) {
+  const ret = iosProof ? IOS_RETURN : safeReturn(env, url.searchParams.get("return") || sites(env)[0]);
   if (!ret) return new Response("That return address isn't allowed.", { status: 400 });
   if (!env.GITHUB_CLIENT_ID) return new Response("Sign-in isn't set up yet (GITHUB_CLIENT_ID missing).", { status: 503 });
   const state = randomToken(24);
   const nonce = randomToken(24);
-  const t = now();
+  const t = now(), key = await attemptKey(state, nonce);
   await env.DB.batch([
     env.DB.prepare("DELETE FROM oauth_states WHERE created < ?").bind(t - OAUTH_ATTEMPT_MS),
     env.DB.prepare("DELETE FROM login_codes WHERE created < ?").bind(t - 5 * 60 * 1000),
     env.DB.prepare("DELETE FROM sessions WHERE expires < ?").bind(t),
-    env.DB.prepare("INSERT INTO oauth_states (state, return_to, created) VALUES (?, ?, ?)").bind(await attemptKey(state, nonce), ret, t)
+    env.DB.prepare("INSERT INTO oauth_states (state, return_to, created) VALUES (?, ?, ?)").bind(key, ret, t),
+    ...(iosProof ? iosBeginWrites(env, key, iosProof, t) : [])
   ]);
   const gh = new URL(githubBase(env) + "/login/oauth/authorize");
   gh.searchParams.set("client_id", env.GITHUB_CLIENT_ID);
@@ -149,11 +155,17 @@ async function callback(env, req, url, ctx) {
   const nonce = browserNonce(req, state);
   if (!nonce) return expiredLogin();
   // Claim the matched browser's attempt in one D1 write. Another callback cannot claim it again.
+  const key = await attemptKey(state, nonce);
   const row = await env.DB.prepare("DELETE FROM oauth_states WHERE state = ? RETURNING return_to, created")
-    .bind(await attemptKey(state, nonce)).first();
+    .bind(key).first();
   if (!row) return expiredLogin(state);
-  if (now() - row.created >= OAUTH_ATTEMPT_MS) return backTo(row.return_to, "login-error=expired", state);
-  if (!code) return backTo(row.return_to, "login-error=cancelled", state);
+  const ios = row.return_to === IOS_RETURN ? await claimIosAttempt(env, key) : null;
+  if (row.return_to === IOS_RETURN && !ios) return expiredLogin(state);
+  const finish = frag => ios ? new Response(null, { status: 302, headers: {
+    ...OAUTH_RESPONSE_HEADERS, Location: iosCallbackLocation(ios, frag), "Set-Cookie": clearAttemptCookie(state)
+  }}) : backTo(row.return_to, frag, state);
+  if (now() - row.created >= OAUTH_ATTEMPT_MS) return finish("login-error=expired");
+  if (!code || (ios && url.searchParams.getAll("code").length !== 1)) return finish("login-error=cancelled");
 
   let gu;
   try {
@@ -164,15 +176,15 @@ async function callback(env, req, url, ctx) {
     });
     const tok = await tokRes.json();
     if (!tokRes.ok || typeof tok?.access_token !== "string" || !tok.access_token) {
-      return backTo(row.return_to, "login-error=github", state);
+      return finish("login-error=github");
     }
     const userRes = await fetch(githubApi(env) + "/user", {
       headers: { "Authorization": "Bearer " + tok.access_token, "Accept": "application/vnd.github+json", "User-Agent": "cpp-refresh-api" }
     });
     gu = await userRes.json();
-    if (!userRes.ok || typeof gu?.id !== "number") return backTo(row.return_to, "login-error=github", state);
+    if (!userRes.ok || typeof gu?.id !== "number") return finish("login-error=github");
   } catch {
-    return backTo(row.return_to, "login-error=github", state);
+    return finish("login-error=github");
   }
 
   const t = now();
@@ -188,7 +200,8 @@ async function callback(env, req, url, ctx) {
         .bind(gu.id, String(gu.login || ""), String(gu.avatar_url || ""), t, t),
       env.DB.prepare("UPDATE users SET login = ?, avatar = ?, seen = ? WHERE id = ?")
         .bind(String(gu.login || ""), String(gu.avatar_url || ""), t, gu.id),
-      env.DB.prepare("INSERT INTO login_codes (code_hash, uid, created) VALUES (?, ?, ?)").bind(await sha256Hex(loginCode), gu.id, t)
+      ios ? iosCodeWrite(env, await sha256Hex(loginCode), gu.id, ios, t) :
+        env.DB.prepare("INSERT INTO login_codes (code_hash, uid, created) VALUES (?, ?, ?)").bind(await sha256Hex(loginCode), gu.id, t)
     ]);
     isNewUser = results?.[0]?.meta?.changes === 1;
   } catch {
@@ -201,13 +214,13 @@ async function callback(env, req, url, ctx) {
   // best-effort owner alert must not delay or invalidate sign-in.
   if (isNewUser) queueSignupNotice(env, ctx, t, gu.login);
   // The GitHub token is not kept; it was only needed to learn who signed in.
-  return backTo(row.return_to, "login=" + loginCode, state);
+  return finish("login=" + loginCode);
 }
 
 // The destination, sender, and opt-in switch are private operator settings.
 // Include only a valid public GitHub handle and registration time, never a
 // numeric ID, learner address, avatar, token or course data.
-function queueSignupNotice(env, ctx, created, username) {
+function queueSignupNotice(env, ctx, created, username, provider="github") {
   if (env.LEARN_SIGNUP_EMAIL_ENABLED !== "1" || env.LEARN_PREVIEW === "1") return;
   const from = env.LEARN_SIGNUP_EMAIL_FROM;
   const to = env.LEARN_SIGNUP_EMAIL_TO;
@@ -222,13 +235,13 @@ function queueSignupNotice(env, ctx, created, username) {
   }
   // GitHub user names are 1–39 ASCII alphanumerics and single hyphens,
   // with no leading or trailing hyphen. Omit malformed names entirely.
-  const handle = typeof username === "string" && username.length <= 39 &&
+  const handle = provider==="github" && typeof username === "string" && username.length <= 39 &&
     username === username.trim() && /^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/.test(username)
     ? "GitHub username: @" + username + "\n" : "";
   const send = Promise.resolve().then(() => env.SIGNUP_EMAIL.send({
     from, to,
     subject: "New Learn sign-up",
-    text: "A new learner registered via GitHub on Society of Mind Learn.\n" +
+    text: "A new learner registered via " + (provider==="google"?"Google":"GitHub") + " on Society of Mind Learn.\n" +
       handle + "Registered at: " + new Date(created).toISOString() + "\n"
   })).catch(() => {
     // Do not log recipient addresses, provider errors, or learner details.
@@ -350,18 +363,18 @@ async function serveSite(req, env, url, courses, handleQuiz) {
     if (p === "/sitemap.xml") return publicText(sitemap(courses,summaries,conceptPaths),"application/xml");
     if (p.startsWith("/courses/")) {
       const summary = summaries.find(c=>c.path===p);
-      return summary ? publicText(summaryPage(summary),"text/html") : new Response("Not found",{status:404});
+      return summary ? publicText(summaryPage(summary,{authProvider:authProvider(env)}),"text/html") : new Response("Not found",{status:404});
     }
-    return publicText(homePage(courses,{summaries,website:true}),"text/html");
+    return publicText(homePage(courses,{summaries,website:true,authProvider:authProvider(env)}),"text/html");
   }
   if (p === "/privacy") return redirect("/privacy/" + url.search);
   if (p === "/privacy/") {
-    return new Response(req.method === "HEAD" ? null : privacyPage(), {
+    return new Response(req.method === "HEAD" ? null : privacyPage({authProvider:authProvider(env)}), {
       headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" },
     });
   }
   if (p === "/" || p === "/index.html") {
-    return new Response(req.method === "HEAD" ? null : homePage(courses, { preview, website:true }), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" } });
+    return new Response(req.method === "HEAD" ? null : homePage(courses, { preview, website:true,authProvider:authProvider(env) }), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" } });
   }
   if (p === "/cpp" || p === "/c++") return redirect(SITE_PREFIX + url.search);
   if (p.startsWith("/cpp/")) return redirect(SITE_PREFIX + p.slice(5) + url.search);
@@ -418,10 +431,10 @@ async function serveSite(req, env, url, courses, handleQuiz) {
 async function handle(req, env, courses, ctx, handleQuiz) {
   const url = new URL(req.url);
   if (env.LEARN_PREVIEW === "1") {
-    return previewResponse(secureLearnSite(await serveSite(req, env, url, courses, handleQuiz), url.protocol === "https:"));
+    return previewResponse(secureLearnSite(await serveSite(req, env, url, courses, handleQuiz), url.protocol === "https:",url.pathname));
   }
   if (url.hostname === (env.SITE_HOST || SITE_HOST)) {
-    return secureLearnSite(await serveSite(req, env, url, courses, handleQuiz), url.protocol === "https:");
+    return secureLearnSite(await serveSite(req, env, url, courses, handleQuiz), url.protocol === "https:",url.pathname);
   }
   const p = url.pathname;
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(env, req) });
@@ -436,10 +449,25 @@ async function handle(req, env, courses, ctx, handleQuiz) {
     return handleQuiz.getPack(env,req,publicQuizCourse(courses,quizCourse));
   }
   await ensureSchema(env);
-  if (p === "/login" && req.method === "GET") return login(env, req, url);
-  if (p === "/callback" && req.method === "GET") return callback(env, req, url, ctx);
+  if (p === "/auth-config" && req.method === "GET") return json(env, req, {authProvider:authProvider(env),enabled:authProvider(env)==="google"?googleEnabled(env):!!env.GITHUB_CLIENT_ID});
+  const primaryGoogle=authProvider(env)==="google";
+  if (p === "/login" && req.method === "GET") return primaryGoogle?googleStart(env,req,url,safeReturn(env,url.searchParams.get("return")||sites(env)[0])):login(env, req, url);
+  if (p === "/google/callback" && req.method === "GET") return googleCallback(env,req,url,ctx,queueSignupNotice);
+  if (p === "/android-login" && req.method === "GET") {
+    const proof=nativeGoogleProof(url,"android");
+    return primaryGoogle && proof?googleStart(env,req,url,null,proof):err(env,req,400,"Android sign-in unavailable or invalid proof.");
+  }
+  if(p === "/android-session")return redeemGoogle(env,req,{json,err,randomToken},"android");
+  if (p === "/ios-login" && req.method === "GET") {
+    if(primaryGoogle){const proof=nativeGoogleProof(url,"ios");return proof && env.LEARN_IOS_AUTH==="1"?googleStart(env,req,url,null,proof):err(env,req,400,"iOS sign-in unavailable or invalid proof.");}
+    const proof = iosAttemptParams(env, req, url);
+    if (!proof) return err(env, req, 400, "iOS sign-in unavailable or invalid proof.");
+    return login(env, req, url, proof);
+  }
+  if (p === "/ios-web-session") return primaryGoogle?redeemGoogle(env,req,{json,err,randomToken},"ios"):iosWebSession(env, req, { json, err, randomToken });
+  if (p === "/callback" && req.method === "GET") return primaryGoogle?err(env,req,404,"GitHub sign-in disabled."):callback(env, req, url, ctx);
   if (p === "/web-session") return browserSession(env, req, { json, err, randomToken });
-  if (p === "/session" && req.method === "POST") return session(env, req);
+  if (p === "/session" && req.method === "POST") return primaryGoogle?err(env,req,404,"Use native Google sign-in."):session(env, req);
   if (p === "/logout" && req.method === "POST") return logout(env, req);
 
   const user = await browserAccount(env, req) || await currentUser(env, req);
@@ -507,7 +535,7 @@ export function createWorker(courses = publishedRuntimeCourses, {quizPacks,quizW
           console.warn("Scheduled private master import did not finish.");
         }));
       } else {
-        ctx.waitUntil(ensureSchema(env).then(() => sweepBookStorage(env)));
+        ctx.waitUntil(ensureSchema(env).then(async()=>{await env.DB.batch([env.DB.prepare("DELETE FROM google_attempts WHERE created<=?").bind(Date.now()-OAUTH_ATTEMPT_MS),env.DB.prepare("DELETE FROM google_login_codes WHERE created<=?").bind(Date.now()-120000)]);return sweepBookStorage(env);}));
       }
     },
     async fetch(req, env, ctx) {

@@ -6,6 +6,35 @@
   var previewMode = document.body.hasAttribute("data-learn-preview");
   var webSession = window.learnWebSession, canonicalWeb = location.origin === "https://learn.societyofmind.co" && !window.tabletOffline;
   var webSessionReady = !canonicalWeb, firstSession;
+  var authProvider = ["google","github"].includes(document.body.dataset.authProvider)?document.body.dataset.authProvider:null;
+  var authProviderKnown = document.body.dataset.authProvider === "google" || document.body.dataset.authProvider === "github";
+  window.learnAuthProvider=authProvider;
+  function signInLabel(){return authProvider==="google"?"Sign in with Google":authProvider==="github"?"Sign in with GitHub":"Sign in";}
+  function showAuthProvider(value){
+    if(value!=="google"&&value!=="github")return;
+    const changed=authProvider!==value;authProvider=value;authProviderKnown=true;
+    window.learnAuthProvider=value;document.body.dataset.authProvider=value;
+    if(changed){paintAcct();if(location.hash==="#/settings"&&!document.querySelector(".ink-reader"))render();}
+    window.dispatchEvent(new Event("learn-auth-provider-change"));
+  }
+  // Provider configuration is public, never a cached identity or Drive grant.
+  function loadAuthProvider(){
+    if(!previewMode&&!authProviderKnown&&tabletMode)fetch("https://api.societyofmind.co/auth-config",{cache:"no-store",credentials:"omit"})
+      .then(r=>r.ok?r.json():null).then(x=>showAuthProvider(x?.authProvider)).catch(()=>{});
+  }
+  function googleSubject(account){
+    return account?.user?.provider==="google"&&/^[A-Za-z0-9_-]{1,128}$/.test(String(account.user.googleSub||""))?String(account.user.googleSub):null;
+  }
+  function adoptDriveGrant(result){
+    // The access grant is deliberately NOT copied to the persisted account.
+    const session=acct,owner=ownerFor(session),subject=googleSubject(session);
+    if(!signedIn()||String(result?.user?.id)!==owner||!subject||googleSubject({user:result.user})!==subject)return;
+    return import("/c++/drive-session.mjs").then(drive=>{
+      if(acct!==session||ownerFor(parseLocal(AKEY,{}))!==owner)return;
+      drive.bindStudyDriveHost({owner:()=>signedIn()&&ownerFor(acct)===ownerFor(parseLocal(AKEY,{}))?ownerFor(acct):"guest",googleSub:()=>googleSubject(acct)});
+      return webSession?.adoptDriveGrant?.(result);
+    }).catch(()=>{});
+  }
   var tabletMode = !!window.tabletOffline, tabletScope = ownerFor(parseLocal(AKEY, {}));
   var course = window.hostedCourse || { id: "cpp", title: PLAN.title, path: "/c++/" };
   var courseId = course.id;
@@ -270,9 +299,8 @@
 
   // ---------- notebook copies ----------
   // Courses whose exercises link Colab notebooks on GitHub can copy them into the
-  // learner's Google Drive. Setup needs Google sign-in, so it runs on the Learn
-  // website only. Signed-in learners' copies are also saved to their Learn
-  // account, which lets the Android app open them.
+  // learner's Google Drive. Native Android supports the same least-scope
+  // session as the web viewer. Saved starter mappings stay in Learn progress.
   var notebookTools = null, notebookAccount = null, resumeNext = null;
   function notebookModule() {
     if (previewMode || !(canonicalWeb || tabletMode) || !PLAN.days.some(function (d) {
@@ -282,6 +310,7 @@
     return notebookTools;
   }
   function notebookOwner() { return ownerFor(parseLocal(AKEY, {})); }
+  function canSetUpNotebooks() { return !tabletMode || !!window.studyDriveAuthBridge; }
   function notebookPath() { return "/courses/" + encodeURIComponent(courseId) + "/notebooks"; }
   // Learn-account copies, merged into this device's list. Failures leave the local list as it is.
   function accountCopies(nb) {
@@ -299,9 +328,12 @@
   }
   function runNotebookSetup(nb, button, status, done) {
     var notebooks = nb.courseNotebooks(PLAN.days), owner = notebookOwner();
+    if(owner==="guest"||!signedIn()){status.textContent=signInLabel()+" to connect Google Drive and keep your notebook copies with this Learn account.";return;}
     button.disabled = true;
-    nb.setUpNotebooks({ courseId: courseId, courseTitle: course.title, owner: owner, notebooks: notebooks,
-      progress: function (message) { status.textContent = message; } })
+    import("/c++/drive-session.mjs").then(function(drive){
+      drive.bindStudyDriveHost({owner:()=>signedIn()&&notebookOwner()===ownerFor(acct)?notebookOwner():"guest",googleSub:()=>googleSubject(acct)});
+      return nb.setUpNotebooks({ courseId: courseId, courseTitle: course.title, owner: owner, notebooks: notebooks,
+      progress: function (message) { status.textContent = message; } });})
       .then(function (result) {
         status.textContent = result.created ? "Copied " + result.created + " notebook" + (result.created === 1 ? "" : "s") + " to your Google Drive." :
           "All " + notebooks.length + " notebooks are already in your Google Drive.";
@@ -325,7 +357,7 @@
       var panel = el("section", { "class": "card notebook-setup" },
         '<div class="sec-h"><h2>Your notebooks</h2><small>Copies of the starter notebooks in your Google Drive</small></div>');
       var status = el("p", { "class": "muted", role: "status" });
-      if (tabletMode) {
+      if (!canSetUpNotebooks()) {
         status.textContent = have === notebooks.length ? "All " + notebooks.length + " notebooks are set up. Open them from each exercise." :
           (have ? have + " of " + notebooks.length + " notebooks are set up. " : "") +
           "To copy the starter notebooks into your Google Drive, open this course on the Learn website, signed in with this account, and choose Set up my notebooks. Your copies then open here too.";
@@ -355,7 +387,7 @@
           slot.node.appendChild(el("a", { "class": "btn", href: nb.colabUrl(copies[item.key]), target: "_blank", rel: "noopener noreferrer" },
             "Open my notebook in Colab ↗"));
         });
-        else if (linked.length && !tabletMode) {
+        else if (linked.length && canSetUpNotebooks()) {
           var status = el("small", { "class": "muted", role: "status" });
           var button = el("button", { type: "button", "class": "btn" }, "Set up my notebooks");
           button.onclick = function () { runNotebookSetup(nb, button, status, function () { notebookButtons(slots); }); };
@@ -455,7 +487,7 @@
   function plain(html) { var d = document.createElement("div"); d.innerHTML = html; return d.textContent; }
 
   // What to show in the side pane for a link.
-  function resource(href, clip) {
+  function resource(href, clip, noteTime) {
     var u;
     try { u = new URL(href); } catch (e) { return null; }
     var host = u.hostname.replace(/^www\./, "");
@@ -463,11 +495,13 @@
       var id = host === "youtu.be" ? u.pathname.slice(1) : u.searchParams.get("v");
       var t = parseInt((u.searchParams.get("t") || "0").replace(/s$/, ""), 10) || 0;
       var bounded = clip && Number.isInteger(clip.start) && Number.isInteger(clip.end) && clip.start >= 0 && clip.end > clip.start;
+      var start=bounded?clip.start:t;
+      if(Number.isSafeInteger(noteTime)&&noteTime>=0&&noteTime<=3599999&&(!bounded||noteTime>=clip.start&&noteTime<clip.end))start=noteTime;
       if (/^[A-Za-z0-9_-]{11}$/.test(id || "")) return { kind: "video", url: href, src: "https://www.youtube.com/embed/" + id + "?rel=0&autoplay=1" +
-        (bounded ? "&start=" + clip.start + "&end=" + clip.end : t ? "&start=" + t : "") };
+        (bounded ? "&start=" + start + "&end=" + clip.end : start ? "&start=" + start : "") };
     }
     if (host === "vimeo.com" && /^\/\d+/.test(u.pathname)) {
-      return { kind: "video", url: href, src: "https://player.vimeo.com/video/" + u.pathname.split("/")[1] + "?autoplay=1" };
+      return { kind: "video", url: href, src: "https://player.vimeo.com/video/" + u.pathname.split("/")[1] + "?autoplay=1" + (Number.isSafeInteger(noteTime)&&noteTime>=0&&noteTime<=3599999?"#t="+noteTime+"s":"") };
     }
     var blocked = u.protocol !== "https:" || NOFRAME.some(function (h) { return host === h || host.slice(-h.length - 1) === "." + h; });
     return { kind: blocked ? "external" : "page", url: href, src: href };
@@ -968,6 +1002,49 @@
     var pFoot = el("div", { "class": "p-foot" });
     pane.appendChild(pHead); pane.appendChild(pBody); pane.appendChild(pFoot);
 
+    var studyHost = null, studyModule = null, studyRestoreList = false, studyHref=null;
+    function studyReference(context,page,time) {
+      if(cur<0||!studyModule)return context;
+      var step=steps[cur], source=step.sourceButtons?.findIndex(x=>x.url===studyHref);
+      var label=step.sourceButtons?.[source]?.button.textContent || step.concept?.title || step.guide?.title || step.brief?.title || context.topicTitle || context.dayTitle || step.label;
+      var clip=(step.concept?.watchSteps||step.guide?.watchSteps||[]).find(x=>x.url===studyHref);
+      return studyModule.sourceReference(context,d.num,{index:source,label:label,page:page,time:time,video:resource(studyHref)?.kind==="video",minTime:clip?.start,maxTime:clip?.end});
+    }
+    function studyContext(step) {
+      return studyModule?.sectionContext(course,PLAN,d,step);
+    }
+    async function bindStudyViewer() {
+      if (cur < 0 || previewMode) return;
+      var step = steps[cur], marker = openEpoch;
+      try {
+        var [mod, drive] = await Promise.all([import("/c++/study-mode.mjs"), import("/c++/drive-session.mjs")]);
+        if (!layout.isConnected || marker!==openEpoch || cur<0) return;
+        studyModule=mod;
+        if (!studyHost) studyHost=mod.createStudyHost(pane,{
+          sourceProvider:context=>studyReference(context),loginHref:loginHref,
+          onOpen:function(){
+            drive.bindStudyDriveHost({owner:()=>tabletScope===ownerFor(acct)&&tabletScope===ownerFor(parseLocal(AKEY,{}))?tabletScope:"guest",googleSub:()=>googleSubject(acct)});
+            studyRestoreList=!layout.classList.contains("collapsed");
+            if(studyRestoreList){layout.classList.add("collapsed");describeDrawer();updateSplit();}
+            // Bring both working surfaces below the sticky site navigation.
+            // This changes only the outer page scroll, never the lesson iframe.
+            if(innerWidth>900&&!document.body.classList.contains("reading-fullscreen"))requestAnimationFrame(function(){
+              if(!studyHost?.active||!layout.isConnected)return;
+              var top=document.querySelector(".top")?.offsetHeight||0;
+              var delta=layout.getBoundingClientRect().top-top-12;
+              if(delta>16)window.scrollBy({top:delta,behavior:"instant"});
+            });
+          },
+          onClose:function(){
+            if(studyRestoreList){layout.classList.remove("collapsed");describeDrawer();updateSplit();}
+            studyRestoreList=false;
+          }
+        });
+        studyHost.setContext(studyContext(step));
+        var tools=pHead.querySelector(".p-tools");
+        if(tools)studyHost.attachButton(tools,tools.querySelector('[aria-label="Close viewer"]'));
+      } catch(e) { console.warn("Study notebook not available",e); }
+    }
     var readSplit = true;
     function setFullscreenRead(enabled) {
       document.body.classList.toggle("reading-fullscreen", enabled);
@@ -1028,18 +1105,20 @@
       tools.insertBefore(group, tools.firstChild);
       set(z, false);
     }
-    function show(href) {
+    function show(href,notePosition) {
       var step=steps[cur], concept=step.concept;
       if (step.guide && step.sourceButtons.some(function (entry) { return entry.url === href; })) concept = step.guide;
       if(concept && !href)href=concept.read || concept.readOptions?.[0]?.url || concept.watchSteps?.[0]?.url || concept.watch;
+      studyHref=href;
       var managed = privateDocument(href);
       if (managed) {
+        if(notePosition?.page)managed={...managed,page:notePosition.page};
         showManagedPdf(managed, href, step);
         return;
       }
       var parts=concept?(concept.watchSteps||[]):[];
       var clip=parts.find(function(part){return part.url===href;});
-      var r = href ? resource(href,clip) : null;
+      var r = href ? resource(href,clip,notePosition?.time) : null;
       var isRead = !!(concept && href && !clip && !(r && r.kind === "video"));
       setFullscreenRead(isRead && !readSplit);
       steps.forEach(function (item) {
@@ -1078,10 +1157,20 @@
       if (r && (r.kind === "video" || r.kind === "page")) {
         var attrs = { src: r.src, title: title, referrerpolicy: "strict-origin-when-cross-origin", loading: "eager" };
         if (r.kind === "video") {
-          attrs.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+          // A trusted, scriptless wrapper permits real provider storage but
+          // forbids navigation of its child to the privileged Learn origin.
+          // All Learn HTML (web and Android) also denies foreign ancestors.
+          var provider = new URL(r.src), providerOrigin = provider.origin;
+          if (providerOrigin !== "https://www.youtube.com" && providerOrigin !== "https://player.vimeo.com") throw new Error("Unsupported video provider");
+          delete attrs.src;
+          attrs["data-video-src"] = r.src;
+          attrs.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen; microphone 'none'; camera 'none'";
           attrs.allowfullscreen = "";
+          attrs.sandbox = "allow-scripts allow-same-origin allow-presentation";
+          attrs.srcdoc = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; frame-src ${providerOrigin}; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'"><style>html,body,iframe{width:100%;height:100%;margin:0;border:0;background:#000;display:block;overflow:hidden}</style></head><body><iframe title="Video player" src="${esc(r.src).replace(/"/g,"&quot;")}" sandbox="allow-scripts allow-same-origin allow-presentation" allow="autoplay; encrypted-media; picture-in-picture; fullscreen; microphone 'none'; camera 'none'" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></body></html>`;
         } else {
-          attrs.sandbox = concept || (tabletMode && window.hostedCourse) ? "allow-scripts allow-popups allow-popups-to-escape-sandbox" : "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms";
+          attrs.sandbox = "allow-scripts allow-forms";
+          attrs.allow = "microphone 'none'; camera 'none'";
         }
         var pageFrame = el("iframe", attrs);
         pBody.appendChild(pageFrame);
@@ -1134,9 +1223,16 @@
         var source = (step.sourceButtons || []).find(function (entry) { return entry.url === href; });
         (source?.button || lis[step.id].querySelector(".open, .concept-routes button"))?.focus({preventScroll:true});
       };
+      studyHref=href;
+      var noteWasOpen=!!studyHost?.active;studyHost?.close();
+      var noteContext = previewMode ? Promise.resolve(null) : Promise.all([import("/c++/study-mode.mjs"),import("/c++/drive-session.mjs")]).then(function(mod){
+        var context=mod[0].sectionContext(course,PLAN,d,step),index=step.sourceButtons?.findIndex(x=>x.url===href);
+        return {context:context,loginHref:loginHref,sourceProvider:(ctx,page)=>mod[0].sourceReference(ctx,d.num,{index,label:step.sourceButtons?.[index]?.button.textContent||step.concept?.title||step.ref?.l||step.label,page}),open:noteWasOpen,
+          bind:()=>mod[1].bindStudyDriveHost({owner:()=>tabletScope===ownerFor(acct)&&tabletScope===ownerFor(parseLocal(AKEY,{}))?tabletScope:"guest",googleSub:()=>googleSubject(acct)})};
+      }).catch(()=>null);
       openAnnotatedPdf(managed.id, managed.page, null, active, function (message) {
         if (active()) status.textContent = message;
-      }).then(function () {
+      },noteContext).then(function () {
         if (!active()) return;
         // The reader is already open. Closing it returns to the lesson's card,
         // not to a second "open PDF" screen.
@@ -1249,6 +1345,7 @@
       pFoot.appendChild(prev); pFoot.appendChild(tick); pFoot.appendChild(nxt);
     }
     function finished() {
+      studyHost?.close();
       setFullscreenRead(false);
       pHead.innerHTML = '<div class="p-title">' + d.label + " complete</div>";
       var tools = el("div", { "class": "p-tools" }), x = el("button", { "class": "btn", "aria-label": "Close viewer" }, "✕");
@@ -1281,6 +1378,7 @@
     function focusViewer() {
       describeDrawer();
       pHead.prepend(drawer);
+      void bindStudyViewer();
       syncViewerFocus();
       pHead.querySelector('.p-tools [aria-label="Close viewer"]').focus({ preventScroll: true });
     }
@@ -1297,6 +1395,7 @@
       }
     }
     function openQuiz() {
+      studyHost?.close();
       releaseQuizView();
       if(location.hash!==quizHref(d)) {history.replaceState(null,"",quizHref(d));v.dataset.route=quizHref(d);}
       var epoch=++openEpoch;
@@ -1346,7 +1445,7 @@
         closeQuizView=q.open(d.num,pBody,pFoot,{reviewMaterials:reviewMaterials,sourceControl:sourceControl});
       });
     }
-    function open(k, href, resume) {
+    function open(k, href, resume,notePosition) {
       if (k < 0 || k >= steps.length) return;
       releaseQuizView(); pFoot.classList.remove("quiz-foot");
       if(location.hash===quizHref(d)){history.replaceState(null,"",dayHref(d));v.dataset.route=dayHref(d);}
@@ -1354,31 +1453,31 @@
       var chapter = ref && pageOf(ref.b, ref.k + ":" + ref.x);
       if (ref && !hostedPrivate(ref.b) && !chapter) { location.hash = "#/books"; return; }
       window.learnStudy?.remember(tabletScope,courseId,d,step,href||step.concept?.read,steps[nextOpen(k+1)]||steps[nextOpen(0)]);
-      cur = k;
+      cur = k;studyHref=href||step.concept?.read||step.href;
       Object.keys(lis).forEach(function (id) { lis[id].classList.remove("current"); });
       var li = lis[steps[k].id];
       li.classList.add("current");
       revealViewer();
       var explicitPdf=href&&privateDocument(href);
       if(ref&&explicitPdf?.id===ref.b){
-        showManagedPdf({id:ref.b,page:resume?0:explicitPdf.page},href,step);
+        showManagedPdf({id:ref.b,page:notePosition?.page|| (resume?0:explicitPdf.page)},href,step);
         focusViewer();
         return;
       }
       if (ref && window.learnStudy && !hostedPrivate(ref.b) && !window.tabletReader) {
-        showManagedPdf({id:ref.b,page:resume ? 0 : chapter.p},null,step);
+        showManagedPdf({id:ref.b,page:notePosition?.page || (resume ? 0 : chapter.p)},null,step);
         focusViewer();
         return;
       }
       if (ref && (hostedPrivate(ref.b) || window.tabletReader)) {
-        showManagedPdf({id:ref.b, page:resume ? 0 : chapter?.p || 1}, null, step);
+        showManagedPdf({id:ref.b, page:notePosition?.page || (resume ? 0 : chapter?.p || 1)}, null, step);
         focusViewer();
         return;
       }
       var resourceUrl=href || (step.concept?step.concept.read:step.href);
       var savedPdf=resume && privateDocument(resourceUrl);
-      if(savedPdf)showManagedPdf({id:savedPdf.id,page:0},resourceUrl,step);
-      else show(resourceUrl);
+      if(savedPdf)showManagedPdf({id:savedPdf.id,page:notePosition?.page||0},resourceUrl,step);
+      else show(resourceUrl,notePosition);
       focusViewer();
       if (ref) {
         var active = function () { return epoch === openEpoch && layout.isConnected; };
@@ -1410,7 +1509,7 @@
       revealViewer();
       pHead.innerHTML = '<div class="p-crumb">Depth · your copy</div><div class="p-title">' + esc(label) + "</div>";
       var tools = el("div", { "class": "p-tools" });
-      tools.appendChild(el("a", { "class": "btn", href: href, target: "_blank", rel: "noopener" }, "Open in new tab ↗"));
+      tools.appendChild(el("a", { "class": "btn", href: href, target: "_blank", rel: "noopener noreferrer" }, "Open in new tab ↗"));
       var x = el("button", { "class": "btn", "aria-label": "Close viewer" }, "✕");
       x.addEventListener("click", close); tools.appendChild(x);
       tools.appendChild(inkButton(id, page, function (url, number) {
@@ -1421,11 +1520,12 @@
       }));
       pHead.appendChild(tools);
       pBody.innerHTML = ""; pBody.style.removeProperty("position"); pBody.style.removeProperty("overflow"); pBody.className = "p-body page";
-      pBody.appendChild(el("iframe", { src: href, title: label }));
+      pBody.appendChild(el("iframe", { src: href, title: label, sandbox:"allow-downloads",allow:"microphone 'none'; camera 'none'" }));
       if (cur >= 0) paneFoot(); else pFoot.innerHTML = "";
       focusViewer();
     }
     function close(restore) {
+      studyHost?.close();
       var quizWasOpen=pBody.classList.contains("quiz-pane");
       releaseQuizView();pFoot.classList.remove("quiz-foot");
       if(location.hash===quizHref(d)){history.replaceState(null,"",dayHref(d));v.dataset.route=dayHref(d);}
@@ -1490,7 +1590,7 @@
     document.addEventListener("keydown", escClose);
     function escClose(e) {
       if (!document.body.contains(layout)) { document.removeEventListener("keydown", escClose); return; }
-      if (e.key === "Escape" && !document.querySelector(".ink-reader") && layout.classList.contains("open")) close();
+      if (!e.defaultPrevented && e.key === "Escape" && !document.querySelector(".ink-reader") && layout.classList.contains("open")) { if(studyHost?.active)studyHost.close();else close(); }
     }
     refresh();
     if(autoQuiz){openQuiz();return;}
@@ -1515,7 +1615,7 @@
           return;
         }
       }
-      if(target) open(target.k,target.href,target.resume);
+      if(target) open(target.k,target.href,target.resume,target.notePosition);
     });
   }
 
@@ -1587,7 +1687,7 @@
     writeLocal();
     warmPdf = null;
     Object.keys(urls).forEach(dropURL);
-    tabletScope=next; baseScope=null; adoptHostedProgress(next);
+    tabletScope=next; window.dispatchEvent(new Event("learn-study-owner-change")); baseScope=null; adoptHostedProgress(next);
     KEY=KEY_BASE+":"+next; BKEY=BKEY_BASE+":"+next;
     state=load(); bookMeta=parseLocal(BKEY,{}); dbP=null;
   }
@@ -1883,7 +1983,7 @@
   async function authorizePrivateBook(id) {
     if (!hostedPrivate(id)) return;
     var owner = ownerFor(acct);
-    if (!signedIn()) throw Error("Sign in with GitHub to download and annotate your copy.");
+    if (!signedIn()) throw Error(signInLabel()+" to download and annotate your copy.");
     if (privateOwner && owner !== privateOwner) throw Error("Sign in to the account that opened this course.");
     var remote = await checkBook(id);
     if (!remote || ownerFor(acct) !== owner) throw Error("This PDF is unavailable for your account.");
@@ -1891,7 +1991,7 @@
     return remote;
   }
 
-  async function openAnnotatedPdf(id, page, refresh, active, progress) {
+  async function openAnnotatedPdf(id, page, refresh, active, progress,noteContext) {
     var session = acct;
     function current() {
       if (active && !active()) return false;
@@ -1914,8 +2014,10 @@
     } : null;
     const openInk=(doc,options)=>ink.openLayer(scope,doc,request,options);
     var name = source.name || bookMeta[id].name;
+    var study=noteContext?await noteContext:null;
+    if (!current()) return;
     if (window.tabletReader) {
-      await window.tabletReader({id: id, blob: source.blob, page: page, name: name, openInk, pdfjs: pdfjs, editor: editor, stored:source.native, loadBlob:source.loadBlob});
+      await window.tabletReader({id: id, blob: source.blob, page: page, name: name, openInk, pdfjs: pdfjs, editor: editor, stored:source.native, loadBlob:source.loadBlob,study});
     } else {
       const doc=await ink.digest(source.blob);
       const key=JSON.stringify(scope);
@@ -1923,7 +2025,7 @@
       if(!initialPage)try{initialPage=JSON.parse(localStorage.getItem("learn-position:"+key))?.page;}catch{}
       initialPage=Number.isSafeInteger(Number(initialPage))&&Number(initialPage)>0&&Number(initialPage)<=1000000?Number(initialPage):1;
       const layer=await openInk(doc,{page:initialPage});
-      if (current()) await editor.openReader(lib,source.blob,page,name,{key,layer,initialPage});
+      if (current()) await editor.openReader(lib,source.blob,page,name,{key,layer,initialPage,study});
     }
     if (session === acct) prefetchNext(id).catch(function () {});
   }
@@ -2273,7 +2375,7 @@
     clear.appendChild(reset); panels.appendChild(clear);
   }
 
-  // ---------- account: GitHub sign-in, synced progress, books kept in your account ----------
+  // ---------- account: sign-in, synced progress, books kept in your account ----------
   var API = "https://api.societyofmind.co";
   var MAX_UPLOAD = 100 * 1024 * 1024;
   // One shared identity; new courses keep revision and pending-edit metadata
@@ -2636,10 +2738,11 @@
     show(null);
     if(tabletMode&&signedIn()&&window.tabletOffline.progressInfo)window.tabletOffline.progressInfo(tabletScope).then(show).catch(function(){});
   }
-  function loginHref() {
-    return API+"/login?return="+encodeURIComponent(location.origin+location.pathname+(tabletMode?location.search:""));
+  function loginHref(drive=true) {
+    const target=location.origin+location.pathname+(tabletMode?location.search:"");
+    return API+"/login?"+(drive===false?"drive=0&":"")+"return="+encodeURIComponent(target);
   }
-  // The header button: Sign in when signed out, your GitHub name and picture when signed in.
+  // The header button: Sign in when signed out, your account name and picture when signed in.
   function paintAcct() {
     var b = document.getElementById("acct-btn");
     if (!b) return;
@@ -2649,12 +2752,14 @@
       if (u.avatar && /^https:\/\//.test(u.avatar)) b.appendChild(el("img", { src: u.avatar, alt: "", width: "22", height: "22" }));
       b.appendChild(el("span", null, esc(u.login || "Account")));
       b.setAttribute("href", "#/settings");
-      b.setAttribute("title", "Signed in with GitHub. Open your progress and account.");
+      b.removeAttribute("aria-label");
+      b.setAttribute("title", "Signed in. Open your progress and account.");
       b.classList.add("in");
     } else {
       b.appendChild(el("span", null, "Sign in"));
       b.setAttribute("href", loginHref());
-      b.setAttribute("title", "Sign in with GitHub to keep your progress and books in your account");
+      b.setAttribute("aria-label",signInLabel());
+      b.setAttribute("title", signInLabel()+" to keep your progress and books in your account");
       b.classList.remove("in");
     }
   }
@@ -2665,10 +2770,11 @@
       return c;
     }
     if (!signedIn()) {
-      c.innerHTML = '<div class="sec-h"><h3>Your account</h3><small>Sign in with GitHub to sync checkmarks, notes, dates and private book PDFs across devices.</small></div>';
+      c.innerHTML = '<div class="sec-h"><h3>Your account</h3><small>'+signInLabel()+' to sync checkmarks, notes, dates and private book PDFs across devices.'+(authProvider==="google"?" You can also grant limited Google Drive access for private notebooks.":"")+'</small></div>';
       var row = el("div", { "class": "row" });
-      var go = el("a", { "class": "btn primary gh", href: loginHref() }, "Sign in with GitHub");
+      var go = el("a", { "class": "btn primary gh", href: loginHref() }, signInLabel());
       row.appendChild(go);
+      if(authProvider==="google")row.appendChild(el("a",{"class":"btn",href:loginHref(false)},"Sign in without Drive access"));
       if (acctMsg) row.appendChild(el("span", { "class": "muted" }, esc(acctMsg)));
       c.appendChild(row);
       return c;
@@ -2699,20 +2805,25 @@
     return c;
   }
   function cloudStart() {
+    loadAuthProvider();
     if(tabletMode) setInterval(function(){ if(document.visibilityState==="visible"){if(location.hash==="#/books")bookPlaceAll();if(location.hash==="#/settings")syncNote();} },4000);
-    var h = location.hash, m = h.match(/^#login=([A-Za-z0-9_-]+)$/), e = h.match(/^#login-error=(\w+)$/);
-    if (m || e) history.replaceState(null, "", location.pathname + location.search + "#/settings");
-    if (e) acctMsg = { cancelled: "Sign-in was cancelled.", expired: "That sign-in took too long. Try again." }[e[1]] || "GitHub sign-in didn't finish. Try again.";
+    var h = location.hash, m = h.match(/^#login=([A-Za-z0-9_-]+)$/), e = h.match(/^#login-error=(\w+)$/), nativeGoogle=tabletMode&&h==="#native-google-login";
+    if (m || e || nativeGoogle) history.replaceState(null, "", location.pathname + location.search + "#/settings");
+    if (e) acctMsg = { cancelled: "Sign-in was cancelled.", expired: "That sign-in took too long. Try again." }[e[1]] || "Sign-in didn't finish. Try again.";
     function legacyStart() {
-    if (m) {
-      fetch(API + "/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: m[1] }) })
-        .then(function (r) { return r.json().then(function (b) { if (!r.ok) throw new Error(b.error || "sign-in failed"); return b; }); })
-        .then(function (b) {
+    if (m || nativeGoogle) {
+      const before=acct;
+      const consume=nativeGoogle
+        ? Promise.resolve().then(()=>{if(typeof window.learnNativeSession?.consumeGoogle!=="function")throw Error("Native sign-in is unavailable. Try again.");return window.learnNativeSession.consumeGoogle();})
+        : fetch(API + "/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: m[1] }) }).then(function (r) { return r.json().then(function (b) { if (!r.ok) throw new Error(b.error || "sign-in failed"); return b; }); });
+      return consume.then(async function (b) {
+          if(acct!==before)return;
+          if(ownerFor(b)==="guest"||typeof b.token!=="string"||!b.token||nativeGoogle&&b.user?.provider!=="google")throw Error("Account sign-in was not completed.");
           var guest=tabletScope==="guest"?snapshot().progress:null;
           switchTabletScope(b);
           var known=baseline(),imported=false;
           if(guest&&(Object.keys(guest.checks).filter(function(k){return k!=="course-schema-v2";}).length||Object.keys(guest.notes).length||guest.start||guest.off.length)&&!Object.keys(state.checks).filter(function(k){return k!=="course-schema-v2";}).length&&!Object.keys(state.notes).length&&!state.start&&!state.off.length&&confirm("Copy guest study progress into this account? Existing account values keep precedence. The guest copy stays here.")){state=fix(guest);writeLocal();imported=true;}
-          acct = { token: b.token, user: b.user, dirty: imported||!!known||Object.keys(state.checks).filter(function(k){return k!=="course-schema-v2";}).length>0||Object.keys(state.notes).length>0||!!state.start||state.off.length>0, first: true, guestImport: imported, synced: known?known.revision:0 }; saveAcct(true); acctMsg = ""; paintAcct();
+          acct = { token: b.token, user: b.user, dirty: imported||!!known||Object.keys(state.checks).filter(function(k){return k!=="course-schema-v2";}).length>0||Object.keys(state.notes).length>0||!!state.start||state.off.length>0, first: true, guestImport: imported, synced: known?known.revision:0 }; saveAcct(true); const accepted=acct; showAuthProvider(b.authProvider||b.user?.provider); await adoptDriveGrant(b); if(acct!==accepted)return; acctMsg = ""; paintAcct();
           if (tabletMode) tabletSession().catch(function(e){ toast("Offline sync setup: "+e.message,4500); });
           render(); resumeInkPending(); return pull();
         })
@@ -2722,7 +2833,7 @@
       if(tabletMode) tabletSession().then(pull).catch(function(e){toast(e.message,4500);}); else pull();
     } else if(tabletMode) tabletSession().catch(function(){});
     }
-    function finalizeBrowser(result, before) {
+    async function finalizeBrowser(result, before) {
       if (acct !== before) return;
       webSessionReady = true;
       if (!result.user) {
@@ -2740,13 +2851,14 @@
       }
       if (!Object.hasOwn(fresh,"synced")) fresh.synced = known ? known.revision : 0;
       if (m || !Object.hasOwn(fresh,"first")) fresh.first = true;
-      acct = fresh; saveAcct(true); acctMsg = ""; paintAcct(); render();
+      acct = fresh; saveAcct(true); showAuthProvider(result.authProvider||fresh.user?.provider); await adoptDriveGrant(result); if(acct!==fresh)return; acctMsg = ""; paintAcct(); render();
       resumeInkPending(); return pull();
     }
     function startBrowser() {
       if (webSessionReady) return;
       const before = acct;
       return webSession.probe().then(async function (result) {
+        showAuthProvider(result.authProvider);
         if (result.enabled === false) {
           // A previously migrated browser cannot obtain new bearer credentials after rollback.
           if (webSession.hasCookie(before)) {
