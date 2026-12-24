@@ -5,10 +5,12 @@ const CLIENT_ID = "1029426721779-4bbc11tes012flcho0f3n4k7o13n0j0q.apps.googleuse
 const SCOPE = "https://www.googleapis.com/auth/drive.file";
 const ABOUT = "https://www.googleapis.com/drive/v3/about?fields=user(permissionId,displayName)";
 const KEY = "som-learn-drive-v1:";
-let ownerResolver = null, hintedOwner = null, live = null, authorizing = null, gis, providerModule;
+let ownerResolver = null, subjectResolver = null, hintedSubject = null, hintedOwner = null, live = null, authorizing = null, gis, providerModule;
 let hostBound = false, epoch = 0, nativeRefreshRequired=false;
 const chooseAccountOwners=new Set();
 const validOwner = o => typeof o === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(o) && o !== "guest" ? o : null;
+const currentSubject=()=>subjectResolver?subjectResolver():hintedSubject;
+const identityScopes=["openid","https://www.googleapis.com/auth/userinfo.profile","https://www.googleapis.com/auth/userinfo.email"];
 const currentOwner = () => validOwner(ownerResolver ? ownerResolver() : hintedOwner);
 const guard = o => { if (!o || o !== currentOwner()) throw Error("Learn account changed. Reopen Notebooks before syncing."); };
 // Dedicated main-frame-only Android WebMessageListener; deliberately not a
@@ -57,6 +59,7 @@ function offlineError() { return Error("Google Drive needs authorization. Connec
 function scopeCheck(t) {
   if(!t?.accessToken || !Array.isArray(t.grantedScopes) || !t.grantedScopes.includes(SCOPE))throw Error("Google Drive access was not granted.");
   if(t.grantedScopes.some(s=>/^https:\/\/www\.googleapis\.com\/auth\/drive(?:\.readonly|\.metadata(?:\.readonly)?)?$/.test(s)))throw Error("Google returned broader file permissions than requested. Revoke prior broad access before using limited mode.");
+  if(currentSubject()&&!t.grantedScopes.every(s=>[SCOPE,"openid","profile","email",...identityScopes].includes(s)))throw Error("Unexpected Google scope.");
   return t;
 }
 export function loadGoogle() {
@@ -76,7 +79,8 @@ export function loadGoogle() {
 function webToken(selectAccount) {
   return new Promise((resolve,reject)=>{
     const client=window.google.accounts.oauth2.initTokenClient({
-      client_id:CLIENT_ID,scope:SCOPE,include_granted_scopes:false,
+      client_id:CLIENT_ID,scope:[SCOPE,...(currentSubject()?identityScopes.slice(0,2):[])].join(" "),include_granted_scopes:false,
+      ...(currentSubject()?{login_hint:currentSubject()}:{}),
       callback:r=>{
         const granted=String(r?.scope||"").split(/\s+/).filter(Boolean);
         if(r?.access_token && window.google.accounts.oauth2.hasGrantedAllScopes(r,SCOPE))resolve({accessToken:r.access_token,grantedScopes:granted.length?granted:[SCOPE],expiresIn:r.expires_in});
@@ -96,7 +100,7 @@ async function request(interactive,force,selectAccount) {
   await loadGoogle();
   return scopeCheck(await webToken(selectAccount));
 }
-function active(owner) { return live?.owner===owner && live.expiresAt>Date.now(); }
+function active(owner) { return live?.owner===owner && live.subject===currentSubject() && live.expiresAt>Date.now(); }
 export async function driveRequest(url,init={}) {
   const u=new URL(url);if(u.protocol!=="https:"||u.hostname!=="www.googleapis.com"||u.username||u.password||u.port)throw Error("Invalid Drive API destination.");
   const transport=globalThis.Capacitor?.Plugins?.CapacitorHttp||globalThis.window?.Capacitor?.Plugins?.CapacitorHttp;
@@ -104,6 +108,11 @@ export async function driveRequest(url,init={}) {
   const r=await transport.request({url,method:init.method||"GET",headers:init.headers||{},...(init.body!==undefined?{data:init.body}:{}),disableRedirects:true,connectTimeout:30000,readTimeout:120000,responseType:"text"});
   const body=typeof r.data==="string"?r.data:JSON.stringify(r.data);
   return new Response([204,205,304].includes(Number(r.status))?null:body,{status:Number(r.status),headers:r.headers||{}});
+}
+async function verifySubject(token,expected){
+  if(!expected)return;
+  const r=await fetch("https://openidconnect.googleapis.com/v1/userinfo",{headers:{Authorization:"Bearer "+token},credentials:"omit",redirect:"error",cache:"no-store"});
+  if(!r.ok||(await r.json()).sub!==expected)throw Error("Connect the same Google account used to sign into Learn.");
 }
 async function identify(token) {
   const r=await driveRequest(ABOUT,{headers:{Authorization:"Bearer "+token}});
@@ -121,16 +130,17 @@ export async function getDriveAccess({owner,interactive=false,force=false}={}) {
   if(force||live?.owner!==o)live=null;
   if(authorizing?.owner===o&&!authorizing.cancelled)return authorizing.promise;
   if(authorizing)throw Error("Another Google authorization is in progress.");
-  const startEpoch=epoch;const same=()=>{guard(o);if(startEpoch!==epoch)throw Error('Drive connection changed during authorization.');};
+  const startEpoch=epoch,subject=currentSubject();const same=()=>{guard(o);if(startEpoch!==epoch||subject!==currentSubject())throw Error('Drive connection changed during authorization.');};
   const promise=(async()=>{
     const initial=readBinding(o);
     const t=await request(interactive,force,interactive&&(!initial||initial.disconnected||chooseAccountOwners.has(o)));same();
+    await verifySubject(t.accessToken,subject);same();
     const id=await identify(t.accessToken);same();
     const previous=readBinding(o);
     if(previous&&previous.accountId!==id.accountId){chooseAccountOwners.add(o);throw Error("This Learn profile is connected to a different Google Drive account. Reconnect using the original Google account; switching the bound account is not supported.");}
     chooseAccountOwners.delete(o);
     const binding=writeBinding({...id,owner:o,folderId:previous?.folderId});
-    live={...binding,accessToken:t.accessToken,expiresAt:Date.now()+Math.max(0,Math.min(Number(t.expiresIn)||1800,3600)-120)*1000};
+    live={...binding,subject,accessToken:t.accessToken,expiresAt:Date.now()+Math.max(0,Math.min(Number(t.expiresIn)||1800,3600)-120)*1000};
     return live.accessToken;
   })();
   authorizing={owner:o,promise};
@@ -213,10 +223,10 @@ export const studyDriveAdapter=Object.freeze({
   status:driveSessionStatus,
   loadGoogle
 });
-export function bindStudyDriveHost({owner}={}) {
+export function bindStudyDriveHost({owner,googleSub}={}) {
   if(typeof owner!=="function")throw Error("Study Drive host requires a Learn account resolver.");
-  ownerResolver=owner;
-  if(live&&live.owner!==currentOwner()){live=null;epoch++;}
+  ownerResolver=owner;subjectResolver=typeof googleSub==="function"?googleSub:null;
+  if(live&&(live.owner!==currentOwner()||live.subject!==currentSubject())){live=null;epoch++;}
   if(!hostBound&&globalThis.window) {
     const cap=Object.freeze({adapter:studyDriveAdapter,connectDrive,disconnectDrive,driveSessionStatus,loadGoogle});
     Object.defineProperty(window,"__somStudyDriveHost",{value:cap,configurable:false,writable:false});
@@ -225,4 +235,19 @@ export function bindStudyDriveHost({owner}={}) {
   // Load GIS before the user's click to avoid breaking browser popup activation.
   loadGoogle().catch(()=>{});
   return studyDriveAdapter;
+}
+
+// Signup authorization proved both account identity and limited Drive scope. Never
+// cache the access token; only the verified Drive account/root binding persists.
+export async function seedGoogleDriveGrant({owner,googleSub,accessToken,grantedScopes,expiresIn}={}){
+  if(!ownerResolver){hintedOwner=owner;hintedSubject=googleSub;}
+  guard(owner);if(!googleSub||googleSub!==currentSubject())throw Error("Learn Google account changed.");
+  const start=epoch,same=()=>{guard(owner);if(start!==epoch||googleSub!==currentSubject())throw Error("Learn Google account changed.");};
+  const grant=scopeCheck({accessToken,grantedScopes,expiresIn});
+  if(!grantedScopes.every(s=>[SCOPE,"openid","profile","email",...identityScopes].includes(s)))throw Error("Unexpected Google scope.");
+  await verifySubject(accessToken,googleSub);same();const id=await identify(accessToken);same();
+  const prior=readBinding(owner);if(prior&&prior.accountId!==id.accountId)throw Error("Drive account changed.");
+  const binding=writeBinding({...id,owner,folderId:prior?.folderId});
+  live={...binding,subject:googleSub,accessToken:grant.accessToken,expiresAt:Date.now()+Math.max(0,Math.min(Number(expiresIn)||0,3600)-120)*1000};
+  return driveSessionStatus();
 }

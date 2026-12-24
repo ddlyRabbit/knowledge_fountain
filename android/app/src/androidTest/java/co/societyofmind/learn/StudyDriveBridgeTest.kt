@@ -38,12 +38,17 @@ class StudyDriveBridgeTest {
                     window.studyDriveAuthBridge.postMessage(JSON.stringify({method:'probe',id:'main-probe',ignoredCanary:$quote}));true""")
                 waitFor("window.__driveProbe?.ready===true")
                 assertEquals("true",js("Boolean(__driveProbe.id==='main-probe'&&Object.keys(__driveProbe).sort().join(',')==='id,ready')"))
+                // Without a native proof exchange there is no signup result;
+                // the canonical frame gets a bounded error, never credentials.
+                js("window.__driveProbe=null;window.studyDriveAuthBridge.postMessage(JSON.stringify({method:'consumeGoogle',id:'no-native-login'}));true")
+                waitFor("window.__driveProbe?.id==='no-native-login'")
+                assertEquals("true",js("Boolean(__driveProbe.error && !__driveProbe.result && !__driveProbe.accessToken)"))
                 // A same-origin subframe is also forbidden from calling native
                 // authorization directly; the trusted parent is the broker.
                 js("""window.__frameReply=false; window.__frameAttempted=false;
                     const f=document.createElement('iframe');f.id='drive-bridge-same-origin';
                     f.srcdoc='<html><body></body></html>';f.onload=()=>{const b=f.contentWindow.studyDriveAuthBridge;
-                    if(b){b.onmessage=()=>window.__frameReply=true;b.postMessage(JSON.stringify({method:'probe',id:'iframe-probe',ignoredCanary:$quote}));}
+                    if(b){b.onmessage=()=>window.__frameReply=true;b.postMessage(JSON.stringify({method:'probe',id:'iframe-probe',ignoredCanary:$quote}));b.postMessage(JSON.stringify({method:'consumeGoogle',id:'iframe-consume'}));}
                     window.__frameAttempted=true;};document.body.append(f);true""")
                 waitFor("window.__frameAttempted===true")
                 SystemClock.sleep(1200)

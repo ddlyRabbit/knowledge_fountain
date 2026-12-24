@@ -5,6 +5,17 @@ final class LearnPolicyTests:XCTestCase {
     func testCanonicalOriginAndDebugFixtureIsolation(){
         let p=LearnWebPolicy(arguments:[])
         XCTAssertTrue(p.allowedTopPath(URL(string:"https://learn.societyofmind.co/c++/?course=cpp#/day/1")!))
+        XCTAssertTrue(p.allowedTopPath(URL(string:"https://learn.societyofmind.co/c++?course=cpp#/day/2")!))
+        let source=URL(string:"https://learn.societyofmind.co/c++/?course=cpp&item=concept-1-1&source=0&notePage=2#/day/1")!
+        XCTAssertTrue(p.allowedTopPath(source))
+        XCTAssertEqual(source.fragment,"/day/1")
+        XCTAssertEqual(URLComponents(url:source,resolvingAgainstBaseURL:true)?.queryItems?.first(where:{$0.name=="notePage"})?.value,"2")
+        XCTAssertTrue(p.allowedTopPath(URL(string:"https://learn.societyofmind.co/c%2B%2B/index.html?course=cpp#/day/3")!))
+        XCTAssertTrue(p.allowedTopPath(URL(string:"https://learn.societyofmind.co/concepts/coordinate-frames/")!))
+        XCTAssertTrue(p.allowedTopPath(URL(string:"https://learn.societyofmind.co/courses/private-manipulation/")!))
+        for path in ["/c%2Fc%2F","/c++/%2e%2e/","/c++/notebooks/index.html","/c++/%252f","/c++//index.html","/c++/%5Cfoo"]{
+            XCTAssertFalse(p.allowedTopPath(URL(string:"https://learn.societyofmind.co"+path)!),path)
+        }
         XCTAssertFalse(p.allowedTopPath(URL(string:"https://learn.societyofmind.co.evil.test/c++/")!))
         XCTAssertFalse(p.allowedTopPath(URL(string:"https://learn.societyofmind.co:444/c++/")!))
         XCTAssertFalse(p.allowedTopPath(URL(string:"https://api.societyofmind.co/login")!))
@@ -17,6 +28,7 @@ final class LearnPolicyTests:XCTestCase {
         let debug=LearnWebPolicy(arguments:["--learn-fixture-origin=http://localhost:18765","--learn-fixture-path=/c++/?course=cpp#/day/1"])
         XCTAssertEqual(debug.startURL.host,"localhost")
         XCTAssertEqual(debug.startURL.fragment,"/day/1")
+        XCTAssertEqual(URLComponents(url:debug.startURL,resolvingAgainstBaseURL:true)?.percentEncodedPath,"/c++/")
         XCTAssertFalse(debug.isLogin(URL(string:"https://api.societyofmind.co/login")!))
         XCTAssertFalse(debug.isTrustedURL(URL(string:LearnWebPolicy.canonicalOrigin)!))
         let escape=LearnWebPolicy(arguments:["--learn-fixture-origin=http://localhost:18765","--learn-fixture-path=//evil.test/"])

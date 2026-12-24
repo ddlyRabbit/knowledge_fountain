@@ -19,8 +19,8 @@ runs an actual iOS 26 iPhone and iPad simulator, and uses a loopback-only
 DEBUG candidate fixture serving the exact source assets (except environment
 origin, synthetic authentication/Drive and no production fetch). The Release
 plist does not permit localhost or cleartext traffic; no test argument can
-enable the DEBUG fixture in Release. The simulator-only Keychain entitlement
-uses a synthetic test team and is not a production signing identity.
+enable the DEBUG fixture in Release. The simulator uses standard Xcode ad-hoc signing; actual Keychain behavior is
+verified separately from UI tests. No production signing identity is used.
 
 ## Security and storage
 
@@ -28,9 +28,9 @@ Production main-frame navigation is limited to canonical Learn HTTPS routes.
 External user-initiated links use Safari; existing sandboxed lesson/video
 frames remain separate and cannot invoke native message handlers. Native
 handlers validate the actual main-frame security origin and request scope.
-GitHub sign-in uses ASWebAuthenticationSession, browser-bound state, a fresh
+Google sign-in uses ASWebAuthenticationSession, browser-bound state, a fresh
 native nonce + PKCE-style verifier, a separate one-use iOS code table and an
-HttpOnly API-host cookie. The old web/Android login codes remain unchanged.
+HttpOnly API-host cookie. Legacy identities and progress remain isolated; no account records are removed or automatically linked.
 The iOS Worker endpoint remains disabled until explicitly configured. Google
 Drive uses the same project's limited drive.file grant, account/root binding
 and the shared Notebooks journal. Replace the public client-ID placeholder

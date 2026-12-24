@@ -98,7 +98,7 @@ function icon(b){
 }
 export function createStudyHost(host,{onOpen=()=>{},onClose=()=>{},onResize=()=>{},sourceProvider=null,loginHref=null,notebookOnly=false}={}){
   styles();let panel,frame,grip,ready=false,active=false,context,buttonNode,focus=false,swapped=false,expanded=false,lastWidth=40,lastHeight=48,wasCompact=null;
-  let deadline,observer,connectDrive,disconnectDrive,driveStatus,openedKey=null;
+  let deadline,observer,connectDrive,disconnectDrive,driveStatus,openedKey=null,authConfigRequested=false;
   const contextKey=c=>c&&JSON.stringify([c.courseId,c.dayId,c.topicId||""]);
   const driveReady=import("/c++/drive-session.mjs").then(m=>{connectDrive=m.connectDrive;disconnectDrive=m.disconnectDrive;driveStatus=m.driveSessionStatus;return true;}).catch(()=>false);
   host.classList.add("study-mode-host");
@@ -240,9 +240,20 @@ export function createStudyHost(host,{onOpen=()=>{},onClose=()=>{},onResize=()=>
       status.append(field,save,button("Cancel video timestamp","Cancel",()=>{status.hidden=true;}));field.focus();
     }else send(source);
   }
+  const refreshGuestAuth=()=>{if(active&&!driveStatus?.()?.owner)guestStatus();};
   function guestStatus(){
-    status.hidden=false;status.replaceChildren(document.createTextNode("Sign in with GitHub to connect Google Drive and open your private notebook. "));
-    const link=document.createElement("a");link.className="btn primary";link.textContent="Sign in with GitHub";link.href=loginHref?.()||"/c++/#/settings";status.append(link);
+    const provider=window.learnAuthProvider||document.body.dataset.authProvider;
+    const label=provider==="google"?"Sign in with Google":provider==="github"?"Sign in with GitHub":"Sign in";
+    status.hidden=false;status.replaceChildren(document.createTextNode(label+" to connect Google Drive and open your private notebook. "));
+    const link=document.createElement("a");link.className="btn primary";link.textContent=label;link.href=loginHref?.()||"/c++/#/settings";status.append(link);
+    if(!provider&&!authConfigRequested){
+      authConfigRequested=true;
+      fetch("https://api.societyofmind.co/auth-config",{cache:"no-store",credentials:"omit"}).then(r=>r.ok?r.json():null).then(x=>{
+        if(x?.authProvider==="google"||x?.authProvider==="github"){
+          window.learnAuthProvider=x.authProvider;window.dispatchEvent(new Event("learn-auth-provider-change"));
+        }
+      }).catch(()=>{});
+    }
   }
   function showConnect(){
     status.hidden=false;
@@ -289,12 +300,12 @@ export function createStudyHost(host,{onOpen=()=>{},onClose=()=>{},onResize=()=>
     // The callback may collapse the checklist, but never remounts the lesson.
     onOpen();
     if(!panel)mount();
-    active=true;panel.hidden=false;grip.hidden=notebookOnly;host.classList.add("study-mode-open");
+    active=true;window.addEventListener("learn-auth-provider-change",refreshGuestAuth);panel.hidden=false;grip.hidden=notebookOnly;host.classList.add("study-mode-open");
     wasCompact=compact();setExpanded(wasCompact&&innerHeight<650&&!notebookOnly);
     buttonNode?.setAttribute("aria-pressed","true");changed();if(ready)setContext(context);
   }
   function close(){
-    if(!active)return;active=false;focus=expanded=false;openedKey=null;
+    if(!active)return;active=false;window.removeEventListener("learn-auth-provider-change",refreshGuestAuth);focus=expanded=false;openedKey=null;
     if(maximize){maximize.textContent="Maximize";maximize.setAttribute("aria-pressed","false");}
     if(expand){expand.textContent="Expand";expand.setAttribute("aria-expanded","false");}
     host.classList.remove("study-mode-open","study-focus","study-expanded");
@@ -310,7 +321,7 @@ export function createStudyHost(host,{onOpen=()=>{},onClose=()=>{},onResize=()=>
     clearTimeout(deadline);observer?.disconnect();window.removeEventListener("message",message);window.removeEventListener("resize",resized);window.removeEventListener("storage",accountChanged);window.removeEventListener("learn-study-owner-change",accountChanged);
     panel?.remove();grip?.remove();panel=grip=frame=null;ready=false;openedKey=null;
   }
-  function dispose(){close();disposeMounted();}
+  function dispose(){window.removeEventListener("learn-auth-provider-change",refreshGuestAuth);close();disposeMounted();}
   function attachButton(parent,before){
     if(!buttonNode){buttonNode=icon(button("My notebook","",()=>active?close():open()));buttonNode.classList.add("study-notebook-button");buttonNode.setAttribute("aria-pressed",String(active));}
     parent.insertBefore(buttonNode,before||null);return buttonNode;

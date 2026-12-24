@@ -38,5 +38,14 @@
     const { token, ...metadata } = old;
     return { ...metadata, user: result.user, cookie: true };
   }
-  window.learnWebSession = { canonical, probe, signIn, signOut, hasCookie, account };
+  async function adoptDriveGrant(result) {
+    const user=result?.user;
+    if(!user?.googleSub||!user?.id)return;
+    let grant=result.driveGrant;
+    if(!grant&&window.__somIOSNative===true)try{grant=await window.__somIOSGoogleAuth?.takeSignupGrant?.({owner:String(user.id),googleSub:user.googleSub});}catch{}
+    if(!grant||grant.googleSub!==user.googleSub)return;
+    try { const m=await import("/c++/drive-session.mjs");await m.seedGoogleDriveGrant({owner:String(user.id),...grant}); }
+    catch { /* Identity login succeeded; Drive can be connected later. */ }
+  }
+  window.learnWebSession = { canonical, probe, signIn, signOut, hasCookie, account, adoptDriveGrant };
 })();

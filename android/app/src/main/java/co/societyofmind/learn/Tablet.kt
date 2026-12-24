@@ -125,7 +125,7 @@ class Tablet : Plugin() {
     fun login(call: PluginCall) {
         activity.runOnUiThread {
             try {
-                (activity as MainActivity).signIn(course(call))
+                (activity as MainActivity).signIn(course(call),call.getBoolean("google",false)==true,call.getBoolean("requestDrive",true)==true)
                 call.resolve()
             } catch (e: Exception) { call.reject("Open a browser to sign in.", e) }
         }

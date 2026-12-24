@@ -122,6 +122,23 @@ export function records(courses,forMap=false){
   }
   return rows;
 }
+// A catalog refresh replaces the panel; preserve a user's pending Open click
+// across same-owner rerenders but never across an account change or removal.
+let pendingMapOpen=null, activeLibrary=null;
+async function requestMapOpen(context){
+  if(activeLibrary!==context||!context.panel.isConnected||pendingMapOpen?.owner===context.owner)return;
+  const request={owner:context.owner};pendingMapOpen=request;context.launch.disabled=true;
+  try{
+    const {openMind}=await import("./concept-mind.mjs");
+    const latest=activeLibrary;
+    if(pendingMapOpen===request&&latest?.owner===request.owner&&latest.panel.isConnected&&latest.available.length)openMind(latest.available,latest.owner,records);
+  }catch{
+    const latest=activeLibrary;
+    if(pendingMapOpen===request&&latest?.owner===request.owner&&latest.panel.isConnected)latest.results.replaceChildren(node("small","Concept Mind is unavailable. Reconnect and try again."));
+  }finally{
+    if(pendingMapOpen===request){pendingMapOpen=null;if(activeLibrary?.owner===request.owner&&activeLibrary.launch)activeLibrary.launch.disabled=false;}
+  }
+}
 export function libraryTools(anchor,courses,owner){
   const prev=document.getElementById("study-tools");
   const panel=node("section",null,"study-tools");
@@ -163,19 +180,14 @@ export function libraryTools(anchor,courses,owner){
   search.append(input);
 
   const available=courses.filter(c=>c.status==="available"&&c.plan);
+  if(pendingMapOpen&&(pendingMapOpen.owner!==owner||!available.length))pendingMapOpen=null;
+  const context={panel,owner,available,results,launch:null};activeLibrary=context;
   if(available.length){
-    const launch=node("button","Concept Mind","mind-launch");
+    const launch=node("button","Concept Mind","mind-launch");context.launch=launch;
     launch.type="button";
     launch.setAttribute("aria-haspopup","dialog");
-    launch.onclick=async()=>{
-      launch.disabled=true;
-      try{
-        const {openMind}=await import("./concept-mind.mjs");
-        if(launch.isConnected)openMind(available,owner,records);
-      }catch{
-        if(launch.isConnected)results.replaceChildren(node("small","Concept Mind is unavailable. Reconnect and try again."));
-      }finally{launch.disabled=false}
-    };
+    launch.disabled=pendingMapOpen?.owner===owner;
+    launch.onclick=()=>requestMapOpen(context);
     search.append(launch);
   }
   panel.append(search,count,results);

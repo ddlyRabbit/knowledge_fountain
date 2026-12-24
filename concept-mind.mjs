@@ -231,6 +231,11 @@ export function openMind(initial,owner,records){
                 const currentOwner=(current.token||current.cookie===true)&&current.user?.id!=null?String(current.user.id):"guest";
                 return currentOwner===String(owner)?String(owner):"guest";
               }catch{return "guest";}
+            },googleSub:()=>{
+              try{
+                const current=JSON.parse(localStorage.getItem("cpp-refresh-account-v1")||"{}");
+                return (current.token||current.cookie===true)&&String(current.user?.id)===String(owner)&&current.user.provider==="google"?current.user.googleSub:null;
+              }catch{return null;}
             }});
             if(dialog.open&&active===id)openNotebookDialog(ctx);
           }catch(error){console.warn("Study notebook not available",error);}

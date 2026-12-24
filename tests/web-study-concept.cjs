@@ -31,7 +31,7 @@ const origin="https://learn.societyofmind.co",api="https://api.societyofmind.co"
    if(u.origin!==api)return r.abort();
    const headers={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Credentials":"true","Access-Control-Allow-Headers":"Content-Type,X-Learn-Account","Access-Control-Allow-Methods":"GET,PUT,OPTIONS"};
    if(req.method()==="OPTIONS")return r.fulfill({status:204,headers});
-   if(u.pathname==="/web-session")return r.fulfill({headers,json:{enabled:true,user}});
+   if(u.pathname==="/web-session")return r.fulfill({headers,json:{enabled:true,authProvider:"github",user}});
    if(u.pathname==="/private-course-catalog/v1.json")return r.fulfill({headers,json:{schemaVersion:1,courses:[]}});
    if(u.pathname.endsWith("/state"))return r.fulfill({headers,json:{data:null,updated:0}});
    return r.fulfill({headers,json:{books:[],copies:{}}});

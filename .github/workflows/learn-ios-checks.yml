@@ -21,12 +21,16 @@ concurrency:
 jobs:
   simulator:
     name: iOS 26 / ${{ matrix.device }}
-    runs-on: macos-26
-    timeout-minutes: 40
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        device: [iPhone, iPad]
+        include:
+          - device: iPhone
+            runner: macos-26
+          - device: iPad
+            runner: macos-15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -34,8 +38,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - name: Select verified Xcode 26 toolchain on standard macOS runner
+        if: matrix.runner == 'macos-15'
+        run: |
+          test -d /Applications/Xcode_26.3.app/Contents/Developer
+          echo 'DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer' >> "$GITHUB_ENV"
       - run: |
-          xcodebuild -version
+          xcodebuild -version | tee "$RUNNER_TEMP/xcode-version.txt"
+          grep -E '^Xcode 26\.' "$RUNNER_TEMP/xcode-version.txt"
+          xcrun --sdk iphonesimulator --show-sdk-version | grep -E '^26\.'
           brew install xcodegen
           cd ios && xcodegen generate
       - name: Validate auth, candidate fixture and packaged origin boundary

@@ -97,7 +97,7 @@ final class LearnWebController: UIViewController, WKNavigationDelegate, WKUIDele
             return
         }
         if policy.isLogin(url), action.sourceFrame.isMainFrame, sourceTrusted {
-            decisionHandler(.cancel); auth.beginSignIn(); return
+            decisionHandler(.cancel); auth.beginSignIn(requestDrive: !((URLComponents(url:url,resolvingAgainstBaseURL:false)?.queryItems ?? []).contains { $0.name == "drive" && $0.value == "0" })); return
         }
         if policy.allowedTopPath(url),
            sourceTrusted || nativeRequest == url || webView.url == nil {

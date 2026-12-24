@@ -70,11 +70,20 @@ struct LearnWebPolicy {
     }
     func allowedTopPath(_ url: URL) -> Bool {
         guard isTrustedURL(url) else { return false }
-        let p = url.path
+        // Foundation URL.path may trim a terminal slash (iOS 26). Use the
+        // actual URLComponents path and accept canonical redirects without a
+        // slash as well. Only '+' may be percent-encoded in known Learn
+        // routes; don't decode arbitrary separators or traversal.
+        guard let components=URLComponents(url:url,resolvingAgainstBaseURL:true) else{return false}
+        let p=components.percentEncodedPath.replacingOccurrences(of:"%2B",with:"+",options:.caseInsensitive)
+        guard !p.contains("%"),!p.contains("\\"),!p.contains("//") else{return false}
         #if DEBUG
         if fixtureOrigin != nil && p.hasPrefix("/__test/") { return true }
         #endif
-        if p.isEmpty || p == "/" || p == "/index.html" || p == "/privacy/" || p == "/privacy/index.html" { return true }
-        return p.range(of: #"^/[a-z0-9][a-z0-9+_-]{0,79}/(?:index\.html)?$"#, options: .regularExpression) != nil
+        if ["","/","/index.html","/privacy","/privacy/","/privacy/index.html"].contains(p){return true}
+        if p.range(of:#"^/[a-z0-9][a-z0-9+_-]{0,79}(?:/(?:index\.html)?)?$"#,options:.regularExpression) != nil{return true}
+        // Public discovery summaries and Concept Mind describe a course or
+        // concept without exposing protected course content.
+        return p.range(of:#"^/(?:courses|concepts)/[a-z0-9][a-z0-9_-]{0,79}/?$"#,options:.regularExpression) != nil
     }
 }

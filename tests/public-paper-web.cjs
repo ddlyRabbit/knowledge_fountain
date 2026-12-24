@@ -62,7 +62,7 @@ const pdf = blankPdf();
         if(url.origin!==api)return route.abort();
         const headers={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Credentials":"true","Access-Control-Allow-Headers":"Content-Type, X-Learn-Account","Access-Control-Allow-Methods":"GET, PUT, OPTIONS"};
         if(req.method()==="OPTIONS")return route.fulfill({status:204,headers});
-        if(url.pathname==="/web-session")return route.fulfill({headers,json:{enabled:true,user:who}});
+        if(url.pathname==="/web-session")return route.fulfill({headers,json:{enabled:true,authProvider:"github",user:who}});
         if(!who||String(who.id)!==req.headers()["x-learn-account"])return route.fulfill({status:401,headers,json:{}});
         if(url.pathname==="/private-course-catalog/v1.json")return route.fulfill({headers,json:{schemaVersion:1,courses:[]}});
         if(url.pathname==="/courses/"+course.id+"/books")return route.fulfill({headers,json:{books:course.plan.booklist.map(b=>({book:b.id,size:pdf.length,name:b.title+".pdf",updated:1}))}});

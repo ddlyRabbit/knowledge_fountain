@@ -1,9 +1,18 @@
+window.learnNativeSession=Object.freeze({consumeGoogle:()=>new Promise((resolve,reject)=>{
+  const channel=window.studyDriveAuthBridge;if(!channel?.postMessage){reject(Error("Secure Android sign-in unavailable."));return;}
+  const id=crypto.randomUUID(),timer=setTimeout(()=>{channel.onmessage=null;reject(Error("Sign-in expired."));},5000);
+  channel.onmessage=e=>{try{const response=JSON.parse(e.data);if(response.id!==id)return;clearTimeout(timer);channel.onmessage=null;response.result?resolve(response.result):reject(Error(response.error||"Sign-in failed."));}catch{clearTimeout(timer);channel.onmessage=null;reject(Error("Sign-in failed."));}};
+  channel.postMessage(JSON.stringify({method:"consumeGoogle",id}));
+})});
 document.addEventListener("click", event => {
   const link = event.target.closest("a[href]");
   if (!link || !link.href.startsWith("https://api.societyofmind.co/login?")) return;
   event.preventDefault();
   event.stopImmediatePropagation();
-  window.Capacitor.Plugins.Tablet.login({course:activeCourse()}).catch(error => alert(error.message));
+  fetch("https://api.societyofmind.co/auth-config",{cache:"no-store",credentials:"omit"}).then(r=>{if(!r.ok)throw Error("Sign-in unavailable");return r.json();}).then(config=>{
+    if(!config.enabled)throw Error("Sign-in is not available yet.");
+    return window.Capacitor.Plugins.Tablet.login({course:activeCourse(),google:config.authProvider==="google",requestDrive:new URL(link.href).searchParams.get("drive")!=="0"});
+  }).catch(error => alert(error.message));
 }, true);
 
 // The course owns navigation and PDF serialization. The tablet stores PDFs privately

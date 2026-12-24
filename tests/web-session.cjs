@@ -52,7 +52,10 @@ const flag = process.env.CHROMIUM_PATH;
       };
       if (method === "OPTIONS") return route.fulfill({ status: 204, headers });
       let status = 200, json;
-      if (name === "/web-session") {
+      if (name === "/auth-config") {
+        if(r.headers().authorization||r.headers()["x-learn-account"])wrongHeader=true;
+        json={enabled:true,authProvider:"github"};
+      } else if (name === "/web-session") {
         if (method === "POST") {
           if (r.headers().authorization === "Bearer " + legacyToken) migrations++;
           else wrongHeader = true;
@@ -61,7 +64,7 @@ const flag = process.env.CHROMIUM_PATH;
           if (r.headers()["x-learn-account"] !== "42") wrongHeader = true;
           authed = false;
         }
-        json = { enabled: true, user: authed ? user : null };
+        json = { enabled: true, authProvider:"github", user: authed ? user : null };
       } else if (!authed) { status = 401; json = { error: "not signed in" }; }
       else {
         if (r.headers()["x-learn-account"] !== "42" || r.headers().authorization) wrongHeader = true;
@@ -81,7 +84,7 @@ const flag = process.env.CHROMIUM_PATH;
     assert.equal(migrations, 1);
     assert.equal(await page.evaluate(k => JSON.parse(localStorage.getItem(k)).notes["v2-1"], ACCOUNT), accountNotes.notes["v2-1"]);
     await page.getByRole("button", { name: "Sign out" }).click();
-    await page.getByRole("link", { name: "Sign in with GitHub" }).waitFor();
+    await page.locator(".card.account").getByRole("link", { name: "Sign in with GitHub", exact:true }).waitFor();
     assert.equal(await page.evaluate(k => JSON.parse(localStorage.getItem(k)).notes["v2-1"], GUEST), guestNotes.notes["v2-1"]);
     assert.equal(authed, false);
     assert.equal(wrongHeader, false);

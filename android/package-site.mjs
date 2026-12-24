@@ -31,7 +31,7 @@ function bundle(html) {
   return html.replaceAll('/c++/#','/c++/index.html#').replaceAll('href="/c++/"','href="/c++/index.html"')
     .replace('</head>','<meta name="color-scheme" content="light dark"><link rel="stylesheet" href="/tablet.css"><script src="/tablet.js"></script></head>');
 }
-writeFileSync(root+'index.html',bundle(homePage([])).replace('</head>','<link rel="stylesheet" href="/concept-mind.css"><script type="module" src="/course-library.mjs"></script></head>'));
+writeFileSync(root+'index.html',bundle(homePage([],{authProvider:'pending'})).replace('</head>','<link rel="stylesheet" href="/concept-mind.css"><script type="module" src="/course-library.mjs"></script></head>'));
 writeFileSync(course+'index.html',bundle(readFileSync('../index.html','utf8'))
   .replace(/<script src="data\.js[^"]*"><\/script>\n?/,'')
   .replace(/<title>[^<]*<\/title>/,'<title>Course · Learn</title>')

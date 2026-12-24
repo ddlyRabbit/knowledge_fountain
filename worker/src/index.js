@@ -21,6 +21,8 @@ import { attemptCookie, attemptKey, browserNonce, clearAttemptCookie, OAUTH_ATTE
 import { WEB_SCHEMA, webOrigin, browserAccount, browserSession } from "./web-session.js";
 import { IOS_RETURN, IOS_SCHEMA, iosAttemptParams, iosBeginWrites, claimIosAttempt, iosCodeWrite, iosCallbackLocation, iosWebSession } from "./ios-auth.js";
 
+import { GOOGLE_SCHEMA, authProvider, googleEnabled, nativeGoogleProof, googleStart, googleCallback, redeemGoogle, accountUser, identitySelect, identityJoin } from "./google-auth.js";
+
 const DEFAULT_SITES = ["https://learn.societyofmind.co/c++/", "https://ddlyrabbit.github.io/knowledge_fountain/", "https://learn.societyofmind.co/"];
 // learn.societyofmind.co is the course home page; /c++/ serves the C++ site from GitHub Pages, which stays the source.
 const SITE_HOST = "learn.societyofmind.co";
@@ -32,6 +34,7 @@ const SESSION_DAYS = 30;
 const SCHEMA = [
   WEB_SCHEMA,
   ...IOS_SCHEMA,
+  ...GOOGLE_SCHEMA,
   "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, login TEXT NOT NULL, avatar TEXT, created INTEGER NOT NULL, seen INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, uid INTEGER NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS oauth_states (state TEXT PRIMARY KEY, return_to TEXT NOT NULL, created INTEGER NOT NULL)",
@@ -97,9 +100,9 @@ async function currentUser(env, req) {
   const m = (req.headers.get("Authorization") || "").match(/^Bearer\s+([A-Za-z0-9_-]{20,})$/);
   if (!m) return null;
   const row = await env.DB.prepare(
-    "SELECT u.id, u.login, u.avatar FROM sessions s JOIN users u ON u.id = s.uid WHERE s.token_hash = ? AND s.expires > ?"
+    identitySelect+" FROM sessions s"+identityJoin+"WHERE s.token_hash=? AND s.expires>?"
   ).bind(await sha256Hex(m[1]), now()).first();
-  return row || null;
+  return accountUser(row);
 }
 
 function githubBase(env) { return (env.GITHUB_BASE || "https://github.com").replace(/\/$/, ""); }
@@ -217,7 +220,7 @@ async function callback(env, req, url, ctx) {
 // The destination, sender, and opt-in switch are private operator settings.
 // Include only a valid public GitHub handle and registration time, never a
 // numeric ID, learner address, avatar, token or course data.
-function queueSignupNotice(env, ctx, created, username) {
+function queueSignupNotice(env, ctx, created, username, provider="github") {
   if (env.LEARN_SIGNUP_EMAIL_ENABLED !== "1" || env.LEARN_PREVIEW === "1") return;
   const from = env.LEARN_SIGNUP_EMAIL_FROM;
   const to = env.LEARN_SIGNUP_EMAIL_TO;
@@ -232,13 +235,13 @@ function queueSignupNotice(env, ctx, created, username) {
   }
   // GitHub user names are 1–39 ASCII alphanumerics and single hyphens,
   // with no leading or trailing hyphen. Omit malformed names entirely.
-  const handle = typeof username === "string" && username.length <= 39 &&
+  const handle = provider==="github" && typeof username === "string" && username.length <= 39 &&
     username === username.trim() && /^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*$/.test(username)
     ? "GitHub username: @" + username + "\n" : "";
   const send = Promise.resolve().then(() => env.SIGNUP_EMAIL.send({
     from, to,
     subject: "New Learn sign-up",
-    text: "A new learner registered via GitHub on Society of Mind Learn.\n" +
+    text: "A new learner registered via " + (provider==="google"?"Google":"GitHub") + " on Society of Mind Learn.\n" +
       handle + "Registered at: " + new Date(created).toISOString() + "\n"
   })).catch(() => {
     // Do not log recipient addresses, provider errors, or learner details.
@@ -360,18 +363,18 @@ async function serveSite(req, env, url, courses, handleQuiz) {
     if (p === "/sitemap.xml") return publicText(sitemap(courses,summaries,conceptPaths),"application/xml");
     if (p.startsWith("/courses/")) {
       const summary = summaries.find(c=>c.path===p);
-      return summary ? publicText(summaryPage(summary),"text/html") : new Response("Not found",{status:404});
+      return summary ? publicText(summaryPage(summary,{authProvider:authProvider(env)}),"text/html") : new Response("Not found",{status:404});
     }
-    return publicText(homePage(courses,{summaries,website:true}),"text/html");
+    return publicText(homePage(courses,{summaries,website:true,authProvider:authProvider(env)}),"text/html");
   }
   if (p === "/privacy") return redirect("/privacy/" + url.search);
   if (p === "/privacy/") {
-    return new Response(req.method === "HEAD" ? null : privacyPage(), {
+    return new Response(req.method === "HEAD" ? null : privacyPage({authProvider:authProvider(env)}), {
       headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" },
     });
   }
   if (p === "/" || p === "/index.html") {
-    return new Response(req.method === "HEAD" ? null : homePage(courses, { preview, website:true }), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" } });
+    return new Response(req.method === "HEAD" ? null : homePage(courses, { preview, website:true,authProvider:authProvider(env) }), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" } });
   }
   if (p === "/cpp" || p === "/c++") return redirect(SITE_PREFIX + url.search);
   if (p.startsWith("/cpp/")) return redirect(SITE_PREFIX + p.slice(5) + url.search);
@@ -446,16 +449,25 @@ async function handle(req, env, courses, ctx, handleQuiz) {
     return handleQuiz.getPack(env,req,publicQuizCourse(courses,quizCourse));
   }
   await ensureSchema(env);
-  if (p === "/login" && req.method === "GET") return login(env, req, url);
+  if (p === "/auth-config" && req.method === "GET") return json(env, req, {authProvider:authProvider(env),enabled:authProvider(env)==="google"?googleEnabled(env):!!env.GITHUB_CLIENT_ID});
+  const primaryGoogle=authProvider(env)==="google";
+  if (p === "/login" && req.method === "GET") return primaryGoogle?googleStart(env,req,url,safeReturn(env,url.searchParams.get("return")||sites(env)[0])):login(env, req, url);
+  if (p === "/google/callback" && req.method === "GET") return googleCallback(env,req,url,ctx,queueSignupNotice);
+  if (p === "/android-login" && req.method === "GET") {
+    const proof=nativeGoogleProof(url,"android");
+    return primaryGoogle && proof?googleStart(env,req,url,null,proof):err(env,req,400,"Android sign-in unavailable or invalid proof.");
+  }
+  if(p === "/android-session")return redeemGoogle(env,req,{json,err,randomToken},"android");
   if (p === "/ios-login" && req.method === "GET") {
+    if(primaryGoogle){const proof=nativeGoogleProof(url,"ios");return proof && env.LEARN_IOS_AUTH==="1"?googleStart(env,req,url,null,proof):err(env,req,400,"iOS sign-in unavailable or invalid proof.");}
     const proof = iosAttemptParams(env, req, url);
     if (!proof) return err(env, req, 400, "iOS sign-in unavailable or invalid proof.");
     return login(env, req, url, proof);
   }
-  if (p === "/ios-web-session") return iosWebSession(env, req, { json, err, randomToken });
-  if (p === "/callback" && req.method === "GET") return callback(env, req, url, ctx);
+  if (p === "/ios-web-session") return primaryGoogle?redeemGoogle(env,req,{json,err,randomToken},"ios"):iosWebSession(env, req, { json, err, randomToken });
+  if (p === "/callback" && req.method === "GET") return primaryGoogle?err(env,req,404,"GitHub sign-in disabled."):callback(env, req, url, ctx);
   if (p === "/web-session") return browserSession(env, req, { json, err, randomToken });
-  if (p === "/session" && req.method === "POST") return session(env, req);
+  if (p === "/session" && req.method === "POST") return primaryGoogle?err(env,req,404,"Use native Google sign-in."):session(env, req);
   if (p === "/logout" && req.method === "POST") return logout(env, req);
 
   const user = await browserAccount(env, req) || await currentUser(env, req);
@@ -523,7 +535,7 @@ export function createWorker(courses = publishedRuntimeCourses, {quizPacks,quizW
           console.warn("Scheduled private master import did not finish.");
         }));
       } else {
-        ctx.waitUntil(ensureSchema(env).then(() => sweepBookStorage(env)));
+        ctx.waitUntil(ensureSchema(env).then(async()=>{await env.DB.batch([env.DB.prepare("DELETE FROM google_attempts WHERE created<=?").bind(Date.now()-OAUTH_ATTEMPT_MS),env.DB.prepare("DELETE FROM google_login_codes WHERE created<=?").bind(Date.now()-120000)]);return sweepBookStorage(env);}));
       }
     },
     async fetch(req, env, ctx) {

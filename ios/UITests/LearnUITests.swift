@@ -13,6 +13,9 @@ final class LearnUITests: XCTestCase {
     private func text(_ app:XCUIApplication,_ title:String)->XCUIElement{
         app.webViews.firstMatch.staticTexts.matching(NSPredicate(format:"label CONTAINS[c] %@",title)).firstMatch
     }
+    private func fixtureStatus(_ app:XCUIApplication)->String{
+        app.webViews.firstMatch.staticTexts.allElementsBoundByIndex.map(\.label).filter{!$0.isEmpty}.prefix(20).joined(separator:" | ")
+    }
     override func setUpWithError() throws { continueAfterFailure=false }
     func testCandidateCatalogAndCourseViewer(){
         let app=launch("/")
@@ -21,7 +24,7 @@ final class LearnUITests: XCTestCase {
         app.terminate()
         let day=launch("/c++/?course=cpp&fixturePencil=1#/day/1")
         let watch=button(day,"Watch Compilation and linking · Compiler")
-        XCTAssertTrue(watch.waitForExistence(timeout:30))
+        XCTAssertTrue(watch.waitForExistence(timeout:30),fixtureStatus(day))
         watch.tap()
         XCTAssertTrue(text(day,"Compilation and linking").waitForExistence(timeout:15))
         let notes=button(day,"My notebook")
@@ -54,11 +57,22 @@ final class LearnUITests: XCTestCase {
         button(app,"Undo").tap()
         XCTAssertTrue(button(app,"Close PDF editor").waitForExistence(timeout:10))
     }
+    func testGoogleIdentityPresentationAndDeclinePath(){
+        let app=launch("/__test/auth-state?mode=guest")
+        let google=app.webViews.firstMatch.links.matching(NSPredicate(format:"label == %@", "Sign in with Google"))
+        XCTAssertTrue(google.firstMatch.waitForExistence(timeout:30))
+        XCTAssertTrue(app.webViews.firstMatch.links["Sign in without Drive access"].waitForExistence(timeout:10))
+        XCTAssertFalse(app.webViews.firstMatch.links["Sign in with GitHub"].exists)
+        app.terminate()
+        let signed=launch("/__test/auth-state?mode=signed")
+        XCTAssertTrue(text(signed,"Signed in as").waitForExistence(timeout:30))
+        XCTAssertTrue(text(signed,"ios-fixture").waitForExistence(timeout:10))
+    }
     func testNativeFrameAndVisionBoundary(){
         let app=launch("/__test/security")
         let boundary=button(app,"Test native frame boundary")
         XCTAssertTrue(boundary.waitForExistence(timeout:20));boundary.tap()
-        XCTAssertTrue(text(app,"Native frame boundary verified").waitForExistence(timeout:20))
+        XCTAssertTrue(text(app,"Native frame boundary verified").waitForExistence(timeout:20),fixtureStatus(app))
         let vision=button(app,"Test native handwriting bridge")
         XCTAssertTrue(vision.waitForExistence(timeout:10));vision.tap()
         // This demonstrates the real Vision pipeline, not real handwriting
@@ -77,7 +91,7 @@ final class LearnUITests: XCTestCase {
     }
     func testCachedPublicCourseOffline(){
         let app=launch("/c++/?course=cpp&fixtureOffline=1#/day/1")
-        XCTAssertTrue(text(app,"Saved course ready").waitForExistence(timeout:40))
+        XCTAssertTrue(text(app,"Saved course ready").waitForExistence(timeout:40),fixtureStatus(app))
         let offline=button(app,"Reload offline fixture")
         XCTAssertTrue(offline.waitForExistence(timeout:10));offline.tap()
         XCTAssertTrue(text(app,"Fixture offline course reloaded").waitForExistence(timeout:30))

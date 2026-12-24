@@ -58,6 +58,11 @@ public class StudyDriveNative extends Plugin {
                     // Non-secret readiness probe for installed-device tests.
                     if("probe".equals(json.optString("method"))) {
                         JSObject ready=new JSObject();ready.put("id",id);ready.put("ready",true);send(req,ready);
+                    }else if("consumeGoogle".equals(json.optString("method"))) {
+                        JSONObject grant=((MainActivity)getActivity()).takeGoogleSignIn();
+                        JSObject replyData=new JSObject();replyData.put("id",id);
+                        if(grant!=null)replyData.put("result",grant);else replyData.put("error","Sign-in expired. Please sign in again.");
+                        send(req,replyData);
                     }else if("authorize".equals(json.optString("method")))authorize(req);
                 }catch(Exception ignored){/* no tokens or request data written to logs */}
               });
@@ -79,7 +84,7 @@ public class StudyDriveNative extends Plugin {
         if(pending!=req)return;
         try{
             AuthorizationRequest.Builder builder=new AuthorizationRequest.Builder()
-                .setRequestedScopes(Collections.singletonList(new Scope(SCOPE))).setOptOutIncludingGrantedScopes(true);
+                .setRequestedScopes(java.util.Arrays.asList(new Scope(SCOPE),new Scope("openid"),new Scope("https://www.googleapis.com/auth/userinfo.profile"))).setOptOutIncludingGrantedScopes(true);
             if(req.interactive&&req.selectAccount)builder.setPrompt(AuthorizationRequest.Prompt.SELECT_ACCOUNT);
             Identity.getAuthorizationClient(getActivity()).authorize(builder.build())
                 .addOnSuccessListener(r->{
@@ -96,6 +101,8 @@ public class StudyDriveNative extends Plugin {
     private void send(Request req,JSObject data){try{req.reply.postMessage(data.toString());}catch(Exception ignored){/* frame may have navigated */}}
     private void resolve(Request req,AuthorizationResult result){
         if(result.getAccessToken()==null||!result.getGrantedScopes().contains(SCOPE)){fail(req,"Google did not grant limited Drive access");return;}
+        java.util.Set<String> allowed=new java.util.HashSet<>(java.util.Arrays.asList(SCOPE,"openid","profile","email","https://www.googleapis.com/auth/userinfo.profile","https://www.googleapis.com/auth/userinfo.email"));
+        if(!allowed.containsAll(result.getGrantedScopes())){fail(req,"Google returned broader permissions than requested");return;}
         lastAccessToken=result.getAccessToken();JSObject data=new JSObject();data.put("id",req.id);
         data.put("accessToken",lastAccessToken);data.put("grantedScopes",new JSArray(result.getGrantedScopes()));
         send(req,data);

@@ -125,11 +125,11 @@ const securityPage=`<!doctype html><meta name="viewport" content="width=device-w
   const main=await auth.postMessage({method:'probe',nonce:hello.nonce});if(!main.ok)throw Error('Main probe failed');
   const direct=document.createElement('iframe');direct.src='/__test/frame-attacker?tag=direct&key='+key;document.body.append(direct);
   const outer=document.createElement('iframe');outer.sandbox='allow-scripts';
-  outer.srcdoc="<script>const f=document.createElement('iframe');f.src='http://localhost:"+location.port+"/__test/frame-attacker?tag=nested&key="+key+"';document.body.append(f);let blocked=false;try{void parent.webkit.messageHandlers.learnAuth}catch(e){blocked=true}top.postMessage({kind:'frame-test',tag:'opaque',blocked},'*');</"+"script>";
+  outer.srcdoc="<!doctype html><body><script>const f=document.createElement('iframe');f.src='http://localhost:"+location.port+"/__test/frame-attacker?tag=nested&key="+key+"';document.body.append(f);let blocked=false;try{void parent.webkit.messageHandlers.learnAuth}catch(e){blocked=true}top.postMessage({kind:'frame-test',tag:'opaque',blocked},'*');</"+"script>";
   document.body.append(outer);
   for(let i=0;i<50&&!events.some(x=>x.tag==='direct');i++)await new Promise(r=>setTimeout(r,50));
   await new Promise(r=>setTimeout(r,800));
-  if(!events.some(x=>x.tag==='direct'&&x.blocked&&x.source===direct.contentWindow)||!events.some(x=>x.tag==='opaque'&&x.blocked&&x.source===outer.contentWindow)||events.some(x=>x.tag==='nested'))throw Error('Frame boundary failed');
+  if(!events.some(x=>x.tag==='direct'&&x.blocked&&x.source===direct.contentWindow)||!events.some(x=>x.tag==='opaque'&&x.blocked&&x.source===outer.contentWindow)||events.some(x=>x.tag==='nested'))throw Error('Frame boundary failed '+JSON.stringify(events.map(x=>({tag:x.tag,blocked:x.blocked}))));
   // Different host (127.0.0.1 vs localhost), not listed in WKAppBoundDomains.
   // All requests stay on this local fixture server, not a real provider.
   const remote='http://127.0.0.1:'+location.port;
@@ -213,12 +213,16 @@ const server=http.createServer(async(req,res)=>{
    return respond(res,"Not found","text/plain",404);
   }
 
+  if(p==="/__test/auth-state"&&req.method==="GET"){
+   const mode=u.searchParams.get("mode");if(mode!=="guest"&&mode!=="signed")return respond(res,"Bad fixture state","text/plain",400);
+   signed=mode==="signed";res.writeHead(302,{"Location":"/c++/#/settings","Cache-Control":"no-store"});return res.end();
+  }
   if(p==="/__test/reset"){signed=true;offlineUntil=0;files.clear();states.clear();return json(res,{ok:true});}
   if(p==="/__test/offline-status")return json(res,{offline:Date.now()<offlineUntil});
   if(p==="/__test/offline"&&req.method==="POST"){offlineUntil=Date.now()+45000;return json(res,{ok:true});}
   if(p==="/__test/online"&&req.method==="POST"){offlineUntil=0;return json(res,{ok:true});}
   if(Date.now()<offlineUntil){req.socket.destroy();return;}
-  if(p==="/"){return respond(res,html(homePage(publishedRuntimeCourses,{website:true})));}
+  if(p==="/"){return respond(res,html(homePage(publishedRuntimeCourses,{website:true,authProvider:"google"})));}
   if(p==="/__test/pencil"){return respond(res,pencilPage);}
   if(p==="/__test/security")return respond(res,securityPage);
   if(p==="/__test/frame-attacker"){const item=evidence(u.searchParams.get("key")),tag=u.searchParams.get("tag");if(item&&["direct","nested"].includes(tag))item[tag]++;return respond(res,attacker);}
@@ -226,7 +230,8 @@ const server=http.createServer(async(req,res)=>{
   if(p==="/course-catalog/v1.json")return json(res,catalog);
   if(p==="/c++/"||p==="/c++/index.html"||catalog.courses.some(c=>c.path===p))return respond(res,shell);
   if(p==="/c++/drive-session.mjs")return respond(res,driveCode,"text/javascript");
-  if(p==="/__test/api/web-session"){if(req.method==="DELETE")signed=false;return json(res,{enabled:true,user:signed?{id:42,login:"ios-fixture"}:null,ok:true});}
+  if(p==="/__test/api/auth-config")return json(res,{enabled:true,authProvider:"google"});
+  if(p==="/__test/api/web-session"){if(req.method==="DELETE")signed=false;return json(res,{enabled:true,authProvider:"google",user:signed?{id:42,login:"ios-fixture",provider:"google",googleSub:"fixture-google-sub"}:null,ok:true});}
   if(p==="/__test/api/private-course-catalog/v1.json")return signed&&req.headers["x-learn-account"]==="42"?json(res,{schemaVersion:1,courses:privateCourses}):json(res,{error:"Sign in"},401);
   if(p.startsWith("/__test/api/")){
    if(p.endsWith("/state")){if(req.method==="PUT")states.set(p,await read(req));return json(res,states.get(p)||{data:null,updated:0});}

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import {webcrypto} from 'node:crypto';
 if(!globalThis.crypto)globalThis.crypto=webcrypto;
-import {bindStudyDriveHost,connectDrive,disconnectDrive,driveSessionStatus,getDriveAccess,studyDriveAdapter,driveRequest} from '../drive-session.mjs';
+import {bindStudyDriveHost,connectDrive,disconnectDrive,driveSessionStatus,getDriveAccess,studyDriveAdapter,driveRequest,seedGoogleDriveGrant} from '../drive-session.mjs';
 import {setUpNotebooks} from '../notebook-copies.mjs';
 import {physicalName,sha256} from '../notebooks/src/cloud.js';
 const SCOPE='https://www.googleapis.com/auth/drive.file';
 const memory=new Map(), secrets=new Map(), rows=new Map();
-let owner='42', googleId='g-account-1', root=null, rootsCreated=0, consent=0, next=0;
+let subject=null,actualSubject=null,owner='42', googleId='g-account-1', root=null, rootsCreated=0, consent=0, next=0;
 let prompts=[], requestCount=0, duplicateRoot=false, uploadSessions=new Map(), failedUpload=false, sessionCounter=0, switchDuringList=false, duplicateAfterCreate=false, switchDuringColab=false, force401=false;
 globalThis.localStorage={getItem:key=>memory.get(key)??null,setItem:(key,value)=>memory.set(key,value),removeItem:key=>memory.delete(key)};
 globalThis.window={google:{accounts:{oauth2:{hasGrantedAllScopes:(r,s)=>r.scope===s,initTokenClient:settings=>({requestAccessToken:({prompt})=>{prompts.push(prompt);consent++;settings.callback({access_token:'test-credential',scope:SCOPE,expires_in:1800});}})}}}};
@@ -15,6 +15,7 @@ globalThis.fetch=async(url,init={})=>{
  const u=new URL(url), method=init.method||'GET';
  if(u.hostname==='raw.githubusercontent.com')return new Response('{"cells":[],"metadata":{},"nbformat":4}');
  requestCount++;
+ if(u.origin==='https://openidconnect.googleapis.com'){assert.equal(u.pathname,'/v1/userinfo');assert.equal(init.headers.Authorization,'Bearer test-credential');assert.equal(init.redirect,'error');return json({sub:actualSubject});}
  if(force401){force401=false;return json({error:'invalid-token'},401);}
  assert.equal(u.hostname,'www.googleapis.com');
  assert.equal(init.headers.Authorization,'Bearer test-credential');
@@ -214,3 +215,23 @@ console.log('PASS: iOS native Drive bridge shares connection contract, explicit 
 console.log('PASS: unsupported native bridge fails closed; late callback after local disconnect ignored; paginated Colab account switch stops before next request.');
 console.log('PASS: duplicate root, limited scope, foreign URL, in-flight account switch, partial upload, idempotent retry, web expiry, native expiry, broad scope rejected.');
 console.log('PASS: one consent for Colab and study, explicit private root, standalone bidirectional sync, no token persistence, owner isolation, mismatch and revoked-root fail closed.');
+
+// New Google-primary signup: verified same OIDC subject is distinct from the
+// Drive permissionId. A pre-seeded signup grant consumes no second popup.
+owner='1000000000000000';subject='123456789012345678901';actualSubject=subject;googleId='google-primary-drive-permission';root={id:'primary-workspace',ownedByMe:true,shared:false};
+bindStudyDriveHost({owner:()=>owner,googleSub:()=>subject});
+const signup={owner,googleSub:subject,accessToken:'test-credential',grantedScopes:[SCOPE,'openid','profile','email'],expiresIn:3600};
+const beforeConsent=consent;
+await seedGoogleDriveGrant(signup);assert.equal(await getDriveAccess({owner,interactive:true}),'test-credential');
+assert.equal(consent,beforeConsent);assert.equal(driveSessionStatus().accountId,googleId);
+await connectDrive({allowCreate:false});assert.equal(consent,beforeConsent);assert.equal(driveSessionStatus().workspaceConnected,true);
+assert(![...memory.values()].some(v=>v.includes(signup.accessToken)));
+// A reconnect with the wrong Google subject must fail even if a mock gives it
+// an identical Drive permissionId. This verifies the new identity boundary.
+disconnectDrive();actualSubject='999999999999999999999';
+await assert.rejects(()=>seedGoogleDriveGrant(signup),/same Google account/);
+assert.equal(driveSessionStatus().connected,false);
+actualSubject=subject;await seedGoogleDriveGrant(signup);assert.equal(driveSessionStatus().connected,true);
+subject='another';assert.equal(driveSessionStatus().needsAuthorization,true);
+await assert.rejects(()=>seedGoogleDriveGrant(signup),/account changed/);
+console.log('PASS: Google primary signup grant reuses limited access, exact OIDC subject mismatch rejected, private root stays shared across course and study.');

@@ -104,6 +104,10 @@ final class LearnAuthCoordinator:NSObject, WKScriptMessageHandlerWithReply, ASWe
     private var lastIssuedToken:String?
     private var exchange:Task<Void,Never>?
     private var logoutInProgress=false
+    private var signupGrant:[String:Any]?
+    private var signupOwner:String?
+    private var signupExpiry=Date.distantPast
+    private func clearSignupGrant(){signupGrant=nil;signupOwner=nil;signupExpiry=Date.distantPast}
     private let scope="https://www.googleapis.com/auth/drive.file"
     init(policy:LearnWebPolicy,anchor:@escaping ()->ASPresentationAnchor,presentingViewController:@escaping ()->UIViewController? = { nil }) {
         self.policy=policy; self.anchor=anchor; self.presentingViewController=presentingViewController
@@ -123,7 +127,8 @@ final class LearnAuthCoordinator:NSObject, WKScriptMessageHandlerWithReply, ASWe
           };
           Object.defineProperty(window,"__somIOSGoogleAuth",{value:Object.freeze({
             authorize:({interactive,force,selectAccount})=>handshake("google",{interactive:!!interactive,force:!!force,selectAccount:!!selectAccount}),
-            disconnect:()=>handshake("disconnect")
+            disconnect:()=>handshake("disconnect"),
+            takeSignupGrant:({owner,googleSub})=>handshake("signupDrive",{owner,googleSub})
           })});
           Object.defineProperty(window,"__somIOSNativeLogout",{value:()=>handshake("logout")});
           })();
@@ -149,13 +154,15 @@ final class LearnAuthCoordinator:NSObject, WKScriptMessageHandlerWithReply, ASWe
         let alert=UIAlertController(title:"Learn sign-in",message:text,preferredStyle:.alert)
         alert.addAction(UIAlertAction(title:"OK",style:.default));controller.present(alert,animated:true)
     }
-    func beginSignIn() {
+    func beginSignIn(requestDrive:Bool=true) {
         guard committed,policy.fixtureOrigin==nil,let source=webView?.url,LearnWebPolicy.isCanonical(source),githubSession==nil,exchange==nil,!logoutInProgress else{return}
         do {
+            clearSignupGrant()
             let proof=LearnIOSAuthProof.Pending(verifier:try LearnIOSAuthProof.random(),nonce:try LearnIOSAuthProof.random(),date:Date())
             try LearnIOSAuthProof.save(proof);pending=proof
             var components=URLComponents(string:LearnIOSAuthProof.api+"/ios-login")!
             components.queryItems=[URLQueryItem(name:"challenge",value:LearnIOSAuthProof.challenge(proof.verifier)),URLQueryItem(name:"state",value:proof.nonce)]
+            if !requestDrive {components.queryItems?.append(URLQueryItem(name:"drive",value:"0"))}
             let g=generation
             let session=ASWebAuthenticationSession(url:components.url!,callbackURLScheme:LearnIOSAuthProof.callbackScheme){ [weak self] callback,error in
                 Task { @MainActor [weak self] in
@@ -202,6 +209,13 @@ final class LearnAuthCoordinator:NSObject, WKScriptMessageHandlerWithReply, ASWe
             }
             throw LearnIOSAuthProof.Failure.invalid
         }
+        // Hold the short-lived signup token only in the coordinator until the
+        // trusted main frame confirms the freshly probed cookie account.
+        if let user=result["user"] as? [String:Any],let owner=user["id"] as? NSNumber,let sub=user["googleSub"] as? String,
+           let grant=result["driveGrant"] as? [String:Any],grant["googleSub"] as? String==sub,
+           let expires=grant["expiresIn"] as? Int,expires>0 {
+            signupGrant=grant;signupOwner=owner.stringValue;signupExpiry=Date().addingTimeInterval(TimeInterval(min(expires,120)))
+        }
         // Native cookie installation followed by ordinary existing account probe.
         webView.load(URLRequest(url:source,cachePolicy:.reloadIgnoringLocalCacheData))
     }
@@ -229,13 +243,18 @@ final class LearnAuthCoordinator:NSObject, WKScriptMessageHandlerWithReply, ASWe
         if policy.fixtureOrigin != nil,method=="probe",body.count==2 {replyHandler(["ok":true],nil);return}
         #endif
         guard policy.fixtureOrigin==nil else{replyHandler(nil,"Live OAuth is disabled in the test fixture.");return}
-        if method=="disconnect",body.count==2 {bridgeNonce=nil;lastIssuedToken=nil;GIDSignIn.sharedInstance.signOut();replyHandler(["ok":true],nil);return}
+        if method=="signupDrive",body.count==4 {
+            guard let grant=signupGrant,Date()<signupExpiry,let owner=body["owner"] as? String,owner==signupOwner,
+                  let sub=body["googleSub"] as? String,sub==grant["googleSub"] as? String else{clearSignupGrant();replyHandler(NSNull(),nil);return}
+            clearSignupGrant();replyHandler(grant,nil);return
+        }
+        if method=="disconnect",body.count==2 {clearSignupGrant();bridgeNonce=nil;lastIssuedToken=nil;GIDSignIn.sharedInstance.signOut();replyHandler(["ok":true],nil);return}
         if method=="logout",body.count==2,!logoutInProgress {
             // Called only after the existing authenticated server DELETE has
             // revoked the session. Cancel local work without a project-wide revoke.
             githubSession?.cancel();githubSession=nil;pending=nil
             exchange?.cancel();LearnIOSAuthProof.forget()
-            generation &+= 1;bridgeNonce=nil;lastIssuedToken=nil;GIDSignIn.sharedInstance.signOut()
+            clearSignupGrant();generation &+= 1;bridgeNonce=nil;lastIssuedToken=nil;GIDSignIn.sharedInstance.signOut()
             guard let store=webView?.configuration.websiteDataStore.httpCookieStore else {replyHandler(nil,"Local sign-out unavailable.");return}
             let current=generation;logoutInProgress=true
             Task { @MainActor [weak self] in
