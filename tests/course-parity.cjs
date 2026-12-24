@@ -203,7 +203,7 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    await page.locator('.book-guide summary').click();
    const bookGuide=await page.locator('.book-guide').innerText();
    assert.match(bookGuide,/Save marks keeps your annotations separate/);
-   assert.match(bookGuide,/Export PDF downloads a separate copy/);
+   assert.match(bookGuide,/Export PDF lets you save or share a separate complete or selected-page copy/);
    assert.doesNotMatch(bookGuide,/Save PDF replaces/);
    const privacy=page.getByRole('link',{name:'Learn privacy notice',exact:true});
    await privacy.waitFor();

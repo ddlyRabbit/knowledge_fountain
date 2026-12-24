@@ -96,21 +96,22 @@ function icon(b){
   b.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18M3 7h4M3 12h4M3 17h4m6-9h4m-4 4h4"/></svg>';
   return b;
 }
-export function createStudyHost(host,{onOpen=()=>{},onClose=()=>{},onResize=()=>{},sourceProvider=null,loginHref=null,notebookOnly=false}={}){
+export function createStudyHost(host,{onOpen=()=>{},onClose=()=>{},onResize=()=>{},sourceProvider=null,loginHref=null,notebookOnly=false,quickNoteOnly=false,quickNoteRequestId=null}={}){
   styles();let panel,frame,grip,ready=false,active=false,context,buttonNode,focus=false,swapped=false,expanded=false,lastWidth=40,lastHeight=48,wasCompact=null;
-  let deadline,observer,connectDrive,disconnectDrive,driveStatus,openedKey=null,authConfigRequested=false;
+  let deadline,observer,connectDrive,disconnectDrive,driveStatus,openedKey=null,authConfigRequested=false,quickSent=false,quickOpened=false;
   const contextKey=c=>c&&JSON.stringify([c.courseId,c.dayId,c.topicId||""]);
   const driveReady=import("/c++/drive-session.mjs").then(m=>{connectDrive=m.connectDrive;disconnectDrive=m.disconnectDrive;driveStatus=m.driveSessionStatus;return true;}).catch(()=>false);
   host.classList.add("study-mode-host");
   if(notebookOnly)host.classList.add("study-mode-only");
   const setContext=(next,force=false)=>{
     context=next;
-    if(active&&ready&&frame?.contentWindow&&context){
+    if(active&&ready&&frame?.contentWindow&&(context||quickNoteOnly)){
       // Read and Watch of one stable topic share the same notebook page.
       // Changing only the resource retains the learner's current page or
       // explicitly selected ordinary notebook; a different topic reopens
       // the canonical contextual notebook.
-      if(!force&&openedKey===contextKey(context)){if(sourceButton)sourceButton.disabled=false;return;}
+      if(quickNoteOnly&&(quickSent||quickOpened))return;
+      if(!quickNoteOnly&&!force&&openedKey===contextKey(context)){if(sourceButton)sourceButton.disabled=false;return;}
       if(sourceButton)sourceButton.disabled=true;
       if(!driveStatus){
         status.hidden=false;status.textContent="Checking your notebook connection…";
@@ -119,7 +120,8 @@ export function createStudyHost(host,{onOpen=()=>{},onClose=()=>{},onResize=()=>
       const session=driveStatus();
       if(!session.owner){guestStatus();return;}
       if(session&&!session.workspaceConnected){showConnect();return;}
-      frame.contentWindow.postMessage({type:"som-notebooks:open",context:sourceProvider?.(context)||context},location.origin);
+      if(quickNoteOnly){quickSent=true;status.hidden=false;status.textContent="Opening your quick note…";frame.contentWindow.postMessage({type:"som-notebooks:quick-note",requestId:quickNoteRequestId},location.origin);}
+      else frame.contentWindow.postMessage({type:"som-notebooks:open",context:sourceProvider?.(context)||context},location.origin);
     }
   };
   function changed(){onResize();host.dispatchEvent(new CustomEvent("study-layout-change"));}
@@ -158,7 +160,7 @@ export function createStudyHost(host,{onOpen=()=>{},onClose=()=>{},onResize=()=>
   function mount(){
     panel=document.createElement("section");panel.className="study-notes-panel";panel.setAttribute("aria-label","My notebook");
     const bar=document.createElement("div");bar.className="study-notes-bar";
-    const title=document.createElement("strong");title.textContent="My notebook";
+    const title=document.createElement("strong");title.textContent=quickNoteOnly?"Quick Note":"My notebook";
     swap=button("Swap lesson and notebook","Swap",toggleSwap);
     maximize=button("Maximize notebook","Maximize",toggleFocus);
     expand=button("Expand notebook","Expand",toggleExpand);
@@ -205,17 +207,20 @@ export function createStudyHost(host,{onOpen=()=>{},onClose=()=>{},onResize=()=>
   }
   function message(e){
     if(e.origin!==location.origin||e.source!==frame?.contentWindow||!e.data||typeof e.data!=="object")return;
-    if(e.data.type==="som-notebooks:ready"){ready=true;clearTimeout(deadline);status.hidden=true;if(active&&context)setContext(context);}
+    if(e.data.type==="som-notebooks:ready"){ready=true;clearTimeout(deadline);status.hidden=true;if(active&&(context||quickNoteOnly))setContext(context);}
     if(!active)return;
     if(e.data.type==="som-notebooks:error"){
-      openedKey=null;if(sourceButton)sourceButton.disabled=true;status.hidden=false;status.replaceChildren(document.createTextNode(String(e.data.message||"Could not open notebook").slice(0,200)+" "));
+      openedKey=null;if(quickNoteOnly&&!quickOpened)quickSent=false;if(sourceButton)sourceButton.disabled=true;status.hidden=false;status.replaceChildren(document.createTextNode(String(e.data.message||"Could not open notebook").slice(0,200)+" "));
       status.append(button("Retry contextual notebook","Retry",()=>setContext(context,true)),button("Open Drive settings","Storage",showConnect));
     }
     if(e.data.type==="som-notebooks:opened"&&contextKey(e.data)===contextKey(context)){
       openedKey=contextKey(context);status.hidden=true;if(sourceButton)sourceButton.disabled=false;
     }
     if(e.data.type==="som-notebooks:referenced"){status.hidden=false;status.textContent="Source saved in your notebook.";setTimeout(()=>{if(status?.textContent==="Source saved in your notebook.")status.hidden=true;},2500);}
-    if(e.data.type==="som-notebooks:connect")showConnect();
+    if(e.data.type==="som-notebooks:quick-note-opened"&&quickNoteOnly&&e.data.requestId===quickNoteRequestId){
+      quickOpened=true;status.hidden=true;
+    }
+    if(e.data.type==="som-notebooks:connect"){if(quickNoteOnly&&!quickOpened)quickSent=false;showConnect();}
   }
   function saveSource(){
     if(!active||!ready||!context)return;
@@ -296,7 +301,7 @@ export function createStudyHost(host,{onOpen=()=>{},onClose=()=>{},onResize=()=>
     status.append(button("Hide storage settings","Close",()=>{status.hidden=true;}));
   }
   async function open(){
-    if(active||!context)return;
+    if(active||(!context&&!quickNoteOnly))return;
     // The callback may collapse the checklist, but never remounts the lesson.
     onOpen();
     if(!panel)mount();
@@ -334,4 +339,39 @@ export function openNotebookDialog(context){
   const host=createStudyHost(dialog,{notebookOnly:true,onClose:()=>{dialog.close();dialog.remove();}});
   dialog.addEventListener("cancel",e=>{e.preventDefault();host.close();});
   host.setContext(context);host.open();return host;
+}
+
+// A launcher proof can only surface an explicit entry. The user's second
+// action opens the ordinary private editor, never inventing course context or
+// silently requesting Google Drive on app launch.
+const seenNativeQuickNotes=new Set();
+export async function showNativeQuickNoteEntry(){
+  if(window!==window.top||typeof window.tabletTakeQuickNote!=="function")return;
+  let result;try{result=await window.tabletTakeQuickNote();}catch{return;}
+  const id=result?.requestId;
+  if(typeof id!=="string"||!/^[-A-Za-z0-9_]{16,128}$/.test(id)||seenNativeQuickNotes.has(id))return;
+  seenNativeQuickNotes.add(id);
+  if(document.querySelector(".native-quick-note-entry[open]"))return;
+  const dialog=document.createElement("dialog");dialog.className="native-quick-note-entry";dialog.setAttribute("aria-label","Quick Note");
+  const title=document.createElement("h2");title.textContent="Quick Note";
+  const detail=document.createElement("p");detail.textContent="Open an ordinary private notebook. Your course and lesson progress stay unchanged.";
+  dialog.append(title,detail);
+  const close=()=>{dialog.close();dialog.remove();};
+  dialog.append(button("Cancel quick note","Cancel",close),button("Open Quick Note","Open Quick Note",async()=>{
+    close();await openQuickNoteDialog(id);
+  }));
+  dialog.addEventListener("cancel",event=>{event.preventDefault();close();});
+  document.body.append(dialog);dialog.showModal();
+}
+export async function openQuickNoteDialog(requestId=crypto.randomUUID()){
+  if(typeof requestId!=="string"||!/^[-A-Za-z0-9_]{16,128}$/.test(requestId))return null;
+  const drive=await import("/c++/drive-session.mjs");
+  const account=()=>{try{return JSON.parse(localStorage.getItem("cpp-refresh-account-v1")||"{}")||{};}catch{return {};}};
+  const owner=()=>{const a=account();return (a.cookie===true||a.token)&&/^[0-9]{1,20}$/.test(String(a.user?.id))?String(a.user.id):"guest";};
+  drive.bindStudyDriveHost({owner,googleSub:()=>account().user?.provider==="google"?account().user.googleSub:null});
+  styles();const dialog=document.createElement("dialog");dialog.className="study-notebook-dialog";dialog.setAttribute("aria-label","Quick Note");
+  document.body.append(dialog);dialog.showModal();
+  const host=createStudyHost(dialog,{notebookOnly:true,quickNoteOnly:true,quickNoteRequestId:requestId,onClose:()=>{dialog.close();dialog.remove();}});
+  dialog.addEventListener("cancel",e=>{e.preventDefault();host.close();});
+  host.open();return host;
 }

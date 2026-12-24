@@ -2001,7 +2001,7 @@
     if (uploading[id]) throw new Error("Wait for the upload to finish first.");
     var [source, editor, lib] = await Promise.all([
       readBook(id, !window.tabletReader, tabletMode && !!window.tabletReader, progress),
-      import("./annotate.mjs?v=42"),
+      import("./annotate.mjs?v=43"),
       window.tabletReader ? null : pdfjs()
     ]);
     if (!current()) return;
@@ -2143,7 +2143,7 @@
     v.appendChild(el("details", { "class": "guide book-guide" },
       '<summary>How PDF matching and storage work</summary>' +
       '<p>We check bookmarks first, then headings. If a title does not match, check the entry marked “?” and edit its PDF page number. Scans without text need bookmarks or manual page numbers.</p>' +
-      '<p>Open a PDF here or from a day’s Depth section to write with a stylus. Save marks keeps your annotations separate from the original PDF and syncs them privately when you are signed in. Export PDF downloads a separate copy with your marks included.</p>' +
+      '<p>Open a PDF here or from a day’s Depth section to write with a stylus. Save marks keeps your annotations separate from the original PDF and syncs them privately when you are signed in. Export PDF lets you save or share a separate complete or selected-page copy with your marks included.</p>' +
       '<p>PDFs stay in this browser. When you sign in, copies up to 100 MB can sync privately to your account for use on other devices.</p>'));
     available.forEach(function (b) {
       var refs = bookRefs(b.id);

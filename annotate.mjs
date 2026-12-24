@@ -71,6 +71,102 @@ function erasedBy(mark,a,b,w,h,r=8){
   return false;
 }
 
+// Export choices are explicit, page numbers are one-based, and there is no
+// silent truncation. A selected output is a new PDF, not the complete original.
+export function parsePdfPages(total,value){
+  if(!Number.isSafeInteger(total)||total<1)throw Error("PDF page count unavailable");
+  if(value==null||value==="all")return null;
+  const parts=Array.isArray(value)?value:String(value).trim().split(",");
+  if(!parts.length)throw Error("Enter a page or page range.");
+  const result=new Set();
+  for(const part of parts){
+    const match=String(part).trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);
+    if(!match)throw Error("Use pages such as 1, 3-5.");
+    const first=Number(match[1]),last=Number(match[2]||match[1]);
+    if(!Number.isSafeInteger(first)||!Number.isSafeInteger(last)||first<1||last<first||last>total)throw Error("Page range must be within 1–"+total+".");
+    for(let page=first;page<=last;page++)result.add(page);
+  }
+  return [...result].sort((a,b)=>a-b);
+}
+export function choosePdfExport(host,total,current){
+  if(host.querySelector(".ink-export-options"))return Promise.resolve(null);
+  return new Promise(resolve=>{
+    const panel=document.createElement("section");panel.className="ink-export-options";panel.setAttribute("aria-label","PDF export options");
+    panel.style.cssText="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px;background:var(--surface,Canvas);color:var(--text,CanvasText);border-bottom:1px solid currentColor";
+    const label=document.createElement("label"),select=document.createElement("select");label.textContent="Pages ";
+    for(const [value,title] of [["all","Whole PDF"],["current","Current page ("+current+")"],["range","Selected pages"]]){const option=document.createElement("option");option.value=value;option.textContent=title;select.append(option);}
+    label.append(select);panel.append(label);
+    const range=document.createElement("input");range.type="text";range.setAttribute("aria-label","Page range");range.placeholder="e.g. 1, 3-5";range.hidden=true;range.size=14;panel.append(range);
+    const error=document.createElement("span");error.setAttribute("role","status");panel.append(error);
+    let done=false;
+    const finish=value=>{if(done)return;done=true;host.removeEventListener("close",cancel);panel.remove();resolve(value);};
+    const cancel=()=>finish(null);
+    host.addEventListener("close",cancel,{once:true});
+    panel.addEventListener("keydown",event=>{if(event.key==="Escape"){event.preventDefault();event.stopPropagation();cancel();}});
+    select.onchange=()=>{range.hidden=select.value!=="range";error.textContent="";if(!range.hidden)range.focus();};
+    for(const [mode,title] of [["save","Save PDF"],["share","Share PDF"],["cancel","Cancel"]]){
+      const button=document.createElement("button");button.type="button";button.textContent=title;
+      button.onclick=()=>{if(mode==="cancel"){cancel();return;}try{
+        const pages=parsePdfPages(total,select.value==="all"?null:select.value==="current"?[current]:range.value);
+        finish({mode,pages});
+      }catch(e){error.textContent=e.message;}};
+      panel.append(button);
+    }
+    host.querySelector(".ink-tools")?.before(panel);select.focus();
+  });
+}
+export async function selectPdfPages(file,selection){
+  if(!selection)return file;
+  const {PDFDocument,PDFName,PDFArray,PDFDict}=await import("./vendor/pdf-lib.mjs");
+  const source=await PDFDocument.load(await file.arrayBuffer(),{updateMetadata:false});
+  const pages=parsePdfPages(source.getPageCount(),selection);
+  // Remove actions and link destinations before copyPages: otherwise a link
+  // can keep an unselected page object reachable in the selected export.
+  for(const n of pages){
+    const node=source.getPage(n-1).node;
+    node.delete(PDFName.of("AA"));
+    const annots=node.lookupMaybe(PDFName.of("Annots"),PDFArray);
+    if(!annots)continue;
+    for(let i=annots.size()-1;i>=0;i--){
+      const item=annots.lookupMaybe(i,PDFDict);
+      if(!item)continue;
+      if(item.get(PDFName.of("Subtype"))?.toString()==="/FileAttachment"){annots.remove(i);continue;}
+      item.delete(PDFName.of("Dest"));item.delete(PDFName.of("A"));item.delete(PDFName.of("AA"));item.delete(PDFName.of("P"));
+    }
+  }
+  const output=await PDFDocument.create();
+  for(const page of await output.copyPages(source,pages.map(n=>n-1)))output.addPage(page);
+  const name=(file.name||"Annotated PDF.pdf").replace(/\.pdf$/i,"")+"-selected-pages.pdf";
+  return new File([await output.save()],name,{type:"application/pdf"});
+}
+export async function preparePdfExport(lib,blob,marks,name,selection){
+  if(!selection)return writeTabletInk(lib,blob,marks,name);
+  // Check the ORIGINAL permissions before copying to a new container;
+  // the new PDF must never be a route around extraction/annotation restrictions.
+  const original=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise;
+  let ordered;
+  try{
+    ordered=parsePdfPages(original.numPages,selection);
+    const permissions=await original.getPermissions();
+    if(permissions&&(!permissions.includes(lib.PermissionFlag.COPY)||!permissions.includes(lib.PermissionFlag.ASSEMBLE)||marks.length&&!permissions.includes(lib.PermissionFlag.MODIFY_ANNOTATIONS)))throw Error("This PDF restricts selected-page extraction or annotations.");
+  }finally{await original.destroy();}
+  const selected=await selectPdfPages(new File([blob],name,{type:"application/pdf"}),ordered);
+  const remap=new Map(ordered.map((page,i)=>[page,i+1]));
+  const subset=marks.filter(mark=>remap.has(mark.page)).map(mark=>({...mark,page:remap.get(mark.page)}));
+  return writeTabletInk(lib,selected,subset,selected.name);
+}
+export async function deliverPdfExport(file,mode){
+  if(window.tabletExportFile)return window.tabletExportFile(file,{share:mode==="share"});
+  if(mode==="share"&&navigator.canShare?.({files:[file]})){
+    try{await navigator.share({files:[file],title:file.name});return {presented:true};}
+    catch(error){if(error.name==="AbortError")return {cancelled:true};}
+  }
+  const link=document.createElement("a");const url=URL.createObjectURL(file);link.href=url;link.download=file.name;link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+  // On Learn iOS the trusted WKDownload delegate presents the native activity
+  // sheet, including Save to Files. Browsers without Web Share save a file.
+  return /SoMLearnIOS/.test(navigator.userAgent)?{presented:true}:{downloaded:true,shareFallback:mode==="share"};
+}
 const ZOOMS = [0.5, 0.67, 0.8, 1, 1.5, 2, 2.5, 3];
 export async function openReader(lib, blob, start, name, resume) {
   const nativeReaderKey=crypto.randomUUID();
@@ -100,7 +196,7 @@ export async function openReader(lib, blob, start, name, resume) {
   const input = $("input[type=number]");
   const layer=resume?.layer;
   const pages=new Map(), ownUndo=[];
-  let tool="pen",scale=1,page=start,pdf,active,observer,eraseFrame;
+  let tool="pen",previousTool="pen",previousInkTool="pen",lastPenAt=-Infinity,scale=1,page=start,pdf,active,observer,eraseFrame;
   let busy=false,pointer,renderedWidth,closed=false,closing=false,cleanupController=null;
   // Changes reach IndexedDB immediately, not after a network debounce. The
   // small pending queue holds only edits whose transaction has not committed.
@@ -476,15 +572,31 @@ export async function openReader(lib, blob, start, name, resume) {
   }
   window.addEventListener("keydown",keys);
   scroll.addEventListener("scroll",queueFrame,{passive:true});
-  dialog.querySelectorAll("[data-tool]").forEach(button=>button.onclick=()=>{
-    tool=button.dataset.tool;
-    dialog.querySelectorAll("[data-tool]").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));
+  function chooseTool(next){
+    if(active||busy||closing||!["pen","highlight","erase","move"].includes(next))return false;
+    if(next!==tool){previousTool=tool;if(tool!=="erase"&&tool!=="move")previousInkTool=tool;tool=next;}
+    dialog.querySelectorAll("[data-tool]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.tool===tool)));
     for(const slot of live)if(slot.ink){
-      slot.ink.classList.toggle("move",tool==="move");
-      slot.ink.style.cursor=tool==="erase"?"cell":"";
+      slot.ink.classList.toggle("move",tool==="move");slot.ink.style.cursor=tool==="erase"?"cell":"";
     }
-    window.learnPencilHost?.refresh();
-  });
+    window.learnPencilHost?.refresh();return true;
+  }
+  dialog.querySelectorAll("[data-tool]").forEach(button=>button.onclick=()=>chooseTool(button.dataset.tool));
+  function nativeToolAction(action){
+    if(active||busy||closing||journalFailed||!dialog.open||document.querySelector(".handwriting-review[open],.ink-pencil-palette[open]"))return false;
+    if(action==="switchEraser")return chooseTool(tool==="erase"?previousInkTool:"erase");
+    if(action==="switchPrevious")return chooseTool(previousTool);
+    if(!["showColorPalette","showInkAttributes","showContextualPalette"].includes(action))return false;
+    const palette=document.createElement("dialog");palette.className="ink-pencil-palette";
+    palette.setAttribute("aria-label","Pencil tools");
+    const title=document.createElement("strong");title.textContent="Pencil tools";palette.append(title);
+    const add=(name,fn)=>{const button=document.createElement("button");button.type="button";button.textContent=name;button.onclick=()=>{palette.close();fn();};palette.append(button);};
+    if(action!=="showColorPalette"){add("Pen",()=>chooseTool("pen"));add("Highlight",()=>chooseTool("highlight"));add("Eraser",()=>chooseTool("erase"));add("Undo",()=>$("#undo").click());}
+    for(const [name,color] of [["Blue","#214bcb"],["Black","#202020"],["Red","#bb2929"],["Green","#287c42"],["Purple","#6941a5"]])add(name,()=>{$("input[type=color]").value=color;chooseTool("pen");});
+    add("Close",()=>{});palette.style.cssText="max-width:min(420px,90vw);padding:16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center";
+    palette.addEventListener("close",()=>{palette.remove();window.learnPencilHost?.refresh();},{once:true});
+    document.body.append(palette);palette.showModal();window.learnPencilHost?.refresh();return true;
+  }
   function bindInk(slot){
     const {ink,view}=slot;
     function append(e){
@@ -499,12 +611,14 @@ export async function openReader(lib, blob, start, name, resume) {
       }
     }
     function begin(e,native=false){
-      if(busy||closing||journalFailed||active||!pages.get(slot.n)?.loaded||e.button!==0||tool==="move"||
-        (e.pointerType==="touch"&&!$("input[type=checkbox]").checked))return;
+      if(e.pointerType==="pen")lastPenAt=performance.now();
+      const penErase=e.pointerType==="pen"&&(e.button===2||e.button===5||Boolean(e.buttons&34));
+      if(busy||closing||journalFailed||active||!pages.get(slot.n)?.loaded||(!penErase&&e.button!==0)||tool==="move"||
+        (e.pointerType==="touch"&&(!$("input[type=checkbox]").checked||performance.now()-lastPenAt<180)))return;
       pointer=e.pointerId;
       if(!native)ink.setPointerCapture(pointer);
       page=slot.n;
-      if(tool==="erase"){
+      if(tool==="erase"||penErase){
         active={page,erasing:true,erased:[],last:null};erase(e);return;
       }
       const marker=tool==="highlight";
@@ -536,12 +650,14 @@ export async function openReader(lib, blob, start, name, resume) {
       paintActive(slot);
     }
     function move(e){
+      if(e.pointerType==="pen")lastPenAt=performance.now();
       if(!active||e.pointerId!==pointer)return;
       if(active.erasing){erase(e);return;}
       append(e);
       preview();
     }
     function finish(e){
+      if(e.pointerType==="pen")lastPenAt=performance.now();
       if(!active||pointer!==e.pointerId)return;
       if(active.erasing){
         if(e.type==="pointerup")erase(e);
@@ -579,7 +695,7 @@ export async function openReader(lib, blob, start, name, resume) {
     const nativeHost=window.learnPencilHost;
     ink.onpointerdown=e=>{if(e.pointerType!=="pen"||!nativeHost?.isCaptureEnabled(ink))begin(e);};
     ink.onpointermove=move;
-    ink.onpointerup=ink.onlostpointercapture=finish;
+    ink.onpointerup=ink.onlostpointercapture=ink.onpointercancel=finish;
     if(nativeHost)slot.nativePencilDispose=nativeHost.register(ink,batch=>{
       const rect=ink.getBoundingClientRect();
       const events=batch.samples.map(sample=>({
@@ -590,14 +706,15 @@ export async function openReader(lib, blob, start, name, resume) {
       }));
       const first=events[0];
       const event={...first,pointerId:batch.pointerId,pointerType:"pen",button:0,
-        type:batch.phase==="end"&&events.length?"pointerup":"lostpointercapture",
+        type:batch.phase==="cancel"?"pointercancel":batch.phase==="end"&&events.length?"pointerup":"lostpointercapture",
         getCoalescedEvents:()=>events};
       if(batch.phase==="begin"&&first)begin(event,true);
       else if(batch.phase==="move"&&first)move(event);
       else if(batch.phase==="end"||batch.phase==="cancel")finish(event);
     },{
       key:()=>nativeReaderKey+":"+slot.n+":"+epoch,
-      active:()=>dialog.open&&!document.querySelector(".handwriting-review[open]")&&!busy&&!closing&&!journalFailed&&tool!=="move"&&!!slot.view&&!!pages.get(slot.n)?.loaded
+      action:nativeToolAction,
+      active:()=>dialog.open&&!document.querySelector(".handwriting-review[open],.ink-pencil-palette[open]")&&!busy&&!closing&&!journalFailed&&tool!=="move"&&!!slot.view&&!!pages.get(slot.n)?.loaded
     });
   }
   $("#undo").onclick=async()=>{
@@ -674,7 +791,9 @@ export async function openReader(lib, blob, start, name, resume) {
     finally{cleanupController=null;busy=false;controls();if(renderedWidth!==scroll.clientWidth)relayout(scale,continuous);}
   };
   async function exportPdf() {
-    if (busy || active) return;
+    if (busy || active || !pdf) return;
+    const selection=await choosePdfExport(dialog,pdf.numPages,page);
+    if(!selection||busy||active||closing||closed)return;
     busy = true;
     controls();
     status.textContent = "Preparing download…";
@@ -685,33 +804,33 @@ export async function openReader(lib, blob, start, name, resume) {
           // A local-storage write can fail e.g. quota exhausted. Don't trap
           // the user with no way to preserve geometry held only in memory.
           if(!confirm("Device storage could not save the latest marks. Export a backup of cached and pending annotations?"))return;
-          marks=await layer.allMarks({localOnly:true}).catch(()=>[...pages.values()].flatMap(p=>[...p.marks.values()]));
+          marks=await layer.allMarks({localOnly:true,pages:selection.pages}).catch(()=>[...pages.values()].flatMap(p=>[...p.marks.values()]));
           const combined=new Map(marks.map(mark=>[mark.inkId,mark]));
           for(const op of pending){
             for(const mark of op.add)combined.set(mark.inkId,mark);
             for(const {id} of op.remove)combined.delete(id);
           }
           marks=[...combined.values()];partial=true;includePending=true;
-        }else try{marks=await layer.allMarks();}
+        }else try{marks=await layer.allMarks({pages:selection.pages});}
         catch(error){
           // No silent partial export when a device has only cached pages.
           // Preserve the pre-v2 offline export workflow as an explicit choice.
           if(!layer.account||!confirm("Couldn’t verify all account marks. Export only cached annotations?"))throw error;
-          marks=await layer.allMarks({localOnly:true});partial=true;
+          marks=await layer.allMarks({localOnly:true,pages:selection.pages});partial=true;
         }
       }else{
         const result=new Map();
         for(const op of localOnly){for(const mark of op.add)result.set(mark.inkId,mark);for(const {id} of op.remove)result.delete(id);}
         marks=[...result.values()];
       }
-      const file=await writeTabletInk(lib,blob,marks,name);
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(file);
-      link.download = name;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-      if(includePending)backupIncludesPending=true;
-      status.textContent=partial?"Cached annotation backup download started. Account pages may be missing.":"Download started. "+hint;
+      const selected=selection.pages&&new Set(selection.pages);
+      const file=await preparePdfExport(lib,blob,marks,name,selection.pages);
+      const delivered=await deliverPdfExport(file,selection.mode);
+      if(delivered?.cancelled){status.textContent="Export cancelled. Original unchanged.";return;}
+      if(includePending&&!selected)backupIncludesPending=true;
+      status.textContent=partial?"Cached annotation backup prepared. Account pages may be missing.":
+        delivered?.saved?"PDF saved. Original unchanged.":delivered?.presented?"Export picker opened. Choose where to share or save.":
+        delivered?.shareFallback?"Share unavailable in this browser; PDF download started.":"PDF download started. "+hint;
     } catch (e) {
       status.textContent = "Couldn’t download. " + e.message;
     } finally {

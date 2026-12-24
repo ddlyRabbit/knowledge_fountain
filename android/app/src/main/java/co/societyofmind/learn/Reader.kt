@@ -656,6 +656,14 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         fastRefresh = on
     }
 
+    private var fingerNavigation=false
+    private fun cancelFingerNavigation(e:MotionEvent){
+        if(!fingerNavigation)return
+        fingerNavigation=false
+        val cancel=MotionEvent.obtain(e)
+        try{cancel.action=MotionEvent.ACTION_CANCEL;pinch.onTouchEvent(cancel);gestures.onTouchEvent(cancel)}
+        finally{cancel.recycle()}
+    }
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
         if (frozen || cleaning) return true
         boostRefreshRate()
@@ -671,6 +679,7 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
                 // Navigation remains enabled while a newly visible page is
                 // loaded, but do not draw over unknown cached ink.
                 if(!pageLoaded(page+1))return true
+                cancelFingerNavigation(e)
                 pen = e.getPointerId(index)
                 gestureState(true)
                 lastPen = e.eventTime
@@ -713,7 +722,10 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
                     // Batched samples matter here: fast strokes would otherwise skip ink.
                     for (h in 0 until e.historySize) erasePart(e.getHistoricalX(i,h),e.getHistoricalY(i,h))
                     erasePart(e.getX(i),e.getY(i))
-                } else if (erasing) erase(e.getX(i),e.getY(i)) else {
+                } else if (erasing) {
+                    for(h in 0 until e.historySize)erase(e.getHistoricalX(i,h),e.getHistoricalY(i,h))
+                    erase(e.getX(i),e.getY(i))
+                } else {
                     val prediction = if (e.pointerCount == 1) {
                         predictor.record(e)
                         predictor.predict()
@@ -733,9 +745,13 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
             return true
         }
         // Fingers navigate. Suppress palm motion while the tip is hovering or just lifted.
-        if (e.eventTime-lastPen > 180 && pending.isEmpty()) {
-            pinch.onTouchEvent(e)
-            gestures.onTouchEvent(e)
+        if(action==MotionEvent.ACTION_DOWN)fingerNavigation=e.eventTime-lastPen>180&&pending.isEmpty()&&e.getToolType(index)!=MotionEvent.TOOL_TYPE_STYLUS&&e.getToolType(index)!=MotionEvent.TOOL_TYPE_ERASER
+        if(fingerNavigation){
+            if(e.eventTime-lastPen<=180||pending.isNotEmpty())cancelFingerNavigation(e)
+            else{
+                pinch.onTouchEvent(e);gestures.onTouchEvent(e)
+                if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)fingerNavigation=false
+            }
         }
         return true
     }

@@ -1,6 +1,10 @@
 package co.societyofmind.learn
 
 import android.content.ContentValues
+import android.content.Intent
+import android.app.Activity
+import androidx.activity.result.ActivityResult
+import com.getcapacitor.annotation.ActivityCallback
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
@@ -249,6 +253,53 @@ class Tablet : Plugin() {
             }
         } catch (e: Exception) { call.reject("Download failed",e) }
         finally { incoming.delete() }
+    }
+
+    private val exportIO=java.util.concurrent.Executors.newSingleThreadExecutor()
+    private var pendingExportSave:NativeExports.Export?=null
+
+    @PluginMethod
+    fun exportFile(call:PluginCall){
+        val mode=call.getString("mode") ?: "share"
+        if(mode!="share"&&mode!="save"){incoming.delete();call.reject("Invalid export action");return}
+        exportIO.execute{
+            var export:NativeExports.Export?=null
+            try{
+                val prepared=NativeExports.prepare(context,incoming,call.getString("mimeType")?:"application/pdf",call.getString("name")?:"document")
+                export=prepared
+                incoming.delete() // before resolution can start another staged transfer
+                activity.runOnUiThread{
+                    try{
+                        if(mode=="save"){
+                            check(pendingExportSave==null){"Save picker already open"}
+                            pendingExportSave=prepared
+                            startActivityForResult(call,NativeExports.saveIntent(prepared),"finishExportSave")
+                        }else{
+                            activity.startActivity(Intent.createChooser(NativeExports.shareIntent(context,prepared),"Share file"))
+                            call.resolve(JSObject().put("presented",true))
+                        }
+                    }catch(e:Exception){
+                        if(pendingExportSave==prepared)pendingExportSave=null
+                        NativeExports.discard(prepared);call.reject("Export picker unavailable",e)
+                    }
+                }
+            }catch(e:Exception){incoming.delete();export?.let(NativeExports::discard);call.reject("Could not prepare export",e)}
+        }
+    }
+    @ActivityCallback
+    fun finishExportSave(call:PluginCall,result:ActivityResult){
+        val export=pendingExportSave;pendingExportSave=null
+        if(export==null){call.reject("Export expired");return}
+        val uri=result.data?.data
+        if(result.resultCode!=Activity.RESULT_OK||uri==null){NativeExports.discard(export);call.resolve(JSObject().put("cancelled",true));return}
+        exportIO.execute{
+            try{
+                require(uri.scheme=="content")
+                context.contentResolver.openOutputStream(uri,"wt")!!.use{output->export.file.inputStream().use{it.copyTo(output)}}
+                call.resolve(JSObject().put("saved",true))
+            }catch(e:Exception){call.reject("Could not save export",e)}
+            finally{NativeExports.discard(export)}
+        }
     }
 
     @PluginMethod
@@ -553,5 +604,5 @@ class Tablet : Plugin() {
         inkOutbox=null
     }
     override fun handleOnPause() { reader?.paper?.persist();notifyListeners("inkPause",JSObject()) }
-    override fun handleOnDestroy() { dismiss(); inkIO.shutdown(); incoming.delete() }
+    override fun handleOnDestroy() { dismiss(); inkIO.shutdown(); exportIO.shutdown();pendingExportSave?.let(NativeExports::discard);pendingExportSave=null; incoming.delete() }
 }
