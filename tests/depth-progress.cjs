@@ -93,7 +93,7 @@ assert.equal(concepts.filter(c=>!c.watch).length,0);
 assert.equal(Object.keys(ctx.PLAN.migration.localProblems).length,5);
 
 assert.match(app,/openRef\(ref\.b,ref\.k \+ ":" \+ ref\.x,function/);
-assert.match(app,/if \(ref && \(hostedPrivate\(ref\.b\) \|\| window\.tabletReader\)\) \{\s*showManagedPdf\(\{id:ref\.b, page:resume \? 0 : chapter\?\.p \|\| 1\}, null, step\)/);
+assert.match(app,/if \(ref && \(hostedPrivate\(ref\.b\) \|\| window\.tabletReader\)\) \{\s*showManagedPdf\(\{id:ref\.b, page:notePosition\?\.page \|\| \(resume \? 0 : chapter\?\.p \|\| 1\)\}, null, step\)/);
 assert.match(app,/openAnnotatedPdf\(managed\.id, managed\.page, null, active/);
 console.log('PASS: stable chapter IDs, existing aggregate migration, independent checks, explicit unchecks and legacy compatibility.');
 
