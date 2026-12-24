@@ -32,9 +32,9 @@ if(process.argv[1]?.endsWith("private-drive-course.mjs")){
  const bad=structuredClone(f.a);bad.days[0].depth[0].page=3;await assert.rejects(()=>compileCourse(bad,m.assets),/invalid number/);
  const unknown=structuredClone(f.a);unknown.schemaVersion=2;await assert.rejects(()=>compileCourse(unknown,m.assets),/schema version/);
  const tampered=structuredClone(m);tampered.course.title="Changed";await assert.rejects(()=>validateStoredCourse(tampered,m.courseHash),/incorrect manifest/);
- let b={owner:"42",accountId:"account-a",folderId:"root-a"},cache=new Map(),map=new Map(),operations=[],fail=false;
+ let b={owner:"42",accountId:"account-a",folderId:"root-a"},cache=new Map(),map=new Map(),operations=[],fail=false,failProgress=false;
  const adapter={listPrivate:async(_,prefix)=>[...map].filter(([p])=>p.startsWith(prefix)).map(([path,v])=>({path,hash:v.hash,size:v.bytes.length})),readPrivate:async(_,p)=>map.get(p)?.bytes,
- uploadPrivate:async(_,path,bytes)=>{operations.push(path);if(fail&&path.startsWith("m/"))throw Error("network stalled");const hash=await sha256(bytes),old=map.get(path);assert.ok(!old||old.hash===hash);map.set(path,{hash,bytes});return {path,hash,size:bytes.length};}};
+ uploadPrivate:async(_,path,bytes)=>{operations.push(path);if(fail&&path.startsWith("m/")||failProgress&&path.includes("/progress/"))throw Error("network stalled");const hash=await sha256(bytes),old=map.get(path);assert.ok(!old||old.hash===hash);map.set(path,{hash,bytes});return {path,hash,size:bytes.length};}};
  const store=makeCourseStore({adapter,binding:expected=>{if(expected&&JSON.stringify(expected)!==JSON.stringify(b))throw Error("Account changed");return b;},readCache:async(k,v)=>v===undefined?cache.get(k):cache.set(k,v)});
  fail=true;await assert.rejects(()=>store.importCourse(preview,b),/network stalled/);assert.equal((await store.refresh(b)).courses.length,0);
  fail=false;await store.importCourse(preview,b);assert.ok(operations.at(-1).endsWith("/manifest.json"));assert.equal((await store.refresh(b)).courses.length,1);assert.equal((await store.importCourse(preview,b)).duplicate,true);
@@ -45,9 +45,29 @@ if(process.argv[1]?.endsWith("private-drive-course.mjs")){
  s.checks["d1-concept-1"]=0;p.capture(s);await p.sync();assert.equal(s.checks["d1-concept-1"],0);
  let other={checks:{"d1-concept-2":1},notes:{},start:"",off:[]};
  const a2=createPrivateProgress({manifest:m,binding:b,store,storage:memStorage(new Map()),readCurrent:()=>other,apply:x=>other=x});await a2.sync();assert.equal(other.checks["d1-concept-1"],0);assert.equal(other.checks["d1-concept-2"],1);await p.sync();assert.equal(s.checks["d1-concept-2"],1);
+ // A thousand typing edits update one local journal. Simulate a browser
+ // crash (no flush), recreate the progress engine and recover the exact note.
+ const priorOps=operations.length;for(let i=1;i<=1000;i++){s.notes["1"]="x".repeat(i);p.capture(s);}
+ assert.equal(operations.length,priorOps);assert.equal([...memory.keys()].filter(k=>k.includes(":draft:")).length,1);
+ const reopened=createPrivateProgress({manifest:m,binding:b,store,storage,readCurrent:()=>s,apply:next=>s=next});
+ await reopened.sync();assert.equal(s.notes["1"].length,1000);assert.equal(operations.length,priorOps+1);
+ // Field-specific clocks: an older local note must not win just because a
+ // different checkbox was edited later in the same coalesced draft.
+ let left=structuredClone(s),right=structuredClone(s);
+ const lp=createPrivateProgress({manifest:m,binding:b,store,storage:memStorage(new Map()),readCurrent:()=>left,apply:x=>left=x});
+ const rp=createPrivateProgress({manifest:m,binding:b,store,storage:memStorage(new Map()),readCurrent:()=>right,apply:x=>right=x});
+ await lp.sync();await rp.sync();
+ left.notes["1"]="older local note";lp.capture(left);await new Promise(r=>setTimeout(r,5));
+ right.notes["1"]="newer remote note";rp.capture(right);await rp.sync();await new Promise(r=>setTimeout(r,5));
+ left.checks["d1-concept-7"]=1;lp.capture(left);await lp.sync();
+ assert.equal(left.notes["1"],"newer remote note");assert.equal(left.checks["d1-concept-7"],1);
+ // A failed upload retains the sealed event, later edits use a new durable
+ // draft, and retry keeps the newer text without dropping other fields.
+ left.notes["1"]="offline first";lp.capture(left);failProgress=true;await assert.rejects(()=>lp.sync(),/network stalled/);
+ left.notes["1"]="offline latest";lp.capture(left);failProgress=false;await lp.sync();assert.equal(left.notes["1"],"offline latest");assert.equal(left.checks["d1-concept-7"],1);
  const quiz=privateQuizTransport(m,b,store),day=m.quizPack.days[0],attempt={id:crypto.randomUUID(),day:day.day,revision:day.revision,startedAt:Date.now(),submittedAt:Date.now(),answers:{"d1-q1":"a"}};
  assert.equal((await quiz.sendAttempt(attempt)).attempt.correct,1);assert.equal((await quiz.getAttempts(null)).attempts.length,1);
- const prior=b;b={owner:"43",accountId:"account-b",folderId:"root-b"};await assert.rejects(()=>store.cached(prior),/Account changed/);assert.equal((await store.cached(b)).length,0);
+ const prior=b;b={owner:"43",accountId:"account-b",folderId:"root-b"};await assert.rejects(()=>store.cached(prior),/Account changed/);assert.throws(()=>lp.capture(left),/Account changed/);assert.equal((await store.cached(b)).length,0);
  b=prior;await store.remove(m.courseHash,b);assert.equal((await store.refresh(b)).courses.length,0);await assert.rejects(()=>store.importCourse(preview,b),/removed/);assert.ok(map.has(r.originalPath));
  console.log("PASS real ZIP Store/Deflate and parsed PDF, manifest/hash validation, hostile paths/corruption/encryption/schema, resumable commit-last and duplicate import, private Drive progress merge/quiz grading, account isolation and tombstone.");
 }

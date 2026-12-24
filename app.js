@@ -990,6 +990,7 @@
     addShortcut(notes, "Notes and gaps");
     var ta = el("textarea", { "aria-label": "Notes and gaps", placeholder: "One-line notes per topic, or gaps to revisit..." });
     ta.value = state.notes[d.n] || "";
+    if(driveCourse)ta.maxLength=16000;
     ta.addEventListener("input", function () { state.notes[d.n] = ta.value; save(); });
     notes.appendChild(ta);
     var older=(d.oldNoteKeys||[]).filter(function(k){return !!state.notes[k];});
@@ -1693,6 +1694,7 @@
   function switchTabletScope(account) {
     var next = ownerFor(account);
     if (next === tabletScope) return;
+    if(driveCourse&&driveProgress)try{driveProgress.flush();}catch(e){}
     releaseQuizView();if(quizUI)quizUI.dispose();quizUI=null;quizPromise=null;quizOwner=null;
     writeLocal();
     warmPdf = null;
@@ -2974,8 +2976,10 @@
     }
   }
   window.addEventListener("hashchange", render);
+  if(driveCourse){const seal=()=>{try{driveProgress?.capture(state);driveProgress?.flush();}catch(e){/* local checklist and mutable journal remain durable */}};window.addEventListener("pagehide",seal);document.addEventListener("visibilitychange",()=>{if(document.hidden)seal();});}
   window.addEventListener("storage", function(event){
     if(event.key!==AKEY || ownerFor(parseLocal(AKEY,{}))===tabletScope)return;
+    if(driveCourse&&driveProgress)try{driveProgress.flush();}catch(e){}
     releaseQuizView();if(quizUI)quizUI.dispose();
     document.getElementById("view").replaceChildren();
     if(privateOwner)location.replace("/");
