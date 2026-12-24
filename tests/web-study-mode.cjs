@@ -106,8 +106,21 @@ Object.assign(day1.concepts[0],{watch:"https://www.youtube.com/watch?v=DD8APgTEi
     await frame.locator("#courseContext").getByText("4.6 Bunny ICP",{exact:false}).waitFor();
     // Source capture defaults to exact course/day/topic and deduplicates an
     // explicitly saved identical source. The real embedded editor stores it.
+    const feedback=panel.locator(".study-notes-status");
+    await feedback.waitFor({state:"hidden"});
+    await frame.locator("#pageFrame[data-page-ready=true]").waitFor();
+    const beforeFeedback=await panel.locator("iframe").boundingBox();
     await panel.getByRole("button",{name:"Save source reference"}).click();
     await panel.getByText("Source saved in your notebook.").waitFor();
+    const duringFeedback=await panel.locator("iframe").boundingBox();
+    assert.equal(duringFeedback.height,beforeFeedback.height,"Passive source feedback must not resize the ready ink surface");
+    assert.equal(duringFeedback.width,beforeFeedback.width);
+    assert.equal(await feedback.evaluate(n=>getComputedStyle(n).pointerEvents),"none","Passive feedback must not intercept ink");
+    await feedback.waitFor({state:"hidden"});
+    const afterFeedback=await panel.locator("iframe").boundingBox();
+    assert.equal(afterFeedback.height,beforeFeedback.height,"Dismissal must not trigger a second page fit");
+    assert.equal(afterFeedback.width,beforeFeedback.width);
+
     await frame.locator("#studyOpen").click();
     await frame.getByRole("heading",{name:"Study sources"}).waitFor();
     assert.equal(await frame.locator(".study-card").count(),1);

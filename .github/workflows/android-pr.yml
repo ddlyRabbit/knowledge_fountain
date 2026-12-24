@@ -56,7 +56,7 @@ jobs:
         run: cd ../python-robotics/examples && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v
   emulator:
     name: Android 16 / ${{ matrix.profile.name }}
-    if: github.base_ref == 'main'
+    if: github.base_ref == 'main' || github.base_ref == 'dot/integrated-store-learn'
     runs-on: ubuntu-latest
     timeout-minutes: 50
     strategy:
