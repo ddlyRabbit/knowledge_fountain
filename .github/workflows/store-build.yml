@@ -126,7 +126,7 @@ jobs:
   ios:
     # Keep synchronized draft edits Android-only while baseline macOS runners are busy.
     # Run the exact final revision using workflow_dispatch before store sign-off.
-    if: github.event_name == 'workflow_dispatch' || (github.event.action == 'opened' && github.head_ref != 'dot/integrated-store-learn')
+    if: github.event_name == 'workflow_dispatch' || github.head_ref == 'dot/final-store-learn' || (github.event.action == 'opened' && github.head_ref != 'dot/integrated-store-learn')
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4

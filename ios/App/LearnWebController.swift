@@ -10,6 +10,7 @@ final class LearnWebController: UIViewController, WKNavigationDelegate, WKUIDele
     private var pencil: LearnPencilBridge!
     private var handwriting: LearnHandwritingBridge!
     private var membership: MembershipNative!
+    private var workspace:LearnWorkspaceNative!
     private var download: LearnDownloadCoordinator!
     private var failedOverlay: UIView?
     private var nativeRequest: URL?
@@ -40,6 +41,8 @@ final class LearnWebController: UIViewController, WKNavigationDelegate, WKUIDele
         handwriting.install(in: configuration.userContentController)
         membership=MembershipNative(bundle:"co.societyofmind.learn.ios",origin:"https://learn.societyofmind.co",trusted:{ [policy] in policy.trustedFrame($0) })
         membership.install(in:configuration.userContentController)
+        workspace=LearnWorkspaceNative(policy:policy,controller:self)
+        workspace.install(in:configuration.userContentController)
         webView = WKWebView(frame: .zero, configuration: configuration)
         webView.accessibilityIdentifier = "LearnWebView"
         webView.navigationDelegate = self; webView.uiDelegate = self
@@ -64,13 +67,16 @@ final class LearnWebController: UIViewController, WKNavigationDelegate, WKUIDele
         ])
         auth.attach(webView: webView)
         pencil.attach(webView: webView)
+        workspace.attach(webView:webView)
         download = LearnDownloadCoordinator(controller: self)
         NotificationCenter.default.addObserver(self, selector: #selector(willBackground), name: UIApplication.willResignActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(didForeground), name: UIApplication.didBecomeActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(self,selector:#selector(workspaceBackground),name:UIApplication.didEnterBackgroundNotification,object:nil)
         load(policy.startURL)
     }
     deinit { NotificationCenter.default.removeObserver(self) }
     @objc private func willBackground() { pencil.cancel() }
+    @objc private func workspaceBackground(){workspace.background()}
     @objc private func didForeground() {
         guard let url = webView?.url, policy.isTrustedURL(url) else { return }
         webView.evaluateJavaScript("window.dispatchEvent(new Event('som-catalog-resume'))",completionHandler:nil)
@@ -90,6 +96,9 @@ final class LearnWebController: UIViewController, WKNavigationDelegate, WKUIDele
         let sourceTrusted = policy.trustedFrame(action.sourceFrame) || policy.trustedEditor(action.sourceFrame)
         // Providers are sandboxed by the shared viewer. Never honor a child
         // frame's request to navigate the privileged top-level window.
+        // Embedded locked documents use the guarded explicit export bridge;
+        // never allow an asynchronous WKDownload to bypass its current lock.
+        if policy.trustedEditor(action.sourceFrame) && action.shouldPerformDownload { decisionHandler(.cancel);return }
         if sourceTrusted && action.shouldPerformDownload && policy.trustedDownloadURL(url) {
             decisionHandler(.download); return
         }
@@ -122,9 +131,9 @@ final class LearnWebController: UIViewController, WKNavigationDelegate, WKUIDele
         decisionHandler(response.canShowMIMEType ? .allow : .cancel)
     }
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-        auth.navigationDidStart(); pencil.cancelAndClear(); handwriting.navigationDidStart();membership.navigationDidStart()
+        auth.navigationDidStart(); pencil.cancelAndClear(); handwriting.navigationDidStart();membership.navigationDidStart();workspace.navigationDidStart()
     }
-    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { auth.navigationDidCommit();pencil.navigationDidCommit();handwriting.navigationDidCommit();membership.navigationDidCommit() }
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { auth.navigationDidCommit();pencil.navigationDidCommit();handwriting.navigationDidCommit();membership.navigationDidCommit();workspace.navigationDidCommit() }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard let url = webView.url, policy.isTrustedURL(url) else { return }
         lastGoodURL = url
@@ -161,11 +170,11 @@ final class LearnWebController: UIViewController, WKNavigationDelegate, WKUIDele
         if previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle { updateTheme() }
     }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        auth.navigationDidFail();pencil.navigationDidFail();handwriting.navigationDidFail();membership.navigationDidFail()
+        auth.navigationDidFail();pencil.navigationDidFail();handwriting.navigationDidFail();membership.navigationDidFail();workspace.navigationDidFail()
         if (error as NSError).code != NSURLErrorCancelled { showRetry() }
     }
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        auth.navigationDidStart(); pencil.cancelAndClear(); handwriting.navigationDidStart();membership.navigationDidStart(); showRetry()
+        auth.navigationDidStart(); pencil.cancelAndClear(); handwriting.navigationDidStart();membership.navigationDidStart();workspace.navigationDidStart(); showRetry()
     }
     private func showRetry() {
         failedOverlay?.removeFromSuperview()

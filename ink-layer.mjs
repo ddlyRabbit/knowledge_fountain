@@ -475,7 +475,14 @@ export async function openLayer(scope,doc,request,{page=1,prefetch=true,resumeOn
       await background;
     },prefetchDelay);
   }
-  async function allMarks({localOnly=false}={}){
+  async function allMarks({localOnly=false,pages=null}={}){
+    if(pages!=null&&(!Array.isArray(pages)||!pages.length||!pages.every(validPage)))throw Error("Invalid export pages.");
+    const selected=pages==null?null:new Set(pages);
+    const subset=index=>selected?index.filter(row=>selected.has(row.page)):index;
+    const collect=async()=>{
+      if(!selected)return transaction(false,s=>s.index("document").getAll(key));
+      const rows=[];for(const page of selected)rows.push(...await pageRows(page));return rows;
+    };
     if(!localOnly&&request){
       if(!online())throw Error("Reconnect to export all annotations, or choose cached marks only.");
       return serialJob(key,async()=>{
@@ -484,18 +491,18 @@ export async function openLayer(scope,doc,request,{page=1,prefetch=true,resumeOn
         // silently exporting a mixed or incomplete remote view.
         for(let attempt=0;attempt<3;attempt++){
           await flushOutbox();
-          const before=await readIndex();
+          const before=subset(await readIndex());
           for(const {page:p,seq} of before)
             if(await cursorFor(p)<seq)await pullPage(p);
-          const rows=await transaction(false,s=>s.index("document").getAll(key));
-          const after=await readIndex();
+          const rows=await collect();
+          const after=subset(await readIndex());
           if(JSON.stringify(before)===JSON.stringify(after))return rowsToMarks(rows);
         }
         throw Error("Annotations changed during export. Try again when edits finish syncing.");
       });
     }
     // Only explicit export materializes every annotation in memory.
-    const rows=await transaction(false,s=>s.index("document").getAll(key));
+    const rows=await collect();
     return rowsToMarks(rows);
   }
 

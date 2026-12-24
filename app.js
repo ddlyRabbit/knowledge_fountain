@@ -2018,7 +2018,7 @@
     if (uploading[id]) throw new Error("Wait for the upload to finish first.");
     var [source, editor, lib, membershipAccess] = await Promise.all([
       readBook(id, !window.tabletReader, tabletMode && !!window.tabletReader, progress),
-      import("./annotate.mjs?v=42"),
+      import("./annotate.mjs?v=43"),
       window.tabletReader ? null : pdfjs(),
       membershipSession()
     ]);
@@ -2035,7 +2035,7 @@
     var study=noteContext?await noteContext:null;
     if (!current()) return;
     if (window.tabletReader) {
-      await window.tabletReader({id: id, blob: source.blob, page: page, name: name, openInk, pdfjs: pdfjs, editor: editor, stored:source.native, loadBlob:source.loadBlob,study,readOnly:!membershipAccess.writable});
+      await window.tabletReader({id: id, blob: source.blob, page: page, name: name, openInk, pdfjs: pdfjs, editor: editor, stored:source.native, loadBlob:source.loadBlob,study,readOnly:!membershipAccess.writable,authorize:current});
     } else {
       const doc=await ink.digest(source.blob);
       const key=JSON.stringify(scope);
@@ -2043,7 +2043,7 @@
       if(!initialPage)try{initialPage=JSON.parse(localStorage.getItem("learn-position:"+key))?.page;}catch{}
       initialPage=Number.isSafeInteger(Number(initialPage))&&Number(initialPage)>0&&Number(initialPage)<=1000000?Number(initialPage):1;
       const layer=await openInk(doc,{page:initialPage});
-      if (current()) await editor.openReader(lib,source.blob,page,name,{key,layer,initialPage,study,readOnly:!membershipAccess.writable});
+      if (current()) await editor.openReader(lib,source.blob,page,name,{key,layer,initialPage,study,readOnly:!membershipAccess.writable,authorize:current});
     }
     if (session === acct) prefetchNext(id).catch(function () {});
   }
@@ -2162,7 +2162,7 @@
     v.appendChild(el("details", { "class": "guide book-guide" },
       '<summary>How PDF matching and storage work</summary>' +
       '<p>We check bookmarks first, then headings. If a title does not match, check the entry marked “?” and edit its PDF page number. Scans without text need bookmarks or manual page numbers.</p>' +
-      '<p>Open a PDF here or from a day’s Depth section to write with a stylus. Save marks keeps your annotations separate from the original PDF and syncs them privately when you are signed in. Export PDF downloads a separate copy with your marks included.</p>' +
+      '<p>Open a PDF here or from a day’s Depth section to write with a stylus. Save marks keeps your annotations separate from the original PDF and syncs them privately when you are signed in. Export PDF lets you save or share a separate complete or selected-page copy with your marks included.</p>' +
       '<p>PDFs stay in this browser. When you sign in, copies up to 100 MB can sync privately to your account for use on other devices.</p>'));
     available.forEach(function (b) {
       var refs = bookRefs(b.id);

@@ -101,3 +101,55 @@ const slow=make();slow.study();slow.resize();await assert.rejects(slow.beginClos
 assert.equal(calls.length,9);slow.retry();pending.shift().resolve();await tick();await slow.beginClose(200);slow.cleanup();
 assert.deepEqual(errors,[]);
 console.log("PASS: ordinary PDF exact payload/immediate geometry, Study transition/dedupe, native close waits on in-flight resize, pending layout dropped, bounded retry and no stale detach.");
+
+// The actual hosted export closure must await the embedded editor's async
+// authorization at every staging boundary, including native private copy.
+const exportStart=tabletSource.indexOf("const tablet = () =>");
+const exportEnd=tabletSource.indexOf("let lastOfflineSession",exportStart);
+const exportSource=tabletSource.slice(exportStart,exportEnd);
+class TestFileReader {
+  readAsDataURL(blob){blob.arrayBuffer().then(bytes=>{this.result="data:application/octet-stream;base64,"+Buffer.from(bytes).toString("base64");this.onload();},error=>{this.error=error;this.onerror();});}
+}
+async function testExportGuard(binary){
+  const w=new EventTarget();let owner="1", Choosers=0, incoming=false, prepared=false, invalidateChunk=null,invalidatePrepare=null;
+  const calls=[];
+  const chunk=async()=>{calls.push("chunk");incoming=true;await invalidateChunk?.();};
+  w.Capacitor={Plugins:{Tablet:{
+    chunk,
+    prepareExport:async()=>{calls.push("prepare");assert.ok(incoming);incoming=false;prepared=true;await invalidatePrepare?.();return {token:"prepared"};},
+    presentPreparedExport:async({token,mode})=>{calls.push("present:"+mode);assert.equal(token,"prepared");assert.ok(prepared);prepared=false;Choosers++;return {presented:true};},
+    discardPreparedExport:async()=>{calls.push("discardPrepared");prepared=false;},
+    discardIncomingExport:async()=>{calls.push("discardIncoming");incoming=false;}
+  }}};
+  if(binary)w.tabletBinary={postMessage(){chunk().then(()=>this.onmessage({data:"ok"}));}};
+  new Function("window","localStorage","FileReader",exportSource)(w,{getItem:()=>JSON.stringify({cookie:true,user:{id:owner}})},TestFileReader);
+  const file=new Blob([new Uint8Array(2*1024*1024)],{type:"application/pdf"});
+  Object.defineProperty(file,"name",{value:"notes.pdf"});
+  const ack=async()=>{}; // exact shared share-output.js contract
+  const controller=new AbortController();
+  invalidateChunk=()=>controller.abort();
+  await assert.rejects(w.tabletExportFile(file,{signal:controller.signal,authorize:ack}),{name:"AbortError"});
+  assert.equal(Choosers,0);assert.equal(incoming,false);assert.equal(calls.filter(x=>x==="chunk").length,1);
+  invalidateChunk=()=>{owner="2";};calls.length=0;
+  await assert.rejects(w.tabletExportFile(file,{authorize:ack}),{name:"AbortError"});
+  assert.deepEqual(calls,["chunk","discardIncoming"]);assert.equal(Choosers,0);assert.equal(incoming,false);
+  invalidateChunk=null;let locked=false;
+  invalidatePrepare=()=>{locked=true;};calls.length=0;
+  const authorize=async()=>{await Promise.resolve();if(locked)throw new DOMException("Notebook locked","AbortError");};
+  await assert.rejects(w.tabletExportFile(file,{authorize}),{name:"AbortError"});
+  assert.equal(calls.at(-1),"discardPrepared");assert.equal(prepared,false);assert.equal(Choosers,0);
+  locked=false;invalidatePrepare=null;calls.length=0;
+  // Even same owner change/rebind invalidates the captured authority epoch.
+  invalidatePrepare=()=>w.dispatchEvent(new Event("learn-study-owner-change"));
+  await assert.rejects(w.tabletExportFile(file,{authorize}),{name:"AbortError"});
+  assert.equal(calls.at(-1),"discardPrepared");assert.equal(Choosers,0);assert.equal(prepared,false);
+  invalidatePrepare=null;calls.length=0;
+  await assert.rejects(w.tabletExportFile(file,{authorize:async()=>false}),{name:"AbortError"});assert.deepEqual(calls,[]);
+  await w.tabletExportFile(file,{authorize,share:false});
+  assert.deepEqual(calls.slice(-3),["prepare","present:save","discardPrepared"]);assert.equal(Choosers,1);
+  calls.length=0;await w.tabletExportFile(file,{authorize});
+  assert.deepEqual(calls.slice(-3),["prepare","present:share","discardPrepared"]);assert.equal(Choosers,2);assert.equal(incoming,false);assert.equal(prepared,false);
+}
+await testExportGuard(false);
+await testExportGuard(true);
+console.log("PASS: native export async lock, account epoch, abort, staging cleanup and subsequent Share/Save (binary and base64)");

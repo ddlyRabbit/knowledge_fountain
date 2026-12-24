@@ -90,13 +90,16 @@ final class LearnUITests: XCTestCase {
         let app=launch("/c++/?course=cpp&fixtureAuthMode=guest#/settings")
         let google=app.webViews.firstMatch.links.matching(NSPredicate(format:"label == %@", "Sign in with Google"))
         XCTAssertTrue(google.firstMatch.waitForExistence(timeout:30),fixtureStatus(app))
-        let decline=app.webViews.firstMatch.links["Sign in without Drive access"]
-        XCTAssertTrue(decline.waitForExistence(timeout:10))
+        // The store-ready account card now makes the branded Google CTA
+        // identity-only by default; a separate optional link requests Drive.
+        // Assert actual visible controls and both exact activated request modes.
+        let connectDrive=app.webViews.firstMatch.links["Sign in and connect Drive (optional)"]
+        XCTAssertTrue(connectDrive.waitForExistence(timeout:10),fixtureStatus(app))
         XCTAssertFalse(app.webViews.firstMatch.links["Sign in with GitHub"].exists)
         google.firstMatch.tap()
-        XCTAssertTrue(text(app,"Google sign-in and Drive action verified").waitForExistence(timeout:10),fixtureStatus(app))
-        decline.tap()
         XCTAssertTrue(text(app,"Identity-only Google action verified").waitForExistence(timeout:10),fixtureStatus(app))
+        connectDrive.tap()
+        XCTAssertTrue(text(app,"Google sign-in and Drive action verified").waitForExistence(timeout:10),fixtureStatus(app))
         app.terminate()
         let signed=launch("/c++/?course=cpp&fixtureAuthMode=signed#/settings")
         XCTAssertTrue(text(signed,"Signed in as").waitForExistence(timeout:30))

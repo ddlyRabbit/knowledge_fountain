@@ -135,7 +135,7 @@ const server=http.createServer((req,res)=>{
     assert(await second.locator('#clean-ink').isDisabled());
     await stroke(second,30);
     assert.equal((await second.evaluate(()=>layer.loadPage(1))).length,2);
-    const [download]=await Promise.all([second.waitForEvent('download'),second.locator('#download').click()]);
+    await second.locator('#download').click();await second.getByRole('button',{name:'Save PDF',exact:true}).waitFor();const [download]=await Promise.all([second.waitForEvent('download'),second.getByRole('button',{name:'Save PDF',exact:true}).click()]);
     assert.equal(fs.readFileSync(await download.path()).subarray(0,5).toString(),'%PDF-');
     await close(second);
     // A second device edits while offline and removes one original stroke.

@@ -1,3 +1,26 @@
+// Main-frame-only native workspace channel. No legacy bridge fallback for
+// device verification, private scans or a launcher proof.
+(()=>{
+  const channel=window.learnWorkspaceBridge;if(!channel?.postMessage)return;
+  const pending=new Map();
+  channel.onmessage=event=>{
+    try{const response=JSON.parse(event.data),request=pending.get(response.id);if(!request)return;
+      pending.delete(response.id);clearTimeout(request.timer);
+      response.result?.error?request.reject(Error(response.result.error)):request.resolve(response.result||{});
+    }catch{}
+  };
+  function request(method,data={}){
+    return new Promise((resolve,reject)=>{
+      const id=crypto.randomUUID(),timer=setTimeout(()=>{pending.delete(id);reject(Error("Device action expired"));},method==="authenticate"?300000:30000);
+      pending.set(id,{resolve,reject,timer});channel.postMessage(JSON.stringify({id,method,...data}));
+    });
+  }
+  window.tabletAuthenticateNotebook=({challenge,docId,owner})=>request("authenticate",{challenge,docId,owner});
+  window.tabletTakeQuickNote=()=>request("quickNote");
+  const check=()=>import("/c++/study-mode.mjs").then(m=>m.showNativeQuickNoteEntry()).catch(()=>{});
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",check,{once:true});else check();
+  window.addEventListener("som-quick-note-requested",check);
+})();
 window.learnNativeSession=Object.freeze({consumeGoogle:()=>new Promise((resolve,reject)=>{
   const channel=window.studyDriveAuthBridge;if(!channel?.postMessage){reject(Error("Secure Android sign-in unavailable."));return;}
   const id=crypto.randomUUID(),timer=setTimeout(()=>{channel.onmessage=null;reject(Error("Sign-in expired."));},5000);
@@ -45,26 +68,28 @@ function binaryRequest(payload) {
   binaryTail=task.catch(()=>{});
   return task;
 }
-async function transfer(blob) {
+async function transfer(blob,authorize=null) {
+  if(authorize)await authorize();
   if(binaryAvailable()){
     for(let offset=0;offset<blob.size;offset+=BINARY_CHUNK){
-      const data=await blob.slice(offset,offset+BINARY_CHUNK).arrayBuffer();
+      if(authorize)await authorize();const data=await blob.slice(offset,offset+BINARY_CHUNK).arrayBuffer();if(authorize)await authorize();
       const packet=new Uint8Array(data.byteLength+4);
       new DataView(packet.buffer).setInt32(0,offset);
       packet.set(new Uint8Array(data),4);
       if(await binaryRequest(packet.buffer)!=="ok")throw new Error("Incomplete local file transfer");
+      if(authorize)await authorize();
     }
     return;
   }
   const chunkSize = 384 * 1024;
   for (let offset = 0; offset < blob.size; offset += chunkSize) {
-    const data = await new Promise((resolve,reject) => {
+    if(authorize)await authorize();const data = await new Promise((resolve,reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(reader.result.split(",")[1]);
       reader.onerror = () => reject(reader.error);
       reader.readAsDataURL(blob.slice(offset,offset+chunkSize));
     });
-    await tablet().chunk({offset,data});
+    if(authorize)await authorize();await tablet().chunk({offset,data});if(authorize)await authorize();
   }
 }
 
@@ -82,6 +107,40 @@ window.tabletDownload = (blob,json=false) =>
   transferThen(blob, () => tablet().download({json,name:blob.name || "",course:activeCourse()}));
 // Only the two bounded, app-generated private-course template exports.
 window.tabletCourseTemplateDownload=(blob,templateKind)=>{if(!["zip","schema"].includes(templateKind)||blob.size<1||blob.size>1024*1024)throw Error("Invalid course template");return transferThen(blob,()=>tablet().download({templateKind,course:activeCourse()}));};
+// User-selected native Share/Save. Revalidate the exact child lock/owner
+// scope at every async boundary. Native preparation is separate from
+// presentation, so a long private copy cannot open a stale chooser.
+let exportOwnerEpoch=0;
+window.addEventListener("learn-study-owner-change",()=>exportOwnerEpoch++);
+window.addEventListener("storage",event=>{if(event.key==="cpp-refresh-account-v1")exportOwnerEpoch++;});
+function exportOwner(){
+  try{const a=JSON.parse(localStorage.getItem("cpp-refresh-account-v1")||"{}")||{};return (a.token||a.cookie===true)&&a.user?.id!=null?String(a.user.id)+":"+String(a.user.googleSub||""):"guest";}catch{return "guest";}
+}
+window.tabletExportFile = (file,{share=true,signal=null,authorize=null}={}) => {
+  if(!file||typeof file.slice!=="function"||!Number.isSafeInteger(file.size)||file.size<1||!["application/pdf","application/zip"].includes(file.type)||authorize!=null&&typeof authorize!=="function")return Promise.reject(Error("Unsupported export file"));
+  const owner=exportOwner(),epoch=exportOwnerEpoch;
+  const current=()=>{if(signal?.aborted||owner!==exportOwner()||epoch!==exportOwnerEpoch)throw new DOMException("Export cancelled; notebook access changed.","AbortError");};
+  const check=async()=>{current();if(authorize&&await authorize()===false)throw new DOMException("Export cancelled; notebook access changed.","AbortError");current();};
+  const task=transferTail.catch(()=>{}).then(async()=>{
+    let token=null,staged=false;
+    try{
+      await check();staged=true;await transfer(file,check);await check();
+      const prepared=await tablet().prepareExport({name:file.name||"document",mimeType:file.type});
+      token=prepared?.token;
+      if(typeof token!=="string"||!token)throw Error("Export preparation failed");
+      await check();current();
+      // Native call has NO file copy or blocking work before opening chooser.
+      return await tablet().presentPreparedExport({token,mode:share?"share":"save"});
+    }finally{
+      // Always release a stale/unpresented native copy; once picker was
+      // presented, native owns its separate grant-scoped lifetime.
+      if(token)await tablet().discardPreparedExport({token}).catch(()=>{});
+      else if(staged)await tablet().discardIncomingExport().catch(()=>{});
+    }
+  });
+  transferTail=task.catch(()=>{});return task;
+};
+
 
 let lastOfflineSession = null;
 let sessionTail=Promise.resolve();
@@ -168,7 +227,7 @@ window.tabletBack = () => {
   return true;
 };
 
-window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,loadBlob,study,readOnly=false}) => {
+window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,loadBlob,study,readOnly=false,authorize=null}) => {
   if (document.querySelector(".ink-reader")) return;
   const plugin = tablet();
   const dialog = document.createElement("dialog");
@@ -498,7 +557,9 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
     }
   };
   $("#download").onclick=async()=>{
-    if(!baseReady||exporting||closing||cleaning)return;
+    if(!baseReady||exporting||closing||cleaning||drawing)return;
+    const selection=await editor.choosePdfExport(dialog,pageCount,current);
+    if(!selection||!baseReady||exporting||closing||cleaning||drawing)return;
     exporting=true;
     busy=true;
     clearTimeout(pageTimer);
@@ -508,10 +569,10 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
       await flush();
       await control("freeze");
       status.textContent="Collecting annotations for all pages…";
-      const marks=await layer.allMarks();
-      const file=await editor.writeTabletInk(await pdfjs(),await source(),marks,name);
-      await window.tabletDownload(file);
-      status.textContent="PDF saved to Downloads.";
+      const marks=await layer.allMarks({pages:selection.pages});
+      const file=await editor.preparePdfExport(await pdfjs(),await source(),marks,name,selection.pages);
+      const delivered=await editor.deliverPdfExport(file,selection.mode,{authorize:async()=>{if(closing||!dialog.open||authorize&&await authorize()===false)throw new DOMException('Reader access changed. Export cancelled.','AbortError');return true;}});
+      status.textContent=delivered?.cancelled?"Export cancelled. Original unchanged.":delivered?.saved?"PDF saved. Original unchanged.":"Export picker opened. Choose where to share or save.";
     }catch(error){showError(error);}
     finally{
       await control("resume").catch(()=>{});

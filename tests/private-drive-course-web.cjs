@@ -7,7 +7,7 @@ const published=require("../worker/published/course-catalog-v1.json");
  const shell=fs.readFileSync(path.join(ROOT,"index.html"),"utf8").replace(/<script src="data\.js[^"]*"><\/script>\s*/i,"").replace(/<script src="app\.js\?v=([^"]+)"><\/script>/i,'<script type="module" src="/c++/course-web.mjs?app=$1"></script>');
  const browser=await chromium.launch({...(process.env.CHROMIUM_PATH&&{executablePath:process.env.CHROMIUM_PATH}),args:["--no-sandbox"]});
  const mobile=process.env.MOBILE==="1";
- const ctx=await browser.newContext({viewport:mobile?{width:393,height:852}:{width:1280,height:900},isMobile:mobile,hasTouch:mobile,acceptDownloads:true});let user={id:42,login:"Test",provider:"google",googleSub:"subject-a",canonicalId:"12fb5d79-f571-4720-865e-17bdaf2bfe58"},paid=false,map=new Map(),writes=[],apiCourseRequests=[],errors=[],selectedDownloads=0;
+ const ctx=await browser.newContext({viewport:process.env.VIEWPORT?Object.fromEntries(process.env.VIEWPORT.split("x").map((v,i)=>[i?"height":"width",Number(v)])):mobile?{width:393,height:852}:{width:1280,height:900},isMobile:mobile,hasTouch:mobile,acceptDownloads:true});let user={id:42,login:"Test",provider:"google",googleSub:"subject-a",canonicalId:"12fb5d79-f571-4720-865e-17bdaf2bfe58"},paid=false,map=new Map(),writes=[],apiCourseRequests=[],errors=[],selectedDownloads=0;
  await ctx.addInitScript(()=>{try{localStorage.setItem("som-learn-tour-v1",JSON.stringify({status:"done",step:0}));}catch{}});
  await ctx.exposeBinding("fixtureDrive",async(_,op,owner,...args)=>{
   if(String(user?.id)!==owner)throw Error("Account mismatch");
@@ -96,17 +96,33 @@ const published=require("../worker/published/course-catalog-v1.json");
   await editor.locator('#pageFrame[data-page-ready="true"]').waitFor();
   assert.equal(await editor.locator("#docName").innerText(),"A short PDF");
   assert.equal(await editor.locator("#pageLabel").innerText(),"2 / 2");
-  const box=await editor.locator("#inkCanvas").boundingBox();assert.ok(box&&box.height>100);
-  await page.mouse.move(box.x+box.width*.3,box.y+box.height*.3);await page.mouse.down();await page.mouse.move(box.x+box.width*.5,box.y+box.height*.5,{steps:8});await page.mouse.up();
-  await page.waitForFunction(()=>true);for(let i=0;i<30&&!writes.some(x=>x.startsWith("i/pdf-"));i++)await page.waitForTimeout(300);
+  // The loading status must overlay the final reader row, not expand the
+  // iframe after its first ready signal. Draw inside the visible intersection,
+  // even when a portrait PDF extends below the landscape viewport.
+  const full=await editor.locator("#inkCanvas").boundingBox(),clip=await editor.locator("#pageArea").boundingBox();assert.ok(full&&clip&&full.height>100);
+  const left=Math.max(full.x,clip.x,0),top=Math.max(full.y,clip.y,0),right=Math.min(full.x+full.width,clip.x+clip.width,page.viewportSize().width),bottom=Math.min(full.y+full.height,clip.y+clip.height,page.viewportSize().height);
+  const box={x:left,y:top,width:right-left,height:bottom-top};assert.ok(box.width>80&&box.height>60,"visible writable canvas intersection");
+  const frame=page.frames().find(f=>f.url().includes('/notebooks/index.html'));assert.ok(frame);
+  const geometry=await editor.locator("#inkCanvas").boundingBox();
+  await frame.evaluate(()=>{window.fixtureInkDown=null;window.fixtureReadyTransitions=[];const pageFrame=document.querySelector("#pageFrame");
+   new MutationObserver(records=>{for(const r of records)if(r.oldValue!==pageFrame.dataset.pageReady)window.fixtureReadyTransitions.push(pageFrame.dataset.pageReady)}).observe(pageFrame,{attributes:true,attributeFilter:["data-page-ready"],attributeOldValue:true});
+   document.addEventListener("pointerdown",e=>{window.fixtureInkDown={target:e.target.id,ready:pageFrame.dataset.pageReady,disabled:document.querySelector("#inkCanvas").getAttribute("aria-disabled"),trusted:e.isTrusted,pointer:e.pointerType};},{capture:true,once:true});
+  });
+  const touch=mobile&&process.env.POINTER!=="mouse";
+  if(touch){const c=await ctx.newCDPSession(page);await c.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:box.x+box.width*.3,y:box.y+box.height*.3}]});for(let i=1;i<=8;i++)await c.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:box.x+box.width*(.3+.2*i/8),y:box.y+box.height*(.3+.2*i/8)}]});await c.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});}
+  else{await page.mouse.move(box.x+box.width*.3,box.y+box.height*.3);await page.mouse.down();await page.mouse.move(box.x+box.width*.5,box.y+box.height*.5,{steps:8});await page.mouse.up();}
+  for(let i=0;i<30&&!writes.some(x=>x.startsWith("i/pdf-"));i++)await page.waitForTimeout(300);
   assert.ok(writes.some(x=>x.startsWith("i/pdf-")),"real PDF ink synced privately");
+  const inkProof=await frame.evaluate(async()=>{const {Library}=await import("./src/library.js"),{InkStore}=await import("./src/ink.js"),{inkDocumentId}=await import("./src/sync.js"),l=await new Library().open(),i=await InkStore.open(),d=(await l.list()).find(x=>x.type==="pdf");return {down:window.fixtureInkDown,transitions:window.fixtureReadyTransitions,strokes:await i.getPage(inkDocumentId(d),d.pages[1].id)};});
+  assert.deepEqual(inkProof.down,{target:"inkCanvas",ready:"true",disabled:"false",trusted:true,pointer:touch?"touch":"mouse"});assert.deepEqual(inkProof.transitions,[],"no ready flicker through first stroke sync");assert.equal(inkProof.strokes.length,1,"exact single persisted stroke");assert.ok(inkProof.strokes[0].points.length>=2);
+  const finalGeometry=await editor.locator("#inkCanvas").boundingBox();for(const k of ["x","y","width","height"])assert.ok(Math.abs(geometry[k]-finalGeometry[k])<.5,"final canvas geometry must not shift "+k);
   await pdf.getByRole("button",{name:"Close PDF"}).click();await pdf.waitFor({state:"hidden"});
   paid=false;await refreshMembership();
   const inkWrites=writes.filter(x=>x.startsWith("i/pdf-")).length;
   await page.getByRole("button",{name:/^Read PDF reading/}).click();
   await editor.locator('#pageFrame[data-page-ready="true"]').waitFor();
   assert(await editor.locator("#penKind").isDisabled());
-  const exported=page.waitForEvent("download");await editor.locator("#exportPDF").click();assert.equal(fs.readFileSync(await (await exported).path()).subarray(0,5).toString(),"%PDF-");
+  await editor.locator("#exportPDF").click();await editor.getByRole("button",{name:"Prepare PDF",exact:true}).click();await editor.getByRole("button",{name:"Save PDF",exact:true}).waitFor();const exported=page.waitForEvent("download");await editor.getByRole("button",{name:"Save PDF",exact:true}).click();assert.equal(fs.readFileSync(await (await exported).path()).subarray(0,5).toString(),"%PDF-");
   assert.equal(writes.filter(x=>x.startsWith("i/pdf-")).length,inkWrites);
   await pdf.getByRole("button",{name:"Close PDF"}).click();await pdf.waitFor({state:"hidden"});
   const checkbox=page.locator(".checklist input[type=checkbox]").first();await checkbox.check();await page.waitForTimeout(1800);

@@ -1,6 +1,10 @@
 package co.societyofmind.learn
 
 import android.content.ContentValues
+import android.content.Intent
+import android.app.Activity
+import androidx.activity.result.ActivityResult
+import com.getcapacitor.annotation.ActivityCallback
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
 import android.provider.MediaStore
@@ -253,6 +257,93 @@ class Tablet : Plugin() {
             }
         } catch (e: Exception) { call.reject("Download failed",e) }
         finally { incoming.delete() }
+    }
+
+    private val exportIO=java.util.concurrent.Executors.newSingleThreadExecutor()
+    private var pendingExportSave:NativeExports.Export?=null
+    private data class PreparedExport(val export:NativeExports.Export,val expiry:Long,val epoch:Long)
+    private val preparedExports=java.util.concurrent.ConcurrentHashMap<String,PreparedExport>()
+    @Volatile private var exportDestroyed=false
+    private val exportEpoch=java.util.concurrent.atomic.AtomicLong()
+    private fun invalidatePreparedExports(){
+        exportEpoch.incrementAndGet()
+        for((token,entry) in preparedExports.entries)if(preparedExports.remove(token,entry))NativeExports.discard(entry.export)
+    }
+
+    @PluginMethod
+    fun prepareExport(call:PluginCall){
+        if(exportDestroyed){call.reject("Export unavailable");return}
+        val epoch=exportEpoch.get()
+        exportIO.execute{
+            var export:NativeExports.Export?=null
+            try{
+                val now=android.os.SystemClock.elapsedRealtime()
+                for((token,entry) in preparedExports.entries)if(now>entry.expiry&&preparedExports.remove(token,entry))NativeExports.discard(entry.export)
+                check(preparedExports.size<2){"Another export is pending"}
+                val prepared=NativeExports.prepare(context,incoming,call.getString("mimeType")?:"application/pdf",call.getString("name")?:"document")
+                export=prepared
+                incoming.delete() // before resolution can start another staged transfer
+                val token=java.util.UUID.randomUUID().toString()
+                val entry=PreparedExport(prepared,android.os.SystemClock.elapsedRealtime()+60_000L,epoch)
+                preparedExports[token]=entry
+                if(exportDestroyed||epoch!=exportEpoch.get()){if(preparedExports.remove(token,entry))NativeExports.discard(prepared);throw IllegalStateException("Export unavailable")}
+                android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({if(preparedExports.remove(token,entry))NativeExports.discard(prepared)},60_000L)
+                call.resolve(JSObject().put("token",token))
+            }catch(e:Exception){incoming.delete();export?.let(NativeExports::discard);call.reject("Could not prepare export",e)}
+        }
+    }
+    @PluginMethod
+    fun discardIncomingExport(call:PluginCall){
+        // JS calls this only after its serialized staging operation completes
+        // or aborts. No book/annotation/user data is touched.
+        incoming.delete();call.resolve()
+    }
+    @PluginMethod
+    fun discardPreparedExport(call:PluginCall){
+        call.getString("token")?.let{preparedExports.remove(it)?.let{entry->NativeExports.discard(entry.export)}}
+        call.resolve()
+    }
+    @PluginMethod
+    fun presentPreparedExport(call:PluginCall){
+        val token=call.getString("token")?:return call.reject("Missing export token")
+        val mode=call.getString("mode")?:"share"
+        if(mode!="share"&&mode!="save"){preparedExports.remove(token)?.let{NativeExports.discard(it.export)};call.reject("Invalid export action");return}
+        activity.runOnUiThread{
+            // Consume the token only at actual presentation; a discard racing
+            // while this runnable was queued prevents the chooser entirely.
+            val entry=preparedExports.remove(token)
+            if(entry==null){call.reject("Export expired");return@runOnUiThread}
+            val prepared=entry.export
+            if(exportDestroyed||entry.epoch!=exportEpoch.get()||android.os.SystemClock.elapsedRealtime()>entry.expiry){NativeExports.discard(prepared);call.reject("Export expired");return@runOnUiThread}
+            try{
+                if(mode=="save"){
+                    check(pendingExportSave==null){"Save picker already open"}
+                    pendingExportSave=prepared
+                    startActivityForResult(call,NativeExports.saveIntent(prepared),"finishExportSave")
+                }else{
+                    activity.startActivity(Intent.createChooser(NativeExports.shareIntent(context,prepared),"Share file"))
+                    call.resolve(JSObject().put("presented",true))
+                }
+            }catch(e:Exception){
+                if(pendingExportSave==prepared)pendingExportSave=null
+                NativeExports.discard(prepared);call.reject("Export picker unavailable",e)
+            }
+        }
+    }
+    @ActivityCallback
+    fun finishExportSave(call:PluginCall,result:ActivityResult){
+        val export=pendingExportSave;pendingExportSave=null
+        if(export==null){call.reject("Export expired");return}
+        val uri=result.data?.data
+        if(result.resultCode!=Activity.RESULT_OK||uri==null){NativeExports.discard(export);call.resolve(JSObject().put("cancelled",true));return}
+        exportIO.execute{
+            try{
+                require(uri.scheme=="content")
+                context.contentResolver.openOutputStream(uri,"wt")!!.use{output->export.file.inputStream().use{it.copyTo(output)}}
+                call.resolve(JSObject().put("saved",true))
+            }catch(e:Exception){call.reject("Could not save export",e)}
+            finally{NativeExports.discard(export)}
+        }
     }
 
     @PluginMethod
@@ -557,6 +648,6 @@ class Tablet : Plugin() {
         reader = null
         inkOutbox=null
     }
-    override fun handleOnPause() { reader?.paper?.persist();notifyListeners("inkPause",JSObject()) }
-    override fun handleOnDestroy() { dismiss(); inkIO.shutdown(); incoming.delete() }
+    override fun handleOnPause() { invalidatePreparedExports();reader?.paper?.persist();notifyListeners("inkPause",JSObject()) }
+    override fun handleOnDestroy() { exportDestroyed=true; dismiss(); inkIO.shutdown(); exportIO.shutdown();invalidatePreparedExports();pendingExportSave?.let(NativeExports::discard);pendingExportSave=null; incoming.delete() }
 }

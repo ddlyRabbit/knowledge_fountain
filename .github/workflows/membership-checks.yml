@@ -1,7 +1,7 @@
 name: Membership development checks
 on:
   pull_request:
-    branches: [main, dot/learn-ios-candidate]
+    branches: [main, dot/learn-ios-candidate, dot/integrated-store-learn]
     paths:
       - 'membership-*.mjs'
       - 'worker/**'
