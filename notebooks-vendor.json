@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": "f22f143e26bbaf894586031e8d9f6706938e4cef",
+  "revision": "f3a2285940624628636e42dff4b91ba16d99af2e",
   "files": {
     "fonts/Caveat-Bold.ttf": {
       "upstream": "b42cc772f3528d9150c29d6051e2ed3fd472ad4e584c73fe1500ee628d6b1ac0",
@@ -59,8 +59,8 @@
       "learn": "667f5333b11c3a01ee0ebdc43cfb2f72445af282ea315cd7bc811c34d852e9c3"
     },
     "src/handwriting.js": {
-      "upstream": "c0eb17a39cc183963bd8e475084663afccbdb876e46d3ea4a6cae2282fc1a649",
-      "learn": "d9664aa4472d634a5e120d42de73947db64cfcd8c183681c1102ffbc257af87f"
+      "upstream": "43d20fcd6e865d1e4eeddff7a063af71fbaec0c1831ab2c2fd7aedb02995f036",
+      "learn": "9347fd060d942d2901e333326aa78acb991f7691e43bffbe1a582608f0abbf61"
     },
     "src/ink-pako-LICENSE.txt": {
       "upstream": "a04665b3b2de56c66730c1f720f528175739e4104f79073614aa611da1e85539",
@@ -151,16 +151,16 @@
       "learn": "c44abafb9582e9ee1ff1d3bb77d946615d7425e285dca6dc1b288260fc3b74b9"
     },
     "src/search-content.js": {
-      "upstream": "4929a1c00e356b57e6c215983a16c00f13c0f5be0e2f7d35caec69e66ab73174",
-      "learn": "7a7d83dd117dc4ddfd7187ee3afcc4aaa83e00b25e2ae4fd18219142f92220b5"
+      "upstream": "2d5587227cb5007af469c1319b90c14f4c36b340c1a67a1c4fa78f2d910ab792",
+      "learn": "e3264856e1c8b9f4ce08415d344633dfa814e44968fa8477fcbf13bfc5ad267d"
     },
     "src/search-index.js": {
       "upstream": "a254eb950f4afc97b5551186a5f6ffde6fd5e94c45c9c0657b4a1d604cc493d8",
       "learn": "a254eb950f4afc97b5551186a5f6ffde6fd5e94c45c9c0657b4a1d604cc493d8"
     },
     "src/search-ui.js": {
-      "upstream": "2c595cc416f984a8152fc9b49aa1f3d715821333708f486e8db56cde51cefddf",
-      "learn": "2c595cc416f984a8152fc9b49aa1f3d715821333708f486e8db56cde51cefddf"
+      "upstream": "b01cf2bd3ebcd84121bbbbf6cead51a8904c4d69c1d48af2db7aec3261dd8a35",
+      "learn": "b01cf2bd3ebcd84121bbbbf6cead51a8904c4d69c1d48af2db7aec3261dd8a35"
     },
     "src/search-worker.js": {
       "upstream": "ffeb603a54295505bbb4107adf360294821875218a4f8f19229b83766c02ca18",
