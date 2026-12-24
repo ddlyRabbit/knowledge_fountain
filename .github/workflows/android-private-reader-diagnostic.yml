@@ -1,0 +1,129 @@
+# Temporary branch-only diagnostic for Android 16 x86_64 HWUI SIGSEGVs.
+# Keep this out of the integrated production candidate. Build the exact latest
+# signed-release source with the synthetic debug instrumentation certificate;
+# the signed production APK cannot be instrumented by our unsigned test runner.
+name: Exact historical private reader diagnostic
+on:
+  push:
+    branches: [dot/private-reader-diagnostic]
+permissions:
+  contents: read
+concurrency:
+  group: exact-private-reader-baseline-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    name: Historical private reader / ${{ matrix.profile.name }} / repeat ${{ matrix.repeat }}
+    strategy:
+      fail-fast: false
+      matrix:
+        profile:
+          - {name: s8-ultra-landscape-240, size: 2960x1848, density: 240, gpu: software}
+        repeat: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 61973aad848ddc5e38ec39a2ef9ad70007a0f615
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Build debug test from exact shipped 0.1.82 source
+        working-directory: android
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 61973aad848ddc5e38ec39a2ef9ad70007a0f615
+          npm ci --ignore-scripts
+          gradle --console=plain :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Repeat exact shipped private enrollment and native PDF reader on fresh emulator
+        timeout-minutes: 28
+        working-directory: android
+        env:
+          PROFILE: ${{ matrix.profile.name }}
+          SCREEN_SIZE: ${{ matrix.profile.size }}
+          SCREEN_DENSITY: ${{ matrix.profile.density }}
+          GPU_MODE: ${{ matrix.profile.gpu }}
+        run: |
+          set -euo pipefail
+          sudo chmod 666 /dev/kvm
+          ulimit -c 0
+          export ANDROID_USER_HOME="$RUNNER_TEMP/android-user"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME" "$RUNNER_TEMP/baseline-diagnostic"
+          sdk_bin="$ANDROID_HOME/cmdline-tools/latest/bin"
+          if [ ! -x "$sdk_bin/sdkmanager" ]; then
+            sdk_bin=$(dirname "$(find -L "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)")
+          fi
+          export PATH="$sdk_bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          timeout -k 5s 5m "$sdk_bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platform-tools" "emulator" "system-images;android-36;google_apis;x86_64"
+          printf 'no\n' | timeout -k 5s 30s "$sdk_bin/avdmanager" create avd -f -n device -p "$ANDROID_AVD_HOME/device.avd" -k "system-images;android-36;google_apis;x86_64"
+          config="$ANDROID_AVD_HOME/device.avd/config.ini"
+          sed -i -E '/^hw\.lcd\.(width|height|density)[[:space:]]*=/d' "$config"
+          printf '\nhw.lcd.width=%s\nhw.lcd.height=%s\nhw.lcd.density=%s\n' "${SCREEN_SIZE%x*}" "${SCREEN_SIZE#*x}" "$SCREEN_DENSITY" >> "$config"
+          export ANDROID_SERIAL=emulator-5554
+          out="$RUNNER_TEMP/baseline-diagnostic"
+          device(){ timeout -k 3s 10s adb -s "$ANDROID_SERIAL" "$@"; }
+          online(){ [ "$(timeout -k 2s 4s adb -s "$ANDROID_SERIAL" get-state 2>/dev/null)" = device ]; }
+          cleanup(){
+            result=$?;trap - EXIT;set +e
+            if online; then
+              device logcat -d -b crash > "$out/last-crash.log"
+              device logcat -d -s LayoutRegression:I AndroidRuntime:E TestRunner:E chromium:E > "$out/device.log"
+              device emu kill
+            fi
+            kill -TERM "$emulator_pid" 2>/dev/null
+            exit "$result"
+          }
+          grep -E '^Pkg\.Revision[[:space:]]*=' "$ANDROID_HOME/emulator/source.properties" || true
+          echo "Baseline source $(git rev-parse HEAD); API36 x86_64; $PROFILE; $SCREEN_SIZE @ $SCREEN_DENSITY; GPU=$GPU_MODE"
+          "$ANDROID_HOME/emulator/emulator" -avd device -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu "$GPU_MODE" -memory 4096 -skin "$SCREEN_SIZE" > "$out/emulator.log" 2>&1 &
+          emulator_pid=$!;trap cleanup EXIT
+          for _ in $(seq 1 60); do
+            kill -0 "$emulator_pid"
+            if online && device shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | grep -qx 1; then break; fi
+            sleep 3
+          done
+          online
+          device shell getprop sys.boot_completed | tr -d '\r' | grep -qx 1
+          device shell wm size | tr -d '\r' | grep -Fx "Physical size: $SCREEN_SIZE"
+          device shell wm density | tr -d '\r' | grep -Fx "Physical density: $SCREEN_DENSITY"
+          device shell getprop ro.build.fingerprint | tee "$out/system-image.txt"
+          device shell input keyevent 82
+          timeout -k 5s 90s adb install -r app/build/outputs/apk/debug/app-debug.apk
+          timeout -k 5s 90s adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          package=co.societyofmind.learn.preview
+          runner="$package.test/androidx.test.runner.AndroidJUnitRunner"
+          test_case(){
+            local label="$1" method="$2" status=0
+            echo "::group::Historical baseline $label"
+            device shell am force-stop "$package" || return 1
+            device shell am force-stop "$package.test" || return 1
+            device shell pm clear "$package" | grep -q Success || return 1
+            device logcat -c -b crash || true
+            timeout -k 10s 7m adb shell am instrument -w -e class "co.societyofmind.learn.PrivateCourseReaderTest" "$runner" | tee "$out/$label.txt" || status=1
+            grep -Eq '^OK \(1 test\)' "$out/$label.txt" || status=1
+            device logcat -d -b crash > "$out/$label-crash.log" || true
+            device logcat -d -b system -s ActivityManager:I lmkd:I lowmemorykiller:I > "$out/$label-system.log" || true
+            device shell dumpsys meminfo > "$out/$label-memory.txt" || true
+            device logcat -d -s LayoutRegression:I AndroidRuntime:E TestRunner:E chromium:E > "$out/$label-device.log" || true
+            grep -E 'Fatal signal|fault addr|libhwui|RenderThread|Native 300-page jump' "$out/$label-crash.log" "$out/$label-device.log" | tail -15 || true
+            echo "::endgroup::"
+            return "$status"
+          }
+          test_case private-reader enrollmentGuardsNativeReadAndDurableInk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: exact-historical-private-reader-${{ matrix.profile.name }}-${{ matrix.repeat }}
+          path: ${{ runner.temp }}/baseline-diagnostic
+          retention-days: 7
