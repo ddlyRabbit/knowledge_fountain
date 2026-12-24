@@ -148,20 +148,26 @@ const oauthHeaders={"Cache-Control":"no-store","Referrer-Policy":"no-referrer"};
 const bad=()=>new Response("Apple sign-in could not be completed. Return to the app and try again.",{status:400,headers:oauthHeaders});
 export async function appleWebStart(env,req,url,platform="web"){
  if(!appleWebEnabled(env)||req.method!=="GET"||url.origin!==API)return bad();
- let ret="",challenge="",nativeNonce="";
+ let ret="",challenge="",nativeNonce="",linkUid=null;
  if(platform==="web"){
   if(url.searchParams.getAll("return").length!==1)return bad();
   try{const target=new URL(url.searchParams.get("return"));if(target.origin!=="https://learn.societyofmind.co"||target.username||target.password||target.hash||!["/","/c++/","/account/delete/"].includes(target.pathname))return bad();ret=target.href;}catch{return bad();}
  }else{
   if(!["notebooks-android","learn-android"].includes(platform))return bad();
   challenge=url.searchParams.get("challenge")||"";nativeNonce=url.searchParams.get("state")||"";
-  if(!proof.test(challenge)||!proof.test(nativeNonce)||url.searchParams.getAll("challenge").length!==1||url.searchParams.getAll("state").length!==1||[...url.searchParams.keys()].some(k=>!["challenge","state"].includes(k)))return bad();
+  if(!proof.test(challenge)||!proof.test(nativeNonce)||url.searchParams.getAll("challenge").length!==1||url.searchParams.getAll("state").length!==1||[...url.searchParams.keys()].some(k=>!["challenge","state","link"].includes(k)))return bad();
+ }
+ if(url.searchParams.has("link")){
+  const link=url.searchParams.get("link");
+  if(!proof.test(link||"")||url.searchParams.getAll("link").length!==1)return bad();
+  const row=await env.DB.prepare("DELETE FROM apple_link_codes WHERE code_hash=? AND created>? AND created<=? RETURNING uid").bind(await sha256Hex(link),Date.now()-120000,Date.now()).first();
+  if(!row||await deleting(env,row.uid))return bad();linkUid=row.uid;
  }
  const state=random(),browser=random(),nonce=random(),now=Date.now();
  await env.DB.batch([
   env.DB.prepare("DELETE FROM apple_web_attempts WHERE created<=?").bind(now-TTL),
   env.DB.prepare("DELETE FROM apple_web_codes WHERE created<=?").bind(now-120000),
-  env.DB.prepare("INSERT INTO apple_web_attempts VALUES(?,?,?,?,?,?,?)").bind(await sha256Hex(state+"|"+browser),nonce,ret,platform,challenge,nativeNonce,now)
+  env.DB.prepare("INSERT INTO apple_web_attempts VALUES(?,?,?,?,?,?,?,?)").bind(await sha256Hex(state+"|"+browser),nonce,ret,platform,challenge,nativeNonce,now,linkUid)
  ]);
  const target=new URL(APPLE+"/auth/authorize");
  for(const [k,v] of Object.entries({client_id:env.SOM_APPLE_WEB_CLIENT_ID,redirect_uri:APPLE_CALLBACK,response_type:"code id_token",response_mode:"form_post",state,nonce}))target.searchParams.set(k,v);
@@ -190,17 +196,18 @@ export async function appleWebCallback(env,req,fetcher=fetch){
  try{
  const audience=env.SOM_APPLE_WEB_CLIENT_ID,claims=await verifyAppleID(jwt,{audience,nonce:a.nonce,fetcher}),proofState=await appleProofState(db,claims);
  const old=await db.prepare("SELECT uid FROM apple_identities WHERE sub=?").bind(claims.sub).first();if(old&&await deleting(env,old.uid))return appleReturn(a,"apple-error=expired");
+ if(a.link_uid!=null&&(old&&old.uid!==a.link_uid||await deleting(env,a.link_uid)||await db.prepare("SELECT 1 FROM apple_identities WHERE uid=? AND sub!=?").bind(a.link_uid,claims.sub).first()))return appleReturn(a,"apple-error=link-conflict");
  const reply=await fetcher(APPLE+"/auth/token",{...noRedirect,method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:audience,client_secret:await clientSecret(env,audience),code,grant_type:"authorization_code",redirect_uri:APPLE_CALLBACK})});
  if(!reply.ok)throw Error("Apple exchange failed");
  const result=await reply.json(),check=await verifyAppleID(result.id_token,{audience,nonce:a.nonce,fetcher,allowTokenNonceAbsent:true});
  if(check.sub!==claims.sub||!token.test(result.refresh_token||""))throw Error("Apple grant invalid");
  const encrypted=await encryptRefresh(env,result.refresh_token,claims.sub+"|"+audience);
  await db.batch([
-  db.prepare("INSERT OR IGNORE INTO apple_identities(sub,uid) SELECT ?,"+nextUidSql).bind(claims.sub),
+  db.prepare("INSERT OR IGNORE INTO apple_identities(sub,uid) SELECT ?,COALESCE(?,"+nextUidSql+") WHERE ? IS NULL OR EXISTS(SELECT 1 FROM users WHERE id=? AND NOT EXISTS(SELECT 1 FROM account_deletions WHERE uid=?))").bind(claims.sub,a.link_uid,a.link_uid,a.link_uid,a.link_uid),
   db.prepare("INSERT OR IGNORE INTO users(id,login,avatar,created,seen) SELECT uid,'Apple learner',NULL,?,? FROM apple_identities WHERE sub=? AND NOT EXISTS(SELECT 1 FROM account_deletions WHERE uid=apple_identities.uid)").bind(now,now,claims.sub)
  ]);
  const user=await db.prepare("SELECT uid FROM apple_identities WHERE sub=? AND EXISTS(SELECT 1 FROM users WHERE id=apple_identities.uid AND NOT EXISTS(SELECT 1 FROM account_deletions WHERE uid=users.id))").bind(claims.sub).first();
- if(!user)return appleReturn(a,"apple-error=expired");
+ if(!user||(a.link_uid!=null&&user.uid!==a.link_uid))return appleReturn(a,"apple-error=expired");
  const once=b64(crypto.getRandomValues(new Uint8Array(24))),redeem=a.platform==="web"?random():null;
  const writes=await db.batch([
   proofState.write,
@@ -253,7 +260,7 @@ export async function appleAccountNotification(env,req,{json,err},fetcher=fetch)
    db.prepare("DELETE FROM apple_event_receipts WHERE created<?").bind(now-7*86400),
    db.prepare("INSERT OR IGNORE INTO apple_event_receipts SELECT ?,?,0 WHERE NOT EXISTS(SELECT 1 FROM apple_auth_events WHERE sub_hash=? AND revoked_at>=?)").bind(eventHash,now,hash,event.event_time),
    db.prepare("INSERT INTO apple_auth_events SELECT ?,0,? WHERE "+pending+" ON CONFLICT(sub_hash) DO UPDATE SET revoked_at=MAX(revoked_at,excluded.revoked_at)").bind(...params),
-   ...["sessions","web_sessions","login_codes","google_login_codes","ios_login_codes","apple_web_codes","account_link_codes"].map(table=>db.prepare("DELETE FROM "+table+" WHERE uid IN (SELECT uid FROM apple_identities WHERE sub=?) AND "+applies).bind(event.sub,...params)),
+   ...["sessions","web_sessions","login_codes","google_login_codes","ios_login_codes","apple_web_codes","apple_link_codes","account_link_codes"].map(table=>db.prepare("DELETE FROM "+table+" WHERE uid IN (SELECT uid FROM apple_identities WHERE sub=?) AND "+applies).bind(event.sub,...params)),
    db.prepare("DELETE FROM apple_tokens WHERE sub=? AND "+applies).bind(event.sub,...params),
    db.prepare("UPDATE apple_event_receipts SET applied=1 WHERE event_hash=?").bind(eventHash)
   ]);

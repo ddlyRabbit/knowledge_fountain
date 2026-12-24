@@ -95,3 +95,23 @@ assert.equal((await notify()).status,200);
 assert.equal((await notify(env.SOM_APPLE_WEB_CLIENT_ID,'fixture-event-duplicate')).status,200);
 assert.equal((await call('/account/me','GET',null,googleSession)).status,200);
 console.log('PASS verified Apple account notification audience, revoke/retain shared data, replay monotonicity and independent accounts.');
+
+// Explicit link proof binds the Apple provider to an existing verified Google
+// account on Android/web; another account's Apple subject cannot be attached.
+const freshUid=2000000000000000,freshToken='H'.repeat(43);
+db.prepare('INSERT INTO users VALUES(?,?,?,?,?)').run(freshUid,'fixture Google learner','',1,1);
+db.prepare('INSERT INTO google_identities VALUES(?,?)').run('fixture-google-identity',freshUid);
+db.prepare('INSERT INTO sessions VALUES(?,?,?,?)').run(await sha256Hex(freshToken),freshUid,Date.now(),Date.now()+60000);
+const canonical=(await (await call('/account/me','GET',null,freshToken)).json()).user.canonicalId;
+const linkEndpoint='/account/link/apple';
+assert.equal((await call(linkEndpoint,'POST',{confirm:'LINK GOOGLE'},freshToken)).status,400);
+const conflictProof=(await(await call(linkEndpoint,'POST',{confirm:'LINK APPLE'},freshToken)).json()).code;
+sub='fixture.apple.2';const conflict=await webStart('/notebooks-apple-login?state='+nativeNonce+'&challenge='+pkce+'&link='+conflictProof);
+const conflictResult=await webCallback(conflict);assert.match(conflictResult.headers.get('location'),/cancelled$/);
+assert.equal((await make('/notebooks-apple-login?state='+nativeNonce+'&challenge='+pkce+'&link='+conflictProof)).status,400);
+const linkCode=(await(await call(linkEndpoint,'POST',{confirm:'LINK APPLE'},freshToken)).json()).code;
+sub='fixture.apple.link';const attempt=await webStart('/notebooks-apple-login?state='+nativeNonce+'&challenge='+pkce+'&link='+linkCode),completed=await webCallback(attempt);
+const linkRedemption=await make('/notebooks-apple-session','POST',{'Content-Type':'application/json'},JSON.stringify({code:new URL(completed.headers.get('location')).pathname.split('/').at(-1),nonce:nativeNonce,verifier}));
+assert.equal(linkRedemption.status,200);const linkedUser=(await linkRedemption.json()).user;
+assert.equal(linkedUser.id,freshUid);assert.equal(linkedUser.canonicalId,canonical);assert(linkedUser.appleLinked);assert.equal(linkedUser.provider,'google');
+console.log('PASS explicit Apple web/Android linking into verified Google UID, replay and cross-account identity conflict rejected.');

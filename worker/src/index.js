@@ -514,11 +514,12 @@ async function handle(req, env, courses, ctx, handleQuiz) {
   if (p === "/me" && req.method === "GET") return json(env, req, { user });
   if(p==="/account/me"&&req.method==="GET")return json(env,req,{user:{...user,...await canonicalAccount(env,user)}});
   if(p==="/account/delete")return requestDeletion(env,req,user,{json,err,randomToken});
-  if(p==="/account/link/google"&&req.method==="POST"){
+  if((p==="/account/link/google"||p==="/account/link/apple")&&req.method==="POST"){
+    const apple=p.endsWith("/apple");
     if(req.headers.has("Origin")&&!webOrigin(req))return err(env,req,403,"Origin not allowed.");
-    if(!primaryGoogle)return err(env,req,503,"Google linking unavailable.");
-    const body=await boundedBody(req,512);if(!body||body.confirm!=="LINK GOOGLE"||Object.keys(body).join(",")!=="confirm")return err(env,req,400,"Confirm explicit account linking.");
-    const code=randomToken(32);await env.DB.prepare("INSERT INTO account_link_codes VALUES(?,?,?)").bind(await sha256Hex(code),user.id,Date.now()).run();
+    if(apple?!appleWebEnabled(env):!primaryGoogle)return err(env,req,503,"Account linking unavailable.");
+    const body=await boundedBody(req,512);if(!body||body.confirm!==(apple?"LINK APPLE":"LINK GOOGLE")||Object.keys(body).join(",")!=="confirm")return err(env,req,400,"Confirm explicit account linking.");
+    const code=randomToken(32),table=apple?"apple_link_codes":"account_link_codes";await env.DB.batch([env.DB.prepare("DELETE FROM "+table+" WHERE uid=? OR created<=?").bind(user.id,Date.now()-120000),env.DB.prepare("INSERT INTO "+table+" VALUES(?,?,?)").bind(await sha256Hex(code),user.id,Date.now())]);
     return json(env,req,{code,expiresIn:120});
   }
   if (quizCourse || quizAttempts) {

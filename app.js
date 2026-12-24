@@ -2810,6 +2810,14 @@
       const link=el("button",{"class":"btn",type:"button"},"Link Apple sign-in");
       link.onclick=()=>{if(confirm("Link your verified Apple identity to this account? No other account will be merged."))window.__somIOSAppleAuth.signIn({link:true}).catch(e=>toast(e.message,5000));};row2.appendChild(link);
     }
+    if(storeAuthConfig.appleWebEnabled&&window.__somIOSNative!==true&&!u.appleLinked){
+      const link=el("button",{"class":"btn",type:"button"},"Link Apple sign-in");
+      link.onclick=async()=>{if(!confirm("Link Apple identity to this same Society of Mind account?"))return;try{
+        const value=await(await api("/account/link/apple",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirm:"LINK APPLE"})})).json();
+        if(tabletMode)await window.Capacitor.Plugins.Tablet.login({course:courseId,google:true,apple:true,requestDrive:false,linkProof:value.code});
+        else location.href=API+"/apple-login?return="+encodeURIComponent(location.origin+"/c++/")+"&link="+encodeURIComponent(value.code);
+      }catch(e){toast(e.message,5000)}};row2.appendChild(link);
+    }
     if(authProvider==="google"&&!u.googleSub&&u.appleLinked){
       const link=el("button",{"class":"btn",type:"button"},"Link Google sign-in");
       link.onclick=async()=>{if(!confirm("Link Google identity to this same Society of Mind account? Drive access remains optional."))return;try{

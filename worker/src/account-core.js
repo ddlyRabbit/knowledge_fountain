@@ -10,9 +10,10 @@ export const ACCOUNT_SCHEMA=[
  "CREATE TABLE IF NOT EXISTS apple_event_receipts (event_hash TEXT PRIMARY KEY, created INTEGER NOT NULL, applied INTEGER NOT NULL)",
  "CREATE TABLE IF NOT EXISTS apple_auth_events (sub_hash TEXT PRIMARY KEY, authorized_at INTEGER NOT NULL, revoked_at INTEGER NOT NULL)",
  "CREATE TABLE IF NOT EXISTS apple_tokens (sub TEXT NOT NULL, client_id TEXT NOT NULL, refresh_cipher TEXT NOT NULL, PRIMARY KEY(sub,client_id))",
- "CREATE TABLE IF NOT EXISTS apple_web_attempts (attempt_hash TEXT PRIMARY KEY, nonce TEXT NOT NULL, return_to TEXT NOT NULL, platform TEXT NOT NULL, challenge TEXT NOT NULL, native_nonce TEXT NOT NULL, created INTEGER NOT NULL)",
+ "CREATE TABLE IF NOT EXISTS apple_web_attempts (attempt_hash TEXT PRIMARY KEY, nonce TEXT NOT NULL, return_to TEXT NOT NULL, platform TEXT NOT NULL, challenge TEXT NOT NULL, native_nonce TEXT NOT NULL, created INTEGER NOT NULL, link_uid INTEGER)",
  "CREATE TABLE IF NOT EXISTS apple_web_codes (code_hash TEXT PRIMARY KEY, uid INTEGER NOT NULL, platform TEXT NOT NULL, challenge TEXT NOT NULL, native_nonce TEXT NOT NULL, created INTEGER NOT NULL)",
  "CREATE TABLE IF NOT EXISTS apple_attempts (attempt_hash TEXT PRIMARY KEY, nonce TEXT NOT NULL, platform TEXT NOT NULL, purpose TEXT NOT NULL, uid INTEGER, created INTEGER NOT NULL)",
+ "CREATE TABLE IF NOT EXISTS apple_link_codes (code_hash TEXT PRIMARY KEY, uid INTEGER NOT NULL, created INTEGER NOT NULL)",
  "CREATE TABLE IF NOT EXISTS account_link_codes (code_hash TEXT PRIMARY KEY, uid INTEGER NOT NULL, created INTEGER NOT NULL)",
  "CREATE TABLE IF NOT EXISTS google_link_attempts (attempt_key TEXT PRIMARY KEY, uid INTEGER NOT NULL, created INTEGER NOT NULL)",
  "CREATE TABLE IF NOT EXISTS account_deletions (uid INTEGER PRIMARY KEY, ticket_hash TEXT NOT NULL UNIQUE, requested INTEGER NOT NULL, stage TEXT NOT NULL, retry_after INTEGER NOT NULL, completed INTEGER)",
@@ -52,8 +53,9 @@ export async function requestDeletion(env,req,user,{json,err,randomToken}){
  const writes=[
  db.prepare("INSERT OR IGNORE INTO account_deletions(uid,ticket_hash,requested,stage,retry_after) SELECT ?,?,?, 'queued', ? WHERE EXISTS(SELECT 1 FROM users WHERE id=?)").bind(uid,digest,t,t+15*60000,uid),
  markUid(db,uid),
- ...["sessions","web_sessions","login_codes","google_login_codes","ios_login_codes","apple_web_codes","account_link_codes"].map(table=>db.prepare("DELETE FROM "+table+" WHERE uid=?").bind(uid)),
+ ...["sessions","web_sessions","login_codes","google_login_codes","ios_login_codes","apple_web_codes","apple_link_codes","account_link_codes"].map(table=>db.prepare("DELETE FROM "+table+" WHERE uid=?").bind(uid)),
  db.prepare("DELETE FROM apple_attempts WHERE uid=?").bind(uid),
+ db.prepare("DELETE FROM apple_web_attempts WHERE link_uid=?").bind(uid),
  db.prepare("DELETE FROM google_link_attempts WHERE uid=?").bind(uid)
  ];
  const results=await db.batch(writes);if(results[0]?.meta?.changes!==1)return err(env,req,409,"Deletion is already pending.");
@@ -68,7 +70,7 @@ export async function deletionStatus(env,req,{json,err}){
  const row=await env.DB.prepare("SELECT requested,stage,completed FROM account_deletions WHERE ticket_hash=?").bind(await sha256Hex(body.ticket)).first();
  return row?json(env,req,{status:row.stage==="done"?"completed":"queued",requested:row.requested,completed:row.completed??null}):err(env,req,404,"Deletion receipt not found or expired.");
 }
-const USER_TABLES=["user_state","course_state","quiz_attempts","private_course_enrollment","notebook_copies","sessions","web_sessions","login_codes","google_login_codes","ios_login_codes","apple_web_codes","account_link_codes","google_link_attempts","apple_attempts"];
+const USER_TABLES=["user_state","course_state","quiz_attempts","private_course_enrollment","notebook_copies","sessions","web_sessions","login_codes","google_login_codes","ios_login_codes","apple_web_codes","apple_link_codes","account_link_codes","google_link_attempts","apple_attempts"];
 async function detachMembership(env,uid,canonicalId){const db=env.DB;const rows=(await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('membership_inflight','membership_rate')").all()).results||[];if(rows.length)await db.batch(rows.map(x=>db.prepare("DELETE FROM "+x.name+" WHERE account_id=?").bind(canonicalId)));}
 export async function processAccountDeletions(env,{revokeApple=async()=>{},detachBilling=detachMembership,now=Date.now()}={}){
  if(!guard(env))return;

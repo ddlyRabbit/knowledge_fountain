@@ -199,7 +199,7 @@ class MainActivity : BridgeActivity() {
     }
     fun signIn(course: String = OfflineBooks.LEGACY_COURSE, google:Boolean=false, requestDrive:Boolean=true, apple:Boolean=false, linkProof:String?=null) {
         require(courseIdPattern.matches(course))
-        require(!apple||google);require(linkProof==null||(!apple&&linkProof.matches(Regex("[A-Za-z0-9_-]{43}"))))
+        require(!apple||google);require(linkProof==null||(linkProof.matches(Regex("[A-Za-z0-9_-]{43}"))))
         if(google) {
             val current=Uri.parse(bridge.webView.url ?: "")
             require(androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.WEB_MESSAGE_LISTENER) && current.scheme=="https" && current.host=="learn.societyofmind.co" && (current.port==-1||current.port==443)) { "Secure Google sign-in unavailable." }

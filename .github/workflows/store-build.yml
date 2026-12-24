@@ -25,7 +25,7 @@ jobs:
           if [ ! -x "$sdk" ]; then sdk="$(find -L "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)"; fi
           test -x "$sdk"
           "$sdk" --sdk_root="$ANDROID_HOME" 'platforms;android-36' 'build-tools;36.0.0' 
-      - run: npm ci --ignore-scripts && gradle --console=plain :app:bundleRelease :app:assembleRelease :app:assembleSideload :app:lintRelease
+      - run: npm ci --ignore-scripts && gradle --console=plain :app:bundleRelease :app:assembleRelease :app:assembleSideload
         working-directory: android
       - name: Verify app IDs, API levels and channel permissions
         run: |
@@ -45,6 +45,15 @@ jobs:
           name: learn-unsigned-store-aab
           path: android/app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
+      - name: Lint release (retry only Maven rate limit)
+        working-directory: android
+        shell: bash
+        run: |
+          set -eo pipefail
+          if gradle --console=plain :app:lintRelease 2>&1 | tee "$RUNNER_TEMP/learn-lint.log"; then exit 0; fi
+          grep -q '429.*Too Many Requests' "$RUNNER_TEMP/learn-lint.log" || exit 1
+          sleep 20
+          gradle --console=plain :app:lintRelease
   ios:
     # Keep synchronized draft edits Android-only while baseline macOS runners are busy.
     # Run the exact final revision using workflow_dispatch before store sign-off.
