@@ -1,7 +1,8 @@
-// Local handwriting worker based on official Pleias OCR grayscale/C TC input and decode.
+// Local handwriting worker based on official Pleias OCR grayscale/CTC input and decode.
 // No network fetch, PDF or account data.
 import * as ort from "./vendor/ocr/ort.wasm.bundle.min.mjs";
 import dictionary from "./vendor/ocr/latin-vocab.mjs";
+import {decode} from "./local-ocr-ctc.mjs";
 globalThis.fetch=()=>{throw Error("OCR worker network disabled");};
 let session;
 async function initialize(assets){
@@ -26,24 +27,10 @@ function preprocess({width,height,pixels}){
  for(let y=0;y<H;y++)for(let x=0;x<scaled;x++){const i=(y*scaled+x)*4;values[y*W+x]=1-(rgba[i]*.299+rgba[i+1]*.587+rgba[i+2]*.114)/255;}
  return [new ort.Tensor("float32",values,[1,1,H,W]),new ort.Tensor("int64",new BigInt64Array([BigInt(scaled)]),[1])];
 }
-function decode(lg,ln){
- const dims=lg.dims,data=lg.data;const [N,steps,classes]=dims;const limit=Number(ln.data[0]);
- if(N!==1||classes!==dictionary.length+2||!Number.isSafeInteger(limit)||limit>steps||limit<1||data.length!==N*steps*classes)throw Error("Unexpected model shape "+dims);
- let text="",previous=-1,count=0,sum=0,min=1,margin=1;
- for(let t=0;t<limit;t++){
-  let max=-Infinity,second=-Infinity,id=0;
-  for(let j=0;j<classes;j++){const v=data[t*classes+j];if(v>max){second=max;max=v;id=j;}else if(v>second)second=v;}
-  if(!Number.isFinite(max)||id===1)return {text:"",confidence:0,min:0,margin:0};
-  if(id!==previous&&id>1){let z=0;for(let j=0;j<classes;j++)z+=Math.exp(data[t*classes+j]-max);
-   const p=1/z,m=p-Math.exp(second-max)/z;sum+=p;min=Math.min(min,p);margin=Math.min(margin,m);count++;text+=dictionary[id-2];}
-  previous=id;
- }
- return {text:text.trim(),confidence:count?sum/count:0,min:count?min:0,margin:count?margin:0};
-}
 async function recognize(image){
  if(!session)throw Error("Local handwriting model not ready");
  const tensors=preprocess(image);if(!tensors)return {text:"",confidence:0,min:0,margin:0};
- let values;try{values=await session.run({[session.inputNames[0]]:tensors[0],[session.inputNames[1]]:tensors[1]});return decode(values[session.outputNames[0]],values[session.outputNames[1]]);}
+ let values;try{values=await session.run({[session.inputNames[0]]:tensors[0],[session.inputNames[1]]:tensors[1]});return decode(values[session.outputNames[0]],values[session.outputNames[1]],dictionary);}
  finally{for(const t of tensors)t.dispose();for(const t of Object.values(values||{}))t.dispose();}
 }
 self.onmessage=async({data})=>{const {id,type}=data;try{if(type==="initialize"){await initialize(data.assets);self.postMessage({id,ready:true});}else self.postMessage({id,result:await recognize(data.image)});}catch(error){self.postMessage({id,error:String(error?.message||error).slice(0,300)});}};

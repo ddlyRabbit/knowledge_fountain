@@ -40,7 +40,7 @@ test("guest preview renders a website and cannot reach sign-in, DB or upload han
 
 test("compressed preview modules are returned as JavaScript", async () => {
   const code="export const test = true;";
-  for(const file of ["vendor/pdf-lib.mjs","handwriting-cleanup.mjs","handwriting-recognition.mjs","page-cleanup.mjs","local-ocr.mjs","local-ocr-assets.mjs","local-ocr-worker.mjs","vendor/ocr/ort.wasm.bundle.min.mjs","vendor/ocr/ort-wasm-simd-threaded.mjs","vendor/ocr/latin-vocab.mjs","vendor/handwriting/caveat-outline.mjs","ink-codec.mjs","ink-codec-worker.mjs","ink-wire.mjs","private-course-client.mjs","course-web.mjs","course-catalog.mjs","notebook-copies.mjs"]) {
+  for(const file of ["vendor/pdf-lib.mjs","handwriting-cleanup.mjs","handwriting-recognition.mjs","page-cleanup.mjs","local-ocr.mjs","local-ocr-assets.mjs","local-ocr-worker.mjs","local-ocr-ctc.mjs","vendor/ocr/ort.wasm.bundle.min.mjs","vendor/ocr/ort-wasm-simd-threaded.mjs","vendor/ocr/latin-vocab.mjs","vendor/handwriting/caveat-outline.mjs","ink-codec.mjs","ink-codec-worker.mjs","ink-wire.mjs","private-course-client.mjs","course-web.mjs","course-catalog.mjs","notebook-copies.mjs"]) {
     const response=previewAsset(file,{}, { [file]:"gzip:"+gzipSync(code).toString("base64") },revision);
     assert.equal(response.headers.get("Content-Type"),"application/javascript; charset=utf-8");
     assert.equal(await response.text(),code);

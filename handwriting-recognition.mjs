@@ -1,5 +1,5 @@
 // Optional on-device transcription; no note content leaves the device for OCR.
-// Original strokes are never changed here. The caller reviews the text and inserts an editable copy.
+// Original strokes are never changed here. The caller validates confidence and plans a grouped edit.
 const bridgeDefault=()=>globalThis.Capacitor?.Plugins?.HandwritingNative||globalThis.learnIOSHandwritingBridge;
 const lang=value=>{ const s=String(value||'en-US'); if(!/^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8}){0,3}$/.test(s))throw Error('Invalid handwriting language');return s;};
 const MAX_STROKES=1600, MAX_POINTS=100000;
@@ -77,6 +77,5 @@ export async function recognizeHandwriting(strokes,{pageWidth,pageHeight,languag
     if(text&&!entries.some(e=>e.text===text))entries.push({text,score:result.scores?.[i]});
   }
   const candidates=entries.map(e=>e.text);
-  if(!candidates.length)throw Error('No handwriting was recognized.');
-  return {text:candidates[0],candidates,scores:entries.map(e=>Number.isFinite(e.score)?e.score:null),confidence:Number.isFinite(result?.confidence)&&result.confidence>=0&&result.confidence<=1?result.confidence:undefined,bounds:prepared.bounds,engine:status.engine};
+  return {text:candidates[0]||"",candidates,scores:entries.map(e=>Number.isFinite(e.score)?e.score:null),confidence:Number.isFinite(result?.confidence)&&result.confidence>=0&&result.confidence<=1?result.confidence:undefined,bounds:prepared.bounds,engine:status.engine};
 }

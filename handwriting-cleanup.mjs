@@ -81,6 +81,7 @@ const pointBounds=marks=>{
 const sameColor=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const prose=text=>/^[A-Za-z][A-Za-z'’ .,!?;:-]*[A-Za-z.!?,]$/.test(text)&&text.split(/ +/).filter(w=>/^[A-Za-z]{2,}[A-Za-z'’]*[.!?,]?$/.test(w)).length>=2&&text.replace(/[^A-Za-z]/g,'').length>=8&&text.length<=100;
 export function pageRegions(marks){
+  if(marks.length>5000||marks.reduce((n,m)=>n+(m.points?.length||0),0)>2000000)return [];
   const source=marks.map(m=>({id:m.inkId,tool:m.brush==="pen"&&m.tool!==CLEANUP_TOOL?"pen":"excluded",width:m.width,
     points:Array.from({length:(m.points||[]).length/2},(_,i)=>({x:m.points[2*i],y:m.points[2*i+1]})),
     nonHandwriting:m.tool===CLEANUP_TOOL||m.opacity!==1}));
@@ -100,6 +101,7 @@ export async function planPageCleanup({page,aspect,marks,recognize,check=()=>tru
   for(let i=0;i<groups.length;i++){
     if(!check())return {cancelled:true,add:[],remove:[],originals:[],accepted:0,attempted:groups.length};
     const group=groups[i];onProgress(i,groups.length);
+    if(group.marks.length>1600||group.marks.reduce((n,m)=>n+(m.points?.length||0),0)>200000||remove.length+group.marks.length>1600)continue;
     const result=await recognize(recognitionStrokes(group.marks),{pageWidth:600,pageHeight:600*aspect});
     if(!check())return {cancelled:true,add:[],remove:[],originals:[],accepted:0,attempted:groups.length};
     const text=acceptedText(result);if(!text||!prose(text))continue;
@@ -112,20 +114,23 @@ export async function automaticPageCleanup({page,aspect,marks,check=()=>true,sig
   const live=()=>check()&&!signal?.aborted;
   let local,native,declined=false;
   const engine=await recognitionStatus("en-US",bridge).catch(()=>({available:false,ready:false}));
+  if(!live())return {add:[],remove:[],originals:[],accepted:0,attempted:0,cancelled:true};
   async function localEngine(){
     if(local)return local;if(declined||!canLocalOCR())return null;
     const ready=await modelReady();
+    if(!live())return null;
     if(!ready&&!confirmDownload("Download the optional handwriting model (about "+Math.ceil(DOWNLOAD_SIZE/1000000)+" MB)? Recognition runs locally; handwriting is never uploaded.")){declined=true;return null;}
     if(!live())return null;
     local=await ocrFactory({allowDownload:!ready,signal,progress:(n,t)=>status("Preparing private handwriting model · "+Math.round(n/t*100)+"%")});return local;
   }
   try{
     if(engine.ready)native=true;
-    else if(!canLocalOCR()&&engine.requiresDownload){
+    else if(engine.requiresDownload){
       if(!confirmDownload("Download the optional Android handwriting language model? Recognition stays on this device."))return {add:[],remove:[],originals:[],accepted:0,attempted:0,cancelled:true};
-      await installRecognitionModel("en-US",bridge);native=true;
+      const installed=await installRecognitionModel("en-US",bridge);native=installed.ready;
+      if(!native)throw Error("Handwriting model installation incomplete. Original ink is unchanged.");
     }
-    if(!native&&!await localEngine())throw Error("No local handwriting model available. Original ink is unchanged.");
+    if(!native&&!await localEngine()){if(!live()||declined)return {add:[],remove:[],originals:[],accepted:0,attempted:0,cancelled:true};throw Error("No local handwriting model available. Original ink is unchanged.");}
     return await planPageCleanup({page,aspect,marks,check:live,onProgress:(i,total)=>status("Reading handwriting locally · "+(i+1)+"/"+total),
       recognize:async(strokes,dims)=>{
         // ML Kit scores may be absent with ordinary handwriting models. A

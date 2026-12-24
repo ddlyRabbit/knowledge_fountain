@@ -128,16 +128,20 @@ const server=http.createServer((req,res)=>{
     await open(first);
     const original=await first.evaluate(async()=>await layer.loadPage(1));
     assert.equal(original.length,12);
+    assert.equal(await first.evaluate(ms=>layer.hasMarks(ms.map(m=>({id:m.inkId,page:m.page}))),original),true);
     await first.locator("#clean-ink").click();
     await status(first).filter({hasText:"Cleaned 1 text group"}).waitFor();
     assert.equal(await first.locator(".handwriting-review").count(),0);
     const cleaned=await first.evaluate(async()=>await layer.loadPage(1));
     assert.equal(cleaned.length,3);
+    assert.equal(await first.evaluate(ms=>layer.hasMarks(ms.map(m=>({id:m.inkId,page:m.page}))),original),false);
     const copy=cleaned.find(m=>m.tool==="handwriting-cleanup");assert.ok(copy&&copy.outlines.length>1);
     for(const m of original.filter(m=>m.brush==="highlight"||m.points[0]===.08))assert.deepEqual(cleaned.find(x=>x.inkId===m.inkId),m);
     assert.deepEqual(await first.evaluate(async()=>await layer.loadPage(2)),[await first.evaluate(()=>window.page2)]);
     await first.locator("#save").click();await status(first).filter({hasText:"Synced to your account"}).waitFor();
-    await open(second);assert.deepEqual(await second.evaluate(async()=>await layer.loadPage(1)),cleaned);
+    await open(second);
+    await second.waitForFunction(async expected=>{await layer.sync();const marks=await layer.loadPage(1);return marks.length===expected.length&&expected.every(m=>marks.some(v=>v.inkId===m.inkId));},cleaned,{timeout:15000});
+    assert.deepEqual(await second.evaluate(async()=>await layer.loadPage(1)),cleaned);
     const exported=await first.evaluate(async()=>{
       const marks=await layer.loadPage(1);
       const blob=await fetch("data:application/pdf;base64,"+btoa(window.pdfFixture)).then(r=>r.blob());
@@ -154,6 +158,7 @@ const server=http.createServer((req,res)=>{
     assert.equal(restored.filter(m=>original.some(o=>o.inkId===m.inkId)).length,2);
     await first.locator("#save").click();await status(first).filter({hasText:"Synced to your account"}).waitFor();
     await close(second);await open(second);
+    await second.waitForFunction(async expected=>{await layer.sync();const marks=await layer.loadPage(1);return marks.length===expected.length&&expected.every(m=>marks.some(v=>v.inkId===m.inkId));},restored,{timeout:15000});
     assert.deepEqual(geometry(await second.evaluate(async()=>await layer.loadPage(1))),geometry(original));
     // Decline optional model when the installed native recognizer is unsure.
     first.removeAllListeners("dialog");first.on("dialog",d=>{confirms.push(d.message());d.dismiss()});

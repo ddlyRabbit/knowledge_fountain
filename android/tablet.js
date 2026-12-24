@@ -397,6 +397,9 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
       const plan=await automaticPageCleanup({page:target,aspect,marks,signal,check,status:text=>status.textContent=text});
       if(!check()||plan.cancelled){status.textContent="Cleanup cancelled. Original ink is unchanged.";return;}
       if(!plan.add.length){status.textContent="No confidently recognized text. Original ink is unchanged.";return;}
+      // A peer edit could have reached the durable cache during a long OCR
+      // pass. Refuse known stale plans; the native locked view also checks IDs.
+      if(!await layer.hasMarks(plan.remove)||!check())throw Error("Original ink changed. Cleanup left it unchanged; retry after sync.");
       cleanupController=null;controls();
       await control("insertCleanup",{page:target,marks:plan.add,remove:plan.remove.map(x=>x.id)});
       await flush();

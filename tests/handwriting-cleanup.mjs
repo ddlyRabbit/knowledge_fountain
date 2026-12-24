@@ -68,3 +68,24 @@ test('model assets require exact bytes before inference',async()=>{
  await assert.rejects(()=>verifyOCRAsset(text.buffer,{...good,size:4}),/size/);
  await assert.rejects(()=>verifyOCRAsset(text.buffer,{...good,sha:"0".repeat(64)}),/integrity/);
 });
+
+import {decode} from '../local-ocr-ctc.mjs';
+test('CTC confidence uses best per collapsed run, preserves repeats, blank and unknown safely',()=>{
+ const dict=['a','b'],logits=rows=>({dims:[1,rows.length,4],data:Float32Array.from(rows.flat())});
+ const rows=[[0,-8,1,0],[0,-8,12,0],[12,-8,0,0],[0,-8,11,0],[0,-8,0,12]];
+ const result=decode(logits(rows),{data:[rows.length]},dict);
+ assert.equal(result.text,'aab');assert.ok(result.min>.99&&result.margin>.99);
+ assert.deepEqual(decode(logits([[0,9,0,0]]),{data:[1]},dict),{text:'',confidence:0,min:0,margin:0});
+ assert.deepEqual(decode(logits([[9,0,0,0]]),{data:[1]},dict),{text:'',confidence:0,min:0,margin:0});
+ assert.equal(decode(logits([[0,0,NaN,12]]),{data:[1]},dict).text,'');
+ assert.throws(()=>decode(logits(rows),{data:[1.5]},dict),/shape/);
+});
+test('only genuine multiple-word gaps divide a line, never uniform letter spacing or isolated words',()=>{
+ const make=(x,extra={})=>({...base,inkId:crypto.randomUUID(),width:.003,points:[x,.25,x+.007,.285,x+.012,.25],...extra});
+ const words=Array.from({length:4},(_,w)=>Array.from({length:5},(_,i)=>make(.05+w*.18+i*.025))).flat();
+ let regions=pageRegions(words);assert.equal(regions.length,2);assert.equal(regions[0].marks.length,10);assert.equal(regions[1].marks.length,10);
+ assert.equal(new Set(regions.flatMap(r=>r.ids)).size,words.length);
+ // Adjacent large mark cannot be overwritten, including width outside center points.
+ const overlap={...make(.06),brush:'highlight',width:.06,points:[.05,.31,.325,.31]};
+ regions=pageRegions([...words,overlap]);assert.equal(regions.length,1);assert.deepEqual(regions[0].ids,words.slice(10).map(m=>m.inkId));
+});

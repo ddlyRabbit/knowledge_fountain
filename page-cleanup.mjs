@@ -27,25 +27,39 @@ export function planTextRegions(strokes){
   // stroke remains intact; short chunks improve handwriting recognition.
   function emit(items){
    if(items.length<3)return;const box=union(items);
-   if(box.w>Math.max(.42,height*17)&&items.length>=8){
+   if(box.w>Math.max(.28,height*12)&&items.length>=8){
     let boundary=-1,best=-Infinity,right=items[0].x+items[0].w;
+    const gaps=[];
     for(let i=1;i<items.length;i++){
-     const gap=items[i].x-right,relative=(items[i].x-box.x)/box.w;
-     if(i>=3&&items.length-i>=3&&gap>=Math.max(.008,height*.35)&&relative>=.3&&relative<=.7){
-      const score=gap-height*.1*Math.abs(relative-.5);
+     const gap=items[i].x-right;
+     if(gap>0)gaps.push({i,gap});
+     right=Math.max(right,items[i].x+items[i].w);
+    }
+    // Never split uniform letter spacing or divide into single words. Both
+    // resulting groups need another genuine internal word gap. Pen-width
+    // clearance protects dots and punctuation near adjacent handwriting.
+    const cutoff=Math.max(.008,height*.48,median(gaps.map(g=>g.gap))*1.65);
+    const wordGaps=gaps.filter(g=>g.gap>=cutoff);
+    for(let k=1;k<wordGaps.length-1;k++){
+     const {i,gap}=wordGaps[k],relative=(items[i].x-box.x)/box.w;
+     if(i>=3&&items.length-i>=3&&relative>=.3&&relative<=.7){
+      const score=gap-height*.8*Math.abs(relative-.5);
       if(score>best){best=score;boundary=i;}
      }
-     right=Math.max(right,items[i].x+items[i].w);
     }
     if(boundary>0){emit(items.slice(0,boundary));emit(items.slice(boundary));return;}
    }
-   const x=clamp(box.x-.004,0,1),y=clamp(box.y-.004,0,1),geom={x,y,w:Math.min(1-x,box.w+.008),h:Math.min(1-y,Math.max(.012,box.h+.008))};
-   if(box.w>=Math.max(.025,box.h*1.2)&&box.h<=.105&&!excluded.some(b=>overlap(geom,{x:b.x-.002,y:b.y-.002,w:b.w+.004,h:b.h+.004}))){
-    const ids=new Set(items.map(b=>b.s.id));groups.push({geometry:geom,strokes:strokes.filter(s=>ids.has(s.id)),ids:[...ids]});
+   const pad=Math.max(.004,...items.map(b=>Math.min(.2,b.s.width||0)*.8));
+   const x=clamp(box.x-pad,0,1),y=clamp(box.y-pad,0,1),geom={x,y,w:Math.min(1-x,box.w+2*pad),h:Math.min(1-y,Math.max(.012,box.h+2*pad))};
+   const ids=new Set(items.map(b=>b.s.id));
+   const blocks=excluded.concat(candidates.filter(b=>!ids.has(b.s.id)));
+   const occupied=b=>{const p=Math.max(.0015,Math.min(.2,b.s.width||0)*.8);return {x:b.x-p,y:b.y-p,w:b.w+2*p,h:b.h+2*p};};
+   if(box.w>=Math.max(.025,box.h*1.2)&&box.h<=.105&&!blocks.some(b=>overlap(geom,occupied(b)))){
+    groups.push({geometry:geom,strokes:strokes.filter(s=>ids.has(s.id)),ids:[...ids]});
    }
   }
   const flush=()=>{emit(chunk);chunk=[];end=-1;};
-  for(const b of ordered){if(chunk.length&&b.x-end>Math.max(.045,height*2.6))flush();chunk.push(b);end=Math.max(end,b.x+b.w);}
+  for(const b of ordered){if(chunk.length&&b.x-end>Math.max(.075,height*3.8))flush();chunk.push(b);end=Math.max(end,b.x+b.w);}
   flush();
  }
  return groups.sort((a,b)=>a.geometry.y-b.geometry.y||a.geometry.x-b.geometry.x).slice(0,24);
