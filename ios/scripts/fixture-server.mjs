@@ -37,6 +37,14 @@ const fetchShim=`<script>(()=>{const real=window.fetch.bind(window);window.fetch
  if(u.origin!==location.origin)throw Error('External fetch disabled in simulator fixture');
  }catch(e){return Promise.reject(e)}return real(input,init);
  };})();</script>`;
+// Test-only hosted paper cache control; account authorization metadata stays online.
+const pdfCacheControls=`<script>(()=>{if(!new URLSearchParams(location.search).has('fixturePdfCache'))return;
+ addEventListener('DOMContentLoaded',async()=>{
+ const panel=document.createElement('aside');panel.style.cssText='position:fixed;bottom:8px;right:8px;z-index:999999;background:white;color:black;padding:8px;border:1px solid purple';const status=document.createElement('output'),button=document.createElement('button');panel.append(status,button);document.body.append(panel);
+ const report=async()=>{const r=await fetch('/__test/pdf-cache/status',{cache:'no-store'}).then(r=>r.json());status.textContent='Hosted PDF downloads: '+r.downloads+(r.blocked?' · blocked':' · online');button.textContent='Block hosted PDF network';button.disabled=r.blocked;};
+ button.onclick=async()=>{await fetch('/__test/pdf-cache/block',{method:'POST'});location.reload();};await report();setInterval(()=>report().catch(()=>{}),500);
+ });
+})();</script>`;
 const offlineControls=`<script>(()=>{if(!new URLSearchParams(location.search).has('fixtureOffline'))return;
  addEventListener('DOMContentLoaded',async()=>{
  const panel=document.createElement('aside');panel.style.cssText='position:fixed;bottom:8px;right:8px;z-index:999999;background:white;color:black;padding:10px;border:2px solid purple';
@@ -62,13 +70,21 @@ const offlineControls=`<script>(()=>{if(!new URLSearchParams(location.search).ha
 const embeddedPencilControls=`<script>(()=>{if(!new URLSearchParams(location.search).has('fixturePencil'))return;
  addEventListener('DOMContentLoaded',()=>{
  let panel=document.createElement('aside');panel.style.cssText='position:fixed;bottom:6px;right:6px;z-index:999999;background:white;color:black;padding:6px;border:1px solid purple';
- const button=document.createElement('button');button.textContent='Test embedded Pencil';button.disabled=true;const activate=setInterval(()=>{const c=document.querySelector('.study-notes-panel iframe')?.contentDocument?.querySelector('#inkCanvas');if(c&&window.learnPencilHost?.isCaptureEnabled(c)){clearInterval(activate);button.disabled=false}},100);const status=document.createElement('output');panel.append(button,status);document.body.append(panel);
+ const button=document.createElement('button');button.textContent='Test embedded Pencil';button.disabled=true;
+ let lastRegion='',stableSince=0,finished=false;
+ function liveRegion(){
+  const doc=document.querySelector('.study-notes-panel iframe')?.contentDocument,c=doc?.querySelector('#inkCanvas'),regions=window.learnPencilHost?.fixtureSnapshot?.();
+  if(!c||doc.querySelector('#pageFrame')?.dataset.pageReady!=='true'||doc.querySelector('#pageArea')?.getAttribute('aria-busy')!=='false'||c.getAttribute('aria-disabled')!=='false'||!window.learnPencilHost?.isCaptureEnabled(c)||regions?.length!==1)return null;
+  return regions[0];
+ }
+ const activate=setInterval(()=>{if(finished)return;const region=liveRegion(),key=region?JSON.stringify(region):'';if(key!==lastRegion){lastRegion=key;stableSince=performance.now();}button.disabled=!region||performance.now()-stableSince<250;},75);addEventListener('pagehide',()=>clearInterval(activate),{once:true});const status=document.createElement('output');panel.append(button,status);document.body.append(panel);
  button.onclick=async()=>{
- const frame=document.querySelector('.study-notes-panel iframe'),c=frame?.contentDocument?.querySelector('#baseInkCanvas'),regions=window.learnPencilHost?.fixtureSnapshot?.();
- if(!c||!regions?.length){status.textContent='Embedded Pencil unavailable';return}
- const r=regions[0],sample=(x,y,p,t)=>({x,y,pressure:p,time:t,altitude:1.2,azimuth:.4});
+ const frame=document.querySelector('.study-notes-panel iframe'),c=frame?.contentDocument?.querySelector('#baseInkCanvas'),r=liveRegion();
+ if(!c||!r||JSON.stringify(r)!==lastRegion||performance.now()-stableSince<250){status.textContent='Embedded Pencil unavailable';return}
+ const sample=(x,y,p,t)=>({x,y,pressure:p,time:t,altitude:1.2,azimuth:.4});
  const emit=(phase,samples)=>learnPencilHost.receive({phase,regionId:r.id,epoch:r.epoch,token:r.token,pointerId:-6543,samples});
- emit('begin',[sample(.12,.12,.2,100)]);emit('move',[sample(.18,.15,.4,105),sample(.24,.18,.8,110)]);emit('end',[sample(.31,.2,.6,120)]);
+ if(!emit('begin',[sample(.12,.12,.2,100)])||!emit('move',[sample(.18,.15,.4,105),sample(.24,.18,.8,110)])||!emit('end',[sample(.31,.2,.6,120)])){status.textContent='Embedded Pencil rejected by readiness gate';return}
+ finished=true;button.disabled=true;
  for(let i=0;i<80;i++){if(c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((x,i)=>i%4===3&&x>0)){status.textContent='Embedded Pencil verified';return}await new Promise(r=>setTimeout(r,75))}
  status.textContent='Embedded Pencil failed';
  };
@@ -87,7 +103,7 @@ const authFixtureControls=`<script>(()=>{if(new URLSearchParams(location.search)
   result.textContent=target.searchParams.get('drive')==='0'?'Identity-only Google action verified':'Google sign-in and Drive action verified';
  },true);
 })();</script>`;
-const html=x=>x.replace("</head>",fetchShim+offlineControls+embeddedPencilControls+authFixtureControls+"</head>").replaceAll('location.origin !== "https://learn.societyofmind.co"','location.origin !== "'+origin+'"');
+const html=x=>x.replace("</head>",fetchShim+pdfCacheControls+offlineControls+embeddedPencilControls+authFixtureControls+"</head>").replaceAll('location.origin !== "https://learn.societyofmind.co"','location.origin !== "'+origin+'"');
 const shell=html(fs.readFileSync(path.join(ROOT,"index.html"),"utf8"))
  .replace(/<script src="data\.js[^"]*"><\/script>\s*/i,"")
  .replace(/<script src="app\.js\?v=([^"]+)"><\/script>/i,'<script type="module" src="/c++/course-web.mjs?app=$1"></script>')
@@ -104,6 +120,7 @@ const driveCode=`
 const files=new Map(),states=new Map(),frameEvidence=new Map();
 const evidence=(key)=>{if(!/^[a-f0-9-]{36}$/.test(key||""))return null;if(!frameEvidence.has(key)){if(frameEvidence.size>=100)frameEvidence.delete(frameEvidence.keys().next().value);frameEvidence.set(key,{direct:0,nested:0,external:0,top:0});}return frameEvidence.get(key);};
 let signed=true,offlineUntil=0;
+let pdfCache={run:null,revision:Date.now(),downloads:0,blocked:false};
 const mime={".mjs":"text/javascript",".js":"text/javascript",".css":"text/css",".html":"text/html",".json":"application/json",".svg":"image/svg+xml",".png":"image/png",".webp":"image/webp",".ttf":"font/ttf",".wasm":"application/wasm"};
 function respond(res,body,type="text/html",status=200){
  res.writeHead(status,{"Content-Type":type,"X-Content-Type-Options":"nosniff","Content-Security-Policy":"frame-ancestors 'self'","X-Frame-Options":"SAMEORIGIN",
@@ -244,16 +261,39 @@ const server=http.createServer(async(req,res)=>{
   if(p==="/__test/online"&&req.method==="POST"){offlineUntil=0;return json(res,{ok:true});}
   if(Date.now()<offlineUntil){req.socket.destroy();return;}
   if(p==="/"){return respond(res,html(homePage(publishedRuntimeCourses,{website:true,authProvider:"google"})));}
+  if(p==="/__test/pdf-cache/status")return json(res,pdfCache);
+  if(p==="/__test/pdf-cache/block"&&req.method==="POST"){pdfCache.blocked=true;return json(res,pdfCache);}
   if(p==="/__test/pencil"){return respond(res,pencilPage);}
   if(p==="/__test/security")return respond(res,securityPage);
   if(p==="/__test/frame-attacker"){const item=evidence(u.searchParams.get("key")),tag=u.searchParams.get("tag");if(item&&["direct","nested"].includes(tag))item[tag]++;return respond(res,attacker);}
   if(p==="/__test/frame-evidence")return json(res,evidence(u.searchParams.get("key"))||{error:"Invalid test key"});
   if(p==="/course-catalog/v1.json")return json(res,catalog);
-  if(p==="/c++/"||p==="/c++/index.html"||catalog.courses.some(c=>c.path===p))return respond(res,shell);
+  if(p==="/c++/"||p==="/c++/index.html"||catalog.courses.some(c=>c.path===p)){
+   const run=u.searchParams.get("fixturePdfRun");
+   if(u.searchParams.has("fixturePdfCache")&&u.searchParams.get("course")==="deep-learning-foundations"&&/^[0-9a-f-]{36}$/i.test(run||"")&&pdfCache.run!==run){
+    signed=true;pdfCache={run,revision:Math.max(Date.now(),pdfCache.revision+1),downloads:0,blocked:false};
+   }
+   return respond(res,shell);
+  }
   if(p==="/c++/drive-session.mjs")return respond(res,driveCode,"text/javascript");
   if(p==="/__test/api/auth-config")return json(res,{enabled:true,authProvider:"google"});
   if(p==="/__test/api/web-session"){const mode=u.searchParams.get("fixtureAuthMode");if(mode==="guest"||mode==="signed")signed=mode==="signed";if(req.method==="DELETE")signed=false;return json(res,{enabled:true,authProvider:"google",user:signed?{id:42,login:"ios-fixture",provider:"google",googleSub:"fixture-google-sub"}:null,ok:true});}
   if(p==="/__test/api/private-course-catalog/v1.json")return signed&&req.headers["x-learn-account"]==="42"?json(res,{schemaVersion:1,courses:privateCourses}):json(res,{error:"Sign in"},401);
+  if(p==="/__test/api/courses/deep-learning-foundations/books"){
+   if(!signed||req.headers["x-learn-account"]!=="42")return json(res,{error:"Sign in"},401);
+   const source=catalog.courses.find(c=>c.id==="deep-learning-foundations");
+   return json(res,{books:source.plan.booklist.map(b=>({book:b.id,size:Buffer.byteLength(pdf()),name:b.title+".pdf",updated:pdfCache.revision}))});
+  }
+  if(p==="/__test/api/courses/deep-learning-foundations/books/instructgpt"){
+   if(!signed||req.headers["x-learn-account"]!=="42")return json(res,{error:"Sign in"},401);
+   pdfCache.downloads++;
+   if(pdfCache.blocked)return json(res,{error:"Hosted fixture PDF network intentionally blocked"},503);
+   return respond(res,Buffer.from(pdf()),"application/pdf");
+  }
+  if(p.startsWith("/__test/api/")&&p.endsWith("/ink")&&req.method==="GET"){
+   if(u.searchParams.has("index"))return json(res,{pages:[],more:false});
+   const {encodeInkPage}=await import("../../ink-wire.mjs");return respond(res,Buffer.from(encodeInkPage([],false)),"application/octet-stream");
+  }
   if(p.startsWith("/__test/api/")){
    if(p.endsWith("/state")){if(req.method==="PUT")states.set(p,await read(req));return json(res,states.get(p)||{data:null,updated:0});}
    return json(res,{books:[],copies:{},data:null,updated:0});

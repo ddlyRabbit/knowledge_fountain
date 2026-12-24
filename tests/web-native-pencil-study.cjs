@@ -79,8 +79,6 @@ const ROOT=path.resolve(__dirname,".."),port=18766,origin="http://localhost:"+po
   await page.setViewportSize({width:1180,height:820});
   await iframe.locator("body").evaluate(()=>{window.__holdReady=false;window.__releaseReady();});
   await iframe.locator("#pageFrame[data-page-ready=true]").waitFor();
-  assert.equal(await iframe.locator("#pageArea").getAttribute("aria-busy"),"false");
-  assert.equal(await iframe.locator("#pageLoading").isVisible(),false);
   // A deferred sync/resize can briefly invalidate an acknowledged region.
   // Wait for the actual ready canvas and its acknowledged native geometry
   // to remain unchanged across the resize debounce, without accepting stale IDs.
@@ -88,9 +86,9 @@ const ROOT=path.resolve(__dirname,".."),port=18766,origin="http://localhost:"+po
    let stableSince=0,last="",current=null;
    const deadline=performance.now()+3000;
    while(performance.now()<deadline){
-    const frame=document.querySelector(".study-notes-panel iframe"),canvas=frame?.contentDocument?.querySelector("#inkCanvas");
+    const frame=document.querySelector(".study-notes-panel iframe"),doc=frame?.contentDocument,canvas=doc?.querySelector("#inkCanvas");
     const region=registrations.at(-1)?.regions?.[0],snapshot=learnPencilHost.fixtureSnapshot();
-    const good=canvas&&region&&learnPencilHost.isCaptureEnabled(canvas)&&snapshot.some(s=>s.id===region.id&&s.epoch===region.epoch);
+    const good=canvas&&region&&doc.querySelector("#pageFrame").dataset.pageReady==="true"&&doc.querySelector("#pageArea").getAttribute("aria-busy")==="false"&&doc.querySelector("#pageLoading").hidden&&learnPencilHost.isCaptureEnabled(canvas)&&snapshot.some(s=>s.id===region.id&&s.epoch===region.epoch);
     const key=good?JSON.stringify(region):"";
     if(!key||key!==last){stableSince=performance.now();last=key;}
     if(key&&performance.now()-stableSince>=250){

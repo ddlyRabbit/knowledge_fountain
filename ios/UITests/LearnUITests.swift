@@ -105,6 +105,26 @@ final class LearnUITests: XCTestCase {
             print("Canonical network unavailable; explicit native Retry fallback verified")
         }
     }
+    func testHostedPaperCacheAcrossReload(){
+        let app=launch("/c++/?course=deep-learning-foundations&fixturePdfCache=1&fixtureAuthMode=signed&fixturePdfRun="+UUID().uuidString+"#/day/1")
+        let read=app.webViews.firstMatch.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH %@ AND label CONTAINS[c] %@", "Read ", "InstructGPT")).firstMatch
+        assertPressedControl(read,app,timeout:40)
+        read.tap()
+        let close=button(app,"Close PDF editor")
+        XCTAssertTrue(close.waitForExistence(timeout:45),fixtureStatus(app))
+        assertPressedControl(pressedControl(app,"Pen"),app,timeout:15)
+        close.tap()
+        XCTAssertTrue(text(app,"Hosted PDF downloads: 1 · online").waitForExistence(timeout:15),fixtureStatus(app))
+        let block=button(app,"Block hosted PDF network")
+        XCTAssertTrue(block.waitForExistence(timeout:10));block.tap()
+        XCTAssertTrue(text(app,"Hosted PDF downloads: 1 · blocked").waitForExistence(timeout:30),fixtureStatus(app))
+        assertPressedControl(read,app,timeout:25)
+        read.tap()
+        XCTAssertTrue(close.waitForExistence(timeout:30),fixtureStatus(app))
+        assertPressedControl(pressedControl(app,"Pen"),app,timeout:15)
+        close.tap()
+        XCTAssertTrue(text(app,"Hosted PDF downloads: 1 · blocked").waitForExistence(timeout:10),fixtureStatus(app))
+    }
     func testCachedPublicCourseOffline(){
         let app=launch("/c++/?course=cpp&fixtureOffline=1#/day/1")
         XCTAssertTrue(text(app,"Saved course ready").waitForExistence(timeout:40),fixtureStatus(app))
