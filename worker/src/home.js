@@ -49,6 +49,7 @@ ${catalog.length && !preview ? libraryHead(catalog,summaries) : '<title>Learn ·
 <meta name="theme-color" content="#131419" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/c++/layers.svg?v=2">
 <link rel="stylesheet" href="/c++/learn.css?v=41">
+${!preview ? '<link rel="stylesheet" href="/c++/private-course.css"><script type="module" src="/c++/private-course-ui.mjs"></script>' : ''}
 ${catalog.length ? `<style>
 .library .concept-directory{display:inline-block;margin-top:12px;font-weight:600;color:var(--accent);text-decoration:underline;text-underline-offset:4px}
 .library .course[hidden]{display:none}

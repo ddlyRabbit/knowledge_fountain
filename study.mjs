@@ -9,8 +9,8 @@ const key=owner=>"learn-resume-v1:"+owner;
 const read=owner=>{try{return JSON.parse(localStorage.getItem(key(owner)))}catch{return null}};
 const web=typeof window!=="undefined" && !window.tabletOffline;
 function link(c,hash,params={}){
-  const publicWeb=web&&!c.id.startsWith("private-");
-  const path=publicWeb?c.path:"/c++/index.html";
+  const publicWeb=web&&!/^(?:private|drive)-/.test(c.id);
+  const path=publicWeb?c.path:(web&&c.id.startsWith("drive-")?"/c++/":"/c++/index.html");
   const query=new URLSearchParams(publicWeb?params:{course:c.id,...params}).toString();
   return path+(query?"?"+query:"")+"#/"+hash;
 }

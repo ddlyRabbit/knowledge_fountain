@@ -226,13 +226,17 @@ class Tablet : Plugin() {
     fun download(call: PluginCall) {
         val resolver = context.contentResolver
         val json = call.getBoolean("json",false) == true
+        val templateKind = call.getString("templateKind")
+        if (templateKind != null && (json || templateKind !in listOf("zip", "schema") || !incoming.isFile || incoming.length() !in 1L..(1024L*1024L))) {
+            incoming.delete(); call.reject("Invalid course template"); return
+        }
         val values = ContentValues().apply {
             val supplied = call.getString("name")?.replace(Regex("[^\\p{L}\\p{N}._ -]"), "_")?.take(160)
             val scope=course(call).takeIf { it.matches(Regex("[a-z][a-z0-9-]{0,39}")) } ?: OfflineBooks.LEGACY_COURSE
-            put(MediaStore.MediaColumns.DISPLAY_NAME, if (json) {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, if (templateKind == "zip") "Learn-example-course.zip" else if (templateKind == "schema") "Learn-course-schema-v1.json" else if (json) {
                 if(scope==OfflineBooks.LEGACY_COURSE) "cpp-refresh-progress.json" else "$scope-progress.json"
             } else (supplied?.takeIf { it.endsWith(".pdf", true) } ?: "Annotated book.pdf"))
-            put(MediaStore.MediaColumns.MIME_TYPE, if (json) "application/json" else "application/pdf")
+            put(MediaStore.MediaColumns.MIME_TYPE, if (templateKind == "zip") "application/zip" else if (templateKind == "schema" || json) "application/json" else "application/pdf")
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         try {

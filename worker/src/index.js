@@ -449,7 +449,7 @@ async function handle(req, env, courses, ctx, handleQuiz) {
     return handleQuiz.getPack(env,req,publicQuizCourse(courses,quizCourse));
   }
   await ensureSchema(env);
-  if (p === "/auth-config" && req.method === "GET") return json(env, req, {authProvider:authProvider(env),enabled:authProvider(env)==="google"?googleEnabled(env):!!env.GITHUB_CLIENT_ID});
+  if (p === "/auth-config" && req.method === "GET") return json(env, req, {authProvider:authProvider(env),enabled:authProvider(env)==="google"?googleEnabled(env):!!env.GITHUB_CLIENT_ID,...(authProvider(env)==="google"&&/^AIza[\w-]{20,70}$/.test(env.LEARN_GOOGLE_PICKER_KEY||"")&&/^\d{5,20}$/.test(env.LEARN_GOOGLE_PROJECT_NUMBER||"")?{drivePicker:{apiKey:env.LEARN_GOOGLE_PICKER_KEY,projectNumber:env.LEARN_GOOGLE_PROJECT_NUMBER}}:{})});
   const primaryGoogle=authProvider(env)==="google";
   if (p === "/login" && req.method === "GET") return primaryGoogle?googleStart(env,req,url,safeReturn(env,url.searchParams.get("return")||sites(env)[0])):login(env, req, url);
   if (p === "/google/callback" && req.method === "GET") return googleCallback(env,req,url,ctx,queueSignupNotice);

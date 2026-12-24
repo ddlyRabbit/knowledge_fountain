@@ -1,0 +1,41 @@
+name: Private Drive course import checks
+on:
+  pull_request:
+    paths:
+      - 'private-course-*'
+      - 'notebooks/**'
+      - 'notebooks-vendor.json'
+      - 'tests/private-drive-course*'
+      - 'android/**'
+      - 'course-web.mjs'
+      - 'app.js'
+      - 'web-study.mjs'
+      - 'study.mjs'
+      - 'worker/src/**'
+      - '.github/workflows/private-drive-course-checks.yml'
+permissions:
+  contents: read
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Bounded ZIP, manifest, sync and shared editor pin
+        run: node scripts/vendor-notebooks.mjs && node tests/private-drive-course.mjs
+      - name: Actual desktop and touch browser import, PDF ink, and quiz
+        run: |
+          npm install --prefix "$RUNNER_TEMP/private-browser" playwright
+          "$RUNNER_TEMP/private-browser/node_modules/.bin/playwright" install --with-deps chromium
+          export NODE_PATH="$RUNNER_TEMP/private-browser/node_modules"
+          node tests/private-drive-course-web.cjs
+          MOBILE=1 node tests/private-drive-course-web.cjs
+      - name: Native Android shared shell packaging
+        working-directory: android
+        run: |
+          node package-site.mjs
+          test -f app/build/site/public/c++/private-course-validate-worker.mjs
+          test -f app/build/site/public/c++/notebooks/src/course-pdfs.js

@@ -34,8 +34,10 @@ export function offerRefresh(message,apply=()=>location.reload()){
   document.querySelector("main")?.before(panel);
 }
 export function homeTools(grid){
-  let courses=[], privateCourses=[], owner="guest";
-  const paint=()=>libraryTools(grid,[...courses,...privateCourses],owner);
+  let courses=[], privateCourses=[], imported=[], importOwner=null, owner="guest";
+  const paint=()=>libraryTools(grid,[...courses,...privateCourses,...(owner===importOwner?imported:[])],owner);
+  addEventListener("learn-imported-course-catalog",e=>{importOwner=e.detail?.owner;imported=Array.isArray(e.detail?.courses)?e.detail.courses.filter(c=>/^drive-[a-f0-9]{32}$/.test(c.id)):[];paint();});
+  dispatchEvent(new Event("learn-drive-courses-request"));
   async function load(){
     if(!courses.length){
       courses=(await savedCatalog())?.courses||[];

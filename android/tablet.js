@@ -80,6 +80,8 @@ function transferThen(blob, action) {
 }
 window.tabletDownload = (blob,json=false) =>
   transferThen(blob, () => tablet().download({json,name:blob.name || "",course:activeCourse()}));
+// Only the two bounded, app-generated private-course template exports.
+window.tabletCourseTemplateDownload=(blob,templateKind)=>{if(!["zip","schema"].includes(templateKind)||blob.size<1||blob.size>1024*1024)throw Error("Invalid course template");return transferThen(blob,()=>tablet().download({templateKind,course:activeCourse()}));};
 
 let lastOfflineSession = null;
 let sessionTail=Promise.resolve();
