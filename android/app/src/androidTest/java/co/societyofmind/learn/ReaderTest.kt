@@ -328,7 +328,7 @@ class ReaderTest {
             // Feed a known OCR result at the native commit boundary without
             // assuming ML Kit model availability or emulator pen recognition.
             // Atomic replacement and grouped undo use the actual native outbox.
-            js("""(async()=>{const {layoutCleanCopy}=await import('/c++/handwriting-cleanup.mjs');window.cleanupFixture=layoutCleanCopy('Robot notes',{page:2,aspect:792/612,x:.18,y:.45,size:.04});window.cleanupSource=window.savedMarks[1].inkId;})().catch(e=>window.problem=String(e));true""")
+            js("""(async()=>{const {layoutCleanCopy}=await import(new URL('/c++/handwriting-cleanup.mjs',location.href).href);window.cleanupFixture=layoutCleanCopy('Robot notes',{page:2,aspect:792/612,x:.18,y:.45,size:.04});window.cleanupSource=window.savedMarks[1].inkId;})().catch(e=>window.problem=String(e));true""")
             waitFor("Array.isArray(window.cleanupFixture) && !!window.cleanupSource")
             val cleanup=org.json.JSONArray(js("window.cleanupFixture"))
             val sourceId=js("window.cleanupSource").trim('"')
