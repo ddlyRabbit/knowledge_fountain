@@ -20,17 +20,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   simulator:
-    name: iOS 26 / ${{ matrix.device }}
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - device: iPhone
-            runner: macos-15
-          - device: iPad
-            runner: macos-15
+    name: iOS 26 / iPad and iPhone sequential
+    runs-on: macos-15
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,8 +30,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Select verified Xcode 26 toolchain on standard macOS runner
-        if: matrix.runner == 'macos-15'
+      - name: Select verified Xcode 26.3
         run: |
           test -d /Applications/Xcode_26.3.app/Contents/Developer
           echo 'DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer' >> "$GITHUB_ENV"
@@ -49,79 +40,95 @@ jobs:
           xcrun --sdk iphonesimulator --show-sdk-version | grep -E '^26\.'
           brew install xcodegen
           cd ios && xcodegen generate
-      - name: Validate auth, candidate fixture and packaged origin boundary
+      - name: Validate auth and native candidate assets
         run: |
           node worker/tests/ios-auth.mjs
+          node worker/tests/google-auth.mjs
           node tests/shared-drive-session.mjs
           node tests/ios-web-session-bridge.mjs
           node --check ios/scripts/fixture-server.mjs
           node --check ios/Resources/native-pencil.js
-          python3 - <<'PY'
+          python3 - <<'PYPLIST'
           import plistlib
           a=plistlib.load(open('ios/App/Info.plist','rb'));b=plistlib.load(open('ios/App/DebugInfo.plist','rb'))
           assert a['WKAppBoundDomains']==['learn.societyofmind.co','api.societyofmind.co']
           assert b['WKAppBoundDomains']==a['WKAppBoundDomains']+['localhost']
           assert 'NSAppTransportSecurity' not in a
-          PY
-      - name: Select actual iOS simulator
-        env:
-          DEVICE: ${{ matrix.device }}
+          PYPLIST
+      - name: Select both real iOS 26 simulator devices
         run: |
           xcrun simctl list devices available -j > "$RUNNER_TEMP/sim.json"
-          python3 - <<'PY' >> "$GITHUB_ENV"
+          python3 - <<'PYSIM' >> "$GITHUB_ENV"
           import json,os
           data=json.load(open(os.environ['RUNNER_TEMP']+'/sim.json'))['devices']
-          matches=[x for k,items in data.items() if 'iOS-26' in k for x in items if x.get('isAvailable') and x['name'].startswith(os.environ['DEVICE'])]
-          assert matches, "No matching iOS 26 simulator"
-          print("SIM_UDID="+matches[0]['udid'])
-          print("SIM_NAME="+matches[0]['name'])
-          PY
-      - name: Boot selected simulator
+          for prefix,key in [('iPad','IPAD'),('iPhone','IPHONE')]:
+              matches=[x for k,items in data.items() if 'iOS-26' in k for x in items if x.get('isAvailable') and x['name'].startswith(prefix)]
+              assert matches, prefix
+              print(key+"_UDID="+matches[0]['udid'])
+              print(key+"_NAME="+matches[0]['name'])
+          assert os.path.isfile(os.environ['RUNNER_TEMP']+'/sim.json')
+          PYSIM
+      - name: Compile exact common simulator targets once
         run: |
-          xcrun simctl boot "$SIM_UDID" || true
-          xcrun simctl bootstatus "$SIM_UDID" -b
-      - name: Compile Release (unsigned) and Debug test targets
-        run: |
+          xcrun simctl boot "$IPAD_UDID" || true
+          xcrun simctl bootstatus "$IPAD_UDID" -b
           xcodebuild -quiet -project ios/Learn.xcodeproj -scheme Learn -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -derivedDataPath "$RUNNER_TEMP/release" build
-          xcodebuild -quiet -project ios/Learn.xcodeproj -scheme Learn -configuration Debug -destination "platform=iOS Simulator,id=$SIM_UDID" CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=- ENABLE_DEBUG_DYLIB=NO -derivedDataPath "$RUNNER_TEMP/learn" build-for-testing
-      - name: Verify standard Xcode simulator signatures and direct launch
-        run: |
+          xcodebuild -quiet -project ios/Learn.xcodeproj -scheme Learn -configuration Debug -destination "platform=iOS Simulator,id=$IPAD_UDID" CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=- ENABLE_DEBUG_DYLIB=NO -derivedDataPath "$RUNNER_TEMP/learn" build-for-testing
           app="$RUNNER_TEMP/learn/Build/Products/Debug-iphonesimulator/Learn.app"
-          test -d "$app"
-          # Keep Xcode's own simulator signature and generated entitlements.
-          # Synthetic team/keychain-access-groups caused Taskgated launch
-          # denial on both iOS26 devices despite a valid on-disk signature.
-          codesign --verify --deep --strict --verbose=2 "$app"
-          codesign -d --entitlements :- "$app"
           runner="$RUNNER_TEMP/learn/Build/Products/Debug-iphonesimulator/LearnUITests-Runner.app"
-          codesign --verify --deep --strict --verbose=2 "$runner"
-          xcrun simctl install "$SIM_UDID" "$app"
-          xcrun simctl launch "$SIM_UDID" co.societyofmind.learn.ios --learn-fixture-origin=http://localhost:18765 || {
-            xcrun simctl spawn "$SIM_UDID" log show --last 2m --style compact --predicate 'process == "launchd" OR process == "SpringBoard" OR process == "amfid" OR process == "Learn"' | tail -100
-            exit 1
-          }
-          xcrun simctl terminate "$SIM_UDID" co.societyofmind.learn.ios
-      - name: Run real iOS WebKit and native candidate tests
+          codesign --verify --deep --strict "$app"
+          codesign --verify --deep --strict "$runner"
+          codesign -d --entitlements :- "$app"
+          shasum -a 256 "$app/Learn"
+      - name: Test both actual devices with separate cold state
         run: |
           set -euo pipefail
-          node ios/scripts/fixture-server.mjs > "$RUNNER_TEMP/fixture.log" 2>&1 &
+          mkdir -p "$RUNNER_TEMP/native"
+          node ios/scripts/fixture-server.mjs > "$RUNNER_TEMP/native/fixture.log" 2>&1 &
           fixture=$!
-          trap 'kill "$fixture" 2>/dev/null || true; cat "$RUNNER_TEMP/fixture.log"' EXIT
+          trap 'kill "$fixture" 2>/dev/null || true' EXIT
           for i in {1..30}; do curl -fsS http://localhost:18765/__test/reset >/dev/null && break; sleep 1; done
           curl -fsS http://localhost:18765/__test/reset >/dev/null
-          xcodebuild -project ios/Learn.xcodeproj -scheme Learn -configuration Debug -destination "platform=iOS Simulator,id=$SIM_UDID" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO -derivedDataPath "$RUNNER_TEMP/learn" -resultBundlePath "$RUNNER_TEMP/LearnTests.xcresult" test-without-building
-      - name: Report exact XCTest outcomes and launch diagnostics
-        if: always()
-        run: |
-          if test -d "$RUNNER_TEMP/LearnTests.xcresult"; then
-            xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/LearnTests.xcresult" || true
-          fi
-          xcrun simctl spawn "$SIM_UDID" log show --last 5m --style compact --predicate 'process == "amfid" OR process == "Learn" OR process == "launchd" AND eventMessage CONTAINS "co.societyofmind.learn.ios"' | tail -100 || true
+          app="$RUNNER_TEMP/learn/Build/Products/Debug-iphonesimulator/Learn.app"
+          expected=$(grep -hE "^ *func test[A-Z]" ios/Tests/*.swift ios/UITests/*.swift | wc -l | xargs)
+          test "$expected" -ge 14
+          failures=0
+          for device in IPAD IPHONE; do
+            if [ "$device" = IPAD ]; then udid="$IPAD_UDID"; name="$IPAD_NAME"; else udid="$IPHONE_UDID"; name="$IPHONE_NAME"; fi
+            echo "::group::$name ($udid)"
+            xcrun simctl boot "$udid" || true
+            xcrun simctl bootstatus "$udid" -b
+            xcrun simctl uninstall "$udid" co.societyofmind.learn.ios || true
+            curl -fsS http://localhost:18765/__test/reset >/dev/null
+            xcrun simctl install "$udid" "$app"
+            if ! xcrun simctl launch "$udid" co.societyofmind.learn.ios --learn-fixture-origin=http://localhost:18765; then
+              echo "$device direct launch failed" | tee -a "$RUNNER_TEMP/native/report.log"
+              failures=$((failures+1))
+              xcrun simctl spawn "$udid" log show --last 2m --style compact --predicate 'process == "amfid" OR process == "Learn" OR process == "SpringBoard"' > "$RUNNER_TEMP/native/$device-launch.log" || true
+            else
+              xcrun simctl terminate "$udid" co.societyofmind.learn.ios || true
+              result="$RUNNER_TEMP/native/$device.xcresult"
+              log="$RUNNER_TEMP/native/$device-tests.log"
+              set +e
+              xcodebuild -project ios/Learn.xcodeproj -scheme Learn -configuration Debug -destination "platform=iOS Simulator,id=$udid" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=- ENABLE_DEBUG_DYLIB=NO -derivedDataPath "$RUNNER_TEMP/learn" -resultBundlePath "$result" test-without-building 2>&1 | tee "$log"
+              code=${PIPESTATUS[0]}
+              set -e
+              passed=$(grep -cE 'Test Case .* passed' "$log" || true)
+              if [ "$code" -ne 0 ] || [ "$passed" -ne "$expected" ] || grep -Eq 'Test Case .* (failed|skipped)' "$log"; then
+                failures=$((failures+1))
+              fi
+              echo "$device tests=$passed/$expected exit=$code utc=$(date -u +%FT%TZ)" | tee -a "$RUNNER_TEMP/native/report.log"
+              if test -d "$result"; then xcrun xcresulttool get test-results summary --path "$result" | tee "$RUNNER_TEMP/native/$device-summary.json"; fi
+            fi
+            xcrun simctl shutdown "$udid" || true
+            echo "::endgroup::"
+          done
+          test "$failures" -eq 0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: learn-ios-${{ matrix.device }}-xcresult
-          path: ${{ runner.temp }}/LearnTests.xcresult
+          name: learn-ios-sequential-xcresults
+          path: ${{ runner.temp }}/native
           retention-days: 7
   browser-pencil:
     runs-on: ubuntu-latest

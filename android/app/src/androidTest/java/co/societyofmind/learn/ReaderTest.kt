@@ -174,6 +174,7 @@ class ReaderTest {
             waitFor("$cppCard && document.querySelector('.catalog-update-status')?.dataset.refreshing === 'false'")
             js("$cppCard.click()")
             waitFor("document.querySelector('.plan-action')")
+            android.util.Log.i("LayoutRegression","Reader diagnostic: plan ready")
             // Exercise both directions of the installed binary path, with a multi-chunk PDF
             // fixture and account/generation checks inherited from native shelf operations.
             js("""
@@ -191,10 +192,12 @@ class ReaderTest {
                 })().catch(e=>window.problem=String(e));true
             """)
             waitFor("window.transferVerified && window.binaryVerified")
+            android.util.Log.i("LayoutRegression","Reader diagnostic: binary roundtrip verified")
             js("location.hash='#/day/1'")
             waitFor("document.querySelector('.day .checklist')")
             js("(()=>{const c=document.querySelector('.checklist input');if(!c.checked)c.click();})()")
             waitFor("document.querySelector('.checklist input').checked")
+            android.util.Log.i("LayoutRegression","Reader diagnostic: day checklist verified")
             val stream = ByteArrayOutputStream()
             val doc = PdfDocument()
             try {
@@ -242,6 +245,7 @@ class ReaderTest {
                 })().catch(e=>window.problem=String(e));true
             """)
             waitFor("document.querySelector('#count')?.textContent==='/ 300'")
+            android.util.Log.i("LayoutRegression","Reader diagnostic: native 300 page reader created")
             waitFor("document.querySelector('.ink-reader input[type=number]').value==='2'")
             SystemClock.sleep(900)
             // The reader ignores the pen until existing annotations have loaded,
@@ -287,8 +291,10 @@ class ReaderTest {
                 return image
             }
             draw(0f)
+            android.util.Log.i("LayoutRegression","Reader diagnostic: first pen gesture dispatched")
             waitFor("!document.querySelector('#save')")
             waitFor("window.verified===1")
+            android.util.Log.i("LayoutRegression","Reader diagnostic: first gesture durably saved")
             // The actual native surface must never cover the split panel.
             // No production Google login or notebook writes during emulator tests.
             waitFor("document.querySelector('.ink-reader [aria-label=\"My notebook\"]:enabled')")
@@ -301,11 +307,14 @@ class ReaderTest {
                 fullReaderGeometry=geometry(reader)
             }
             js("document.querySelector('.ink-reader [aria-label=\"My notebook\"]').click()")
+            android.util.Log.i("LayoutRegression","Reader diagnostic: study toggle dispatched")
             waitFor("document.querySelector('.ink-reader.study-mode-open .study-notes-panel')")
+            android.util.Log.i("LayoutRegression","Reader diagnostic: study panel present")
             waitFor("""(() => {const p=document.querySelector('.native-surface').getBoundingClientRect(),n=document.querySelector('.study-notes-panel').getBoundingClientRect();return p.right<=n.left+1||n.right<=p.left+1||p.bottom<=n.top+1;})()""")
             val compact=js("matchMedia('(max-width: 760px), (orientation: portrait) and (max-width: 1024px)').matches")=="true"
             val maximize=if(compact) "Expand notebook" else "Maximize notebook"
             js("document.querySelector('.study-notes-panel [aria-label=\"$maximize\"]').click()")
+            android.util.Log.i("LayoutRegression","Reader diagnostic: study maximize dispatched")
             repeat(30){
                 var hidden=false
                 scenario.onActivity { activity ->

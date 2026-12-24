@@ -10,6 +10,16 @@ final class LearnUITests: XCTestCase {
     private func button(_ app:XCUIApplication,_ title:String)->XCUIElement{
         app.webViews.firstMatch.buttons.matching(NSPredicate(format:"label == %@",title)).firstMatch
     }
+    // WKWebView exposes aria-pressed source and notebook controls as
+    // accessibility Switches on iOS 26, despite their HTML button element.
+    // Keep exact label and type checks rather than weakening to arbitrary text.
+    private func pressedControl(_ app:XCUIApplication,_ title:String)->XCUIElement{
+        app.webViews.firstMatch.descendants(matching:.any).matching(NSPredicate(format:"label == %@",title)).firstMatch
+    }
+    private func assertPressedControl(_ control:XCUIElement,_ app:XCUIApplication,timeout:TimeInterval=15){
+        XCTAssertTrue(control.waitForExistence(timeout:timeout),fixtureStatus(app))
+        XCTAssertTrue(control.elementType == .button || control.elementType == .switch,"Expected real interactive Button/Switch, got \(control.elementType)")
+    }
     private func text(_ app:XCUIApplication,_ title:String)->XCUIElement{
         app.webViews.firstMatch.staticTexts.matching(NSPredicate(format:"label CONTAINS[c] %@",title)).firstMatch
     }
@@ -23,12 +33,13 @@ final class LearnUITests: XCTestCase {
         XCTAssertTrue(text(app,"Python for robotics").waitForExistence(timeout:15))
         app.terminate()
         let day=launch("/c++/?course=cpp&fixturePencil=1#/day/1")
-        let watch=button(day,"Watch Compilation and linking · Compiler")
-        XCTAssertTrue(watch.waitForExistence(timeout:30),fixtureStatus(day))
+        let watch=pressedControl(day,"Watch Compilation and linking · Compiler")
+        assertPressedControl(watch,day,timeout:30)
         watch.tap()
+        XCTAssertTrue(button(day,"Close viewer").waitForExistence(timeout:15),fixtureStatus(day))
         XCTAssertTrue(text(day,"Compilation and linking").waitForExistence(timeout:15))
-        let notes=button(day,"My notebook")
-        XCTAssertTrue(notes.waitForExistence(timeout:15))
+        let notes=pressedControl(day,"My notebook")
+        assertPressedControl(notes,day)
         notes.tap()
         let connect=button(day,"Connect Google Drive")
         if connect.waitForExistence(timeout:8){connect.tap()}
@@ -58,13 +69,18 @@ final class LearnUITests: XCTestCase {
         XCTAssertTrue(button(app,"Close PDF editor").waitForExistence(timeout:10))
     }
     func testGoogleIdentityPresentationAndDeclinePath(){
-        let app=launch("/__test/auth-state?mode=guest")
+        let app=launch("/c++/?course=cpp&fixtureAuthMode=guest#/settings")
         let google=app.webViews.firstMatch.links.matching(NSPredicate(format:"label == %@", "Sign in with Google"))
-        XCTAssertTrue(google.firstMatch.waitForExistence(timeout:30))
-        XCTAssertTrue(app.webViews.firstMatch.links["Sign in without Drive access"].waitForExistence(timeout:10))
+        XCTAssertTrue(google.firstMatch.waitForExistence(timeout:30),fixtureStatus(app))
+        let decline=app.webViews.firstMatch.links["Sign in without Drive access"]
+        XCTAssertTrue(decline.waitForExistence(timeout:10))
         XCTAssertFalse(app.webViews.firstMatch.links["Sign in with GitHub"].exists)
+        google.firstMatch.tap()
+        XCTAssertTrue(text(app,"Google sign-in and Drive action verified").waitForExistence(timeout:10),fixtureStatus(app))
+        decline.tap()
+        XCTAssertTrue(text(app,"Identity-only Google action verified").waitForExistence(timeout:10),fixtureStatus(app))
         app.terminate()
-        let signed=launch("/__test/auth-state?mode=signed")
+        let signed=launch("/c++/?course=cpp&fixtureAuthMode=signed#/settings")
         XCTAssertTrue(text(signed,"Signed in as").waitForExistence(timeout:30))
         XCTAssertTrue(text(signed,"ios-fixture").waitForExistence(timeout:10))
     }

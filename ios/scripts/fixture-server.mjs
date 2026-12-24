@@ -24,7 +24,15 @@ const privateCourses=privateIds.map(id=>{
 });
 const fetchShim=`<script>(()=>{const real=window.fetch.bind(window);window.fetch=(input,init)=>{
  try{const raw=input instanceof Request?input.url:String(input),u=new URL(raw,location.href);
- if(u.origin==='https://api.societyofmind.co')return real('/__test/api'+u.pathname+u.search,init);
+ if(u.origin==='https://api.societyofmind.co'){
+  // The direct native course route remains canonical. Apply only synthetic
+  // account changes to the loopback API request, even on a cached shell.
+  if(u.pathname==='/web-session'){
+   const mode=new URLSearchParams(location.search).get('fixtureAuthMode');
+   if(mode==='guest'||mode==='signed')u.searchParams.set('fixtureAuthMode',mode);
+  }
+  return real('/__test/api'+u.pathname+u.search,init);
+ }
  if(u.origin==='https://learn.societyofmind.co'&&/\\/read\\//.test(u.pathname))return real(u.pathname+u.search,init);
  if(u.origin!==location.origin)throw Error('External fetch disabled in simulator fixture');
  }catch(e){return Promise.reject(e)}return real(input,init);
@@ -66,7 +74,20 @@ const embeddedPencilControls=`<script>(()=>{if(!new URLSearchParams(location.sea
  };
  });
 })();</script>`;
-const html=x=>x.replace("</head>",fetchShim+offlineControls+embeddedPencilControls+"</head>").replaceAll('location.origin !== "https://learn.societyofmind.co"','location.origin !== "'+origin+'"');
+// DEBUG guest fixture verifies the actual CTA activated in WebKit and its
+// exact provider/limited-Drive choice, without invoking a live OAuth client.
+const authFixtureControls=`<script>(()=>{if(new URLSearchParams(location.search).get('fixtureAuthMode')!=='guest')return;
+ document.addEventListener('click',event=>{
+  const anchor=event.target.closest?.('a[href]');if(!anchor)return;
+  const target=new URL(anchor.href);
+  if(target.origin!=='https://api.societyofmind.co'||target.pathname!=='/login')return;
+  event.preventDefault();event.stopImmediatePropagation();
+  let result=document.querySelector('#fixtureAuthAction');
+  if(!result){result=document.createElement('output');result.id='fixtureAuthAction';document.querySelector('.card.account')?.append(result);}
+  result.textContent=target.searchParams.get('drive')==='0'?'Identity-only Google action verified':'Google sign-in and Drive action verified';
+ },true);
+})();</script>`;
+const html=x=>x.replace("</head>",fetchShim+offlineControls+embeddedPencilControls+authFixtureControls+"</head>").replaceAll('location.origin !== "https://learn.societyofmind.co"','location.origin !== "'+origin+'"');
 const shell=html(fs.readFileSync(path.join(ROOT,"index.html"),"utf8"))
  .replace(/<script src="data\.js[^"]*"><\/script>\s*/i,"")
  .replace(/<script src="app\.js\?v=([^"]+)"><\/script>/i,'<script type="module" src="/c++/course-web.mjs?app=$1"></script>')
@@ -231,7 +252,7 @@ const server=http.createServer(async(req,res)=>{
   if(p==="/c++/"||p==="/c++/index.html"||catalog.courses.some(c=>c.path===p))return respond(res,shell);
   if(p==="/c++/drive-session.mjs")return respond(res,driveCode,"text/javascript");
   if(p==="/__test/api/auth-config")return json(res,{enabled:true,authProvider:"google"});
-  if(p==="/__test/api/web-session"){if(req.method==="DELETE")signed=false;return json(res,{enabled:true,authProvider:"google",user:signed?{id:42,login:"ios-fixture",provider:"google",googleSub:"fixture-google-sub"}:null,ok:true});}
+  if(p==="/__test/api/web-session"){const mode=u.searchParams.get("fixtureAuthMode");if(mode==="guest"||mode==="signed")signed=mode==="signed";if(req.method==="DELETE")signed=false;return json(res,{enabled:true,authProvider:"google",user:signed?{id:42,login:"ios-fixture",provider:"google",googleSub:"fixture-google-sub"}:null,ok:true});}
   if(p==="/__test/api/private-course-catalog/v1.json")return signed&&req.headers["x-learn-account"]==="42"?json(res,{schemaVersion:1,courses:privateCourses}):json(res,{error:"Sign in"},401);
   if(p.startsWith("/__test/api/")){
    if(p.endsWith("/state")){if(req.method==="PUT")states.set(p,await read(req));return json(res,states.get(p)||{data:null,updated:0});}

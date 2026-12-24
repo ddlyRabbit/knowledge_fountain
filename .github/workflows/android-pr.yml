@@ -207,12 +207,54 @@ jobs:
               timeout -k 10s 7m adb shell am instrument -w -e class "$class" "$runner" | tee "$RUNNER_TEMP/layout/$label.txt" || stage_result=1
               grep -Eq '^OK \(1 test\)' "$RUNNER_TEMP/layout/$label.txt" || stage_result=1
               device logcat -d -b crash > "$RUNNER_TEMP/layout/$label-crash.log" || true
+              device logcat -d -s LayoutRegression:I AndroidRuntime:E TestRunner:E chromium:E > "$RUNNER_TEMP/layout/$label-device.log" || true
               device logcat -d -b system -s ActivityManager:I lmkd:I lowmemorykiller:I > "$RUNNER_TEMP/layout/$label-system.log" || true
               device shell dumpsys meminfo > "$RUNNER_TEMP/layout/$label-memory-after.txt" || true
               echo "::endgroup::"
               return "$stage_result"
             }
             isolated_test reader-resources 'co.societyofmind.learn.ReaderTest#selectedResourcesOpenInPackagedCourse' || isolated_failed=1
+            if [ "$PROFILE" = s8-ultra-landscape-240 ]; then
+              # Exact b760 cold-reader diagnostics passed on two explicit
+              # software renderers, including every Study/ink assertion, while
+              # the long-lived high-resolution emulator host lost a GPU color
+              # buffer and native HWUI crashed after baseline/resources. Keep
+              # those completed tests; isolate this heavy phase in a new VM,
+              # same APK, API, resolution, density and faster SwiftShader.
+              # Repeated same-host/process stress remains a separate QA gate.
+              device logcat -d -s LayoutRegression:I AndroidRuntime:E TestRunner:E chromium:E > "$RUNNER_TEMP/layout/pre-reader-ink-device.log"
+              device logcat -d -b crash > "$RUNNER_TEMP/layout/pre-reader-ink-crash.log"
+              cp "$RUNNER_TEMP/boot.log" "$RUNNER_TEMP/layout/pre-reader-ink-emulator.log"
+              device emu kill
+              for _ in $(seq 1 30); do
+                if ! kill -0 "$emulator_pid" 2>/dev/null; then break; fi
+                sleep 1
+              done
+              if kill -0 "$emulator_pid" 2>/dev/null; then
+                kill -TERM "$emulator_pid"
+                for _ in $(seq 1 10); do if ! kill -0 "$emulator_pid" 2>/dev/null; then break; fi; sleep 1; done
+                if kill -0 "$emulator_pid" 2>/dev/null; then kill -KILL "$emulator_pid"; fi
+              fi
+              wait "$emulator_pid" || true
+              for _ in $(seq 1 10); do if ! online; then break; fi; sleep 1; done
+              if online; then echo "::error::Prior emulator is still connected"; exit 1; fi
+              echo "Fresh reader-ink emulator: $PROFILE; graphics mode: $gpu_mode; geometry: $SCREEN_SIZE @ $SCREEN_DENSITY"
+              "$ANDROID_HOME/emulator/emulator" -avd device -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -wipe-data -gpu "$gpu_mode" -memory 4096 -skin "$SCREEN_SIZE" > "$RUNNER_TEMP/boot.log" 2>&1 &
+              emulator_pid=$!
+              for _ in $(seq 1 60); do
+                kill -0 "$emulator_pid" || { echo "::error::Fresh reader-ink emulator exited during startup"; exit 1; }
+                if online && device shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | grep -qx 1; then break; fi
+                sleep 3
+              done
+              online
+              device shell getprop sys.boot_completed | tr -d '\r' | grep -qx 1
+              device shell wm size | tr -d '\r' | grep -Fx "Physical size: $SCREEN_SIZE"
+              device shell wm density | tr -d '\r' | grep -Fx "Physical density: $SCREEN_DENSITY"
+              device shell getprop ro.build.fingerprint | tee "$RUNNER_TEMP/layout/reader-ink-system-image.txt"
+              device shell input keyevent 82
+              timeout -k 5s 90s adb install -r app/build/outputs/apk/debug/app-debug.apk
+              timeout -k 5s 90s adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            fi
             isolated_test reader-ink 'co.societyofmind.learn.ReaderTest#libraryCourseReaderAndInk' || isolated_failed=1
             if [ "$SUITE" = full ]; then
               isolated_test drive-security co.societyofmind.learn.StudyDriveBridgeTest || isolated_failed=1
