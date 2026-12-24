@@ -103,6 +103,8 @@ internal class Paper(context: Context, private val pdf: PdfRenderer, val key: St
         }
     }
 
+    fun measuredAspect(number:Int):Float = sizes[number-1]?.let{it.y.toFloat()/it.x} ?: error("Wait for the page to load")
+
     fun pageAt(x: Float, y: Float): Pair<Int, RectF>? {
         var result: Pair<Int, RectF>? = null
         visible { page, bounds -> if (page in sizes && bounds.contains(x,y)) result = page to bounds }

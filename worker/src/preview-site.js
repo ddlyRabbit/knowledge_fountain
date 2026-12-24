@@ -1,13 +1,13 @@
 import { previewRevision, previewFiles } from "./preview-revision.js";
 
-const publicFiles = /^(?:(?:app|books|data|learn-web-session)\.js|(?:annotate|ink-layer|ink-codec|ink-codec-worker|ink-wire|course-catalog|course-web|private-course-client|progress-sync|notebook-copies|quiz|daily-quiz)\.mjs|(?:style|learn)\.css|layers\.svg|(?:alpine|observatory)\.webp|index\.html|vendor\/pdf-lib\.mjs|vendor\/pdfjs\/[a-zA-Z0-9_.\/-]+|(?:[a-z0-9-]+\/)?(?:read\/|projects\/|examples\/)[a-zA-Z0-9_.\/-]+|[a-z0-9-]+\/data\.js)$/;
+const publicFiles = /^(?:(?:app|books|data|learn-web-session)\.js|(?:annotate|handwriting-cleanup|handwriting-recognition|ink-layer|ink-codec|ink-codec-worker|ink-wire|course-catalog|course-web|private-course-client|progress-sync|notebook-copies|quiz|daily-quiz)\.mjs|(?:style|learn)\.css|layers\.svg|(?:alpine|observatory)\.webp|index\.html|vendor\/pdf-lib\.mjs|vendor\/handwriting\/(?:caveat-outline\.mjs|OFL\.txt)|vendor\/pdfjs\/[a-zA-Z0-9_.\/-]+|(?:[a-z0-9-]+\/)?(?:read\/|projects\/|examples\/)[a-zA-Z0-9_.\/-]+|[a-z0-9-]+\/data\.js)$/;
 const type = {
   html: "text/html; charset=utf-8", js: "application/javascript; charset=utf-8",
   mjs: "application/javascript; charset=utf-8", css: "text/css; charset=utf-8",
   svg: "image/svg+xml", webp: "image/webp", png: "image/png", jpg: "image/jpeg",
   jpeg: "image/jpeg", pdf: "application/pdf", json: "application/json",
   csv: "text/csv; charset=utf-8", wasm: "application/wasm", woff2: "font/woff2",
-  py: "text/plain; charset=utf-8", md: "text/plain; charset=utf-8",
+  txt: "text/plain; charset=utf-8", py: "text/plain; charset=utf-8", md: "text/plain; charset=utf-8",
 };
 
 export function isPublicPreviewFile(file) {

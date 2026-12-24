@@ -76,6 +76,8 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
     private var color = Color.rgb(33,75,203)
     private var thickness = 1.8f
     var frozen = false
+    private var cleanupPage:Int? = null
+    val cleaning get() = cleanupPage!=null
     val busy get() = pending.isNotEmpty() || pen >= 0
     val dirty get() = version != savedVersion
     private val scroller = OverScroller(context)
@@ -179,6 +181,50 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         for (ink in pageInk.values) ink.node.discardDisplayList()
         pageInk.clear()
         super.onDetachedFromWindow()
+    }
+
+    fun beginCleanup(page:Int):Float {
+        check(!busy && !dirty && !frozen && !cleaning && pageLoaded(page))
+        val aspect=paper.measuredAspect(page)
+        scroller.forceFinished(true)
+        cleanupPage=page
+        visibility=View.INVISIBLE
+        return aspect
+    }
+    fun finishCleanup() {
+        cleanupPage=null
+        visibility=View.VISIBLE
+        paper.invalidate()
+    }
+    fun insertCleanup(page:Int, copied:JSONArray) {
+        check(cleanupPage==page && pageLoaded(page) && !busy)
+        require(copied.length() in 1..64)
+        val additions=ArrayList<Mark>()
+        val ids=HashSet<String>()
+        for(i in 0 until copied.length()){
+            val d=copied.getJSONObject(i)
+            require(d.getInt("page")==page && d.getString("tool")=="handwriting-cleanup" && d.getString("brush")=="pen")
+            val id=d.getString("inkId")
+            require(java.util.UUID.fromString(id).toString()==id && ids.add(id) && marksOn(page).none{it.id==id})
+            require(d.getLong("created")>=0L)
+            require(d.getDouble("opacity")==1.0 && d.getDouble("width") in 0.000001..1.0)
+            val color=d.getJSONArray("color")
+            require(color.length()==3 && (0..2).all{color.getInt(it) in 0..255})
+            val pts=d.getJSONArray("points");val samples=d.getJSONArray("samples")
+            val rings=d.getJSONArray("outlines")
+            require(pts.length() in 2..10000 && pts.length()%2==0 && samples.length()==pts.length()*2 && rings.length()==pts.length()-1)
+            require((0 until pts.length()).all{pts.getDouble(it) in 0.0..1.0})
+            require((0 until samples.length()).all{samples.getDouble(it).isFinite()})
+            var coordinates=0
+            for(j in 0 until rings.length()){
+                val ring=rings.getJSONArray(j);coordinates+=ring.length()
+                require(ring.length()>=6 && ring.length()%2==0 && coordinates<=150000)
+                require((0 until ring.length()).all{ring.getDouble(it) in 0.0..1.0})
+            }
+            require(coordinates+pts.length()+samples.length()<150000)
+            additions.add(Mark(d))
+        }
+        localEdit(PageEdit(page,additions,emptyList()))
     }
 
     fun configure(mode: String, rgb: String, size: Float) {
@@ -405,6 +451,21 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         changed(null)
     }
 
+    private fun cleanupHit(d:JSONObject,bounds:RectF,x:Float,y:Float,radius:Float):Boolean {
+        if(d.optString("tool")!="handwriting-cleanup")return false
+        val outlines=d.getJSONArray("outlines")
+        var l=1.0;var r=0.0;var t=1.0;var b=0.0
+        for(i in 0 until outlines.length()){
+            val ring=outlines.getJSONArray(i)
+            for(j in 0 until ring.length() step 2){
+                val px=ring.getDouble(j);val py=ring.getDouble(j+1)
+                l=min(l,px);r=max(r,px);t=min(t,py);b=max(b,py)
+            }
+        }
+        return x>=bounds.left+l*bounds.width()-radius && x<=bounds.left+r*bounds.width()+radius &&
+                y>=bounds.top+t*bounds.height()-radius && y<=bounds.top+b*bounds.height()+radius
+    }
+
     private fun erase(x: Float,y: Float) {
         val (page,bounds)=paper.pageAt(x,y)?:return
         fun distance(ax:Float,ay:Float,bx:Float,by:Float):Float {
@@ -421,7 +482,7 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
             val radius=10*resources.displayMetrics.density+(d.getDouble("width")*bounds.width()/2).toFloat()
             fun px(j:Int)=bounds.left+points.getDouble(j).toFloat()*bounds.width()
             fun py(j:Int)=bounds.top+points.getDouble(j).toFloat()*bounds.height()
-            val hit=if(points.length()==2)hypot(px(0)-x,py(1)-y)<radius else
+            val hit=if(d.optString("tool")=="handwriting-cleanup")cleanupHit(d,bounds,x,y,radius) else if(points.length()==2)hypot(px(0)-x,py(1)-y)<radius else
                 (2 until points.length() step 2).any{j->distance(px(j-2),py(j-1),px(j),py(j+1))<radius}
             if(hit){
                 localEdit(PageEdit(page+1,emptyList(),listOf(mark)))
@@ -450,6 +511,10 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
             val d=mark.data
             val points=d.optJSONArray("points")
             if(!erasable(d)||d.has("quad")||points==null||points.length()<2)continue
+            if(d.optString("tool")=="handwriting-cleanup"){
+                if(cleanupHit(d,bounds,x,y,partialRadius))removed.add(mark)
+                continue
+            }
             val n=points.length()/2
             val radius=partialRadius+(d.getDouble("width")*bounds.width()/2).toFloat()
             fun px(j:Int)=bounds.left+points.getDouble(2*j).toFloat()*bounds.width()

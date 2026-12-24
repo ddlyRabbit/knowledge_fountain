@@ -9,7 +9,7 @@ with zipfile.ZipFile(sys.argv[1]) as apk:
     for required in (
         "concept-layout.mjs", "c++/vendor/cytoscape-3.33.1.mjs", "concept-mind.mjs", "concept-graph.mjs", "concept-registry.mjs", "concept-mind.css",
         "index.html", "c++/index.html", "course-cache.mjs", "course-shell.mjs",
-        "c++/app.js", "c++/daily-quiz.mjs", "c++/quiz.mjs", "c++/notebook-copies.mjs", "c++/annotate.mjs", "c++/ink-layer.mjs", "c++/ink-codec.mjs", "c++/ink-codec-worker.mjs", "c++/ink-wire.mjs", "c++/vendor/pdf-lib.mjs", "c++/vendor/pdfjs/pdf.min.mjs",
+        "c++/app.js", "c++/daily-quiz.mjs", "c++/quiz.mjs", "c++/notebook-copies.mjs", "c++/annotate.mjs", "c++/ink-layer.mjs", "c++/ink-codec.mjs", "c++/ink-codec-worker.mjs", "c++/ink-wire.mjs", "c++/handwriting-recognition.mjs", "c++/handwriting-cleanup.mjs", "c++/vendor/handwriting/caveat-outline.mjs", "c++/vendor/handwriting/OFL.txt", "c++/vendor/pdf-lib.mjs", "c++/vendor/pdfjs/pdf.min.mjs",
     ):
         assert "assets/public/" + required in assets, f"Missing shell asset: {required}"
     for p in apk.namelist():
