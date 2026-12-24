@@ -273,33 +273,53 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
   const listeners = [];
   const bounds = () => {
     const {x,y,width,height} = paper.getBoundingClientRect();
-    return {x,y,width,height,viewport:innerWidth,studyHidden:dialog.classList.contains("study-focus")||dialog.classList.contains("study-expanded")};
+    return {x,y,width,height,viewport:innerWidth,...(studyResize?{studyHidden:dialog.classList.contains("study-focus")||dialog.classList.contains("study-expanded")}:{})};
   };
   // Course Study Mode changes the native view's visibility and geometry at
   // once. Send the measured current bounds immediately, not one animation
   // frame later, and keep only the latest pending layout while the prior
   // Capacitor call settles. A ResizeObserver still corrects later reflows.
   // Ordinary readers without Study Mode retain their existing resize path.
-  let studyResize=false, resizeInFlight=false, queuedResize=null, appliedResizeKey=null;
-  async function drainStudyResize(){
-    if(resizeInFlight||!opened)return;
-    resizeInFlight=true;
-    try{
-      while(opened&&queuedResize){
+  let studyResize=false, resizeJob=null, queuedResize=null, appliedResizeKey=null;
+  const directResizeTasks=new Set();
+  function drainStudyResize(){
+    if(resizeJob||directResizeTasks.size||!opened||closing)return;
+    const task=(async()=>{
+      while(opened&&!closing&&queuedResize){
         const {next,key}=queuedResize;queuedResize=null;
         if(key===appliedResizeKey)continue;
         try{await control("resize",next);appliedResizeKey=key;}
-        catch(error){appliedResizeKey=null;showError(error);}
+        catch(error){appliedResizeKey=null;if(opened&&!closing)showError(error);}
       }
-    }finally{resizeInFlight=false;}
+    })();
+    resizeJob=task;
+    void task.finally(()=>{if(resizeJob===task)resizeJob=null;if(opened&&!closing&&queuedResize)drainStudyResize();});
   }
   const resize = () => {
-    if(!opened)return;
+    if(!opened||closing)return;
     const next=bounds();
-    if(!studyResize){control("resize",next).catch(showError);return;}
+    if(!studyResize){
+      // Exactly the historical ordinary-reader payload and immediate call.
+      // Track completion only to ensure dismissal cannot race native layout.
+      const task=control("resize",next).catch(error=>{if(opened&&!closing)showError(error);});
+      directResizeTasks.add(task);
+      void task.finally(()=>{directResizeTasks.delete(task);if(studyResize&&queuedResize&&opened&&!closing)drainStudyResize();});
+      return;
+    }
     queuedResize={next,key:JSON.stringify(next)};
-    void drainStudyResize();
+    drainStudyResize();
   };
+  async function quiesceResize(timeoutMs=2000){
+    // Called after closing=true. New observer work is blocked; any pending
+    // latest geometry is discarded and in-flight native work must settle
+    // before we detach the singleton Reader (or attach another one).
+    queuedResize=null;
+    const pending=[...directResizeTasks,...(resizeJob?[resizeJob]:[])];
+    if(!pending.length)return;
+    let timer;
+    try{await Promise.race([Promise.allSettled(pending),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("Reader layout is still updating. Wait a moment and try Close again.")),timeoutMs);})]);}
+    finally{clearTimeout(timer);}
+  }
   const observer = new ResizeObserver(resize);
   let cleanupController=null;
   function controls() {
@@ -329,13 +349,14 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
     closing=true;
     clearTimeout(pageTimer);
     try {
+      await quiesceResize();
       if(pageJob)await pageJob.catch(()=>{});
       await flush();
       await control("close");
       cleanup();
       return true;
     }catch(error){showError(error);return false;}
-    finally{closing=false;if(opened)schedulePages();}
+    finally{closing=false;if(opened){if(!resizeJob&&!directResizeTasks.size)resize();schedulePages();}}
   }
   const checklist = document.querySelector(".day .checklist");
   $("#list").hidden = !checklist;
@@ -371,11 +392,10 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
       const {createStudyHost}=await import("/c++/study-mode.mjs");
       let wasListHidden=list.hidden;
       studyHost=createStudyHost(dialog,{
-        loginHref:study.loginHref,onOpen:()=>{study.bind?.();wasListHidden=list.hidden;list.hidden=true;$("#list").setAttribute("aria-pressed","false");},
+        loginHref:study.loginHref,onOpen:()=>{if(!studyResize){studyResize=true;appliedResizeKey=null;}study.bind?.();wasListHidden=list.hidden;list.hidden=true;$("#list").setAttribute("aria-pressed","false");},
         onClose:()=>{list.hidden=wasListHidden;$("#list").setAttribute("aria-pressed",String(!list.hidden));},
         onResize:resize,sourceProvider:context=>study.sourceProvider?.(context,current)||context
       });
-      studyResize=true;
       studyHost.setContext(study.context);
       studyHost.attachButton(dialog.querySelector("header"),$("#close"));
 
@@ -551,7 +571,17 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
     schedulePages();
     status.textContent=layer.message;
   } catch (e) {
-    if (opened) await control("close").catch(()=>{});
+    if(opened){
+      closing=true;
+      try{await quiesceResize();await control("close");}
+      catch(closeError){
+        // Do not detach the web shell or allow a replacement native reader
+        // while the current native surface still owns an in-flight layout.
+        closing=false;busy=false;controls();
+        showError(Error("Cannot open editable PDF. Existing ink is retained. "+closeError.message));
+        return;
+      }
+    }
     cleanup();
     throw new Error("Cannot open editable PDF. Existing ink is retained. "+e.message);
   }

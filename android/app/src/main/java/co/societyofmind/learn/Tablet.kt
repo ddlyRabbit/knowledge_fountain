@@ -465,7 +465,12 @@ class Tablet : Plugin() {
         params.leftMargin = px("x")
         params.topMargin = px("y")
         view.layoutParams = params
-        view.visibility = if (view.cleaning || call.getBoolean("studyHidden",false)==true) android.view.View.INVISIBLE else android.view.View.VISIBLE
+        // No visibility mutation for the historical ordinary PDF payload.
+        // Only actual Study Mode geometry transitions explicitly vote hide/show.
+        call.getBoolean("studyHidden")?.let { hidden->
+            val desired=if(hidden)android.view.View.INVISIBLE else android.view.View.VISIBLE
+            if(view.visibility!=desired)view.visibility=desired
+        }
     }
 
     @PluginMethod

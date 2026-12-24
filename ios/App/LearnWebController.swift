@@ -29,7 +29,9 @@ final class LearnWebController: UIViewController, WKNavigationDelegate, WKUIDele
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
         auth = LearnAuthCoordinator(policy: policy, anchor: { [weak self] in
             self?.view.window ?? UIWindow()
-        }, presentingViewController: { [weak self] in self })
+        }, presentingViewController: { [weak self] in self }, reloadTrusted: { [weak self] url in
+            self?.load(url,cachePolicy:.reloadIgnoringLocalCacheData) ?? false
+        })
         auth.install(in: configuration.userContentController)
         pencil = LearnPencilBridge(policy: policy)
         pencil.install(in: configuration.userContentController)
@@ -71,11 +73,12 @@ final class LearnWebController: UIViewController, WKNavigationDelegate, WKUIDele
         webView.evaluateJavaScript("window.dispatchEvent(new Event('som-catalog-resume'))",completionHandler:nil)
     }
     func handleProviderCallback(_ url: URL) -> Bool { auth?.handleProviderCallback(url) ?? false }
-    private func load(_ url: URL) {
-        guard policy.allowedTopPath(url) else { return }
+    @discardableResult private func load(_ url: URL,cachePolicy:URLRequest.CachePolicy = .useProtocolCachePolicy)->Bool {
+        guard policy.allowedTopPath(url) else { return false }
         failedOverlay?.removeFromSuperview(); failedOverlay = nil
         nativeRequest = url
-        webView.load(URLRequest(url: url, cachePolicy: .useProtocolCachePolicy, timeoutInterval: 35))
+        webView.load(URLRequest(url: url, cachePolicy: cachePolicy, timeoutInterval: 35))
+        return true
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
@@ -99,8 +102,7 @@ final class LearnWebController: UIViewController, WKNavigationDelegate, WKUIDele
         if policy.isLogin(url), action.sourceFrame.isMainFrame, sourceTrusted {
             decisionHandler(.cancel); auth.beginSignIn(requestDrive: !((URLComponents(url:url,resolvingAgainstBaseURL:false)?.queryItems ?? []).contains { $0.name == "drive" && $0.value == "0" })); return
         }
-        if policy.allowedTopPath(url),
-           sourceTrusted || nativeRequest == url || webView.url == nil {
+        if policy.allowsTopNavigation(to:url,sourceTrusted:sourceTrusted,pendingNative:nativeRequest,initial:webView.url==nil) {
             nativeRequest = nil
             if action.shouldPerformDownload { decisionHandler(.download) }
             else { decisionHandler(.allow) }

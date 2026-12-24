@@ -23,9 +23,69 @@ const ROOT=path.resolve(__dirname,".."),port=18766,origin="http://localhost:"+po
   await page.getByRole("button",{name:"Watch Compilation and linking · Compiler",exact:true}).click();
   const source=await page.locator(".p-body iframe").elementHandle();
   await page.getByRole("button",{name:"My notebook",exact:true}).click();
-  await page.getByRole("button",{name:"Connect Google Drive",exact:true}).click();
   const iframe=page.frameLocator(".study-notes-panel iframe");
+  await iframe.locator("#pageFrame").waitFor({state:"attached"});
+  // Hold the real IDB-backed library read *after* openDoc establishes its
+  // contextual page but before the editor raster can become writable.
+  await iframe.locator("body").evaluate(async()=>{
+   const {Library}=await import("/c++/notebooks/src/library.js");
+   const original=Library.prototype.list;window.__holdReady=true;
+   window.__readyWait=new Promise(r=>window.__releaseReady=r);
+   Library.prototype.list=async function(...args){
+    if(window.__holdReady&&document.querySelector("#docName")?.textContent.includes("C++"))await window.__readyWait;
+    return original.apply(this,args);
+   };
+   // Responsive layout can legitimately invoke showPage while the library
+   // list is pending. Hold that real ink read too, so the tested viewport
+   // transition cannot complete the page before we send stale input.
+   const {InkStore}=await import("/c++/notebooks/src/ink.js"),originalInk=InkStore.prototype.getPage;
+   window.__rawInkGetPage=originalInk;
+   InkStore.prototype.getPage=async function(...args){
+    if(window.__holdReady&&document.querySelector("#docName")?.textContent.includes("C++"))await window.__readyWait;
+    return originalInk.apply(this,args);
+   };
+  });
+  await page.getByRole("button",{name:"Connect Google Drive",exact:true}).click();
   await iframe.locator("#courseContext").getByText("Compilation and linking",{exact:false}).waitFor();
+  await iframe.locator("#pageLoading").waitFor({state:"visible"});
+  assert.equal(await iframe.locator("#pageFrame").getAttribute("data-page-ready"),"false");
+  assert.equal(await iframe.locator("#pageArea").getAttribute("aria-busy"),"true");
+  const rawCount=()=>iframe.locator("body").evaluate(async()=>{
+   const {Library}=await import("/c++/notebooks/src/library.js"),{InkStore}=await import("/c++/notebooks/src/ink.js"),{inkDocumentId}=await import("/c++/notebooks/src/sync.js");
+   const lib=await new Library().open(),ink=await InkStore.open();
+   try{
+    const tx=lib.db.transaction("docs"),docs=await new Promise((resolve,reject)=>{const req=tx.objectStore("docs").getAll();req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});
+    const doc=docs.find(x=>x.title===document.querySelector("#docName").textContent);
+    const index=Number(document.querySelector("#pageLabel").textContent.split("/")[0])-1;
+    if(!doc||!doc.pages[index])throw Error("Missing contextual page in actual journal");
+    return (await window.__rawInkGetPage.call(ink,inkDocumentId(doc),doc.pages[index].id)).length;
+   }finally{lib.db.close();ink.close();}
+  });
+  assert.equal(await rawCount(),0);
+  await page.setViewportSize({width:390,height:844});
+  const held=await iframe.locator("#pageLoading").evaluate(el=>{
+   const r=el.getBoundingClientRect(),x=r.x+r.width*.5,y=r.y+r.height*.5;
+   return {w:r.width,h:r.height,hit:document.elementFromPoint(x,y)?.id};
+  });
+  assert.ok(held.w>20&&held.h>20);assert.equal(held.hit,"pageLoading");
+  assert.equal(await page.evaluate(()=>{
+   const c=document.querySelector(".study-notes-panel iframe")?.contentDocument?.querySelector("#inkCanvas");return learnPencilHost.isCaptureEnabled(c);
+  }),false);
+  const overlay=await iframe.locator("#pageLoading").boundingBox();
+  await page.mouse.move(overlay.x+overlay.width*.3,overlay.y+overlay.height*.3);await page.mouse.down();await page.mouse.move(overlay.x+overlay.width*.4,overlay.y+overlay.height*.4,{steps:5});await page.mouse.up();
+  assert.equal(await iframe.locator("#pageFrame").getAttribute("data-page-ready"),"false");
+  // Even synthetic direct pointer events at the stale canvas are rejected.
+  await iframe.locator("#inkCanvas").evaluate(c=>{
+   const r=c.getBoundingClientRect();for(const type of ["pointerdown","pointermove","pointerup"])
+    c.dispatchEvent(new PointerEvent(type,{pointerId:77,pointerType:"mouse",button:0,buttons:type==="pointerup"?0:1,clientX:r.x+10,clientY:r.y+10,bubbles:true}));
+  });
+  assert.equal(await rawCount(),0);
+  assert.equal(await source.evaluate(n=>n.isConnected),true);
+  await page.setViewportSize({width:1180,height:820});
+  await iframe.locator("body").evaluate(()=>{window.__holdReady=false;window.__releaseReady();});
+  await iframe.locator("#pageFrame[data-page-ready=true]").waitFor();
+  assert.equal(await iframe.locator("#pageArea").getAttribute("aria-busy"),"false");
+  assert.equal(await iframe.locator("#pageLoading").isVisible(),false);
   await page.waitForFunction(()=>{
    const frame=document.querySelector(".study-notes-panel iframe"),canvas=frame?.contentDocument?.querySelector("#inkCanvas");
    return canvas&&learnPencilHost.isCaptureEnabled(canvas);
@@ -44,17 +104,21 @@ const ROOT=path.resolve(__dirname,".."),port=18766,origin="http://localhost:"+po
   const painted=async()=>await iframe.locator("#baseInkCanvas").evaluate(c=>c.getContext("2d").getImageData(0,0,c.width,c.height).data.some((x,i)=>i%4===3&&x>0));
   for(let i=0;i<100&&!await painted();i++)await page.waitForTimeout(60);
   assert.equal(await painted(),true);
+  for(let i=0;i<50&&await rawCount()!==1;i++)await page.waitForTimeout(60);
+  assert.equal(await rawCount(),1);
   assert.equal(await source.evaluate(n=>n.isConnected),true);
   // Reopen the same canonical note: the stroke exists in the real journal.
   await page.getByRole("button",{name:"Close notebook",exact:true}).click();
   await page.getByRole("button",{name:"My notebook",exact:true}).click();
   await iframe.locator("#courseContext").getByText("Compilation and linking",{exact:false}).waitFor();
+  await iframe.locator("#pageFrame[data-page-ready=true]").waitFor();
   for(let i=0;i<100&&!await painted();i++)await page.waitForTimeout(60);
   assert.equal(await painted(),true);
+  assert.equal(await rawCount(),1);
   assert.equal(await source.evaluate(n=>n.isConnected),true);
   const files=await fetch(origin+"/__test/drive/list",{method:"POST",headers:{"Content-Type":"application/json"},body:'{"prefix":""}'}).then(r=>r.json());
   assert.ok(files.some(f=>/\.bin$/.test(f.path)),"private fixture Drive contains synced ink bytes");
   assert.deepEqual(errors,[]);
-  console.log("PASS: real embedded shared editor receives top-level native Pencil geometry/pressure, keeps source mounted and restores durable ink after close/reopen and fixture Drive sync.");
+  console.log("PASS: delayed embedded page load blocks stale mouse and native Pencil on compact viewport, then exact single durable native stroke, preserves source, close/reopen and fixture Drive sync.");
  }finally{if(browser)await browser.close();server.kill("SIGTERM");}
 })().catch(error=>{console.error(error);process.exitCode=1});

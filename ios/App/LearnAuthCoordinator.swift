@@ -94,6 +94,7 @@ final class LearnAuthCoordinator:NSObject, WKScriptMessageHandlerWithReply, ASWe
     private let policy:LearnWebPolicy
     private let anchor:()->ASPresentationAnchor
     private let presentingViewController:()->UIViewController?
+    private let reloadTrusted:(URL)->Bool
     private weak var webView:WKWebView?
     private var generation=0
     private var committed=false
@@ -109,8 +110,8 @@ final class LearnAuthCoordinator:NSObject, WKScriptMessageHandlerWithReply, ASWe
     private var signupExpiry=Date.distantPast
     private func clearSignupGrant(){signupGrant=nil;signupOwner=nil;signupExpiry=Date.distantPast}
     private let scope="https://www.googleapis.com/auth/drive.file"
-    init(policy:LearnWebPolicy,anchor:@escaping ()->ASPresentationAnchor,presentingViewController:@escaping ()->UIViewController? = { nil }) {
-        self.policy=policy; self.anchor=anchor; self.presentingViewController=presentingViewController
+    init(policy:LearnWebPolicy,anchor:@escaping ()->ASPresentationAnchor,presentingViewController:@escaping ()->UIViewController? = { nil },reloadTrusted:@escaping (URL)->Bool) {
+        self.policy=policy; self.anchor=anchor; self.presentingViewController=presentingViewController;self.reloadTrusted=reloadTrusted
         super.init()
         LearnIOSAuthProof.forget()
     }
@@ -216,8 +217,17 @@ final class LearnAuthCoordinator:NSObject, WKScriptMessageHandlerWithReply, ASWe
            let expires=grant["expiresIn"] as? Int,expires>0 {
             signupGrant=grant;signupOwner=owner.stringValue;signupExpiry=Date().addingTimeInterval(TimeInterval(min(expires,120)))
         }
-        // Native cookie installation followed by ordinary existing account probe.
-        webView.load(URLRequest(url:source,cachePolicy:.reloadIgnoringLocalCacheData))
+        // Route through the controller's exact canonical native load, which
+        // grants no arbitrary origin/path privilege even if WebKit supplies
+        // an originless sourceFrame for this programmatic navigation.
+        guard reloadTrusted(source) else{
+            clearSignupGrant()
+            let actual=await store.allCookies()
+            if actual.contains(where:{ $0.name==cookie.name && $0.domain==cookie.domain && $0.path==cookie.path && $0.value==cookie.value }) {
+                await store.deleteCookie(cookie)
+            }
+            throw LearnIOSAuthProof.Failure.invalid
+        }
     }
     func handleProviderCallback(_ url:URL)->Bool {
         // ASWebAuthenticationSession owns GitHub callbacks. Never accept them

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": "d9858ef7704d7d2ec9ad4064be20299bd66cb4d9",
+  "revision": "1827f67711f397c7bda8c82a8ddb2aca05c7499f",
   "files": {
     "fonts/Caveat-Bold.ttf": {
       "upstream": "b42cc772f3528d9150c29d6051e2ed3fd472ad4e584c73fe1500ee628d6b1ac0",
@@ -15,12 +15,12 @@
       "learn": "271ee7c4a60b1be2ba13a66990e7475c76c982ac6e906c9db25139976282f6b8"
     },
     "index.html": {
-      "upstream": "0ea79aa2dae8bf30ca50ba69ae8ccf351c5b310e917c887d0f590017ec5970c3",
-      "learn": "0ea79aa2dae8bf30ca50ba69ae8ccf351c5b310e917c887d0f590017ec5970c3"
+      "upstream": "85cae77ce1978ce4c1af81f82e02c5758e9a5733b626d510b380e95a73c9c00a",
+      "learn": "85cae77ce1978ce4c1af81f82e02c5758e9a5733b626d510b380e95a73c9c00a"
     },
     "src/app.js": {
-      "upstream": "34eaff0e1f5bbf0b449d9697cba897ebe23a1a4858af5e229e31ae09cac2769d",
-      "learn": "53ec9ab7cbdab23c51c248ceb32b7a32ab352f67e72fcd80555dadf7ba26f29b"
+      "upstream": "dd48b3ea474c31bc3882d37cd3326794af4105ea88e11ffd29eb95a8fbef8258",
+      "learn": "c685be8e42416fd6f68d62f61b8ad6245b2a6e495c430106702943ee0a1ab85a"
     },
     "src/audio.js": {
       "upstream": "03fa9d99c685494f8a822aafb63a0dff095a14a6937d359879c3823ba7af3e63",
@@ -99,8 +99,8 @@
       "learn": "e3ad42e178c9006f3470ee6421aecc7be3f9731d5cf8460751bac66740afcd42"
     },
     "style.css": {
-      "upstream": "4220044b33cce43e0835d79f76f6657715f100d5ab9d1ccc04b22b7184717878",
-      "learn": "75daf44bca97bbc70d01f4c0411ff9d37db4dc8b86c1654549f383504d87633b"
+      "upstream": "c97cb3161ea9e1274799a15d448cf8f287636af4c2b9eeb5219441005e6b13b5",
+      "learn": "7470089f1f0ce0a2afdc5980d0b25f4f51ba43b23ce4e033abb031655d87bfe5"
     },
     "src/host-cloud.js": {
       "upstream": null,

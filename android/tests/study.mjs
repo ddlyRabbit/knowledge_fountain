@@ -38,42 +38,66 @@ assert.deepEqual(pages,[3,4,2,1]);
 await importForReading({...options,source:()=>assert.fail(),initial:marks=>assert.deepEqual(marks,[]),pdfjs:()=>assert.fail()});
 console.log("PASS: study navigation, hosted offline cache, incremental PDF import and generation cache");
 
-// Exercise the actual Tablet reader resize closure, not a duplicate queue.
-// A slow native bridge must never accumulate stale hidden layouts after close.
+// Exercise the actual Tablet reader bounds, resize and close-drain closures,
+// not a duplicate queue. The ordinary path retains historical immediate calls
+// and payload. Native detach must wait for already-issued layout work.
 const {readFileSync}=await import("node:fs");
 const tabletSource=readFileSync(new URL("../tablet.js",import.meta.url),"utf8");
-const start=tabletSource.indexOf("  let studyResize=false, resizeInFlight=false");
+const start=tabletSource.indexOf("  const bounds = () => {");
 const end=tabletSource.indexOf("  const observer = new ResizeObserver(resize);",start);
 assert.ok(start>0&&end>start);
-const makeResize=new Function("bounds","control","showError","opened",tabletSource.slice(start,end)+
-  "return {resize,study(){studyResize=true},close(){opened=false;queuedResize=null}};");
+const closeStart=tabletSource.indexOf("  async function close()",end),closeEnd=tabletSource.indexOf("  const checklist",closeStart);
+assert.match(tabletSource.slice(closeStart,closeEnd),/closing=true;[\s\S]*await quiesceResize\(\);[\s\S]*await control\("close"\);[\s\S]*cleanup\(\)/,"actual reader close must await native resize before detach");
+const makeResize=new Function("paper","dialog","innerWidth","control","showError","opened","let closing=false;"+tabletSource.slice(start,end)+
+  "return {resize,bounds,study(){studyResize=true;appliedResizeKey=null},beginClose(timeout){closing=true;return quiesceResize(timeout)},cleanup(){opened=false;queuedResize=null},retry(){closing=false}};");
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-let rectangle={width:100,height:100,studyHidden:false},calls=[],pending=[],errors=[];
+let rectangle={x:1,y:2,width:100,height:100},focused=false,calls=[],pending=[],errors=[];
+const paper={getBoundingClientRect:()=>rectangle},dialog={classList:{contains:name=>name==="study-focus"&&focused}};
 function nativeControl(action,next){
-  assert.equal(action,"resize");calls.push({...next});
+  calls.push({action,...next});
   return new Promise((resolve,reject)=>pending.push({resolve,reject}));
 }
-const queue=makeResize(()=>rectangle,nativeControl,error=>errors.push(error),true);
+const make=()=>makeResize(paper,dialog,1200,nativeControl,error=>errors.push(error),true);
+const queue=make();
+assert.deepEqual(queue.bounds(),{...rectangle,viewport:1200},"ordinary PDF omits Study visibility flag");
 queue.study();queue.resize();
-rectangle={width:0,height:0,studyHidden:true};queue.resize();
-rectangle={width:100,height:100,studyHidden:false};queue.resize();
-assert.equal(calls.length,1,"only one native resize in flight");
+assert.equal(calls[0].studyHidden,false);
+focused=true;rectangle={x:1,y:2,width:0,height:0};queue.resize();
+focused=false;rectangle={x:1,y:2,width:100,height:100};queue.resize();
+assert.equal(calls.length,1,"only one native Study resize in flight");
 pending.shift().resolve();await tick();
 assert.equal(calls.length,1,"obsolete hidden layout was coalesced, unchanged visible layout retained");
-rectangle={width:10,height:10,studyHidden:true};queue.resize();
-rectangle={width:120,height:100,studyHidden:false};queue.resize();queue.resize();
+focused=true;rectangle={x:1,y:2,width:10,height:10};queue.resize();
+focused=false;rectangle={x:1,y:2,width:120,height:100};queue.resize();queue.resize();
 assert.equal(calls.length,2,"focus hide in flight, latest restore pending");
 pending.shift().resolve();await tick();
-assert.equal(calls.length,3);assert.deepEqual(calls.at(-1),rectangle);
-pending.shift().resolve();await tick();
-queue.resize();assert.equal(calls.length,3,"identical observer reflow is suppressed");
-rectangle={width:10,height:10,studyHidden:true};queue.resize();
-rectangle={width:120,height:100,studyHidden:false};queue.resize();
-queue.close();pending.shift().resolve();await tick();
-assert.equal(calls.length,4,"closed native reader cannot drain a stale pending restore");
+assert.equal(calls.length,3);assert.deepEqual(calls.at(-1),{action:"resize",...rectangle,viewport:1200,studyHidden:false});
+pending.shift().resolve();await tick();queue.resize();assert.equal(calls.length,3,"identical observer reflow is suppressed");await tick();
+// Reproduce the old close race exactly: closing=true while the singleton is
+// still attached and an older resize is unresolved. The queued restore must
+// be discarded; the detach operation is not issued before the first completes.
+focused=true;rectangle={x:1,y:2,width:10,height:10};queue.resize();
+focused=false;rectangle={x:1,y:2,width:120,height:100};queue.resize();
+let safeToDetach=false;
+const drain=queue.beginClose(200).then(()=>{safeToDetach=true;});
+queue.resize();await tick();assert.equal(safeToDetach,false);assert.equal(calls.length,4);
+pending.shift().resolve();await drain;await tick();assert.equal(safeToDetach,true);assert.equal(calls.length,4,"queued resize never drains after close starts");
+queue.cleanup();queue.resize();assert.equal(calls.length,4);
+// Ordinary path is not serialized and never sets native visibility. Both
+// layout operations must complete before the native singleton can detach.
+const old=make();old.resize();old.resize();assert.equal(calls.length,6);
+assert(calls.slice(-2).every(call=>!("studyHidden" in call)));
+let ordinarySafe=false;const ordinary=old.beginClose(200).then(()=>{ordinarySafe=true;});
+old.resize();pending.shift().resolve();await tick();assert.equal(ordinarySafe,false);
+pending.shift().resolve();await ordinary;assert.equal(ordinarySafe,true);old.cleanup();assert.equal(calls.length,6);
+// First Study toggle waits for old direct ordinary resize; it cannot write a
+// stale visible ordinary geometry after the newer focused layout.
+const transition=make();transition.resize();transition.study();focused=true;transition.resize();assert.equal(calls.length,7);
+pending.shift().resolve();await tick();assert.equal(calls.length,8);assert.equal(calls.at(-1).studyHidden,true);
+pending.shift().resolve();await tick();transition.cleanup();
+// Slow native bridge: bounded error keeps reader attached; retry is safe once
+// the real native resize completed. No new attach/detach may outrun it.
+const slow=make();slow.study();slow.resize();await assert.rejects(slow.beginClose(15),/try Close again/);
+assert.equal(calls.length,9);slow.retry();pending.shift().resolve();await tick();await slow.beginClose(200);slow.cleanup();
 assert.deepEqual(errors,[]);
-// A normal PDF without Study Mode continues using the existing direct call.
-const old=makeResize(()=>rectangle,nativeControl,error=>errors.push(error),true);
-old.resize();old.resize();assert.equal(calls.length,6);
-pending.splice(0).forEach(p=>p.resolve());await tick();
-console.log("PASS: native Study resize latest-only serialized/hide/restore/close, duplicate geometry suppression, ordinary reader path unchanged");
+console.log("PASS: ordinary PDF exact payload/immediate geometry, Study transition/dedupe, native close waits on in-flight resize, pending layout dropped, bounded retry and no stale detach.");

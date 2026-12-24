@@ -68,6 +68,9 @@ struct LearnWebPolicy {
     func externalURL(_ url: URL) -> Bool {
         url.scheme == "https" && url.user == nil && url.password == nil
     }
+    func allowsTopNavigation(to url:URL,sourceTrusted:Bool,pendingNative:URL?,initial:Bool)->Bool {
+        allowedTopPath(url) && (sourceTrusted || pendingNative==url || initial)
+    }
     func allowedTopPath(_ url: URL) -> Bool {
         guard isTrustedURL(url) else { return false }
         // Foundation URL.path may trim a terminal slash (iOS 26). Use the

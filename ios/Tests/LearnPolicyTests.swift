@@ -35,6 +35,20 @@ final class LearnPolicyTests:XCTestCase {
         XCTAssertEqual(escape.startURL.host,"localhost")
         #endif
     }
+    func testExactOriginlessPostCookieNativeNavigation(){
+        let p=LearnWebPolicy(arguments:[])
+        let source=URL(string:"https://learn.societyofmind.co/c++/?course=cpp&item=concept-1-1&source=0#/day/1")!
+        let other=URL(string:"https://learn.societyofmind.co/c++/?course=cpp#/day/2")!
+        XCTAssertTrue(p.allowsTopNavigation(to:source,sourceTrusted:false,pendingNative:source,initial:false))
+        XCTAssertFalse(p.allowsTopNavigation(to:other,sourceTrusted:false,pendingNative:source,initial:false))
+        XCTAssertFalse(p.allowsTopNavigation(to:source,sourceTrusted:false,pendingNative:nil,initial:false))
+        XCTAssertTrue(p.allowsTopNavigation(to:source,sourceTrusted:true,pendingNative:nil,initial:false))
+        for bad in ["https://learn.societyofmind.co.evil.test/c++/","https://api.societyofmind.co/login","https://learn.societyofmind.co/c++/notebooks/index.html"]{
+            let url=URL(string:bad)!
+            XCTAssertFalse(p.allowsTopNavigation(to:url,sourceTrusted:false,pendingNative:url,initial:false),bad)
+            XCTAssertFalse(p.allowsTopNavigation(to:url,sourceTrusted:true,pendingNative:nil,initial:true),bad)
+        }
+    }
     func testPencilGeometryClipsAndNormalizes(){
         let r=PencilRegion(id:"pencil-1",epoch:3,left:20,top:50,width:400,height:800,clipLeft:30,clipTop:100,clipWidth:380,clipHeight:400)
         XCTAssertTrue(r.isValid)
