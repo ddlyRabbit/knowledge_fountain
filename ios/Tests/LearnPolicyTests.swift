@@ -32,9 +32,9 @@ final class LearnPolicyTests:XCTestCase {
         XCTAssertEqual(r.normalized(CGPoint(x:220,y:450)).x,0.5,accuracy:1e-8)
         XCTAssertEqual(r.normalized(CGPoint(x:220,y:450)).y,0.5,accuracy:1e-8)
         XCTAssertEqual(r.normalized(CGPoint(x:-100,y:1300)),CGPoint(x:0,y:1))
-        let update=PencilRegionUpdate(kind:"regions",generation:1,width:1024,height:768,regions:[r])
+        let update=PencilRegionUpdate(kind:"regions",token:UUID().uuidString,generation:1,width:1024,height:768,regions:[r])
         XCTAssertTrue(update.isValid)
-        XCTAssertFalse(PencilRegionUpdate(kind:"regions",generation:2,width:1024,height:768,regions:[r,r]).isValid)
-        XCTAssertFalse(PencilRegionUpdate(kind:"regions",generation:2,width:.nan,height:768,regions:[r]).isValid)
+        XCTAssertFalse(PencilRegionUpdate(kind:"regions",token:UUID().uuidString,generation:2,width:1024,height:768,regions:[r,r]).isValid)
+        XCTAssertFalse(PencilRegionUpdate(kind:"regions",token:UUID().uuidString,generation:2,width:.nan,height:768,regions:[r]).isValid)
     }
 }

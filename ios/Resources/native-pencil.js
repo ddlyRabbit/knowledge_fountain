@@ -7,7 +7,7 @@
   const fixture=location.protocol==="http:"&&location.hostname==="localhost"&&location.port;
   if(!canonical&&!fixture)return;
   const entries=new Map(), byId=new Map(), observed=new Map();
-  let generation=0, serial=0, pending=false, previous="";
+  let generation=0, pending=false, previous="", token=null;
   const safeKey=x=>String(x??"").slice(0,240);
   const finite=x=>Number.isFinite(x);
   const intersect=(a,b)=>({left:Math.max(a.left,b.left),top:Math.max(a.top,b.top),right:Math.min(a.right,b.right),bottom:Math.min(a.bottom,b.bottom)});
@@ -54,7 +54,7 @@
   }
   function schedule(){if(!pending){pending=true;requestAnimationFrame(update);}}
   function update(){
-    pending=false;
+    pending=false;if(!token)return;
     const regions=[],sent=[];
     for(const e of entries.values()){
       if(!e.canvas.isConnected||ownerFor(e.canvas)!==e.scope){e.dispose();continue;}
@@ -69,7 +69,7 @@
     if(shape===previous)return;
     previous=shape;
     const sequence=++generation;
-    window.webkit.messageHandlers.learnPencil.postMessage({kind:"regions",generation:sequence,width:innerWidth,height:innerHeight,regions})
+    window.webkit.messageHandlers.learnPencil.postMessage({kind:"regions",token,generation:sequence,width:innerWidth,height:innerHeight,regions})
       .then(reply=>{
         if(reply?.ok!==true||reply.generation!==sequence||generation!==sequence)return;
         for(const [e,epoch] of sent)if(e.epoch===epoch)e.ack=epoch;
@@ -88,7 +88,7 @@
     const scope=ownerFor(canvas);
     if(!scope||canvas?.tagName!=="CANVAS"||typeof callback!=="function")return ()=>{};
     entries.get(canvas)?.dispose();
-    const id="pencil-"+(++serial),e={canvas,callback,active,key,scope,id,epoch:1,ack:0,signature:"",pointer:null};
+    const id="pencil-"+crypto.randomUUID(),e={canvas,callback,active,key,scope,id,epoch:1,ack:0,signature:"",pointer:null};
     const observer=new scope.ResizeObserver(schedule);
     observer.observe(canvas);
     const frameObserver=scope!==window&&scope.frameElement?new ResizeObserver(schedule):null;
@@ -99,7 +99,7 @@
   }
   function receive(batch){
     const e=byId.get(batch?.regionId);
-    if(!e||!Number.isSafeInteger(batch.epoch)||!Number.isSafeInteger(batch.pointerId)||batch.pointerId>=0||
+    if(!token||batch.token!==token||!e||!Number.isSafeInteger(batch.epoch)||!Number.isSafeInteger(batch.pointerId)||batch.pointerId>=0||
        !["begin","move","end","cancel"].includes(batch.phase)||!Array.isArray(batch.samples)||batch.samples.length>256)return false;
     if(batch.phase==="begin"){
       if(!batch.samples.length||e.epoch!==batch.epoch||e.ack!==batch.epoch||JSON.stringify(geometry(e))!==e.signature||e.pointer)return false;
@@ -112,8 +112,8 @@
     return true;
   }
   const host={
-    register,receive,refresh:()=>schedule(),resetRegistration:()=>{previous="";for(const e of entries.values())e.ack=0;schedule();},
-    ...(fixture?{fixtureSnapshot:()=>[...entries.values()].filter(e=>e.ack===e.epoch).map(e=>({id:e.id,epoch:e.epoch}))}:{}),
+    register,receive,refresh:()=>schedule(),activate:value=>{if(typeof value!=="string"||!(/^[0-9a-f-]{36}$/i.test(value)))return;if(token!==value){token=value;generation=0;previous="";for(const e of entries.values()){stop(e);e.ack=0;}}schedule();},
+    ...(fixture?{fixtureSnapshot:()=>[...entries.values()].filter(e=>e.ack===e.epoch).map(e=>({id:e.id,epoch:e.epoch,token}))}:{}),
     isCaptureEnabled:canvas=>{
       const e=entries.get(canvas);
       return !!e&&e.ack===e.epoch&&JSON.stringify(geometry(e))===e.signature;

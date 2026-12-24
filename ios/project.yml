@@ -29,11 +29,10 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: co.societyofmind.learn.ios
-        PRODUCT_NAME: SoM
         PRODUCT_MODULE_NAME: SoM
         GENERATE_INFOPLIST_FILE: NO
-        LEARN_GOOGLE_IOS_CLIENT_ID: REPLACE_LEARN_IOS_CLIENT_ID.apps.googleusercontent.com
-        LEARN_GOOGLE_IOS_REVERSED_ID: com.googleusercontent.apps.REPLACE_LEARN_IOS_CLIENT_ID
+        LEARN_GOOGLE_IOS_CLIENT_ID: REPLACELEARNIOSCLIENTID.apps.googleusercontent.com
+        LEARN_GOOGLE_IOS_REVERSED_ID: com.googleusercontent.apps.REPLACELEARNIOSCLIENTID
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
       configs:
         Debug:

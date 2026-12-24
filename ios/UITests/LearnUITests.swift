@@ -65,9 +65,19 @@ final class LearnUITests: XCTestCase {
             XCTAssertTrue(app.webViews.firstMatch.exists)
             print("Canonical public Learn loaded in actual iOS WebKit")
         }else{
-            XCTAssertTrue(app.otherElements["LearnRetry"].waitForExistence(timeout:15))
-            XCTAssertTrue(app.buttons["LearnRetryButton"].exists)
+            XCTAssertTrue(app.buttons["LearnRetryButton"].waitForExistence(timeout:15))
             print("Canonical network unavailable; explicit native Retry fallback verified")
         }
+    }
+    func testCachedPublicCourseOffline(){
+        let app=launch("/c++/?course=cpp&fixtureOffline=1#/day/1")
+        XCTAssertTrue(text(app,"Saved course ready").waitForExistence(timeout:40))
+        let offline=button(app,"Reload offline fixture")
+        XCTAssertTrue(offline.waitForExistence(timeout:10));offline.tap()
+        XCTAssertTrue(text(app,"Fixture offline course reloaded").waitForExistence(timeout:30))
+        XCTAssertTrue(text(app,"Diagnostic, compilation and tooling").waitForExistence(timeout:10))
+        let restore=button(app,"Restore fixture online")
+        XCTAssertTrue(restore.waitForExistence(timeout:10));restore.tap()
+        XCTAssertTrue(text(app,"Fixture online restored").waitForExistence(timeout:10))
     }
 }

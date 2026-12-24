@@ -24,6 +24,7 @@ const server=http.createServer((req,res)=>{
   await page.addInitScript(()=>{window.registrations=[];window.webkit={messageHandlers:{learnPencil:{postMessage:async data=>{registrations.push(data);return {ok:true,generation:data.generation};}}}};});
   await page.goto("http://localhost:"+server.address().port+"/");
   await page.addScriptTag({path:path.join(ROOT,"ios/Resources/native-pencil.js")});
+  await page.evaluate(()=>learnPencilHost.activate("12345678-1234-4321-abcd-123456789012"));
   await page.evaluate(async source=>{
    const lib=await import("/vendor/pdfjs/pdf.min.mjs");
    lib.GlobalWorkerOptions.workerSrc="/vendor/pdfjs/pdf.worker.min.mjs";
@@ -36,10 +37,11 @@ const server=http.createServer((req,res)=>{
   await page.waitForFunction(()=>learnPencilHost.isCaptureEnabled(document.querySelector('canvas[data-ink="active"]')),{},{timeout:5000}).catch(async e=>{console.log(await page.evaluate(()=>({registrations,rect:document.querySelector('canvas[data-ink="active"]')?.getBoundingClientRect().toJSON(),width:innerWidth,height:innerHeight,body:document.body.innerText.slice(-300)})),errors);throw e;});
   const region=await page.evaluate(()=>registrations.at(-1).regions[0]);
   assert.ok(region.width>100&&region.clipWidth>100);
-  const emit=(phase,reg,samples,pointerId=-56)=>page.evaluate(({phase,reg,samples,pointerId})=>learnPencilHost.receive({phase,regionId:reg.id,epoch:reg.epoch,pointerId,samples}),{phase,reg,samples,pointerId});
+  const emit=(phase,reg,samples,pointerId=-56)=>page.evaluate(({phase,reg,samples,pointerId})=>learnPencilHost.receive({phase,regionId:reg.id,epoch:reg.epoch,token:"12345678-1234-4321-abcd-123456789012",pointerId,samples}),{phase,reg,samples,pointerId});
   const sample=(x,y,p,t)=>({x,y,pressure:p,time:t,altitude:1.2,azimuth:.37});
   // A duplicate WebKit Pencil pointer is ignored while native capture is acknowledged.
   await page.evaluate(()=>document.querySelector('canvas[data-ink="active"]').dispatchEvent(new PointerEvent("pointerdown",{pointerType:"pen",pointerId:3,button:0,clientX:100,clientY:100,bubbles:true})));
+  assert.equal(await page.evaluate(({region})=>learnPencilHost.receive({phase:"begin",regionId:region.id,epoch:region.epoch,token:"00000000-0000-0000-0000-000000000000",pointerId:-56,samples:[]}),{region}),false);
   assert.equal(await emit("begin",region,[sample(.12,.16,.2,100)]),true);
   assert.equal(await emit("move",region,[sample(.15,.17,.4,103),sample(.20,.19,.8,107)]),true);
   assert.equal(await emit("end",region,[sample(.25,.20,.6,111)]),true);

@@ -29,7 +29,29 @@ const fetchShim=`<script>(()=>{const real=window.fetch.bind(window);window.fetch
  if(u.origin!==location.origin)throw Error('External fetch disabled in simulator fixture');
  }catch(e){return Promise.reject(e)}return real(input,init);
  };})();</script>`;
-const html=x=>x.replace("</head>",fetchShim+"</head>").replaceAll('location.origin !== "https://learn.societyofmind.co"','location.origin !== "'+origin+'"');
+const offlineControls=`<script>(()=>{if(!new URLSearchParams(location.search).has('fixtureOffline'))return;
+ addEventListener('DOMContentLoaded',async()=>{
+ const panel=document.createElement('aside');panel.style.cssText='position:fixed;bottom:8px;right:8px;z-index:999999;background:white;color:black;padding:10px;border:2px solid purple';
+ const status=document.createElement('div');status.textContent='Preparing saved course';const button=document.createElement('button');button.disabled=true;panel.append(status,button);document.body.append(panel);
+ const get=()=>fetch('/__test/offline-status',{cache:'no-store'}).then(r=>r.json());
+ const report=await get();
+ if(report.offline){
+  button.textContent='Restore fixture online';button.disabled=false;
+  button.onclick=async()=>{await fetch('/__test/online',{method:'POST'});status.textContent='Fixture online restored';button.disabled=true;};
+  for(let i=0;i<200;i++){if(window.hostedCourse?.id==='cpp'&&document.querySelector('.checklist')){status.textContent='Fixture offline course reloaded';return}await new Promise(r=>setTimeout(r,100));}
+  status.textContent='Offline course failed';return;
+ }
+ button.textContent='Reload offline fixture';
+ for(let i=0;i<250;i++){
+  try{const cache=await caches.open('learn-web-catalog-v1');const saved=await cache.match('/course-catalog/v1.json?cap=optional-read');
+   if(navigator.serviceWorker.controller&&saved&&window.hostedCourse?.id==='cpp'){status.textContent='Saved course ready';button.disabled=false;break}
+  }catch{}
+  await new Promise(r=>setTimeout(r,100));
+ }
+ button.onclick=async()=>{await fetch('/__test/offline',{method:'POST'});location.reload()};
+ });
+})();</script>`;
+const html=x=>x.replace("</head>",fetchShim+offlineControls+"</head>").replaceAll('location.origin !== "https://learn.societyofmind.co"','location.origin !== "'+origin+'"');
 const shell=html(fs.readFileSync(path.join(ROOT,"index.html"),"utf8"))
  .replace(/<script src="data\.js[^"]*"><\/script>\s*/i,"")
  .replace(/<script src="app\.js\?v=([^"]+)"><\/script>/i,'<script type="module" src="/c++/course-web.mjs?app=$1"></script>')
@@ -43,8 +65,9 @@ const driveCode=`
  const adapter={listConnections:async()=>connected?[{provider:'google',accountId:'fixture-drive'}]:[],listPrivate:async(_p,prefix)=>await req('list',{prefix}),readPrivate:async(_p,path)=>{const r=await req('read',{path});return r.data?Uint8Array.from(atob(r.data),c=>c.charCodeAt(0)):null},uploadPrivate:async(_p,path,data)=>{const array=Array.from(data);return await req('write',{path,data:btoa(array.map(x=>String.fromCharCode(x)).join(''))});}};
  export function bindStudyDriveHost({owner:o}){owner=o;window.__somStudyDriveHost={adapter,driveSessionStatus,connectDrive,disconnectDrive};}
 `;
-const files=new Map(),states=new Map();
-let signed=true;
+const files=new Map(),states=new Map(),frameEvidence=new Map();
+const evidence=(key)=>{if(!/^[a-f0-9-]{36}$/.test(key||""))return null;if(!frameEvidence.has(key)){if(frameEvidence.size>=100)frameEvidence.delete(frameEvidence.keys().next().value);frameEvidence.set(key,{direct:0,nested:0,external:0,top:0});}return frameEvidence.get(key);};
+let signed=true,offlineUntil=0;
 const mime={".mjs":"text/javascript",".js":"text/javascript",".css":"text/css",".html":"text/html",".json":"application/json",".svg":"image/svg+xml",".png":"image/png",".webp":"image/webp",".ttf":"font/ttf",".wasm":"application/wasm"};
 function respond(res,body,type="text/html",status=200){
  res.writeHead(status,{"Content-Type":type,"X-Content-Type-Options":"nosniff","Content-Security-Policy":"frame-ancestors 'self'","X-Frame-Options":"SAMEORIGIN",
@@ -69,7 +92,7 @@ const pencilPage=`<!doctype html><meta name="viewport" content="width=device-wid
  const timer=setInterval(()=>{if(region()){clearInterval(timer);result.textContent='Native Pencil region acknowledged';}},100);
  button.onclick=async()=>{const r=region();if(!r){result.textContent='Native Pencil unavailable';return}
  const sample=(x,y,p,t)=>({x,y,pressure:p,time:t,altitude:1.2,azimuth:.4});
- const emit=(phase,samples)=>learnPencilHost.receive({phase,regionId:r.id,epoch:r.epoch,pointerId:-1234,samples});
+ const emit=(phase,samples)=>learnPencilHost.receive({phase,regionId:r.id,epoch:r.epoch,token:r.token,pointerId:-1234,samples});
  const before=(await layer.loadPage(1)).length;
  emit('begin',[sample(.1,.15,.2,100)]);emit('move',[sample(.2,.2,.4,105),sample(.3,.25,.8,110)]);emit('end',[sample(.35,.3,.6,120)]);
  for(let i=0;i<100;i++){const marks=await layer.loadPage(1);
@@ -81,22 +104,68 @@ const securityPage=`<!doctype html><meta name="viewport" content="width=device-w
 <script>
  const run=document.querySelector('#run'),result=document.querySelector('#result');
  run.onclick=async()=>{
- const events=[];const listen=e=>{if(e.data?.kind==='frame-test')events.push(e.data);};addEventListener('message',listen);
+ const events=[],key=crypto.randomUUID();const listen=e=>{if(e.data?.kind==='frame-test')events.push({...e.data,source:e.source});};addEventListener('message',listen);
  try{
   const auth=window.webkit.messageHandlers.learnAuth,hello=await auth.postMessage({method:'hello'});
   const main=await auth.postMessage({method:'probe',nonce:hello.nonce});if(!main.ok)throw Error('Main probe failed');
-  const direct=document.createElement('iframe');direct.src='/__test/frame-attacker?tag=direct';document.body.append(direct);
+  const direct=document.createElement('iframe');direct.src='/__test/frame-attacker?tag=direct&key='+key;document.body.append(direct);
   const outer=document.createElement('iframe');outer.sandbox='allow-scripts';
-  outer.srcdoc="<script>const f=document.createElement('iframe');f.src='http://localhost:"+location.port+"/__test/frame-attacker?tag=nested';document.body.append(f);let blocked=false;try{void parent.webkit.messageHandlers.learnAuth}catch(e){blocked=true}top.postMessage({kind:'frame-test',tag:'opaque',blocked},'*');<\/script>";
+  outer.srcdoc="<script>const f=document.createElement('iframe');f.src='http://localhost:"+location.port+"/__test/frame-attacker?tag=nested&key="+key+"';document.body.append(f);let blocked=false;try{void parent.webkit.messageHandlers.learnAuth}catch(e){blocked=true}top.postMessage({kind:'frame-test',tag:'opaque',blocked},'*');</"+"script>";
   document.body.append(outer);
   for(let i=0;i<50&&!events.some(x=>x.tag==='direct');i++)await new Promise(r=>setTimeout(r,50));
-  await new Promise(r=>setTimeout(r,800));location.hash='after-frame';
-  const again=await auth.postMessage({method:'hello'});const verified=await auth.postMessage({method:'probe',nonce:again.nonce});
-  if(!verified.ok||!events.some(x=>x.tag==='direct'&&x.blocked)||!events.some(x=>x.tag==='opaque'&&x.blocked)||events.some(x=>x.tag==='nested'))throw Error('Frame boundary failed');
-  result.textContent='Native frame boundary verified';
+  await new Promise(r=>setTimeout(r,800));
+  if(!events.some(x=>x.tag==='direct'&&x.blocked&&x.source===direct.contentWindow)||!events.some(x=>x.tag==='opaque'&&x.blocked&&x.source===outer.contentWindow)||events.some(x=>x.tag==='nested'))throw Error('Frame boundary failed');
+  // Different host (127.0.0.1 vs localhost), not listed in WKAppBoundDomains.
+  // All requests stay on this local fixture server, not a real provider.
+  const remote='http://127.0.0.1:'+location.port;
+  const external=document.createElement('iframe');external.sandbox='allow-scripts';external.src=remote+'/__test/external-frame?key='+key;
+  document.body.append(external);
+  for(let i=0;i<100&&!events.some(x=>x.tag==='external');i++)await new Promise(r=>setTimeout(r,50));
+  if(!events.some(x=>x.tag==='external'&&x.blocked&&x.host==='127.0.0.1'&&x.source===external.contentWindow))throw Error('Non-app-bound frame not proven denied');
+  // App policy must cancel a non-user-initiated main-frame departure.
+  try{location.assign(remote+'/__test/external-top?key='+key)}catch{}
+  await new Promise(r=>setTimeout(r,500));
+  if(location.hostname!=='localhost'||location.pathname!=='/__test/security')throw Error('Non-app-bound top navigation escaped');
+  const counts=await fetch('/__test/frame-evidence?key='+key).then(r=>r.json());
+  if(counts.direct<1||counts.nested<1||counts.external<1||counts.top!==0)throw Error('Frame request evidence missing or rejected top navigation reached server');
+  location.hash='after-frame';
+  await new Promise(r=>setTimeout(r,150));
+  let retained=false;
+  try{
+    const again=await auth.postMessage({method:'hello'});const verified=await auth.postMessage({method:'probe',nonce:again.nonce});
+    retained=verified.ok===true;
+  }catch{}
+  if(!retained){
+    // Affected WebKit versions may disable injection after cancellation.
+    // This must not fall through to browser OAuth. Explicit canonical reload
+    // is the safe recovery path; no real credentials are requested.
+    if(!navigator.userAgent.includes('SoMLearnIOS/1'))throw Error('Native fallback sentinel missing');
+    let denied=false;try{await window.__somIOSGoogleAuth?.authorize({interactive:false,force:false,selectAccount:false})}catch{denied=true}
+    if(window.__somIOSGoogleAuth&&!denied)throw Error('Native auth unexpectedly succeeded');
+  }
+  // A real new navigation must reject the previous document's probe nonce.
+  // Fixture-only synthetic nonce, never a credential or Google token.
+  sessionStorage.setItem('__fixture-auth-recovery',JSON.stringify({old:hello.nonce,retained}));
+  location.reload();
  }catch(e){result.textContent='Native frame boundary failed: '+e.message;}
  finally{removeEventListener('message',listen)}
  };
+ window.addEventListener('load',()=>{
+  const pending=sessionStorage.getItem('__fixture-auth-recovery');
+  if(!pending)return;
+  sessionStorage.removeItem('__fixture-auth-recovery');
+  setTimeout(async()=>{
+   try{
+    const {old,retained}=JSON.parse(pending),auth=window.webkit.messageHandlers.learnAuth;
+    const hello=await auth.postMessage({method:'hello'});
+    if(hello.nonce===old)throw Error('Old nonce still active');
+    let staleDenied=false;try{await auth.postMessage({method:'probe',nonce:old})}catch{staleDenied=true}
+    const live=await auth.postMessage({method:'probe',nonce:hello.nonce});
+    if(!staleDenied||!live.ok)throw Error('Navigation generation check failed');
+    result.textContent='Native frame boundary verified ('+(retained?'hash retained bridge':'safe reload recovered bridge')+')';
+   }catch(e){result.textContent='Native frame boundary failed: '+e.message}
+  },200);
+ });
  document.querySelector('#vision').onclick=async()=>{
  const label=document.querySelector('#visionResult');
  try{
@@ -110,6 +179,7 @@ const securityPage=`<!doctype html><meta name="viewport" content="width=device-w
  };
 </script></body>`;
 const attacker=`<!doctype html><body><script>(async()=>{let blocked=false;try{const r=await window.webkit.messageHandlers.learnAuth.postMessage({method:'hello'});blocked=!r?.nonce;}catch{blocked=true;}top.postMessage({kind:'frame-test',tag:new URL(location.href).searchParams.get('tag'),blocked},'*');})();</script></body>`;
+const externalAttacker=`<!doctype html><body><script>(async()=>{let blocked=false;try{const r=await window.webkit?.messageHandlers?.learnAuth?.postMessage({method:'hello'});blocked=!r?.nonce;}catch{blocked=true;}top.postMessage({kind:'frame-test',tag:'external',blocked,host:location.hostname},'*');})();</script></body>`;
 async function read(req){
  const chunks=[];let size=0;for await(const c of req){size+=c.length;if(size>8*1024*1024)throw Error("Too large");chunks.push(c)}
  return JSON.parse(Buffer.concat(chunks).toString()||"{}");
@@ -117,11 +187,27 @@ async function read(req){
 const server=http.createServer(async(req,res)=>{
  try{
   const u=new URL(req.url,origin),p=u.pathname;
-  if(p==="/__test/reset"){signed=true;files.clear();states.clear();return json(res,{ok:true});}
+  if(req.headers.host==='127.0.0.1:'+PORT){
+   // Synthetic untrusted origin has no access to the fixture account/catalog,
+   // fake Drive, files or any regular asset. Only the two inert test pages.
+   if(req.method==="GET"&&p==="/__test/external-frame"){
+    const item=evidence(u.searchParams.get("key"));if(item)item.external++;
+    res.writeHead(200,{"Content-Type":"text/html","Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'; script-src 'unsafe-inline'"});return res.end(externalAttacker);
+   }
+   if(req.method==="GET"&&p==="/__test/external-top"){const item=evidence(u.searchParams.get("key"));if(item)item.top++;return respond(res,"<!doctype html><h1>Unexpected external top-level navigation</h1>");}
+   return respond(res,"Not found","text/plain",404);
+  }
+
+  if(p==="/__test/reset"){signed=true;offlineUntil=0;files.clear();states.clear();return json(res,{ok:true});}
+  if(p==="/__test/offline-status")return json(res,{offline:Date.now()<offlineUntil});
+  if(p==="/__test/offline"&&req.method==="POST"){offlineUntil=Date.now()+45000;return json(res,{ok:true});}
+  if(p==="/__test/online"&&req.method==="POST"){offlineUntil=0;return json(res,{ok:true});}
+  if(Date.now()<offlineUntil){req.socket.destroy();return;}
   if(p==="/"){return respond(res,html(homePage(publishedRuntimeCourses,{website:true})));}
   if(p==="/__test/pencil"){return respond(res,pencilPage);}
   if(p==="/__test/security")return respond(res,securityPage);
-  if(p==="/__test/frame-attacker")return respond(res,attacker);
+  if(p==="/__test/frame-attacker"){const item=evidence(u.searchParams.get("key")),tag=u.searchParams.get("tag");if(item&&["direct","nested"].includes(tag))item[tag]++;return respond(res,attacker);}
+  if(p==="/__test/frame-evidence")return json(res,evidence(u.searchParams.get("key"))||{error:"Invalid test key"});
   if(p==="/course-catalog/v1.json")return json(res,catalog);
   if(p==="/c++/"||p==="/c++/index.html"||catalog.courses.some(c=>c.path===p))return respond(res,shell);
   if(p==="/c++/drive-session.mjs")return respond(res,driveCode,"text/javascript");

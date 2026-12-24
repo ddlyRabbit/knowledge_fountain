@@ -74,7 +74,7 @@ jobs:
           xcodebuild -project ios/Learn.xcodeproj -scheme Learn -configuration Debug -destination "platform=iOS Simulator,id=$SIM_UDID" CODE_SIGNING_ALLOWED=NO -derivedDataPath "$RUNNER_TEMP/learn" build-for-testing
       - name: Ad-hoc simulator-only test Keychain entitlement
         run: |
-          app=$(find "$RUNNER_TEMP/learn/Build/Products/Debug-iphonesimulator" -maxdepth 1 -name '*.app' -print -quit)
+          app="$RUNNER_TEMP/learn/Build/Products/Debug-iphonesimulator/Learn.app"
           test -d "$app"
           cat > "$RUNNER_TEMP/sim-entitlements.plist" <<'PLIST'
           <?xml version="1.0" encoding="UTF-8"?>

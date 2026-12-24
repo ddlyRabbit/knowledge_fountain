@@ -14,6 +14,7 @@ final class LearnWebController: UIViewController, WKNavigationDelegate, WKUIDele
     private var nativeRequest: URL?
     private var lastGoodURL: URL?
     private var darkSurface = false
+    private let topSurface=UIView(),bottomSurface=UIView()
     override var preferredStatusBarStyle: UIStatusBarStyle { darkSurface ? .lightContent : .darkContent }
 
     override func viewDidLoad() {
@@ -40,8 +41,17 @@ final class LearnWebController: UIViewController, WKNavigationDelegate, WKUIDele
         webView.allowsBackForwardNavigationGestures = true
         webView.scrollView.contentInsetAdjustmentBehavior = .never
         webView.translatesAutoresizingMaskIntoConstraints = false
+        for surface in [topSurface,bottomSurface]{surface.translatesAutoresizingMaskIntoConstraints=false;surface.backgroundColor=view.backgroundColor;view.addSubview(surface)}
         view.addSubview(webView)
         NSLayoutConstraint.activate([
+            topSurface.topAnchor.constraint(equalTo:view.topAnchor),
+            topSurface.bottomAnchor.constraint(equalTo:view.safeAreaLayoutGuide.topAnchor),
+            topSurface.leadingAnchor.constraint(equalTo:view.leadingAnchor),
+            topSurface.trailingAnchor.constraint(equalTo:view.trailingAnchor),
+            bottomSurface.topAnchor.constraint(equalTo:view.safeAreaLayoutGuide.bottomAnchor),
+            bottomSurface.bottomAnchor.constraint(equalTo:view.bottomAnchor),
+            bottomSurface.leadingAnchor.constraint(equalTo:view.leadingAnchor),
+            bottomSurface.trailingAnchor.constraint(equalTo:view.trailingAnchor),
             webView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
             webView.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
             webView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
@@ -113,15 +123,33 @@ final class LearnWebController: UIViewController, WKNavigationDelegate, WKUIDele
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard let url = webView.url, policy.isTrustedURL(url) else { return }
         lastGoodURL = url
+        pencil.navigationDidFinish()
         failedOverlay?.removeFromSuperview(); failedOverlay = nil
         updateTheme()
     }
     private func updateTheme() {
-        webView.evaluateJavaScript("matchMedia('(prefers-color-scheme: dark)').matches") { [weak self] value, _ in
-            guard let self else { return }
-            self.darkSurface = (value as? Bool) == true
+        webView.evaluateJavaScript("""
+            (()=>{const header=document.querySelector('body > header')||document.querySelector('header'),body=document.body;
+            return {dark:matchMedia('(prefers-color-scheme: dark)').matches,top:header?getComputedStyle(header).backgroundColor:'',
+            bottom:body?getComputedStyle(body).backgroundColor:''}})()
+            """) { [weak self] value, _ in
+            guard let self,let palette=value as? [String:Any] else{return}
+            let fallback=UIColor(named:"LaunchColor") ?? .systemBackground
+            let top=self.cssColor(palette["top"] as? String) ?? fallback
+            let bottom=self.cssColor(palette["bottom"] as? String) ?? fallback
+            self.topSurface.backgroundColor=top;self.bottomSurface.backgroundColor=bottom
+            self.view.backgroundColor=bottom;self.webView.scrollView.backgroundColor=bottom
+            var red:CGFloat=0,green:CGFloat=0,blue:CGFloat=0,alpha:CGFloat=0
+            self.darkSurface=top.getRed(&red,green:&green,blue:&blue,alpha:&alpha) ?
+                (red*0.2126+green*0.7152+blue*0.0722)<0.52 : (palette["dark"] as? Bool)==true
             self.setNeedsStatusBarAppearanceUpdate()
         }
+    }
+    private func cssColor(_ value:String?)->UIColor?{
+        guard let value,value.hasPrefix("rgb"),let start=value.firstIndex(of:"("),let end=value.lastIndex(of:")")else{return nil}
+        let values=value[value.index(after:start)..<end].split(separator:",").compactMap{Double($0.trimmingCharacters(in:.whitespaces))}
+        guard values.count==3||values.count==4,values.prefix(3).allSatisfy({$0>=0&&$0<=255}),values.count==3||values[3]>=0.9 else{return nil}
+        return UIColor(red:values[0]/255,green:values[1]/255,blue:values[2]/255,alpha:1)
     }
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
         super.traitCollectionDidChange(previousTraitCollection)

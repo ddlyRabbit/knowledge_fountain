@@ -12,6 +12,7 @@ final class LearnHandwritingBridge: NSObject, WKScriptMessageHandlerWithReply {
     private var epoch=0
     private var running=false
     private var accepting=false
+    private let queue=DispatchQueue(label:"co.societyofmind.learn.ios.vision",qos:.userInitiated)
     init(policy:LearnWebPolicy){self.policy=policy}
     func install(in content:WKUserContentController){
         content.addScriptMessageHandler(self,contentWorld:.page,name:"learnHandwriting")
@@ -52,7 +53,7 @@ final class LearnHandwritingBridge: NSObject, WKScriptMessageHandlerWithReply {
             replyHandler(nil,"Invalid or unavailable handwriting image");return
         }
         running=true;let requestEpoch=epoch
-        DispatchQueue.global(qos:.userInitiated).async{[weak self] in
+        queue.async{[weak self] in
             let request=VNRecognizeTextRequest()
             request.recognitionLevel = .accurate
             request.recognitionLanguages=[language]

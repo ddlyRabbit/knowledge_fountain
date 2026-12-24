@@ -24,12 +24,13 @@ struct PencilRegion: Codable, Equatable {
 }
 struct PencilRegionUpdate: Codable {
     let kind: String
+    let token: String
     let generation: Int
     let width: Double
     let height: Double
     let regions: [PencilRegion]
     var isValid: Bool {
-        kind == "regions" && generation > 0 && width.isFinite && height.isFinite &&
+        kind == "regions" && UUID(uuidString:token) != nil && generation > 0 && width.isFinite && height.isFinite &&
         (1...10000).contains(width) && (1...10000).contains(height) &&
         regions.count <= 64 && Set(regions.map(\.id)).count == regions.count && regions.allSatisfy { $0.isValid && $0.clipLeft >= -1 && $0.clipTop >= -1 && $0.clipLeft+$0.clipWidth <= width+1 && $0.clipTop+$0.clipHeight <= height+1 }
     }
@@ -42,6 +43,7 @@ final class LearnPencilBridge: NSObject, WKScriptMessageHandlerWithReply, UIGest
     private var capture: NativePencilCapture?
     private var generation = 0
     private var accepting=false
+    private var token:String?
     init(policy: LearnWebPolicy) { self.policy=policy }
     func install(in content: WKUserContentController) {
         content.addScriptMessageHandler(self, contentWorld:.page, name:"learnPencil")
@@ -69,7 +71,7 @@ final class LearnPencilBridge: NSObject, WKScriptMessageHandlerWithReply, UIGest
               let webView, policy.isTrustedURL(webView.url),
               let data=try? JSONSerialization.data(withJSONObject:message.body),data.count<128_000,
               let update=try? JSONDecoder().decode(PencilRegionUpdate.self,from:data),update.isValid,
-              update.generation>generation else { replyHandler(nil,"Native Pencil registration rejected"); return }
+              update.token==token,update.generation>generation else { replyHandler(nil,"Native Pencil registration rejected"); return }
         generation=update.generation
         capture?.setRegions(update.regions,viewport:CGSize(width:update.width,height:update.height))
         replyHandler(["ok":true,"generation":generation],nil)
@@ -77,16 +79,22 @@ final class LearnPencilBridge: NSObject, WKScriptMessageHandlerWithReply, UIGest
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool { true }
     private func emit(_ batch: [String:Any]) {
-        guard let webView,policy.isTrustedURL(webView.url) else { return }
+        guard let webView,let token,policy.isTrustedURL(webView.url) else { return }
+        var scoped=batch;scoped["token"]=token
         // callAsyncJavaScript passes data as arguments rather than interpolating
         // native samples into JavaScript source.
         webView.callAsyncJavaScript("window.learnPencilHost?.receive(batch); return true",
-                                    arguments:["batch":batch],in:nil,in:.page) { _ in }
+                                    arguments:["batch":scoped],in:nil,in:.page) { _ in }
     }
     func cancel() { capture?.cancelActive() }
-    func cancelAndClear() { accepting=false;capture?.setRegions([],viewport:.zero);generation=0 }
-    func navigationDidCommit(){accepting=true}
-    func navigationDidFail(){accepting=true;webView?.evaluateJavaScript("window.learnPencilHost?.resetRegistration()",completionHandler:nil)}
+    func cancelAndClear() { capture?.cancelActive();accepting=false;token=nil;capture?.setRegions([],viewport:.zero);generation=0 }
+    private func activate(){
+        guard let webView,let token,policy.isTrustedURL(webView.url)else{return}
+        webView.callAsyncJavaScript("window.learnPencilHost?.activate(token); return true",arguments:["token":token],in:nil,in:.page){_ in}
+    }
+    func navigationDidCommit(){accepting=true;token=UUID().uuidString;generation=0;activate()}
+    func navigationDidFinish(){activate()}
+    func navigationDidFail(){navigationDidCommit()}
 }
 
 @MainActor
