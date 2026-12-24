@@ -54,9 +54,10 @@ class ReaderTest {
                 (() => {
                   const set = Element.prototype.setAttribute;
                   Element.prototype.setAttribute = function(name, value) {
-                    if (this.tagName==='IFRAME' && name==='src' && (value.startsWith('https://www.youtube.com/embed/') || value.startsWith('https://player.vimeo.com/video/'))) {
+                    if (this.tagName==='IFRAME' && name==='data-video-src' && (value.startsWith('https://www.youtube.com/embed/') || value.startsWith('https://player.vimeo.com/video/'))) {
                       set.call(this,'data-watch-test-src',value);
-                      value='about:blank';
+                    } else if (this.tagName==='IFRAME' && name==='srcdoc' && this.hasAttribute('data-watch-test-src')) {
+                      value='<!doctype html><title>Mock video</title>';
                     } else if (this.tagName==='IFRAME' && name==='src' && typeof value==='string' && (value.startsWith('https://www.learncpp.com/') ||
                         value.startsWith('https://ddlyrabbit.github.io/knowledge_fountain/read/build/'))) {
                       set.call(this,'data-read-test-src',value);

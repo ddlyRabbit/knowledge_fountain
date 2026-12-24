@@ -215,7 +215,7 @@ Object.assign(day1.concepts[0],{watch:"https://www.youtube.com/watch?v=DD8APgTEi
     assert.ok(target,"Opening the saved video reference creates a new browser page");
     await target.waitForLoadState("domcontentloaded");assert.equal(await target.evaluate(()=>window.opener===null),true);
     const deepLink=new URL(target.url());assert.equal(deepLink.searchParams.get("noteTime"),"754");
-    await target.locator(".p-body iframe").waitFor();assert.match(await target.locator(".p-body iframe").getAttribute("src"),/start=754/);
+    await target.locator(".p-body iframe").waitFor();assert.match(await target.locator(".p-body iframe").getAttribute("data-video-src"),/start=754/);
     await target.close();await frame.locator("#dialogClose").click();
     assert.equal(await movie.evaluate(n=>n.isConnected),true);
     // Current account changed: private iframe clears/closes immediately.

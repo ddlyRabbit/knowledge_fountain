@@ -42,6 +42,8 @@ Object.assign(day1.concepts[0],{slug:"security-hosted",read:hosted,readTitle:"Ho
 
 (async () => {
   const { homePage } = await import("../worker/src/home.js");
+  const { secureLearnSite } = await import("../worker/src/site-security.js");
+  const nestedHeaders = Object.fromEntries(secureLearnSite(new Response("", {headers:{"content-type":"text/html"}}),true).headers);
   const { validateHostedCourse } = await import("../course-catalog.mjs");
   validateHostedCourse(course, { maxBooks: 100 });
   const shell = fs.readFileSync(path.join(ROOT, "index.html"), "utf8")
@@ -62,7 +64,13 @@ Object.assign(day1.concepts[0],{slug:"security-hosted",read:hosted,readTitle:"Ho
       if (url.href===direct) return route.fulfill({contentType:"text/html",body:attack("direct")});
       if (url.href===redirected) return route.fulfill({contentType:"text/html",body:attack("redirected")});
       if (url.href===hosted) return route.fulfill({contentType:"text/html",body:attack("hosted")});
-      if (url.hostname==="www.youtube.com"&&url.pathname.startsWith("/embed/")) return route.fulfill({contentType:"text/html",body:attack("video")});
+      if (url.hostname==="www.youtube.com"&&url.pathname.startsWith("/embed/")) {
+        if(url.searchParams.has("qaRedirect")) return route.fulfill({status:302,headers:{location:direct}});
+        return route.fulfill({contentType:"text/html",body:attack("video")+`<button onclick="location.replace('?qaRedirect=1')">Try redirect</button><button onclick="window.open('${popup}','_blank')">Try video popup</button><button onclick="top.location.href='${direct}'">Try top navigation</button><iframe src="${origin}/private-tools/read/lessons/video-nested.html"></iframe><script>
+(async()=>{let access="none";try{localStorage.setItem("qa-video","available");await caches.open("qa-media");access=localStorage.getItem("qa-video");}catch(e){access=e.name;}top.postMessage({qaSecurity:"video-storage",access},"*")})();
+</script>`});
+      }
+      if(url.href===origin+"/private-tools/read/lessons/video-nested.html") return route.fulfill({headers:nestedHeaders,body:attack("video-nested")});
       if (url.origin === origin) {
         if (url.pathname === "/") return route.fulfill({ contentType: "text/html", body: homePage(published.courses) });
         if (url.pathname === "/c++/") return route.fulfill({ contentType: "text/html", body: shell });
@@ -144,13 +152,32 @@ Object.assign(day1.concepts[0],{slug:"security-hosted",read:hosted,readTitle:"Ho
     else assert.ok(!await page.evaluate(()=>window.qaSecurity.some(x=>x.kind==="popup")));
 
     // YouTube embed has media/fullscreen permission but never host-origin access.
+    await page.evaluate(()=>window.qaSecurity=[]);
     await page.locator('[data-source-kind="watch"]').first().click();
-    await assertOpaque("video");
     const video=page.locator(".p-body iframe");
-    assert.match(await video.getAttribute("src"),/^https:\/\/www\.youtube\.com\/embed\//);
+    assert.match(await video.getAttribute("data-video-src"),/^https:\/\/www\.youtube\.com\/embed\//);
+    assert.match(await video.getAttribute("srcdoc"),/frame-src https:\/\/www\.youtube\.com/);
+    const videoFrame=page.frameLocator(".p-body iframe").frameLocator("iframe");
+    await videoFrame.getByText("Lesson rendered").waitFor();
+    await page.waitForFunction(()=>window.qaSecurity.some(x=>x.kind==="video")&&window.qaSecurity.some(x=>x.kind==="video-storage"));
+    assert.deepEqual(await page.evaluate(()=>window.qaSecurity.findLast(x=>x.kind==="video")),{kind:"video",access:"SecurityError",origin:"https://www.youtube.com"});
+    assert.deepEqual(await page.evaluate(()=>window.qaSecurity.findLast(x=>x.kind==="video-storage")),{kind:"video-storage",access:"available",origin:"https://www.youtube.com"});
     assert.match(await video.getAttribute("allow"),/autoplay/);
     assert.match(await video.getAttribute("allow"),/fullscreen/);
+    assert.ok(!(await video.getAttribute("sandbox")).includes("allow-popups"));
+    const inner=page.frameLocator(".p-body iframe").locator("iframe");
+    assert.ok(!(await inner.getAttribute("sandbox")).includes("allow-popups"));
+    await videoFrame.getByRole("button",{name:"Try video popup"}).click();
+    await page.waitForTimeout(300);
+    assert.equal(context.pages().length,1);
+    await videoFrame.getByRole("button",{name:"Try top navigation"}).click();
+    assert.match(page.url(),/course=private-tools/);
+    assert.ok(!await page.evaluate(()=>window.qaSecurity.some(x=>x.kind==="video-nested")));
+    await videoFrame.getByRole("button",{name:"Try redirect"}).click();
+    await page.waitForTimeout(500);
+    assert.ok(!await page.evaluate(()=>window.qaSecurity.some(x=>x.kind==="direct"||x.kind==="video-nested")));
     assert.ok(await page.getByRole("link",{name:"Open in new tab ↗"}).isVisible());
+    await page.locator('[data-source-kind="watch"]').first().click();
 
     // Save only a valid absolute timestamp inside this course's selected clip.
     await page.getByRole("button",{name:"My notebook",exact:true}).click();

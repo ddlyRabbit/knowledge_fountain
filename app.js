@@ -1128,9 +1128,17 @@
       if (r && (r.kind === "video" || r.kind === "page")) {
         var attrs = { src: r.src, title: title, referrerpolicy: "strict-origin-when-cross-origin", loading: "eager" };
         if (r.kind === "video") {
+          // A trusted, scriptless wrapper permits real provider storage but
+          // forbids navigation of its child to the privileged Learn origin.
+          // All Learn HTML (web and Android) also denies foreign ancestors.
+          var provider = new URL(r.src), providerOrigin = provider.origin;
+          if (providerOrigin !== "https://www.youtube.com" && providerOrigin !== "https://player.vimeo.com") throw new Error("Unsupported video provider");
+          delete attrs.src;
+          attrs["data-video-src"] = r.src;
           attrs.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen; microphone 'none'; camera 'none'";
           attrs.allowfullscreen = "";
-          attrs.sandbox = "allow-scripts allow-presentation";
+          attrs.sandbox = "allow-scripts allow-same-origin allow-presentation";
+          attrs.srcdoc = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; frame-src ${providerOrigin}; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'"><style>html,body,iframe{width:100%;height:100%;margin:0;border:0;background:#000;display:block;overflow:hidden}</style></head><body><iframe title="Video player" src="${esc(r.src).replace(/"/g,"&quot;")}" sandbox="allow-scripts allow-same-origin allow-presentation" allow="autoplay; encrypted-media; picture-in-picture; fullscreen; microphone 'none'; camera 'none'" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></body></html>`;
         } else {
           attrs.sandbox = "allow-scripts allow-forms";
           attrs.allow = "microphone 'none'; camera 'none'";
