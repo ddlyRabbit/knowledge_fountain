@@ -1,13 +1,13 @@
 // Optional on-device transcription; no note content leaves the device for OCR.
 // Original strokes are never changed here. The caller reviews the text and inserts an editable copy.
-const bridgeDefault=()=>globalThis.Capacitor?.Plugins?.HandwritingNative;
+const bridgeDefault=()=>globalThis.Capacitor?.Plugins?.HandwritingNative||globalThis.learnIOSHandwritingBridge;
 const lang=value=>{ const s=String(value||'en-US'); if(!/^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8}){0,3}$/.test(s))throw Error('Invalid handwriting language');return s;};
 const MAX_STROKES=1600, MAX_POINTS=100000;
 const finite=(value)=>typeof value==='number'&&Number.isFinite(value);
 const norm=(value)=>finite(value)&&value>=0&&value<=1;
 const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
 export async function recognitionStatus(language='en-US',bridge=bridgeDefault()){
-  if(!bridge?.status)return {available:false,ready:false,requiresDownload:false,engine:'manual'};
+  if(!bridge?.status)return {available:false,ready:false,requiresDownload:false,engine:'unavailable'};
   const r=await bridge.status({language:lang(language)});
   return {available:r?.available===true,ready:r?.ready===true,requiresDownload:r?.requiresDownload===true,engine:r?.engine||'local'};
 }
@@ -59,7 +59,7 @@ function rasterize(prepared){
 }
 export async function recognizeHandwriting(strokes,{pageWidth,pageHeight,language='en-US',bridge=bridgeDefault()}={}){
   const status=await recognitionStatus(language,bridge);
-  if(!status.available)throw Error('Automatic handwriting recognition is unavailable here. Enter the transcription manually.');
+  if(!status.available)throw Error('Automatic handwriting recognition is unavailable here.');
   if(!status.ready)throw Error('Install the optional handwriting language model first.');
   const prepared=prepareRecognition(strokes,{pageWidth,pageHeight});
   const args={language:lang(language)};
@@ -71,7 +71,12 @@ export async function recognizeHandwriting(strokes,{pageWidth,pageHeight,languag
     if(!bridge?.recognizeImage)throw Error('Handwriting recognition is not installed.');
     result=await bridge.recognizeImage({...args,png:rasterize(prepared)});
   }else throw Error('Unsupported local handwriting recognition engine.');
-  const candidates=Array.isArray(result?.candidates)?[...new Set(result.candidates.filter(s=>typeof s==='string').map(s=>s.trim().slice(0,12000)).filter(Boolean))].slice(0,5):[];
-  if(!candidates.length)throw Error('No handwriting was recognized. Try a smaller selection or enter the text manually.');
-  return {text:candidates[0],candidates,bounds:prepared.bounds,engine:status.engine};
+  const entries=[];
+  for(let i=0;i<Math.min(5,result?.candidates?.length||0);i++){
+    const text=typeof result.candidates[i]==="string"?result.candidates[i].trim().slice(0,12000):"";
+    if(text&&!entries.some(e=>e.text===text))entries.push({text,score:result.scores?.[i]});
+  }
+  const candidates=entries.map(e=>e.text);
+  if(!candidates.length)throw Error('No handwriting was recognized.');
+  return {text:candidates[0],candidates,scores:entries.map(e=>Number.isFinite(e.score)?e.score:null),confidence:Number.isFinite(result?.confidence)&&result.confidence>=0&&result.confidence<=1?result.confidence:undefined,bounds:prepared.bounds,engine:status.engine};
 }

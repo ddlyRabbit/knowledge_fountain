@@ -165,7 +165,7 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
         <button data-mode="highlight" aria-pressed="false">Highlight</button>
         <button data-mode="erase" aria-pressed="false">Eraser</button>
       </div>
-      <div><button id="undo">Undo</button><button id="redo">Redo</button><button id="clean-ink">Clean handwriting</button></div>
+      <div><button id="undo">Undo</button><button id="redo">Redo</button><button id="clean-ink">Clean handwriting</button><button id="cancel-cleanup" hidden>Cancel cleanup</button></div>
       <div>
         <button id="prev" aria-label="Previous page">‹</button>
         <input aria-label="Page number" type="number" min="1">
@@ -255,11 +255,13 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
   };
   const resize = () => { if (opened) control("resize",bounds()).catch(showError); };
   const observer = new ResizeObserver(resize);
+  let cleanupController=null;
   function controls() {
     dialog.querySelectorAll("button,input").forEach(b => b.disabled = busy);
     $("#prev").disabled = busy || current <= 1;
     $("#next").disabled = busy || current >= Number(input.max);
     $("#clean-ink").disabled=busy||drawing||closing||exporting||cleaning||!baseReady||!loadedPages.has(current);
+    $("#cancel-cleanup").hidden=!cleanupController;$("#cancel-cleanup").disabled=!cleanupController;
   }
   function cleanup() {
     opened = false;
@@ -380,24 +382,29 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
   }
   function pause(){ if(document.visibilityState==="hidden")flush().catch(showError); }
   document.addEventListener('visibilitychange',pause);
+  $("#cancel-cleanup").onclick=()=>cleanupController?.abort();
   $("#clean-ink").onclick=async()=>{
     if(!baseReady||cleaning||exporting||closing||drawing||!loadedPages.has(current))return;
-    cleaning=true;busy=true;clearTimeout(pageTimer);controls();
-    const target=current;let hidden=false;
+    cleaning=true;busy=true;cleanupController=new AbortController();clearTimeout(pageTimer);controls();
+    const signal=cleanupController.signal,target=current;let locked=false;
     try{
       if(pageJob)await pageJob.catch(()=>{});
       await flush();
       const marks=await layer.loadPage(target);
-      const {reviewHandwriting}=await import("/c++/handwriting-cleanup.mjs");
-      const {aspect}=await control("beginCleanup",{page:target});hidden=true;
-      const color=$("#clean-ink").closest(".ink-tools").querySelector("input[type=color]").value.slice(1).match(/../g).map(v=>parseInt(v,16));
-      await reviewHandwriting({page:target,aspect,marks,color,
-        commit:async copies=>{await control("insertCleanup",{page:target,marks:copies});}});
+      const {automaticPageCleanup}=await import("/c++/handwriting-cleanup.mjs");
+      const {aspect}=await control("beginCleanup",{page:target});locked=true;
+      const check=()=>opened&&!closing&&!signal.aborted&&current===target;
+      const plan=await automaticPageCleanup({page:target,aspect,marks,signal,check,status:text=>status.textContent=text});
+      if(!check()||plan.cancelled){status.textContent="Cleanup cancelled. Original ink is unchanged.";return;}
+      if(!plan.add.length){status.textContent="No confidently recognized text. Original ink is unchanged.";return;}
+      cleanupController=null;controls();
+      await control("insertCleanup",{page:target,marks:plan.add,remove:plan.remove.map(x=>x.id)});
       await flush();
+      status.textContent="Cleaned "+plan.accepted+" text group"+(plan.accepted===1?"":"s")+". Other ink retained. Undo restores original in this reader session.";
     }catch(error){showError(error);}
     finally{
-      if(hidden)await control("endCleanup").catch(showError);
-      cleaning=false;busy=false;controls();schedulePages();
+      if(locked)await control("endCleanup").catch(showError);
+      cleanupController=null;cleaning=false;busy=false;controls();schedulePages();
     }
   };
   $("#download").onclick=async()=>{

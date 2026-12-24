@@ -213,7 +213,7 @@ export async function openLayer(scope,doc,request,{page=1,prefetch=true,resumeOn
     tracked.delete(pageNumber);dirty.delete(pageNumber);
     trackedPulls.get(pageNumber)?.abort();
   }
-  async function edit(add,remove=[]){
+  async function edit(add,remove=[],{requirePresent=false}={}){
     if(!Array.isArray(add)||!Array.isArray(remove))throw Error("Invalid ink edits.");
     const deletes=new Map(),adds=new Map();
     for(const mark of add){
@@ -242,7 +242,7 @@ export async function openLayer(scope,doc,request,{page=1,prefetch=true,resumeOn
         const read=s.index("identity").get([key,id]);
         read.onsuccess=()=>{
           const old=read.result;
-          if(old&&old.page!==p){s.transaction.abort();return;}
+          if((old&&old.page!==p)||(requirePresent&&deleted&&(!old||old.deleted))){s.transaction.abort();return;}
           if(old&&(old.deleted||!deleted))return; // delete wins; IDs immutable
           s.put({key,owner,page:p,id,...(deleted?{deleted:true}:{mark}),
             pending:1,version:crypto.randomUUID(),seq:old?.seq||0});
