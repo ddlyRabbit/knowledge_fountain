@@ -33,6 +33,7 @@ export function secureLearnSite(response, https, pathname="") {
   if(pathname.replace(/^\/c%2B%2B(?=\/|$)/i,"/c++")==="/c++/local-ocr-worker.mjs"){
     headers.append("Content-Security-Policy","default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'; worker-src 'none'");
   }
+  if(pathname.replace(/^\/c%2B%2B(?=\/|$)/i,"/c++")==="/c++/private-course-validate-worker.mjs"){headers.append("Content-Security-Policy","default-src 'none'; script-src 'self'; connect-src 'none'; worker-src 'none'");}
   if (isHtml(headers)) {
     headers.append("Content-Security-Policy", "frame-ancestors 'self'");
     headers.append("Content-Security-Policy-Report-Only", reportOnly);

@@ -67,7 +67,7 @@ const reused=["vendor/pdf-lib.mjs","vendor/pdf-lib-LICENSE.md","vendor/pdfjs/pdf
   "vendor/ocr/LICENSE.txt","vendor/ocr/NOTICE.txt","vendor/ocr/ONNX-LICENSE.txt","vendor/ocr/latin-vocab.mjs","vendor/ocr/ort-wasm-simd-threaded.mjs","vendor/ocr/ort.wasm.bundle.min.mjs"];
 // Standalone owns its Capacitor native host; Learn iOS uses a separate
 // origin-gated UIKit/WKWebView host with the same shared adapter contract.
-const standaloneOnly=["native-pencil-host.js"];
+const standaloneOnly=["native-pencil-host.js","vendor/apple-signin.png","vendor/apple-signin-white.png","vendor/google-signin.png","vendor/google-signin-dark.png","vendor/google-signin-ios.png","vendor/google-signin-ios-dark.png"];
 const embeddedFiles=dir=>listing(dir).filter(p=>!reused.includes(p)&&!standaloneOnly.includes(p)&&!hostFiles.includes(p));
 const hostFiles=["src/host-cloud.js"];
 if(sync){

@@ -31,10 +31,10 @@ function card(c) {
   </${tag}>`;
 }
 
-export function homePage(catalog=[], { preview = false, summaries = [], website = catalog.length > 0, provider = "github", authProvider = provider } = {}) {
+export function homePage(catalog=[], { preview = false, summaries = [], website = catalog.length > 0, provider = "github", authProvider = provider, appleAvailable=false } = {}) {
   provider=["google","github"].includes(authProvider)?authProvider:"pending";
   const providerName=provider==="google"?"Google":provider==="github"?"GitHub":"";
-  const signInCaption=providerName?"Sign in with "+providerName:"Sign in";
+  const signInCaption=appleAvailable?"Sign in":providerName?"Sign in with "+providerName:"Sign in";
   const neutralMark='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20c0-4 3-6.1 7.5-6.1s7.5 2.1 7.5 6.1"/></svg>';
   const googleMark='<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.2 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l8 6.21C12.45 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.59 2.96-2.14 5.48-4.68 7.16l7.74 6C44.52 38 46.98 31.89 46.98 24.55z"/><path fill="#FBBC05" d="M10.53 28.57a14.45 14.45 0 0 1 0-9.14l-8-6.21a24 24 0 0 0 0 21.56l8-6.21z"/><path fill="#34A853" d="M24 48c6.47 0 11.91-2.12 15.88-5.77l-7.74-6c-2.15 1.45-4.91 2.31-8.14 2.31-6.26 0-11.55-4.22-13.44-9.94l-8 6.21C6.51 42.62 14.62 48 24 48z"/></svg>';
   const legacyMark='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>';
@@ -49,6 +49,8 @@ ${catalog.length && !preview ? libraryHead(catalog,summaries) : '<title>Learn ·
 <meta name="theme-color" content="#131419" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/c++/layers.svg?v=2">
 <link rel="stylesheet" href="/c++/learn.css?v=41">
+${!preview ? '<link rel="stylesheet" href="/c++/private-course.css"><script type="module" src="/c++/private-course-ui.mjs"></script>' : ''}
+<link rel="stylesheet" href="/c++/tour.css"><script type="module" src="/c++/tour.mjs"></script>
 ${catalog.length ? `<style>
 .library .concept-directory{display:inline-block;margin-top:12px;font-weight:600;color:var(--accent);text-decoration:underline;text-underline-offset:4px}
 .library .course[hidden]{display:none}
@@ -70,7 +72,7 @@ ${catalog.length ? `<style>
 </style>` : ''}${website ? '\n'+legalFooterCSS : ''}
 </head>
 <body class="library" data-auth-provider="${provider}">
-<header><div class="wrap${catalog.length ? ' home-nav' : ''}"><a class="brand" href="/">Society of Mind <span>Learn</span></a><a class="acct" id="acct" aria-label="${signInCaption}" href="https://api.societyofmind.co/login?return=https%3A%2F%2Flearn.societyofmind.co%2F">${provider==="google"?googleMark:provider==="github"?legacyMark:neutralMark}<span>Sign in</span></a>${catalog.length ? '<a class="home-blog" href="https://societyofmind.co/" target="_blank" rel="noopener noreferrer">Society of Mind | Blogs</a>' : ''}</div></header>
+<header><div class="wrap${catalog.length ? ' home-nav' : ''}"><a class="brand" href="/">Society of Mind <span>Learn</span></a><a class="acct" id="acct" aria-label="${signInCaption}" href="${appleAvailable?"/c++/#/settings":"https://api.societyofmind.co/login?return=https%3A%2F%2Flearn.societyofmind.co%2F"}">${appleAvailable?neutralMark:provider==="google"?googleMark:provider==="github"?legacyMark:neutralMark}<span>Sign in</span></a>${catalog.length ? '<a class="home-blog" href="https://societyofmind.co/" target="_blank" rel="noopener noreferrer">Society of Mind | Blogs</a>' : ''}</div></header>
 <main class="wrap">
   <section class="hero">
     <h1>Learn by doing, one day at a time.</h1>
@@ -87,23 +89,24 @@ ${catalog.length ? `<style>
   </section>
 ${catalog.length ? `<template id="enrolled-course-card">${card({status:"available",path:"#",mark:"",code:"",eyebrow:"",title:"",tagline:"",stats:[],topics:[]})}</template>` : ""}
 ${catalog.length ? '' : '  <p class="blog-nudge">More from Society of Mind: <a href="https://societyofmind.co/" target="_blank" rel="noopener noreferrer">visit the blog</a>.</p>\n'}</main>
-${website ? `<footer class="wrap home-footer"><span>Progress saves in this browser. Sign in with ${providerName} to sync across devices.</span>${legalFooterLinks()}</footer>` : '<footer class="wrap">Progress saves in this browser. Sign in with GitHub to sync across devices.</footer>'}
+${website ? `<footer class="wrap home-footer"><span>Progress saves in this browser. Sign in with ${providerName} to sync across devices.</span>${legalFooterLinks()}<button type="button" data-som-tour-replay>Quick tour</button></footer>` : '<footer class="wrap">Progress saves in this browser. Sign in to sync across devices. <button type="button" data-som-tour-replay>Quick tour</button></footer>'}
 <script src="/c++/learn-web-session.js?v=2"></script>
 <script>
 (function () {
   var API = "https://api.societyofmind.co", AKEY = "cpp-refresh-account-v1";
   window.learnAuthProvider=${JSON.stringify(provider)};
   var b = document.getElementById("acct");
-  var loginLink = b.cloneNode(true);
+  var loginLink = b.cloneNode(true), alternativeSignIn=${JSON.stringify(Boolean(appleAvailable))};
   const signInMarks={google:${JSON.stringify(googleMark)},github:${JSON.stringify(legacyMark)}};
   function paintProvider(provider){
     if(provider!=="google"&&provider!=="github")return;
     window.learnAuthProvider=provider;document.body.dataset.authProvider=provider;
-    loginLink.innerHTML=signInMarks[provider]+'<span>Sign in</span>';
-    loginLink.setAttribute("aria-label",provider==="google"?"Sign in with Google":"Sign in with GitHub");
+    loginLink.innerHTML=(alternativeSignIn?${JSON.stringify(neutralMark)}:signInMarks[provider])+'<span>Sign in</span>';
+    loginLink.setAttribute("aria-label",alternativeSignIn?"Sign in":provider==="google"?"Sign in with Google":"Sign in with GitHub");
+    if(alternativeSignIn||window.__somIOSNative===true)loginLink.href=window.tabletOffline?"/c++/index.html#/settings":"/c++/#/settings";
     if(!b.classList.contains("in")){
       b.replaceChildren(...loginLink.cloneNode(true).childNodes);
-      b.setAttribute("aria-label",loginLink.getAttribute("aria-label"));
+      b.setAttribute("aria-label",loginLink.getAttribute("aria-label"));if(alternativeSignIn)b.href=loginLink.href;
     }
     window.dispatchEvent(new Event("learn-auth-provider-change"));
   }
@@ -113,7 +116,7 @@ ${website ? `<footer class="wrap home-footer"><span>Progress saves in this brows
     if (!(a.token || a.cookie === true) || !a.user) {
       if (b.classList.contains("in")) {
         b.replaceChildren(...loginLink.cloneNode(true).childNodes);
-        b.href = loginLink.href; b.setAttribute("aria-label",loginLink.getAttribute("aria-label")); b.removeAttribute("title"); b.classList.remove("in");
+        b.href = window.__somIOSNative===true?"/c++/#/settings":loginLink.href; b.setAttribute("aria-label",loginLink.getAttribute("aria-label")); b.removeAttribute("title"); b.classList.remove("in");
       }
       return;
     }
@@ -127,6 +130,7 @@ ${website ? `<footer class="wrap home-footer"><span>Progress saves in this brows
   var h = location.hash, m = h.match(/^#login=([A-Za-z0-9_-]+)$/), e = h.match(/^#login-error=([a-z]+)$/);
   if (m || e) history.replaceState(null, "", location.pathname + location.search);
   if (e) msg(e[1] === "cancelled" ? "Sign-in was cancelled." : "Sign-in didn't finish. Try again.");
+  if(window.__somIOSNative===true){alternativeSignIn=true;b.href="/c++/#/settings";loginLink.href="https://api.societyofmind.co/login?drive=0&return="+encodeURIComponent(location.origin+"/");}
   var web = window.learnWebSession;
   function adoptGrant(result) {
     const u=result?.user,owner=String(u?.id??"");
@@ -350,7 +354,7 @@ ${website ? `<footer class="wrap home-footer"><span>Progress saves in this brows
     }).catch(function(error) { if (m) msg("Sign-in didn't finish: " + error.message); });
   } else if (window.tabletOffline || location.origin !== "https://learn.societyofmind.co") {
     legacyStart();
-    if(window.tabletOffline)fetch(API+"/auth-config",{credentials:"omit",cache:"no-store"}).then(r=>r.ok?r.json():null).then(result=>paintProvider(result?.authProvider)).catch(()=>{});
+    if(window.tabletOffline)fetch(API+"/auth-config",{credentials:"omit",cache:"no-store"}).then(r=>r.ok?r.json():null).then(result=>{if(result?.appleWebEnabled)alternativeSignIn=true;paintProvider(result?.authProvider);}).catch(()=>{});
   } else if (m) {
     msg("Sign-in didn't finish: reload the course and try again.");
   }

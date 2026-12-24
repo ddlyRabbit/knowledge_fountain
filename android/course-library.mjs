@@ -20,7 +20,7 @@ function localProgress(key,profile){
   catch(_){return null;}
 }
 let hasSaved=false;
-let renderedCards, publicSnapshot, privateCards=[], privateIdentity=null, privateRequest=null;
+let renderedCards, publicSnapshot, privateCards=[], privateIdentity=null, privateRequest=null,importOwner=null,imported=[];
 function render(snapshot){
   if(snapshot)publicSnapshot=snapshot;
   snapshot=publicSnapshot;
@@ -36,7 +36,7 @@ function render(snapshot){
   const key=JSON.stringify([profile,merged.map(({plan,...card})=>[
     card,card.progressKey&&localProgress(card.progressKey,profile)
   ])]);
-  libraryTools(courses,merged,profile);
+  libraryTools(courses,[...merged,...(profile===importOwner?imported:[])],profile);
   if(renderedCards===key)return;
   const cards=merged.map(c=>{
     const enabled=c.status==="available";
@@ -152,6 +152,8 @@ function showOffline(){
   notify(hasSaved?"Offline · Showing saved courses.":"Connection needed · Courses will download automatically when you reconnect.");
 }
 
+window.addEventListener("learn-imported-course-catalog",e=>{importOwner=e.detail?.owner;imported=Array.isArray(e.detail?.courses)?e.detail.courses.filter(c=>/^drive-[a-f0-9]{32}$/.test(c.id)):[];render();});
+window.dispatchEvent(new Event("learn-drive-courses-request"));
 void refreshPrivate();
 window.addEventListener("storage",e=>{if(e.key==="cpp-refresh-account-v1")void refreshPrivate();});
 cachedCatalog().then(render).catch(()=>{}).finally(()=>void update());

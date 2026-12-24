@@ -145,7 +145,7 @@ internal class Paper(context: Context, private val pdf: PdfRenderer, val key: St
                             // Stamp and free-text flags require Android 36.1; the
                             // current compileSdk only targets 36.
                             val flags = RenderParams.FLAG_RENDER_TEXT_ANNOTATIONS
-                            val params = RenderParams.Builder(PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                            val params = RenderParams.Builder(RenderParams.RENDER_MODE_FOR_DISPLAY)
                                 .setRenderFlags(flags).build()
                             page.render(this, null, matrix, params)
                         } else {
