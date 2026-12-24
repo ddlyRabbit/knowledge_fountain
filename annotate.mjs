@@ -85,7 +85,7 @@ export async function openReader(lib, blob, start, name, resume) {
         <button data-tool="highlight" aria-pressed="false">Highlight</button>
         <button data-tool="erase" aria-pressed="false">Eraser</button>
         <button data-tool="move" aria-pressed="false">Move</button></div>
-      <div><button id="undo">Undo</button><button id="clean-ink">Clean handwriting</button><label><input type="checkbox"> Finger drawing</label></div>
+      <div><button id="undo">Undo</button><button id="clean-ink">Clean handwriting</button><button id="cancel-cleanup" hidden>Cancel cleanup</button><label><input type="checkbox"> Finger drawing</label></div>
       <div><button id="prev" aria-label="Previous page">‹</button>
         <input aria-label="Page number" type="number" min="1"><span id="total"></span>
         <button id="next" aria-label="Next page">›</button></div>
@@ -100,7 +100,7 @@ export async function openReader(lib, blob, start, name, resume) {
   const layer=resume?.layer;
   const pages=new Map(), ownUndo=[];
   let tool="pen",scale=1,page=start,pdf,active,observer,eraseFrame;
-  let busy=false,pointer,renderedWidth,closed=false,closing=false;
+  let busy=false,pointer,renderedWidth,closed=false,closing=false,cleanupController=null;
   // Changes reach IndexedDB immediately, not after a network debounce. The
   // small pending queue holds only edits whose transaction has not committed.
   // A failed local write is retained for retry and prevents a silent close.
@@ -239,6 +239,7 @@ export async function openReader(lib, blob, start, name, resume) {
     $("#save").disabled=disabled||!layer||(!layer.account&&!journalFailed);
     $("#undo").disabled=disabled||undoIndex()<0;
     $("#clean-ink").disabled=disabled||active||journalFailed||!currentSlot()?.view||!pages.get(page)?.loaded;
+    $("#cancel-cleanup").hidden=!cleanupController;$("#cancel-cleanup").disabled=!cleanupController;
     $("#prev").disabled=disabled||page===1;
     $("#next").disabled=disabled||page===pdf?.numPages;
     $("#less").disabled=disabled||scale<=ZOOMS[0];
@@ -558,9 +559,28 @@ export async function openReader(lib, blob, start, name, resume) {
       if(scroll.clientWidth!==renderedWidth)relayout(scale,continuous);
     };
   }
-  $("#undo").onclick=()=>{
+  $("#undo").onclick=async()=>{
     const i=undoIndex();if(i<0)return;
-    const operation=ownUndo.splice(i,1)[0];
+    const operation=ownUndo[i];
+    if(operation.kind==="cleanup"&&operation.originals){
+      busy=true;controls();
+      try{
+        if(!(await drainLocal()))throw Error("Save pending edits first.");
+        const ids=operation.ids.filter(id=>pages.get(operation.page)?.marks.has(id));
+        if(ids.length!==operation.ids.length)throw Error("Cleaned handwriting changed on another device; undo not applied.");
+        const copies=operation.originals.map(m=>({...m,inkId:crypto.randomUUID()}));
+        const deletes=ids.map(id=>({id,page:operation.page}));
+        await commitCleanup(copies,deletes);
+        for(let n=0;n<copies.length;n++)for(const prior of ownUndo){
+          if(prior.kind==="add"&&prior.id===operation.originals[n].inkId)prior.id=copies[n].inkId;
+          else if(prior.kind==="cleanup")prior.ids=prior.ids.map(id=>id===operation.originals[n].inkId?copies[n].inkId:id);
+        }
+        ownUndo.splice(i,1);say("Original handwriting restored · Saved on this device.");
+      }catch(error){say("Couldn’t undo cleanup. "+error.message);}
+      finally{busy=false;repaint(operation.page);controls();}
+      return;
+    }
+    ownUndo.splice(i,1);
     if(operation.kind==="erase"){
       const restored=operation.marks.map(mark=>{
         // Never replay a tombstoned ID. Reinstating exact geometry is a new
@@ -581,27 +601,36 @@ export async function openReader(lib, blob, start, name, resume) {
     }
     repaint(operation.page);controls();
   };
+  async function commitCleanup(add,remove){
+    if(layer){await layer.edit(add,remove,{requirePresent:true});dirtySinceSync=true;scheduleSync(3000);}
+    else localOnly.push({add,remove});
+    for(const m of remove)applyPage(m.page,m.id,null);
+    for(const m of add)applyPage(m.page,m.inkId,m);
+    for(const n of new Set([...remove.map(m=>m.page),...add.map(m=>m.page)]))repaint(n);
+  }
+  $("#cancel-cleanup").onclick=()=>cleanupController?.abort();
   $("#clean-ink").onclick=async()=>{
     if(busy||active||closing||journalFailed)return;
     const slot=currentSlot(),entry=pages.get(page),target=page;
     if(!entry?.loaded||!slot?.view)return;
-    busy=true;controls();
+    busy=true;cleanupController=new AbortController();controls();
+    const signal=cleanupController.signal;
     try{
       if(!(await drainLocal()))throw Error("Retain pending marks before cleanup.");
-      const {reviewHandwriting}=await import("./handwriting-cleanup.mjs");
-      const color=$("#clean-ink").closest(".ink-tools").querySelector("input[type=color]").value.slice(1).match(/../g).map(v=>parseInt(v,16));
-      await reviewHandwriting({page:target,aspect:slot.view.height/slot.view.width,marks:[...entry.marks.values()],color,
-        commit:async copies=>{
-          for(const mark of copies)applyPage(target,mark.inkId,mark);
-          ownUndo.push({kind:"cleanup",page:target,ids:copies.map(m=>m.inkId)});
-          if(ownUndo.length>UNDO_LIMIT)ownUndo.shift();
-          repaint(target);record(copies);
-          // A visible copy is retained in the usual pending journal if local
-          // storage fails. The normal Save marks/export flow can recover it.
-          await drainLocal();
-        }});
-    }catch(error){say("Couldn’t clean handwriting. "+error.message);}
-    finally{busy=false;controls();if(renderedWidth!==scroll.clientWidth)relayout(scale,continuous);}
+      if(syncing)await syncing;
+      const generation=entry.generation;
+      const check=()=>!closed&&!closing&&!signal.aborted&&page===target&&pages.get(target)===entry&&entry.generation===generation;
+      const {automaticPageCleanup}=await import("./handwriting-cleanup.mjs");
+      const result=await automaticPageCleanup({page:target,aspect:slot.view.height/slot.view.width,marks:[...entry.marks.values()],signal,check,status:say});
+      if(!check()||result.cancelled){say("Cleanup cancelled. Original ink is unchanged.");return;}
+      if(!result.add.length){say("No confidently recognized text. Original ink is unchanged.");return;}
+      cleanupController=null;controls();
+      await commitCleanup(result.add,result.remove);
+      ownUndo.push({kind:"cleanup",page:target,ids:result.add.map(m=>m.inkId),originals:result.originals});
+      if(ownUndo.length>UNDO_LIMIT)ownUndo.shift();
+      say("Cleaned "+result.accepted+" text group"+(result.accepted===1?"":"s")+". Other ink retained. Undo restores the original in this reader session.");
+    }catch(error){say(signal.aborted?"Cleanup cancelled. Original ink is unchanged.":"Couldn’t clean handwriting. "+error.message);}
+    finally{cleanupController=null;busy=false;controls();if(renderedWidth!==scroll.clientWidth)relayout(scale,continuous);}
   };
   async function exportPdf() {
     if (busy || active) return;

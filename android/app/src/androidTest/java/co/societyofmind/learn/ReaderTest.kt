@@ -232,7 +232,7 @@ class ReaderTest {
                         drawMark(inkContext(canvas),saved.marks[0]);
                         window.webInk=canvas.toDataURL().split(',')[1];
                       }
-                      window.verified=saved.marks.length;
+                      window.savedMarks=saved.marks;window.verified=saved.marks.length;
                     };
                     return layer;
                   };
@@ -315,25 +315,36 @@ class ReaderTest {
             waitFor("!document.querySelector('#save')")
             waitFor("window.verified===2")
             waitFor("document.querySelector('#close:enabled')")
-            // Real native reader hides its PDF surface for the review and
-            // reuses its durable page outbox for the additive vector copy.
+            // One-click cleanup of two non-text marks must do nothing,
+            // keep the real native surface visible, and never show a review.
             waitFor("document.querySelector('#clean-ink:enabled')")
             js("document.querySelector('#clean-ink').click()")
-            waitFor("document.querySelector('.handwriting-review[open]') && !!window.Capacitor.Plugins.HandwritingNative")
-            scenario.onActivity { activity ->
-                val parent=activity.findViewById<ViewGroup>(android.R.id.content)
-                assertEquals(android.view.View.INVISIBLE,(parent.getChildAt(parent.childCount-1) as Reader).visibility)
-            }
-            js("(()=>{const r=document.querySelector('.handwriting-review');const t=r.querySelector('textarea');t.value='Reviewed copy';t.dispatchEvent(new Event('input'));const top=r.querySelector('#top');top.value='45';top.dispatchEvent(new Event('input'));})()")
-            waitFor("document.querySelector('.handwriting-review #apply:enabled')")
-            js("document.querySelector('.handwriting-review #apply').click()")
-            waitFor("!document.querySelector('.handwriting-review') && window.verified===3 && document.querySelector('#undo:enabled')")
+            waitFor("document.querySelector('#clean-ink:enabled') && !document.querySelector('.handwriting-review') && document.querySelector('.ink-reader [role=status]').textContent.includes('Original ink is unchanged')")
+            val beforeCleanup=raster()
             scenario.onActivity { activity ->
                 val parent=activity.findViewById<ViewGroup>(android.R.id.content)
                 assertEquals(android.view.View.VISIBLE,(parent.getChildAt(parent.childCount-1) as Reader).visibility)
             }
+            // Feed a known OCR result at the native commit boundary without
+            // assuming ML Kit model availability or emulator pen recognition.
+            // Atomic replacement and grouped undo use the actual native outbox.
+            js("""(async()=>{const {layoutCleanCopy}=await import(new URL('/c++/handwriting-cleanup.mjs',location.href).href);window.cleanupFixture=layoutCleanCopy('Robot notes',{page:2,aspect:792/612,x:.18,y:.45,size:.04});window.cleanupSource=window.savedMarks[1].inkId;})().catch(e=>window.problem=String(e));true""")
+            waitFor("Array.isArray(window.cleanupFixture) && !!window.cleanupSource")
+            val cleanup=org.json.JSONArray(js("window.cleanupFixture"))
+            val sourceId=js("window.cleanupSource").trim('"')
+            scenario.onActivity { activity ->
+                val parent=activity.findViewById<ViewGroup>(android.R.id.content)
+                val reader=parent.getChildAt(parent.childCount-1) as Reader
+                reader.beginCleanup(2)
+                try { reader.insertCleanup(2,cleanup,org.json.JSONArray().put(sourceId)) }
+                finally { reader.finishCleanup() }
+            }
+            waitFor("window.savedMarks?.some(m=>m.tool==='handwriting-cleanup') && window.verified===2 && !window.savedMarks.some(m=>m.inkId===window.cleanupSource) && document.querySelector('#undo:enabled')")
             js("document.querySelector('#undo').click()")
-            waitFor("window.verified===2 && document.querySelector('#close:enabled')")
+            waitFor("window.verified===2 && !window.savedMarks.some(m=>m.tool==='handwriting-cleanup') && document.querySelector('#close:enabled')")
+            val afterCleanup=raster()
+            assertTrue("Atomic cleanup undo must restore exact native geometry",beforeCleanup.sameAs(afterCleanup))
+            beforeCleanup.recycle();afterCleanup.recycle()
             fun jumpTo(n:Int){
                 val start=SystemClock.elapsedRealtime()
                 js("""(()=>{const input=document.querySelector('.ink-reader input[type=number]');input.value='$n';input.dispatchEvent(new Event('change'));})()""")

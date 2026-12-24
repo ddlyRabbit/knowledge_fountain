@@ -213,7 +213,19 @@ export async function openLayer(scope,doc,request,{page=1,prefetch=true,resumeOn
     tracked.delete(pageNumber);dirty.delete(pageNumber);
     trackedPulls.get(pageNumber)?.abort();
   }
-  async function edit(add,remove=[]){
+  // Native cleanup mirrors a locked surface. Reject a plan whose original
+  // immutable IDs have already disappeared from the local durable page,
+  // without disturbing viewer tracking or loading extra decoded geometry.
+  async function hasMarks(removals){
+    if(!Array.isArray(removals)||!removals.every(m=>validId(m?.id)&&validPage(m.page)))return false;
+    const live={ok:true};
+    await transaction(false,s=>{
+      for(const m of removals){const lookup=s.index("identity").get([key,m.id]);lookup.onsuccess=()=>{const row=lookup.result;if(!row||row.deleted||row.page!==m.page)live.ok=false;};}
+      return live;
+    });
+    return live.ok;
+  }
+  async function edit(add,remove=[],{requirePresent=false}={}){
     if(!Array.isArray(add)||!Array.isArray(remove))throw Error("Invalid ink edits.");
     const deletes=new Map(),adds=new Map();
     for(const mark of add){
@@ -242,7 +254,7 @@ export async function openLayer(scope,doc,request,{page=1,prefetch=true,resumeOn
         const read=s.index("identity").get([key,id]);
         read.onsuccess=()=>{
           const old=read.result;
-          if(old&&old.page!==p){s.transaction.abort();return;}
+          if((old&&old.page!==p)||(requirePresent&&deleted&&(!old||old.deleted))){s.transaction.abort();return;}
           if(old&&(old.deleted||!deleted))return; // delete wins; IDs immutable
           s.put({key,owner,page:p,id,...(deleted?{deleted:true}:{mark}),
             pending:1,version:crypto.randomUUID(),seq:old?.seq||0});
@@ -591,7 +603,7 @@ export async function openLayer(scope,doc,request,{page=1,prefetch=true,resumeOn
     };
   }
   const marks=resumeOnly?[]:await loadPage(page);
-  return {marks,loadPage,releasePage,edit,sync,watch,allMarks,
+  return {marks,loadPage,releasePage,edit,hasMarks,sync,watch,allMarks,
     message:request?"Saved on this device · Checking account…":"Saved on this device.",account:!!request};
 }
 // Account-wide recovery of closed documents after browser/WebView restart.
