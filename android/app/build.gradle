@@ -23,6 +23,8 @@ android {
     sourceSets {
         debug.java.srcDir 'src/directUpdate/java'
         debug.res.srcDir 'src/directUpdate/res'
+        release.java.srcDir 'src/nonDebug/java'
+        sideload.java.srcDir 'src/nonDebug/java'
         sideload.java.srcDir 'src/directUpdate/java'
         sideload.res.srcDir 'src/directUpdate/res'
     }

@@ -22,7 +22,7 @@ import { WEB_SCHEMA, webOrigin, browserAccount, browserSession } from "./web-ses
 import { IOS_RETURN, IOS_SCHEMA, iosAttemptParams, iosBeginWrites, claimIosAttempt, iosCodeWrite, iosCallbackLocation, iosWebSession } from "./ios-auth.js";
 
 import { ACCOUNT_SCHEMA, canonicalAccount, boundedBody, requestDeletion, deletionStatus, processAccountDeletions, deleting } from "./account-core.js";
-import { appleEnabled, appleWebEnabled, appleChallenge, appleComplete, revokeAppleTokens, appleWebStart, appleWebCallback, redeemAppleWeb } from "./apple-auth.js";
+import { appleEnabled, appleWebEnabled, appleChallenge, appleComplete, revokeAppleTokens, appleWebStart, appleWebCallback, redeemAppleWeb, appleAccountNotification } from "./apple-auth.js";
 import { ACCOUNT_DELETE_PAGE, accountDeletePage } from "./account-delete-page.js";
 
 import { GOOGLE_SCHEMA, authProvider, googleEnabled, nativeGoogleProof, googleStart, googleCallback, redeemGoogle, accountUser, identitySelect, identityJoin } from "./google-auth.js";
@@ -464,6 +464,7 @@ async function handle(req, env, courses, ctx, handleQuiz) {
   await ensureSchema(env);
   if (p === "/auth-config" && req.method === "GET") return json(env, req, {authProvider:authProvider(env),enabled:authProvider(env)==="google"?googleEnabled(env):!!env.GITHUB_CLIENT_ID,appleEnabled:appleEnabled(env),appleWebEnabled:appleWebEnabled(env),accountDeletion:env.SOM_ACCOUNT_DELETION==="1"});
   const primaryGoogle=authProvider(env)==="google";
+  if(p==="/account/apple/notification")return appleAccountNotification(env,req,{json,err});
   if(p==="/apple-login")return appleWebStart(env,req,url);
   if(p==="/apple/callback")return appleWebCallback(env,req);
   if(p==="/apple-web-session")return redeemAppleWeb(env,req,{json,err,randomToken});

@@ -39,7 +39,7 @@ export async function appleChallenge(env,req,{json,err}){
  ]);
  return json(env,req,{challenge,nonce});
 }
-export async function verifyAppleID(jwt,{audience,nonce,fetcher=fetch,now=Date.now(),allowTokenNonceAbsent=false}){
+async function verifiedAppleJWT(jwt,fetcher){
  if(typeof jwt!=="string"||jwt.length>16384)throw Error("Invalid Apple identity");
  const parts=jwt.split(".");if(parts.length!==3||parts.some(p=>!/^[A-Za-z0-9_-]+$/.test(p)))throw Error("Invalid Apple identity");
  const head=JSON.parse(dec.decode(unb64(parts[0]))),claims=JSON.parse(dec.decode(unb64(parts[1])));
@@ -50,7 +50,10 @@ export async function verifyAppleID(jwt,{audience,nonce,fetcher=fetch,now=Date.n
  if(matched.length!==1)throw Error("Invalid Apple key");
  const key=await crypto.subtle.importKey("jwk",matched[0],{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["verify"]);
  if(!await crypto.subtle.verify("RSASSA-PKCS1-v1_5",key,unb64(parts[2]),enc.encode(parts[0]+"."+parts[1])))throw Error("Invalid Apple signature");
- const t=now/1000;
+ return claims;
+}
+export async function verifyAppleID(jwt,{audience,nonce,fetcher=fetch,now=Date.now(),allowTokenNonceAbsent=false}){
+ const claims=await verifiedAppleJWT(jwt,fetcher),t=now/1000;
  if(claims.iss!==APPLE||claims.aud!==audience||!subject.test(claims.sub||"")||!Number.isFinite(claims.exp)||claims.exp<=t||!Number.isFinite(claims.iat)||claims.iat>t+60||claims.iat<t-3600||!(claims.nonce===nonce||(allowTokenNonceAbsent&&claims.nonce===undefined)))throw Error("Invalid Apple identity claims");
  return claims;
 }
@@ -63,6 +66,12 @@ async function clientSecret(env,audience,now=Date.now()){
 async function cipherKey(env){return crypto.subtle.importKey("raw",keyBytes(env),{name:"AES-GCM"},false,["encrypt","decrypt"]);}
 async function encryptRefresh(env,value,aad){
  const iv=crypto.getRandomValues(new Uint8Array(12)),data=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:enc.encode(aad)},await cipherKey(env),enc.encode(value));return b64(iv)+"."+b64(new Uint8Array(data));
+}
+const authorizedProofSQL="EXISTS(SELECT 1 FROM apple_auth_events WHERE sub_hash=? AND authorized_at>=? AND revoked_at<?)";
+async function appleProofState(db,claims){
+ const hash=await sha256Hex(claims.sub),issued=Math.floor(claims.iat),row=await db.prepare("SELECT revoked_at FROM apple_auth_events WHERE sub_hash=?").bind(hash).first();
+ if(row&&row.revoked_at>=issued)throw Error("Apple credential revoked");
+ return {hash,issued,write:db.prepare("INSERT INTO apple_auth_events VALUES(?,?,0) ON CONFLICT(sub_hash) DO UPDATE SET authorized_at=MAX(authorized_at,excluded.authorized_at) WHERE revoked_at<excluded.authorized_at").bind(hash,issued),bind:[hash,issued,issued]};
 }
 async function decryptRefresh(env,cipher,aad){
  const [iv,bytes]=cipher.split(".");return dec.decode(await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(iv),additionalData:enc.encode(aad)},await cipherKey(env),unb64(bytes)));
@@ -82,6 +91,7 @@ export async function appleComplete(env,req,{json,err,randomToken},fetcher=fetch
  const audience=PLATFORMS[input.platform];
  try{
   const claims=await verifyAppleID(input.identityToken,{audience,nonce:attempt.nonce,fetcher});
+  const proofState=await appleProofState(db,claims);
   // Do not exchange (or consume provider grant for) an identity already
   // attached to a different account during a link attempt.
   const old=await db.prepare("SELECT uid FROM apple_identities WHERE sub=?").bind(claims.sub).first();
@@ -102,11 +112,12 @@ export async function appleComplete(env,req,{json,err,randomToken},fetcher=fetch
   if(!row||(proposed!==null&&row.id!==proposed))return err(env,req,409,"Apple identity link unavailable.");
   const session=randomToken(32),digest=await sha256Hex(session),expiry=now+AGE*1000,learn=input.platform==="learn-ios";
   const writes=[
-   db.prepare("INSERT INTO apple_tokens(sub,client_id,refresh_cipher) SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM users WHERE id=? AND NOT EXISTS(SELECT 1 FROM account_deletions WHERE uid=?)) ON CONFLICT(sub,client_id) DO UPDATE SET refresh_cipher=excluded.refresh_cipher").bind(claims.sub,audience,encrypted,row.id,row.id),
+   proofState.write,
+   db.prepare("INSERT INTO apple_tokens(sub,client_id,refresh_cipher) SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM users WHERE id=? AND NOT EXISTS(SELECT 1 FROM account_deletions WHERE uid=?)) AND "+authorizedProofSQL+" ON CONFLICT(sub,client_id) DO UPDATE SET refresh_cipher=excluded.refresh_cipher").bind(claims.sub,audience,encrypted,row.id,row.id,...proofState.bind),
    markUid(db,row.id),
-   learn?db.prepare("INSERT INTO web_sessions(token_hash,uid,expires) SELECT ?,?,? WHERE NOT EXISTS(SELECT 1 FROM account_deletions WHERE uid=?)").bind(digest,row.id,expiry,row.id):db.prepare("INSERT INTO sessions(token_hash,uid,created,expires) SELECT ?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM account_deletions WHERE uid=?)").bind(digest,row.id,now,expiry,row.id)
+   learn?db.prepare("INSERT INTO web_sessions(token_hash,uid,expires) SELECT ?,?,? WHERE NOT EXISTS(SELECT 1 FROM account_deletions WHERE uid=?) AND "+authorizedProofSQL).bind(digest,row.id,expiry,row.id,...proofState.bind):db.prepare("INSERT INTO sessions(token_hash,uid,created,expires) SELECT ?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM account_deletions WHERE uid=?) AND "+authorizedProofSQL).bind(digest,row.id,now,expiry,row.id,...proofState.bind)
   ];
-  await db.batch(writes);
+  const committed=await db.batch(writes);if(committed[3]?.meta?.changes!==1)return err(env,req,401,"Apple credential revoked or account unavailable.");
   const user=await withCanonical(env,{id:row.id,login:row.login,avatar:row.avatar,provider:row.googleSub?"google":"apple",...(row.googleSub?{googleSub:row.googleSub}:{}),appleLinked:true});
   const response=json(env,req,{...(learn?{enabled:true}:{token:session}),user});
   if(learn)response.headers.append("Set-Cookie",cookie(session,AGE));
@@ -177,7 +188,7 @@ export async function appleWebCallback(env,req,fetcher=fetch){
  const code=body.get("code"),jwt=body.get("id_token");
  if(body.has("error")||!token.test(code||"")||body.getAll("code").length!==1||!jwt||body.getAll("id_token").length!==1)return appleReturn(a,"apple-error=cancelled");
  try{
- const audience=env.SOM_APPLE_WEB_CLIENT_ID,claims=await verifyAppleID(jwt,{audience,nonce:a.nonce,fetcher});
+ const audience=env.SOM_APPLE_WEB_CLIENT_ID,claims=await verifyAppleID(jwt,{audience,nonce:a.nonce,fetcher}),proofState=await appleProofState(db,claims);
  const old=await db.prepare("SELECT uid FROM apple_identities WHERE sub=?").bind(claims.sub).first();if(old&&await deleting(env,old.uid))return appleReturn(a,"apple-error=expired");
  const reply=await fetcher(APPLE+"/auth/token",{...noRedirect,method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:audience,client_secret:await clientSecret(env,audience),code,grant_type:"authorization_code",redirect_uri:APPLE_CALLBACK})});
  if(!reply.ok)throw Error("Apple exchange failed");
@@ -192,11 +203,12 @@ export async function appleWebCallback(env,req,fetcher=fetch){
  if(!user)return appleReturn(a,"apple-error=expired");
  const once=b64(crypto.getRandomValues(new Uint8Array(24))),redeem=a.platform==="web"?random():null;
  const writes=await db.batch([
-  db.prepare("INSERT INTO apple_tokens(sub,client_id,refresh_cipher) SELECT ?,?,? WHERE NOT EXISTS(SELECT 1 FROM account_deletions WHERE uid=?) ON CONFLICT(sub,client_id) DO UPDATE SET refresh_cipher=excluded.refresh_cipher").bind(claims.sub,audience,encrypted,user.uid),
+  proofState.write,
+  db.prepare("INSERT INTO apple_tokens(sub,client_id,refresh_cipher) SELECT ?,?,? WHERE NOT EXISTS(SELECT 1 FROM account_deletions WHERE uid=?) AND "+authorizedProofSQL+" ON CONFLICT(sub,client_id) DO UPDATE SET refresh_cipher=excluded.refresh_cipher").bind(claims.sub,audience,encrypted,user.uid,...proofState.bind),
   markUid(db,user.uid),
-  db.prepare("INSERT INTO apple_web_codes SELECT ?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM account_deletions WHERE uid=?)").bind(await sha256Hex(once),user.uid,a.platform,redeem?await sha256Hex(redeem):a.challenge,a.native_nonce,now,user.uid)
+  db.prepare("INSERT INTO apple_web_codes SELECT ?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM account_deletions WHERE uid=?) AND "+authorizedProofSQL).bind(await sha256Hex(once),user.uid,a.platform,redeem?await sha256Hex(redeem):a.challenge,a.native_nonce,now,user.uid,...proofState.bind)
  ]);
- if(writes[2]?.meta?.changes!==1)return appleReturn(a,"apple-error=expired");
+ if(writes[3]?.meta?.changes!==1)return appleReturn(a,"apple-error=expired");
  return appleReturn(a,"apple-login="+once,redeem);
  }catch{return appleReturn(a,"apple-error=expired");}
 }
@@ -219,4 +231,32 @@ export async function redeemAppleWeb(env,req,{json,err,randomToken},platform="we
  const response=json(env,req,{...(web?{enabled:true}:{token:session}),user});
  if(web){response.headers.append("Set-Cookie",cookie(session,AGE));response.headers.append("Set-Cookie",shortCookie(redeemCookieName,"",0,"Lax"));}
  return response;
+}
+
+// Apple signs app-group account-change notifications. Process only verified
+// events and use a monotonic timestamp guard; stale/replayed notifications
+// cannot revoke a newer explicit authorization. Revocation is NOT a request
+// to erase the user's separately shared SoM account or its cloud files.
+export async function appleAccountNotification(env,req,{json,err},fetcher=fetch){
+ if(!appleEnabled(env)||req.method!=="POST"||new URL(req.url).origin!==API)return err(env,req,403,"Apple notifications unavailable.");
+ const input=await boundedBody(req,32768);
+ if(!input||Object.keys(input).join(",")!=="payload"||typeof input.payload!=="string")return err(env,req,400,"Invalid notification.");
+ try{
+  const claims=await verifiedAppleJWT(input.payload,fetcher),now=Math.floor(Date.now()/1000),event=claims.events;
+  const audiences=new Set([...Object.values(PLATFORMS),env.SOM_APPLE_WEB_CLIENT_ID].filter(Boolean));
+  if(claims.iss!==APPLE||!audiences.has(claims.aud)||typeof claims.jti!=="string"||claims.jti.length>256||!Number.isSafeInteger(claims.iat)||claims.iat>now+60||claims.iat<now-7*86400||!event||typeof event!=="object"||!subject.test(event.sub||"")||!Number.isSafeInteger(event.event_time)||event.event_time<now-7*86400||event.event_time>claims.iat+60||!["consent-revoked","account-deleted","email-enabled","email-disabled"].includes(event.type))throw Error();
+  if(!["consent-revoked","account-deleted"].includes(event.type))return json(env,req,{ok:true});
+  const db=env.DB,hash=await sha256Hex(event.sub),eventHash=await sha256Hex(claims.jti+"|"+event.sub);
+  const pending="EXISTS(SELECT 1 FROM apple_event_receipts WHERE event_hash=? AND applied=0)";
+  const applies="EXISTS(SELECT 1 FROM apple_auth_events WHERE sub_hash=? AND revoked_at>=authorized_at AND revoked_at=?) AND "+pending,params=[hash,event.event_time,eventHash];
+  await db.batch([
+   db.prepare("DELETE FROM apple_event_receipts WHERE created<?").bind(now-7*86400),
+   db.prepare("INSERT OR IGNORE INTO apple_event_receipts SELECT ?,?,0 WHERE NOT EXISTS(SELECT 1 FROM apple_auth_events WHERE sub_hash=? AND revoked_at>=?)").bind(eventHash,now,hash,event.event_time),
+   db.prepare("INSERT INTO apple_auth_events SELECT ?,0,? WHERE "+pending+" ON CONFLICT(sub_hash) DO UPDATE SET revoked_at=MAX(revoked_at,excluded.revoked_at)").bind(...params),
+   ...["sessions","web_sessions","login_codes","google_login_codes","ios_login_codes","apple_web_codes","account_link_codes"].map(table=>db.prepare("DELETE FROM "+table+" WHERE uid IN (SELECT uid FROM apple_identities WHERE sub=?) AND "+applies).bind(event.sub,...params)),
+   db.prepare("DELETE FROM apple_tokens WHERE sub=? AND "+applies).bind(event.sub,...params),
+   db.prepare("UPDATE apple_event_receipts SET applied=1 WHERE event_hash=?").bind(eventHash)
+  ]);
+  return json(env,req,{ok:true});
+ }catch{return err(env,req,401,"Invalid Apple notification.");}
 }

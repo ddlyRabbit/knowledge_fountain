@@ -7,6 +7,8 @@ export const ACCOUNT_SCHEMA=[
  "CREATE TABLE IF NOT EXISTS account_ids (uid INTEGER PRIMARY KEY, canonical_id TEXT NOT NULL UNIQUE)",
  "CREATE TABLE IF NOT EXISTS account_uid_sequence (slot INTEGER PRIMARY KEY CHECK(slot=1), value INTEGER NOT NULL)",
  "CREATE TABLE IF NOT EXISTS apple_identities (sub TEXT PRIMARY KEY, uid INTEGER NOT NULL UNIQUE)",
+ "CREATE TABLE IF NOT EXISTS apple_event_receipts (event_hash TEXT PRIMARY KEY, created INTEGER NOT NULL, applied INTEGER NOT NULL)",
+ "CREATE TABLE IF NOT EXISTS apple_auth_events (sub_hash TEXT PRIMARY KEY, authorized_at INTEGER NOT NULL, revoked_at INTEGER NOT NULL)",
  "CREATE TABLE IF NOT EXISTS apple_tokens (sub TEXT NOT NULL, client_id TEXT NOT NULL, refresh_cipher TEXT NOT NULL, PRIMARY KEY(sub,client_id))",
  "CREATE TABLE IF NOT EXISTS apple_web_attempts (attempt_hash TEXT PRIMARY KEY, nonce TEXT NOT NULL, return_to TEXT NOT NULL, platform TEXT NOT NULL, challenge TEXT NOT NULL, native_nonce TEXT NOT NULL, created INTEGER NOT NULL)",
  "CREATE TABLE IF NOT EXISTS apple_web_codes (code_hash TEXT PRIMARY KEY, uid INTEGER NOT NULL, platform TEXT NOT NULL, challenge TEXT NOT NULL, native_nonce TEXT NOT NULL, created INTEGER NOT NULL)",
@@ -110,6 +112,8 @@ export async function processAccountDeletions(env,{revokeApple=async()=>{},detac
    }
    if(await db.prepare("SELECT 1 FROM book_cleanup WHERE SUBSTR(object_key,1,?)=? LIMIT 1").bind(prefix.length,prefix).first())continue;
    await revokeApple(env,uid);
+   const appleIdentity=await db.prepare("SELECT sub FROM apple_identities WHERE uid=?").bind(uid).first();
+   if(appleIdentity)await db.prepare("DELETE FROM apple_auth_events WHERE sub_hash=?").bind(await sha256Hex(appleIdentity.sub)).run();
    const account=await db.prepare("SELECT canonical_id FROM account_ids WHERE uid=?").bind(uid).first();
    if(account)await detachBilling(env,uid,account.canonical_id);
    await db.batch([

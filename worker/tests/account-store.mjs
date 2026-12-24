@@ -78,3 +78,20 @@ assert.equal((await make('/learn-apple-session','POST',{'Content-Type':'applicat
 assert.equal((await make('/notebooks-apple-session','POST',{'Content-Type':'application/json'},JSON.stringify({...proof,verifier:'C'.repeat(43)}))).status,401);
 const native=await make('/notebooks-apple-session','POST',{'Content-Type':'application/json'},JSON.stringify(proof));assert.equal(native.status,200);assert.equal((await native.json()).user.canonicalId,again.user.canonicalId);
 console.log('PASS Apple Services-ID web browser state/replay/cookie redemption, exact deletion return, native PKCE and cross-platform isolation.');
+
+// A verified Apple revocation clears that linked identity's active sessions,
+// not the user's shared account or unrelated Google account. Old events
+// cannot clear sessions from a more recent consent.
+const nativeToken=(await (async()=>{const a=await webStart('/notebooks-apple-login?state='+nativeNonce+'&challenge='+pkce),c=await webCallback(a),v={code:new URL(c.headers.get('location')).pathname.split('/').at(-1),nonce:nativeNonce,verifier};return (await make('/notebooks-apple-session','POST',{'Content-Type':'application/json'},JSON.stringify(v))).json();})()).token;
+const eventTime=Math.floor(Date.now()/1000);
+const notify=async(aud=env.SOM_APPLE_WEB_CLIENT_ID,jti='fixture-event-1',time=eventTime)=>make('/account/apple/notification','POST',{'Content-Type':'application/json'},JSON.stringify({payload:await jwt(aud,{jti,events:{type:'consent-revoked',sub,event_time:time}})}));
+assert.equal((await notify('evil.app')).status,401);
+assert.equal((await notify()).status,200);
+assert.equal((await call('/account/me','GET',null,nativeToken)).status,401);
+assert.equal((await call('/account/me','GET',null,other.token)).status,200);
+assert(db.prepare('SELECT 1 FROM users WHERE id=?').get(again.user.id));
+const googleSession='G'.repeat(43);db.prepare('INSERT INTO sessions VALUES(?,?,?,?)').run(await sha256Hex(googleSession),again.user.id,Date.now(),Date.now()+60000);
+assert.equal((await notify()).status,200);
+assert.equal((await notify(env.SOM_APPLE_WEB_CLIENT_ID,'fixture-event-duplicate')).status,200);
+assert.equal((await call('/account/me','GET',null,googleSession)).status,200);
+console.log('PASS verified Apple account notification audience, revoke/retain shared data, replay monotonicity and independent accounts.');
