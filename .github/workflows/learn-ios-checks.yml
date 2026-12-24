@@ -73,23 +73,13 @@ jobs:
         run: |
           xcodebuild -quiet -project ios/Learn.xcodeproj -scheme Learn -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -derivedDataPath "$RUNNER_TEMP/release" build
           xcodebuild -quiet -project ios/Learn.xcodeproj -scheme Learn -configuration Debug -destination "platform=iOS Simulator,id=$SIM_UDID" CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=- ENABLE_DEBUG_DYLIB=NO -derivedDataPath "$RUNNER_TEMP/learn" build-for-testing
-      - name: Ad-hoc simulator-only test Keychain entitlement
+      - name: Verify standard Xcode simulator signatures and direct launch
         run: |
           app="$RUNNER_TEMP/learn/Build/Products/Debug-iphonesimulator/Learn.app"
           test -d "$app"
-          cat > "$RUNNER_TEMP/sim-entitlements.plist" <<'PLIST'
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
-          <key>application-identifier</key><string>TESTTEAM01.co.societyofmind.learn.ios</string>
-          <key>com.apple.developer.team-identifier</key><string>TESTTEAM01</string>
-          <key>keychain-access-groups</key><array><string>TESTTEAM01.co.societyofmind.learn.ios</string></array>
-          </dict></plist>
-          PLIST
-          # Use Xcode's normal ad-hoc signing for simulator test bundles, then
-          # re-sign just the host with the isolated synthetic Keychain group.
-          # Avoid the Debug dylib loader and verify all nested signatures.
-          codesign --force --sign - --generate-entitlement-der --entitlements "$RUNNER_TEMP/sim-entitlements.plist" "$app"
+          # Keep Xcode's own simulator signature and generated entitlements.
+          # Synthetic team/keychain-access-groups caused Taskgated launch
+          # denial on both iOS26 devices despite a valid on-disk signature.
           codesign --verify --deep --strict --verbose=2 "$app"
           codesign -d --entitlements :- "$app"
           runner="$RUNNER_TEMP/learn/Build/Products/Debug-iphonesimulator/LearnUITests-Runner.app"
