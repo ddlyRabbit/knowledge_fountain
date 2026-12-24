@@ -2,7 +2,7 @@
 // Page replacement happens only after a conservative local OCR plan succeeds.
 import glyphs from "./vendor/handwriting/caveat-outline.mjs";
 import {recognitionStatus,installRecognitionModel,recognizeHandwriting,prepareRecognition} from "./handwriting-recognition.mjs";
-import {planTextRegions,acceptedText} from "./page-cleanup.mjs";
+import {planTextRegions,acceptedText,terminalMarkPreserved} from "./page-cleanup.mjs";
 import {canLocalOCR,modelReady,startLocalOCR,DOWNLOAD_SIZE} from "./local-ocr.mjs";
 
 export const CLEANUP_TOOL="handwriting-cleanup";
@@ -104,7 +104,7 @@ export async function planPageCleanup({page,aspect,marks,recognize,check=()=>tru
     if(group.marks.length>1600||group.marks.reduce((n,m)=>n+(m.points?.length||0),0)>200000||remove.length+group.marks.length>1600)continue;
     const result=await recognize(recognitionStrokes(group.marks),{pageWidth:600,pageHeight:600*aspect});
     if(!check())return {cancelled:true,add:[],remove:[],originals:[],accepted:0,attempted:groups.length};
-    const text=acceptedText(result);if(!text||!prose(text))continue;
+    const text=acceptedText(result);if(!text||!prose(text)||!terminalMarkPreserved(group,text))continue;
     const copies=fitCopy(text,group,page,aspect);if(!copies.length)continue;
     add.push(...copies);remove.push(...group.ids.map(id=>({id,page})));originals.push(...group.marks);accepted++;
   }return {add,remove,originals,accepted,attempted:groups.length};

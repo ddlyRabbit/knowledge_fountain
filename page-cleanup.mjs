@@ -64,6 +64,20 @@ export function planTextRegions(strokes){
  }
  return groups.sort((a,b)=>a.geometry.y-b.geometry.y||a.geometry.x-b.geometry.x).slice(0,24);
 }
+// A terminal lower-baseline dot or short comma may be missed by OCR even
+// when alphabetic text is confidently correct. Never remove that source mark
+// unless the recognized string carries explicit terminal punctuation.
+export function terminalMarkPreserved(group,text){
+ const boxes=(group?.strokes||[]).map(bounds).filter(Boolean);
+ if(boxes.length<3)return true;
+ const box=union(boxes),height=clamp(median(boxes.filter(b=>b.h>.006&&b.h<.09).map(b=>b.h)),.012,.065);
+ for(const dot of boxes){
+  if(dot.span>Math.max(.004,height*.28)||dot.cy<box.y+box.h*.62||box.x+box.w-dot.cx>Math.max(.008,height*.45))continue;
+  const column=Math.max(.006,height*.4),left=boxes.filter(b=>b.cx<dot.cx-column);
+  if(left.length&&dot.x-Math.max(...left.map(b=>b.x+b.w))>=Math.max(.004,height*.2)&&!/[.!?,;:]$/.test(text))return false;
+ }
+ return true;
+}
 export function acceptedText(result){
  const text=String(result?.text||'').trim();
  if(!text||text.length>100||/[\r\n]/.test(text))return null;

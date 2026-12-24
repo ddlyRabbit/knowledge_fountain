@@ -89,3 +89,16 @@ test('only genuine multiple-word gaps divide a line, never uniform letter spacin
  const overlap={...make(.06),brush:'highlight',width:.06,points:[.05,.31,.325,.31]};
  regions=pageRegions([...words,overlap]);assert.equal(regions.length,1);assert.deepEqual(regions[0].ids,words.slice(10).map(m=>m.inkId));
 });
+
+
+import {terminalMarkPreserved} from '../page-cleanup.mjs';
+test('included lower-baseline terminal mark cannot be silently removed by punctuation-free OCR',async()=>{
+ const marks=row(),dot={...base,inkId:crypto.randomUUID(),width:.002,points:[.494,.264,.496,.265],samples:[0,.5,-1,-1,10,.5,-1,-1]};
+ const groups=pageRegions([...marks,dot]);assert.equal(groups.length,1);assert.ok(groups[0].ids.includes(dot.inkId));
+ assert.equal(terminalMarkPreserved(groups[0],'robot notes'),false);assert.equal(terminalMarkPreserved(groups[0],'robot notes.'),true);
+ const run=text=>planPageCleanup({page:1,aspect:1.4,marks:[...marks,dot],recognize:async()=>({text,confidence:.99})});
+ assert.equal((await run('robot notes')).add.length,0);
+ assert.equal((await run('robot notes.')).accepted,1);
+ const upper=pageRegions([...marks,{...dot,points:[.494,.232,.496,.233]}])[0];
+ assert.equal(terminalMarkPreserved(upper,'robot notes'),true);
+});
