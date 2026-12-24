@@ -2,10 +2,13 @@ name: Android development checks
 on:
   pull_request:
     branches: [main, codex/android-app, dot/integrated-store-learn]
+  push:
+    branches: [dot/learn-final-native-feature-qa]
+    paths: [".github/workflows/android-pr.yml"]
 permissions:
   contents: read
 concurrency:
-  group: android-pr-${{ github.event.pull_request.number }}
+  group: android-pr-${{ github.event.pull_request.number || github.ref_name }}
   cancel-in-progress: true
 jobs:
   verify:
@@ -18,6 +21,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - name: Confirm exact frozen product parent (QA branch only)
+        if: github.ref_name == 'dot/learn-final-native-feature-qa'
+        run: |
+          test "$(git rev-parse HEAD^)" = 393d8bdb3d02defddb3dc928ba92bd851d170ce7
+          git diff --name-only HEAD^ HEAD
+          test "$(git diff --name-only HEAD^ HEAD | wc -l)" -eq 4
+          for p in .github/workflows/android-pr.yml .github/workflows/learn-final-native-feature-qa.yml android/app/src/androidTest/java/co/societyofmind/learn/PrivateDriveCoursePickerTest.kt android/app/src/androidTest/java/co/societyofmind/learn/SharedWorkspaceNativeFeatureTest.kt; do
+            git diff --name-only HEAD^ HEAD | grep -Fx "$p"
+          done
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -56,7 +69,7 @@ jobs:
         run: cd ../python-robotics/examples && PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -v
   emulator:
     name: Android 16 / ${{ matrix.profile.name }}
-    if: github.base_ref == 'main'
+    if: github.base_ref == 'main' || github.base_ref == 'dot/integrated-store-learn' || (github.event_name == 'push' && github.ref_name == 'dot/learn-final-native-feature-qa')
     runs-on: ubuntu-latest
     timeout-minutes: 50
     strategy:
@@ -75,6 +88,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - name: Confirm exact frozen product parent (QA branch only)
+        if: github.ref_name == 'dot/learn-final-native-feature-qa'
+        run: |
+          test "$(git rev-parse HEAD^)" = 393d8bdb3d02defddb3dc928ba92bd851d170ce7
+          git diff --name-only HEAD^ HEAD
+          test "$(git diff --name-only HEAD^ HEAD | wc -l)" -eq 4
+          for p in .github/workflows/android-pr.yml .github/workflows/learn-final-native-feature-qa.yml android/app/src/androidTest/java/co/societyofmind/learn/PrivateDriveCoursePickerTest.kt android/app/src/androidTest/java/co/societyofmind/learn/SharedWorkspaceNativeFeatureTest.kt; do
+            git diff --name-only HEAD^ HEAD | grep -Fx "$p"
+          done
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -174,7 +197,7 @@ jobs:
           device shell input keyevent 82
           args=()
           case "$SUITE" in
-            full) args+=(-Pandroid.testInstrumentationRunnerArguments.notClass=co.societyofmind.learn.PrivateCourseReaderTest,co.societyofmind.learn.ReaderTest,co.societyofmind.learn.StudyDriveBridgeTest,co.societyofmind.learn.StudyVideoFrameSecurityTest,co.societyofmind.learn.HandwritingModelProbeTest,co.societyofmind.learn.LocalOCRWebViewTest) ;;
+            full) args+=(-Pandroid.testInstrumentationRunnerArguments.notClass=co.societyofmind.learn.PrivateCourseReaderTest,co.societyofmind.learn.ReaderTest,co.societyofmind.learn.StudyDriveBridgeTest,co.societyofmind.learn.StudyVideoFrameSecurityTest,co.societyofmind.learn.HandwritingModelProbeTest,co.societyofmind.learn.LocalOCRWebViewTest,co.societyofmind.learn.PrivateDriveCoursePickerTest,co.societyofmind.learn.SharedWorkspaceNativeFeatureTest) ;;
             reader) args+=(-Pandroid.testInstrumentationRunnerArguments.class=co.societyofmind.learn.ScreenLayoutTest,co.societyofmind.learn.HostedCatalogTest) ;;
             layout) args+=(-Pandroid.testInstrumentationRunnerArguments.class=co.societyofmind.learn.ScreenLayoutTest) ;;
             *) exit 2 ;;
