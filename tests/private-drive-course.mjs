@@ -23,6 +23,14 @@ if(process.argv[1]?.endsWith("private-drive-course.mjs")){
  const f=await fixtureArchive(),preview=await inspectCourseZip(f.zip),m=preview.manifest;
  assert.equal(m.assets[0].pageCount,2);assert.equal((await validateCoursePdfManifest(m,m.courseHash)).courseId,m.courseId);assert.equal((await validateStoredCourse(m,m.courseHash)).courseId,m.courseId);
  assert.equal((await inspectCourseZip(zip([["manifest.json",JSON.stringify(f.a)],["pdfs/guide.pdf",f.bytes]],false))).manifest.courseHash,m.courseHash);
+ // Explicit empty directories are normal ZIP output, including a two-byte
+ // Deflate empty stream; validate the decompressed zero bytes and CRC too.
+ assert.equal((await inspectCourseZip(zip([["manifest.json",JSON.stringify(f.a)],["pdfs/",""],["pdfs/guide.pdf",f.bytes]]))).manifest.courseHash,m.courseHash);
+ assert.throws(()=>readCourseZip(zip([["manifest.json","{}"],["pdfs/","not empty"]])),/Invalid course ZIP/);
+ const active=await PDFDocument.create();active.addPage();active.addJavaScript("fixture-action","app.alert('synthetic')");const activePdf=await active.save();
+ await assert.rejects(()=>inspectCourseZip(zip([["manifest.json",JSON.stringify(f.a)],["pdfs/guide.pdf",activePdf]])),/active or embedded PDF|active PDF action/);
+ const inflated=zip([["manifest.json","x".repeat(65536)]]);const off=inflated.readUInt32LE(inflated.length-6);inflated.writeUInt32LE(4,22);inflated.writeUInt32LE(4,off+24);
+ assert.throws(()=>readCourseZip(inflated),/expanded size exceeded/);
  // Traversal, duplicate normalized names, executable entries, corruption, encrypted flag.
  for(const names of [["../manifest.json"],["/manifest.json"],["manifest.json","MANIFEST.JSON"],["manifest.json","run.js"],["manifest.json","pdfs/../evil.pdf"],["manifest.json","archive.zip"]])assert.throws(()=>readCourseZip(zip(names.map(n=>[n,"{}"]))),/Invalid course ZIP/);
  const damaged=Buffer.from(f.zip);damaged[40]^=0x80;assert.throws(()=>readCourseZip(damaged));

@@ -33,7 +33,7 @@ export function readCourseZip(buffer){
     const raw=bytes.subarray(p+46,p+46+nl),name=utf8.decode(raw),directory=name.endsWith("/");
     require(safePath(directory?name.slice(0,-1):name),"unsafe entry path");
     const fold=name.toLowerCase();require(!names.has(fold),"duplicate entry");names.add(fold);
-    require(directory?plain===0&&compressed===0:(name==="manifest.json"||/^pdfs\/[A-Za-z0-9_.-]+\.pdf$/.test(name)),"only manifest.json and pdfs/*.pdf are accepted");
+    require(directory?plain===0&&(method===0?compressed===0:compressed<=64):(name==="manifest.json"||/^pdfs\/[A-Za-z0-9_.-]+\.pdf$/.test(name)),"only manifest.json and pdfs/*.pdf are accepted");
     require(!directory||(name==="pdfs/"),"unexpected directory");
     require(directory||plain>0&&plain<=(name==="manifest.json"?LIMITS.manifest:LIMITS.pdf),"entry size limit");
     total+=plain;require(total<=LIMITS.total,"expanded total limit");
@@ -49,6 +49,6 @@ export function readCourseZip(buffer){
   require(p===e&&entries.some(x=>x.name==="manifest.json"),"manifest missing or trailing directory data");
   ranges.sort((a,b)=>a[0]-b[0]);let cursor=0;for(const [a,b] of ranges){require(a===cursor&&b>=a,"overlapping or hidden archive data");cursor=b;}require(cursor===start,"hidden data");
   const result=new Map();
-  for(const f of entries){if(f.directory)continue;const out=expand(bytes.subarray(f.data,f.data+f.compressed),f.plain,f.method);require(crc32(out)===f.crc,"checksum mismatch");result.set(f.name,out);}
+  for(const f of entries){const out=expand(bytes.subarray(f.data,f.data+f.compressed),f.plain,f.method);require(crc32(out)===f.crc,"checksum mismatch");if(!f.directory)result.set(f.name,out);}
   return result;
 }
