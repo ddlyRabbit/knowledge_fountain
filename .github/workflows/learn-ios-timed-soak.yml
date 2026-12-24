@@ -1,0 +1,160 @@
+name: Frozen Learn iOS timed native soak
+on:
+  push:
+    branches: [dot/learn-native-soak]
+    paths: [".github/workflows/learn-ios-timed-soak.yml"]
+permissions:
+  contents: read
+# Separate QA branch only. The first complete native cycle on each device
+# is a mandatory short gate. Only successful test durations count.
+env:
+  CANDIDATE_SHA: aee35a4855c85e9c1504e28e8963d34dec6adf5c
+  ACTIVE_SECONDS: '2700'
+jobs:
+  simulator:
+    name: iOS 26 sustained iPad and iPhone sequential
+    runs-on: macos-15
+    timeout-minutes: 220
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify exact corrected test candidate
+        run: |
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          git rev-parse HEAD HEAD^{tree}
+      - name: Select verified Xcode 26.3
+        run: |
+          test -d /Applications/Xcode_26.3.app/Contents/Developer
+          echo 'DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer' >> "$GITHUB_ENV"
+      - run: |
+          xcodebuild -version | tee "$RUNNER_TEMP/xcode-version.txt"
+          grep -E '^Xcode 26\.' "$RUNNER_TEMP/xcode-version.txt"
+          xcrun --sdk iphonesimulator --show-sdk-version | grep -E '^26\.'
+          brew install xcodegen
+          cd ios && xcodegen generate
+      - name: Validate auth and native candidate assets
+        run: |
+          node worker/tests/ios-auth.mjs
+          node worker/tests/google-auth.mjs
+          node tests/shared-drive-session.mjs
+          node tests/ios-web-session-bridge.mjs
+          node --check ios/scripts/fixture-server.mjs
+          node --check ios/Resources/native-pencil.js
+          python3 - <<'PYPLIST'
+          import plistlib
+          a=plistlib.load(open('ios/App/Info.plist','rb'));b=plistlib.load(open('ios/App/DebugInfo.plist','rb'))
+          assert a['WKAppBoundDomains']==['learn.societyofmind.co','api.societyofmind.co']
+          assert b['WKAppBoundDomains']==a['WKAppBoundDomains']+['localhost']
+          assert 'NSAppTransportSecurity' not in a
+          PYPLIST
+      - name: Select both real iOS 26 simulator devices
+        run: |
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/sim.json"
+          python3 - <<'PYSIM' >> "$GITHUB_ENV"
+          import json,os
+          data=json.load(open(os.environ['RUNNER_TEMP']+'/sim.json'))['devices']
+          for prefix,key in [('iPad','IPAD'),('iPhone','IPHONE')]:
+              matches=[x for k,items in data.items() if 'iOS-26' in k for x in items if x.get('isAvailable') and x['name'].startswith(prefix)]
+              assert matches, prefix
+              print(key+"_UDID="+matches[0]['udid'])
+              print(key+"_NAME="+matches[0]['name'])
+          assert os.path.isfile(os.environ['RUNNER_TEMP']+'/sim.json')
+          PYSIM
+      - name: Compile exact common simulator targets once
+        run: |
+          xcrun simctl boot "$IPAD_UDID" || true
+          xcrun simctl bootstatus "$IPAD_UDID" -b
+          xcodebuild -quiet -project ios/Learn.xcodeproj -scheme Learn -configuration Debug -destination "platform=iOS Simulator,id=$IPAD_UDID" CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=- ENABLE_DEBUG_DYLIB=NO -derivedDataPath "$RUNNER_TEMP/learn" build-for-testing
+          app="$RUNNER_TEMP/learn/Build/Products/Debug-iphonesimulator/Learn.app"
+          runner="$RUNNER_TEMP/learn/Build/Products/Debug-iphonesimulator/LearnUITests-Runner.app"
+          codesign --verify --deep --strict "$app"
+          codesign --verify --deep --strict "$runner"
+          codesign -d --entitlements :- "$app"
+          shasum -a 256 "$app/Learn"
+      - name: Forty-five active minutes each, separate real iPad and iPhone
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/soak"
+          node ios/scripts/fixture-server.mjs > "$RUNNER_TEMP/soak/fixture.log" 2>&1 &
+          fixture=$!
+          trap 'kill "$fixture" 2>/dev/null || true' EXIT
+          for i in {1..30}; do curl -fsS http://localhost:18765/__test/reset >/dev/null && break; sleep 1; done
+          curl -fsS http://localhost:18765/__test/reset >/dev/null
+          app="$RUNNER_TEMP/learn/Build/Products/Debug-iphonesimulator/Learn.app"
+          expected=$(grep -hE "^ *func test[A-Z]" ios/Tests/*.swift ios/UITests/*.swift | wc -l | xargs)
+          test "$expected" -eq 15
+          for phase in gate soak; do
+          for device in IPAD IPHONE; do
+            if [ "$device" = IPAD ]; then udid="$IPAD_UDID"; name="$IPAD_NAME"; else udid="$IPHONE_UDID"; name="$IPHONE_NAME"; fi
+            xcrun simctl boot "$udid" || true
+            xcrun simctl bootstatus "$udid" -b
+            mkdir -p "$RUNNER_TEMP/soak/$device"
+            report="$RUNNER_TEMP/soak/$device/report.log"
+            if [ "$phase" = gate ]; then
+              active=0; cycle=0; checks=0
+              echo "candidate=$CANDIDATE_SHA device=$name started=$(date -u +%FT%TZ) required_active_seconds=$ACTIVE_SECONDS" | tee "$report"
+            else
+              read active cycle checks < "$RUNNER_TEMP/soak/$device/state.txt"
+            fi
+            while { [ "$phase" = gate ] && [ "$cycle" -eq 0 ]; } || { [ "$phase" = soak ] && [ "$active" -lt "$ACTIVE_SECONDS" ]; }; do
+              cycle=$((cycle+1))
+              if [ $((cycle%3)) -eq 1 ]; then
+                xcrun simctl uninstall "$udid" co.societyofmind.learn.ios || true
+                xcrun simctl install "$udid" "$app"
+                mode=cold
+              else
+                mode=warm
+              fi
+              # Preserve synthetic private Drive files across device/cycles;
+              # reset only test auth and network state.
+              curl -fsS -X POST http://localhost:18765/__test/online >/dev/null
+              curl -fsSL 'http://localhost:18765/__test/auth-state?mode=signed' >/dev/null
+              before=$(date +%s)
+              log="$RUNNER_TEMP/soak/$device/cycle-$cycle.log"
+              result="$RUNNER_TEMP/soak/$device/cycle-$cycle.xcresult"
+              set +e
+              xcodebuild -project ios/Learn.xcodeproj -scheme Learn -configuration Debug -destination "platform=iOS Simulator,id=$udid" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=- ENABLE_DEBUG_DYLIB=NO -derivedDataPath "$RUNNER_TEMP/learn" -resultBundlePath "$result" test-without-building 2>&1 | tee "$log"
+              code=${PIPESTATUS[0]}
+              set -e
+              after=$(date +%s)
+              passed=$(grep -cE 'Test Case .* passed' "$log" || true)
+              if test -d "$result"; then xcrun xcresulttool get test-results summary --path "$result" > "$RUNNER_TEMP/soak/$device/cycle-$cycle.json" || true; fi
+              if [ "$code" -ne 0 ] || [ "$passed" -ne "$expected" ] || grep -Eq 'Test Case .* (failed|skipped)' "$log"; then
+                echo "FAIL cycle=$cycle passed=$passed/$expected exit=$code active=$active" | tee -a "$report"
+                exit 1
+              fi
+              test_seconds=$(python3 - "$log" "$expected" <<'PYDURATION'
+          import re,sys
+          text=open(sys.argv[1],encoding="utf-8",errors="replace").read()
+          seconds=[float(x) for x in re.findall(r"Test Case .*? passed \(([0-9.]+) seconds\)",text)]
+          assert len(seconds)==int(sys.argv[2]) and sum(seconds)>0
+          print(int(sum(seconds)))
+          PYDURATION
+              )
+              test "$test_seconds" -gt 0
+              active=$((active+test_seconds));checks=$((checks+passed))
+              printf 'cycle=%s mode=%s passed=%s active_seconds=%s cycle_test_seconds=%s cycle_wall_seconds=%s total_verified_checks=%s utc=%s\n' "$cycle" "$mode" "$passed" "$active" "$test_seconds" "$((after-before))" "$checks" "$(date -u +%FT%TZ)" | tee -a "$report"
+              rm -rf "$RUNNER_TEMP/soak/$device/previous.xcresult"
+              mv "$result" "$RUNNER_TEMP/soak/$device/previous.xcresult"
+            done
+            printf "%s %s %s\n" "$active" "$cycle" "$checks" > "$RUNNER_TEMP/soak/$device/state.txt"
+            if [ "$phase" = gate ]; then
+              echo "SHORT GATE PASS tests=$checks device=$name utc=$(date -u +%FT%TZ)" | tee -a "$report"
+            else
+              test "$active" -ge "$ACTIVE_SECONDS" && test "$cycle" -ge 2
+              printf 'PASS cycles=%s active_seconds=%s checks=%s ended=%s\n' "$cycle" "$active" "$checks" "$(date -u +%FT%TZ)" | tee -a "$report"
+            fi
+            xcrun simctl shutdown "$udid" || true
+          done
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: frozen-learn-ios-native-soak
+          path: ${{ runner.temp }}/soak
+          retention-days: 7
