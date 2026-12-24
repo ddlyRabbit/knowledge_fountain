@@ -22,7 +22,7 @@ import kotlin.math.*
 
 internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: Int,
                       report: (Int, Int, List<Int>) -> Unit, private val changed: (JSONObject?) -> Unit,
-                      private val gestureState:(Boolean)->Unit = {}) : FrameLayout(context) {
+                      private val gestureState:(Boolean)->Unit = {}, val readOnly:Boolean=false) : FrameLayout(context) {
     val paper = Paper(context, pdf, key, start, report)
     private val live = InProgressStrokesView(context)
     private val predictor by lazy { MotionEventPredictor.newInstance(live) }
@@ -395,6 +395,7 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
     }
 
     private fun localEdit(edit:PageEdit, group:Boolean=false) {
+        check(!readOnly){"This reader opened in read-only mode"}
         if(edit.added.isEmpty() && edit.removed.isEmpty())return
         if(group && eraseGrouped) {
             val last=history.last().pages
@@ -441,12 +442,14 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
     }
 
     fun undo() {
+        check(!readOnly){"This reader opened in read-only mode"}
         val previous=history.removeLastOrNull()?:return
         val reversed=inverse(previous)
         future.addLast(reversed)
         commit(reversed.pages)
     }
     fun redo() {
+        check(!readOnly){"This reader opened in read-only mode"}
         val next=future.removeLastOrNull()?:return
         val repeated=inverse(next)
         history.addLast(repeated)
@@ -610,7 +613,7 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         val type = e.getToolType(0)
         if (type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER) {
             lastPen = e.eventTime
-            if (e.actionMasked == MotionEvent.ACTION_HOVER_EXIT || frozen || !ready) hideHover() else {
+            if (e.actionMasked == MotionEvent.ACTION_HOVER_EXIT || frozen || !ready || readOnly) hideHover() else {
                 hoverX = e.x; hoverY = e.y
                 hoverKind = when {
                     e.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY != 0 -> "partial"
@@ -664,7 +667,7 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
             scroller.forceFinished(true)
             val type = e.getToolType(index)
-            if (ready && pen < 0 && (type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER)) {
+            if (!readOnly && ready && pen < 0 && (type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER)) {
                 val x = e.getX(index)
                 val y = e.getY(index)
                 val (page,bounds) = paper.pageAt(x,y) ?: return true

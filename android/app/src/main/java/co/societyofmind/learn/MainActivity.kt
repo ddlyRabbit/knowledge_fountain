@@ -136,6 +136,7 @@ class MainActivity : BridgeActivity() {
         registerPlugin(Tablet::class.java)
         registerPlugin(HandwritingNative::class.java)
         registerPlugin(StudyDriveNative::class.java)
+        registerPlugin(MembershipNative::class.java)
         super.load()
         val learnBridge = bridge
         learnBridge.setWebViewClient(object : BridgeWebViewClient(learnBridge) {

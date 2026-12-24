@@ -1,0 +1,59 @@
+name: Membership development checks
+on:
+  pull_request:
+    branches: [main, dot/learn-ios-candidate]
+    paths:
+      - 'membership-*.mjs'
+      - 'worker/**'
+      - 'notebooks/**'
+      - 'tests/*membership*'
+      - '.github/workflows/membership-checks.yml'
+      - 'android/**'
+permissions:
+  contents: read
+jobs:
+  membership-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node tests/membership-client.mjs && node worker/tests/membership.mjs
+      - run: node scripts/vendor-notebooks.mjs
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/membership-browser" --no-save --package-lock=false playwright
+          NODE_PATH="$RUNNER_TEMP/membership-browser/node_modules" "$RUNNER_TEMP/membership-browser/node_modules/.bin/playwright" install --with-deps chromium
+          NODE_PATH="$RUNNER_TEMP/membership-browser/node_modules" node tests/web-study-membership.cjs
+          NODE_PATH="$RUNNER_TEMP/membership-browser/node_modules" node tests/web-study-mode.cjs
+          NODE_PATH="$RUNNER_TEMP/membership-browser/node_modules" node tests/web-ink-sync.cjs
+          node tests/deep-learning-foundations.mjs
+      - working-directory: worker
+        run: |
+          npm ci
+          WORKERS_CI_BRANCH=main npx wrangler deploy --dry-run --outdir "$RUNNER_TEMP/membership-worker"
+  android-billing-compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - working-directory: android
+        run: |
+          npm ci --ignore-scripts
+          gradle --console=plain :app:assembleRelease :app:assembleDebugAndroidTest :app:testDebugUnitTest
+          python3 verify-release-assets.py app/build/outputs/apk/release/*.apk

@@ -73,10 +73,11 @@ function erasedBy(mark,a,b,w,h,r=8){
 
 const ZOOMS = [0.5, 0.67, 0.8, 1, 1.5, 2, 2.5, 3];
 export async function openReader(lib, blob, start, name, resume) {
-  const nativeReaderKey=crypto.randomUUID();
+  const nativeReaderKey=crypto.randomUUID(),readOnly=resume?.readOnly===true;
   const dialog = document.createElement("dialog");
   dialog.className = "ink-reader";
-  dialog.setAttribute("aria-label", "Annotate PDF");
+  dialog.setAttribute("aria-label",readOnly?"Read-only PDF":"Annotate PDF");
+  if(readOnly)dialog.dataset.membershipReadOnly="true";
   dialog.innerHTML = `
     <header><strong></strong><button id="download">Export PDF</button>
       <button id="save">Save marks</button><button id="close" aria-label="Close PDF editor">✕</button></header>
@@ -100,7 +101,7 @@ export async function openReader(lib, blob, start, name, resume) {
   const input = $("input[type=number]");
   const layer=resume?.layer;
   const pages=new Map(), ownUndo=[];
-  let tool="pen",scale=1,page=start,pdf,active,observer,eraseFrame;
+  let tool=readOnly?"move":"pen",scale=1,page=start,pdf,active,observer,eraseFrame;
   let busy=false,pointer,renderedWidth,closed=false,closing=false,cleanupController=null;
   // Changes reach IndexedDB immediately, not after a network debounce. The
   // small pending queue holds only edits whose transaction has not committed.
@@ -229,7 +230,7 @@ export async function openReader(lib, blob, start, name, resume) {
     if(!entry?.loaded)return -1;
     return ownUndo.findLastIndex(m=>m.page===page&&(m.kind==="erase"||(m.kind==="cleanup"?m.ids.some(id=>entry.marks.has(id)):entry.marks.has(m.id))));
   }
-  $("strong").textContent=name;
+  $("strong").textContent=readOnly?"Read-only · "+name:name;
   document.body.append(dialog);
   dialog.showModal();
   let studyHost;
@@ -248,13 +249,14 @@ export async function openReader(lib, blob, start, name, resume) {
     dialog.querySelectorAll("button,input").forEach(b=>{if(!b.closest(".study-notes-panel"))b.disabled=disabled;});
     $("#close").disabled=busy||closing;
     $("#save").disabled=disabled||!layer||(!layer.account&&!journalFailed);
-    $("#undo").disabled=disabled||undoIndex()<0;
-    $("#clean-ink").disabled=disabled||active||journalFailed||!currentSlot()?.view||!pages.get(page)?.loaded;
+    $("#undo").disabled=readOnly||disabled||undoIndex()<0;
+    $("#clean-ink").disabled=readOnly||disabled||active||journalFailed||!currentSlot()?.view||!pages.get(page)?.loaded;
     $("#cancel-cleanup").hidden=!cleanupController;$("#cancel-cleanup").disabled=!cleanupController;
     $("#prev").disabled=disabled||page===1;
     $("#next").disabled=disabled||page===pdf?.numPages;
     $("#less").disabled=disabled||scale<=ZOOMS[0];
     $("#more").disabled=disabled||scale>=ZOOMS[ZOOMS.length-1];
+    if(readOnly)dialog.querySelectorAll(".ink-tools [data-tool]:not([data-tool=move]),.ink-tools input[type=color],.ink-tools input[type=checkbox]").forEach(b=>b.disabled=true);
     $("#continuous").setAttribute("aria-pressed",String(continuous));
     $("#spread").setAttribute("aria-pressed",String(spread));
     if(document.activeElement!==input)input.value=page;
@@ -476,7 +478,9 @@ export async function openReader(lib, blob, start, name, resume) {
   }
   window.addEventListener("keydown",keys);
   scroll.addEventListener("scroll",queueFrame,{passive:true});
+  if(readOnly){dialog.querySelectorAll("[data-tool]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.tool==="move")));}
   dialog.querySelectorAll("[data-tool]").forEach(button=>button.onclick=()=>{
+    if(readOnly&&button.dataset.tool!=="move")return;
     tool=button.dataset.tool;
     dialog.querySelectorAll("[data-tool]").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));
     for(const slot of live)if(slot.ink){
@@ -499,7 +503,7 @@ export async function openReader(lib, blob, start, name, resume) {
       }
     }
     function begin(e,native=false){
-      if(busy||closing||journalFailed||active||!pages.get(slot.n)?.loaded||e.button!==0||tool==="move"||
+      if(readOnly||busy||closing||journalFailed||active||!pages.get(slot.n)?.loaded||e.button!==0||tool==="move"||
         (e.pointerType==="touch"&&!$("input[type=checkbox]").checked))return;
       pointer=e.pointerId;
       if(!native)ink.setPointerCapture(pointer);
@@ -597,10 +601,11 @@ export async function openReader(lib, blob, start, name, resume) {
       else if(batch.phase==="end"||batch.phase==="cancel")finish(event);
     },{
       key:()=>nativeReaderKey+":"+slot.n+":"+epoch,
-      active:()=>dialog.open&&!document.querySelector(".handwriting-review[open]")&&!busy&&!closing&&!journalFailed&&tool!=="move"&&!!slot.view&&!!pages.get(slot.n)?.loaded
+      active:()=>!readOnly&&dialog.open&&!document.querySelector(".handwriting-review[open]")&&!busy&&!closing&&!journalFailed&&tool!=="move"&&!!slot.view&&!!pages.get(slot.n)?.loaded
     });
   }
   $("#undo").onclick=async()=>{
+    if(readOnly)return;
     const i=undoIndex();if(i<0)return;
     const operation=ownUndo[i];
     if(operation.kind==="cleanup"&&operation.originals){
@@ -651,7 +656,7 @@ export async function openReader(lib, blob, start, name, resume) {
   }
   $("#cancel-cleanup").onclick=()=>cleanupController?.abort();
   $("#clean-ink").onclick=async()=>{
-    if(busy||active||closing||journalFailed)return;
+    if(readOnly||busy||active||closing||journalFailed)return;
     const slot=currentSlot(),entry=pages.get(page),target=page;
     if(!entry?.loaded||!slot?.view)return;
     busy=true;cleanupController=new AbortController();controls();
@@ -766,11 +771,11 @@ export async function openReader(lib, blob, start, name, resume) {
     pdf=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise;
     if(!dialog.open)return pdf.destroy();
     const permissions=await pdf.getPermissions();
-    if(permissions&&!permissions.includes(lib.PermissionFlag.MODIFY_ANNOTATIONS))
+    if(!readOnly&&permissions&&!permissions.includes(lib.PermissionFlag.MODIFY_ANNOTATIONS))
       throw Error("This document restricts annotations.");
     input.max=pdf.numPages;
     $("#total").textContent=" / "+pdf.numPages;
-    status.textContent=layer?.message||hint;
+    status.textContent=readOnly?"Read-only · Export and your existing annotations remain available.":layer?.message||hint;
     if(resume){
       if(!start)try{
         restore=JSON.parse(localStorage.getItem(positionKey));

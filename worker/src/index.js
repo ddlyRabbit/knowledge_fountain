@@ -23,6 +23,8 @@ import { IOS_RETURN, IOS_SCHEMA, iosAttemptParams, iosBeginWrites, claimIosAttem
 
 import { GOOGLE_SCHEMA, authProvider, googleEnabled, nativeGoogleProof, googleStart, googleCallback, redeemGoogle, accountUser, identitySelect, identityJoin } from "./google-auth.js";
 
+import { membershipEnabled, membershipPath, membershipHandlers } from "./membership.js";
+import {membershipTerms} from "./membership-terms.js";
 const DEFAULT_SITES = ["https://learn.societyofmind.co/c++/", "https://ddlyrabbit.github.io/knowledge_fountain/", "https://learn.societyofmind.co/"];
 // learn.societyofmind.co is the course home page; /c++/ serves the C++ site from GitHub Pages, which stays the source.
 const SITE_HOST = "learn.societyofmind.co";
@@ -367,6 +369,8 @@ async function serveSite(req, env, url, courses, handleQuiz) {
     }
     return publicText(homePage(courses,{summaries,website:true,authProvider:authProvider(env)}),"text/html");
   }
+  if (p === "/membership-terms") return redirect("/membership-terms/" + url.search);
+  if (p === "/membership-terms/") return publicText(membershipTerms(),"text/html");
   if (p === "/privacy") return redirect("/privacy/" + url.search);
   if (p === "/privacy/") {
     return new Response(req.method === "HEAD" ? null : privacyPage({authProvider:authProvider(env)}), {
@@ -428,7 +432,7 @@ async function serveSite(req, env, url, courses, handleQuiz) {
   return new Response(response.body, { status: response.status, headers });
 }
 
-async function handle(req, env, courses, ctx, handleQuiz) {
+async function handle(req, env, courses, ctx, handleQuiz, membership) {
   const url = new URL(req.url);
   if (env.LEARN_PREVIEW === "1") {
     return previewResponse(secureLearnSite(await serveSite(req, env, url, courses, handleQuiz), url.protocol === "https:",url.pathname));
@@ -437,6 +441,7 @@ async function handle(req, env, courses, ctx, handleQuiz) {
     return secureLearnSite(await serveSite(req, env, url, courses, handleQuiz), url.protocol === "https:",url.pathname);
   }
   const p = url.pathname;
+  if(membershipPath(p)){if(membershipEnabled(env))await ensureSchema(env);return membership.handle(req,env);}
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(env, req) });
   if (p === "/" && req.method === "GET") return json(env, req, { ok: true, service: "cpp-refresh-api" });
   const quizCourse = QUIZ_PACK_PATH.exec(p)?.[1];
@@ -524,7 +529,8 @@ async function handle(req, env, courses, ctx, handleQuiz) {
   return err(env, req, 404, "Not found.");
 }
 
-export function createWorker(courses = publishedRuntimeCourses, {quizPacks,quizWires}={}) {
+export function createWorker(courses = publishedRuntimeCourses, {quizPacks,quizWires,membershipStore,membershipNow}={}) {
+  const membership=membershipHandlers({authenticate:async(env,req)=>await browserAccount(env,req)||await currentUser(env,req),store:membershipStore,now:membershipNow,...(membershipStore?{configured:()=>true}:{})});
   const handleQuiz=quizHandlers({json,err},quizPacks,quizWires);
   return {
     scheduled(event, env, ctx) {
@@ -535,11 +541,11 @@ export function createWorker(courses = publishedRuntimeCourses, {quizPacks,quizW
           console.warn("Scheduled private master import did not finish.");
         }));
       } else {
-        ctx.waitUntil(ensureSchema(env).then(async()=>{await env.DB.batch([env.DB.prepare("DELETE FROM google_attempts WHERE created<=?").bind(Date.now()-OAUTH_ATTEMPT_MS),env.DB.prepare("DELETE FROM google_login_codes WHERE created<=?").bind(Date.now()-120000)]);return sweepBookStorage(env);}));
+        ctx.waitUntil(ensureSchema(env).then(async()=>{await env.DB.batch([env.DB.prepare("DELETE FROM google_attempts WHERE created<=?").bind(Date.now()-OAUTH_ATTEMPT_MS),env.DB.prepare("DELETE FROM google_login_codes WHERE created<=?").bind(Date.now()-120000)]);await membership.sweep(env).catch(()=>console.warn("Membership reconciliation deferred."));return sweepBookStorage(env);}));
       }
     },
     async fetch(req, env, ctx) {
-      try { return await handle(req, env, courses, ctx, handleQuiz); }
+      try { return await handle(req, env, courses, ctx, handleQuiz, membership); }
       catch (e) { return err(env, req, 500, "Server error."); }
     }
   };

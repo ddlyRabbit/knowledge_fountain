@@ -68,6 +68,7 @@ globalThis.fetch=async(url,init={})=>{
   return Response.json({id:row.id});
 };
 const setup={courseId:course.id,courseTitle:course.title,owner:"42",notebooks:nbs};
+const emptyReadOnly=await setUpNotebooks({...setup,allowCreate:false});assert.equal(emptyReadOnly.created,0);assert.equal(emptyReadOnly.missing,10);assert.equal(uploads,0);
 const first=await setUpNotebooks(setup);
 assert.equal(first.created,10);
 assert.equal(validCopies(first.copies).length,10);
@@ -76,6 +77,7 @@ const second=await setUpNotebooks(setup);
 assert.equal(second.created,0);
 assert.deepEqual(second.copies,first.copies);
 assert.equal(uploads,10);
+const removed=filesDrive.pop();const recovery=await setUpNotebooks({...setup,allowCreate:false});assert.equal(recovery.created,0);assert.equal(recovery.missing,1);assert.equal(validCopies(recovery.copies).length,9);assert.equal(uploads,10);filesDrive.push(removed);await setUpNotebooks({...setup,allowCreate:false});
 assert.deepEqual(savedCopies(course.id,"99"),{});
 assert.deepEqual(rememberCopies(course.id,"42",first.copies),first.copies);
 assert.match(colabUrl(Object.values(first.copies)[0]),/^https:\/\/colab\.research\.google\.com\/drive\//);

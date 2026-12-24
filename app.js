@@ -326,16 +326,18 @@
       return notebookAccount;
     });
   }
-  function runNotebookSetup(nb, button, status, done) {
+  async function runNotebookSetup(nb, button, status, done) {
     var notebooks = nb.courseNotebooks(PLAN.days), owner = notebookOwner();
     if(owner==="guest"||!signedIn()){status.textContent=signInLabel()+" to connect Google Drive and keep your notebook copies with this Learn account.";return;}
+    const grant=await membershipSession();
+    if(notebookOwner()!==owner||!signedIn()||grant.stillCurrent&&!grant.stillCurrent())return;
     button.disabled = true;
     import("/c++/drive-session.mjs").then(function(drive){
       drive.bindStudyDriveHost({owner:()=>signedIn()&&notebookOwner()===ownerFor(acct)?notebookOwner():"guest",googleSub:()=>googleSubject(acct)});
-      return nb.setUpNotebooks({ courseId: courseId, courseTitle: course.title, owner: owner, notebooks: notebooks,
+      return nb.setUpNotebooks({ courseId: courseId, courseTitle: course.title, owner: owner, notebooks: notebooks, allowCreate:grant.writable,
       progress: function (message) { status.textContent = message; } });})
       .then(function (result) {
-        status.textContent = result.created ? "Copied " + result.created + " notebook" + (result.created === 1 ? "" : "s") + " to your Google Drive." :
+        status.textContent = result.missing ? "Found " + (notebooks.length-result.missing) + " existing notebooks. " + result.missing + " new copies require membership." : result.created ? "Copied " + result.created + " notebook" + (result.created === 1 ? "" : "s") + " to your Google Drive." :
           "All " + notebooks.length + " notebooks are already in your Google Drive.";
         notebookAccount = null;
         var saved = signedIn() && owner !== "guest" && notebookOwner() === owner && courseId !== "cpp" ?
@@ -343,7 +345,7 @@
             body: JSON.stringify({ copies: result.copies }) }).catch(function () {
             status.textContent += " They could not be saved to your Learn account, so the Android app may not show them yet.";
           }) : Promise.resolve();
-        return saved.then(function () { if (done) done(); });
+        return saved.then(function () { if (done) done(result); if(result.missing&&signedIn()&&notebookOwner()===owner)membershipModule().then(m=>m.showLearnMembership(membershipSignIn)).catch(()=>{}); });
       }, function (error) { status.textContent = (error && error.message) || "Notebook setup failed. Try again."; })
       .finally(function () { button.disabled = false; });
   }
@@ -367,7 +369,7 @@
           have ? have + " of " + notebooks.length + " notebooks are set up." :
           "Copy all " + notebooks.length + " starter notebooks into your Google Drive once. Each exercise then opens your own copy in Colab.";
         var button = el("button", { type: "button", "class": "btn primary" }, have === notebooks.length ? "Check my notebooks" : "Set up my notebooks");
-        button.onclick = function () { runNotebookSetup(nb, button, status, function () { button.textContent = "Check my notebooks"; }); };
+        button.onclick = function () { runNotebookSetup(nb, button, status, function (result) { button.textContent = result?.missing?"Set up my notebooks":"Check my notebooks"; }); };
         panel.append(status, button);
         nb.loadGoogle().catch(function () {});
       }
@@ -1999,10 +2001,11 @@
       return true;
     }
     if (uploading[id]) throw new Error("Wait for the upload to finish first.");
-    var [source, editor, lib] = await Promise.all([
+    var [source, editor, lib, membershipAccess] = await Promise.all([
       readBook(id, !window.tabletReader, tabletMode && !!window.tabletReader, progress),
       import("./annotate.mjs?v=42"),
-      window.tabletReader ? null : pdfjs()
+      window.tabletReader ? null : pdfjs(),
+      membershipSession()
     ]);
     if (!current()) return;
     if (!source.blob && !source.native) throw new Error("Add the PDF again from Books.");
@@ -2017,7 +2020,7 @@
     var study=noteContext?await noteContext:null;
     if (!current()) return;
     if (window.tabletReader) {
-      await window.tabletReader({id: id, blob: source.blob, page: page, name: name, openInk, pdfjs: pdfjs, editor: editor, stored:source.native, loadBlob:source.loadBlob,study});
+      await window.tabletReader({id: id, blob: source.blob, page: page, name: name, openInk, pdfjs: pdfjs, editor: editor, stored:source.native, loadBlob:source.loadBlob,study,readOnly:!membershipAccess.writable});
     } else {
       const doc=await ink.digest(source.blob);
       const key=JSON.stringify(scope);
@@ -2025,7 +2028,7 @@
       if(!initialPage)try{initialPage=JSON.parse(localStorage.getItem("learn-position:"+key))?.page;}catch{}
       initialPage=Number.isSafeInteger(Number(initialPage))&&Number(initialPage)>0&&Number(initialPage)<=1000000?Number(initialPage):1;
       const layer=await openInk(doc,{page:initialPage});
-      if (current()) await editor.openReader(lib,source.blob,page,name,{key,layer,initialPage,study});
+      if (current()) await editor.openReader(lib,source.blob,page,name,{key,layer,initialPage,study,readOnly:!membershipAccess.writable});
     }
     if (session === acct) prefetchNext(id).catch(function () {});
   }
@@ -2160,9 +2163,10 @@
       var file = el("input", { type: "file", accept: "application/pdf,.pdf", hidden: "" });
       var add = el("button", { "class": "btn" + (m ? "" : " primary"), "aria-label": (m ? "Replace PDF for " : "Add your PDF for ") + b.title }, m ? "Replace PDF" : "Add your PDF");
       var status = el("span", { "class": "muted", role: "status" });
-      add.addEventListener("click", function () { file.click(); });
-      file.addEventListener("change", function () {
+      add.addEventListener("click", async function () { if(await membershipWrite())file.click(); });
+      file.addEventListener("change", async function () {
         var f = file.files[0]; if (!f) return;
+        if(!await membershipWrite()){file.value="";return;}
         var importAccount=acct,scope=tabletScope;
         add.disabled = true; status.textContent = "Reading " + f.name + "...";
         cacheBook(b.id, f, "local").then(function () {
@@ -2375,6 +2379,12 @@
     clear.appendChild(reset); panels.appendChild(clear);
   }
 
+  // ---------- Society of Mind membership ----------
+  const membershipModule=()=>import("/c++/membership-learn.mjs");
+  const membershipSignIn=()=>{location.href=loginHref(false);};
+  const membershipWrite=async()=>{try{return previewMode||await (await membershipModule()).checkLearnWorkspace(membershipSignIn);}catch{toast("Membership status unavailable. Try again later.");return false;}};
+  const membershipSession=async()=>{try{return previewMode?{writable:true}:await (await membershipModule()).beginLearnWorkspace();}catch{return {writable:false};}};
+  function appendMembership(card){if(previewMode)return;membershipModule().then(m=>{if(card.isConnected)card.append(m.learnMembershipPanel(membershipSignIn));}).catch(()=>{});}
   // ---------- account: sign-in, synced progress, books kept in your account ----------
   var API = "https://api.societyofmind.co";
   var MAX_UPLOAD = 100 * 1024 * 1024;
@@ -2777,6 +2787,7 @@
       if(authProvider==="google")row.appendChild(el("a",{"class":"btn",href:loginHref(false)},"Sign in without Drive access"));
       if (acctMsg) row.appendChild(el("span", { "class": "muted" }, esc(acctMsg)));
       c.appendChild(row);
+      appendMembership(c);
       return c;
     }
     var u = acct.user || {};
@@ -2801,6 +2812,7 @@
     row2.appendChild(sync); row2.appendChild(out);
     if (acctMsg) row2.appendChild(el("span", { "class": "muted" }, esc(acctMsg)));
     c.appendChild(row2);
+    appendMembership(c);
     setTimeout(syncNote, 0);
     return c;
   }
@@ -2966,6 +2978,7 @@
   });
   window.addEventListener("resize", function () { setTopH(); updateSplit(); syncViewerFocus(); });
   cloudStart();
+  if(!previewMode)Promise.resolve(firstSession).catch(()=>{}).then(()=>membershipModule()).then(m=>m.startLearnMembership()).catch(()=>{});
   render();
 
   // ---------- pomodoro: a silent timer in the header ----------

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": "6b0b502e5e2ab909a398de957aa5971b0a193bf2",
+  "revision": "3b61089f42d0c73140800a89cfd98f174b1c5b85",
   "files": {
     "fonts/Caveat-Bold.ttf": {
       "upstream": "b42cc772f3528d9150c29d6051e2ed3fd472ad4e584c73fe1500ee628d6b1ac0",
@@ -15,12 +15,12 @@
       "learn": "271ee7c4a60b1be2ba13a66990e7475c76c982ac6e906c9db25139976282f6b8"
     },
     "index.html": {
-      "upstream": "85cae77ce1978ce4c1af81f82e02c5758e9a5733b626d510b380e95a73c9c00a",
-      "learn": "85cae77ce1978ce4c1af81f82e02c5758e9a5733b626d510b380e95a73c9c00a"
+      "upstream": "f3f4d268071abcd101dcfe48e195fce31c2189965ce5db91b7ffec4008eeaf12",
+      "learn": "f3f4d268071abcd101dcfe48e195fce31c2189965ce5db91b7ffec4008eeaf12"
     },
     "src/app.js": {
-      "upstream": "f8520d2c4bfad16bdc8006e92a97fe285698ee8521ed17fdee0dec290da8bd41",
-      "learn": "a2ff0f2f08731afefe2458a87aa4a4a17fc151eb032943a08334448979882d84"
+      "upstream": "1a8bc0ed051f544bce6122361cd371bb581eae1a8f4a4f1ab86f746855aac929",
+      "learn": "885748440857c29b267ac39b3c53f72e5aea447635e83f6828730cd62f175527"
     },
     "src/audio.js": {
       "upstream": "03fa9d99c685494f8a822aafb63a0dff095a14a6937d359879c3823ba7af3e63",
@@ -35,8 +35,8 @@
       "learn": "55ae19463091d78f480a659fc36d57156462f519fdec330a7abd0f86478620fc"
     },
     "src/course-notebooks.js": {
-      "upstream": "1e92124b98b602081c3c53c20c80e633ffa169da424119442b311f4d8b82efed",
-      "learn": "1e92124b98b602081c3c53c20c80e633ffa169da424119442b311f4d8b82efed"
+      "upstream": "95f4ea0783fcf83526dbffa5c70c59c17e71be9c8ae42b8ab1761b2124c576c6",
+      "learn": "95f4ea0783fcf83526dbffa5c70c59c17e71be9c8ae42b8ab1761b2124c576c6"
     },
     "src/handwriting.js": {
       "upstream": "c0eb17a39cc183963bd8e475084663afccbdb876e46d3ea4a6cae2282fc1a649",
@@ -62,6 +62,14 @@
       "upstream": "12d11cbe16f24c6570c4fb162f80593870a200f4adab80684ed1190e9a691818",
       "learn": "12d11cbe16f24c6570c4fb162f80593870a200f4adab80684ed1190e9a691818"
     },
+    "src/membership-client.js": {
+      "upstream": "dcbfaa6313b6221aac1d67c94c216f9094a2200d4d87363ba2aa30da79553e2c",
+      "learn": "dcbfaa6313b6221aac1d67c94c216f9094a2200d4d87363ba2aa30da79553e2c"
+    },
+    "src/membership-key.js": {
+      "upstream": "2ba885814b2484ade7da593cfae2a94e989c72de4fb152b4bd5cb176b2ecfcc1",
+      "learn": "2ba885814b2484ade7da593cfae2a94e989c72de4fb152b4bd5cb176b2ecfcc1"
+    },
     "src/native-pencil-adapter.js": {
       "upstream": "8be166d985de40fb6c62da9f4c4de2f7ecd16fa12e02db7c8636d9dae208b32b",
       "learn": "8be166d985de40fb6c62da9f4c4de2f7ecd16fa12e02db7c8636d9dae208b32b"
@@ -75,8 +83,8 @@
       "learn": "6cd963ba1bbed6b2067f7abe4ae482ef89c2fe601082e04369b49042f756273c"
     },
     "src/objects.js": {
-      "upstream": "2c0c91bafa70ad7211ebeb1f4eb3fe22cb1881b0cafaf2102b4577c67cd124d7",
-      "learn": "2c0c91bafa70ad7211ebeb1f4eb3fe22cb1881b0cafaf2102b4577c67cd124d7"
+      "upstream": "234fd32eb387d54f48759676bff13a72de18cde78bfda5de82d39132f7cc50ae",
+      "learn": "234fd32eb387d54f48759676bff13a72de18cde78bfda5de82d39132f7cc50ae"
     },
     "src/page-cleanup.js": {
       "upstream": "510bc61fcd7d85279727d8a123f522fb339a7cc10859ba05534c8a14bbd118d7",
@@ -87,8 +95,8 @@
       "learn": "5e04c2ff391a8338849e9254a7841b4a296c88e50f1152e9709d484339cc2d35"
     },
     "src/study.js": {
-      "upstream": "96a731b6f0791baf5ae5f4befb73a7636e00c9706dcdacd46dbebeeb5fa4a863",
-      "learn": "96a731b6f0791baf5ae5f4befb73a7636e00c9706dcdacd46dbebeeb5fa4a863"
+      "upstream": "2cd2e427cf66f18d5072450600ad847002492bb2446ac4247dc4d16ecfb70ea5",
+      "learn": "2cd2e427cf66f18d5072450600ad847002492bb2446ac4247dc4d16ecfb70ea5"
     },
     "src/sync.js": {
       "upstream": "e5593f281bf4dc411e816c82c8cc74c27dfa9da01d57e1d2549b3dfb9dd13532",
@@ -99,8 +107,8 @@
       "learn": "e3ad42e178c9006f3470ee6421aecc7be3f9731d5cf8460751bac66740afcd42"
     },
     "style.css": {
-      "upstream": "c97cb3161ea9e1274799a15d448cf8f287636af4c2b9eeb5219441005e6b13b5",
-      "learn": "7470089f1f0ce0a2afdc5980d0b25f4f51ba43b23ce4e033abb031655d87bfe5"
+      "upstream": "7315190044079760ead72bbf4179fd0945c9b43b1be4281257426e518041fcae",
+      "learn": "b56fbdc49747b88556a72f36133d266012eeaa10e23a19891985aaf03bee88b6"
     },
     "src/host-cloud.js": {
       "upstream": null,

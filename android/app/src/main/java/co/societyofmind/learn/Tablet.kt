@@ -438,7 +438,7 @@ class Tablet : Plugin() {
                             }
                         }
                     },
-                    { drawing -> notifyListeners("inkGesture",JSObject().put("drawing",drawing)) })
+                    { drawing -> notifyListeners("inkGesture",JSObject().put("drawing",drawing)) },call.getBoolean("readOnly",false)==true)
                 view = created
                 place(created,call)
                 val parent = activity.findViewById<FrameLayout>(android.R.id.content)
@@ -481,6 +481,7 @@ class Tablet : Plugin() {
             if (view == null || outbox == null) { call.reject("Reader closed"); return@runOnUiThread }
             try {
                 val action = call.getString("action")
+                if(view.readOnly && action in setOf("beginCleanup","insertCleanup","pen","undo","redo"))error("This reader opened in read-only mode")
                 if (view.busy && action !in setOf("resize","pendingInk","ackInk")) error("Finish the stroke first")
                 if (view.frozen && action !in setOf("resume", "resize","pendingInk","ackInk")) error("PDF save is in progress")
                 if(view.cleaning && action !in setOf("resize","pendingInk","ackInk","insertCleanup","endCleanup"))error("Finish handwriting cleanup first")
