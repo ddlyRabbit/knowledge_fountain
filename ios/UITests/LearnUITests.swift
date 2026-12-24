@@ -19,7 +19,7 @@ final class LearnUITests: XCTestCase {
         XCTAssertTrue(text(app,"C++ refresh").waitForExistence(timeout:25))
         XCTAssertTrue(text(app,"Python for robotics").waitForExistence(timeout:15))
         app.terminate()
-        let day=launch("/c++/?course=cpp#/day/1")
+        let day=launch("/c++/?course=cpp&fixturePencil=1#/day/1")
         let watch=button(day,"Watch Compilation and linking · Compiler")
         XCTAssertTrue(watch.waitForExistence(timeout:30))
         watch.tap()
@@ -30,6 +30,9 @@ final class LearnUITests: XCTestCase {
         let connect=button(day,"Connect Google Drive")
         if connect.waitForExistence(timeout:8){connect.tap()}
         XCTAssertTrue(button(day,"Close notebook").waitForExistence(timeout:15))
+        let embedded=button(day,"Test embedded Pencil")
+        XCTAssertTrue(embedded.waitForExistence(timeout:10));let enabled=NSPredicate(format:"enabled == true");expectation(for:enabled,evaluatedWith:embedded);waitForExpectations(timeout:20);embedded.tap()
+        XCTAssertTrue(text(day,"Embedded Pencil verified").waitForExistence(timeout:20))
         XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertTrue(button(day,"Close notebook").waitForExistence(timeout:10))
         XCUIDevice.shared.orientation = .portrait
@@ -44,6 +47,9 @@ final class LearnUITests: XCTestCase {
         let stroke=button(app,"Test Pencil batch")
         XCTAssertTrue(stroke.waitForExistence(timeout:10));stroke.tap()
         XCTAssertTrue(text(app,"Pencil geometry verified").waitForExistence(timeout:20))
+        XCTAssertTrue(button(app,"Undo").isEnabled)
+        let cleanup=button(app,"Clean handwriting");XCTAssertTrue(cleanup.waitForExistence(timeout:10));cleanup.tap()
+        XCTAssertTrue(text(app,"Original ink is unchanged").waitForExistence(timeout:20))
         XCTAssertTrue(button(app,"Undo").isEnabled)
         button(app,"Undo").tap()
         XCTAssertTrue(button(app,"Close PDF editor").waitForExistence(timeout:10))

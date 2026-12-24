@@ -428,10 +428,10 @@ async function serveSite(req, env, url, courses, handleQuiz) {
 async function handle(req, env, courses, ctx, handleQuiz) {
   const url = new URL(req.url);
   if (env.LEARN_PREVIEW === "1") {
-    return previewResponse(secureLearnSite(await serveSite(req, env, url, courses, handleQuiz), url.protocol === "https:"));
+    return previewResponse(secureLearnSite(await serveSite(req, env, url, courses, handleQuiz), url.protocol === "https:",url.pathname));
   }
   if (url.hostname === (env.SITE_HOST || SITE_HOST)) {
-    return secureLearnSite(await serveSite(req, env, url, courses, handleQuiz), url.protocol === "https:");
+    return secureLearnSite(await serveSite(req, env, url, courses, handleQuiz), url.protocol === "https:",url.pathname);
   }
   const p = url.pathname;
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(env, req) });

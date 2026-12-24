@@ -51,7 +51,22 @@ const offlineControls=`<script>(()=>{if(!new URLSearchParams(location.search).ha
  button.onclick=async()=>{await fetch('/__test/offline',{method:'POST'});location.reload()};
  });
 })();</script>`;
-const html=x=>x.replace("</head>",fetchShim+offlineControls+"</head>").replaceAll('location.origin !== "https://learn.societyofmind.co"','location.origin !== "'+origin+'"');
+const embeddedPencilControls=`<script>(()=>{if(!new URLSearchParams(location.search).has('fixturePencil'))return;
+ addEventListener('DOMContentLoaded',()=>{
+ let panel=document.createElement('aside');panel.style.cssText='position:fixed;bottom:6px;right:6px;z-index:999999;background:white;color:black;padding:6px;border:1px solid purple';
+ const button=document.createElement('button');button.textContent='Test embedded Pencil';button.disabled=true;const activate=setInterval(()=>{const c=document.querySelector('.study-notes-panel iframe')?.contentDocument?.querySelector('#inkCanvas');if(c&&window.learnPencilHost?.isCaptureEnabled(c)){clearInterval(activate);button.disabled=false}},100);const status=document.createElement('output');panel.append(button,status);document.body.append(panel);
+ button.onclick=async()=>{
+ const frame=document.querySelector('.study-notes-panel iframe'),c=frame?.contentDocument?.querySelector('#baseInkCanvas'),regions=window.learnPencilHost?.fixtureSnapshot?.();
+ if(!c||!regions?.length){status.textContent='Embedded Pencil unavailable';return}
+ const r=regions[0],sample=(x,y,p,t)=>({x,y,pressure:p,time:t,altitude:1.2,azimuth:.4});
+ const emit=(phase,samples)=>learnPencilHost.receive({phase,regionId:r.id,epoch:r.epoch,token:r.token,pointerId:-6543,samples});
+ emit('begin',[sample(.12,.12,.2,100)]);emit('move',[sample(.18,.15,.4,105),sample(.24,.18,.8,110)]);emit('end',[sample(.31,.2,.6,120)]);
+ for(let i=0;i<80;i++){if(c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((x,i)=>i%4===3&&x>0)){status.textContent='Embedded Pencil verified';return}await new Promise(r=>setTimeout(r,75))}
+ status.textContent='Embedded Pencil failed';
+ };
+ });
+})();</script>`;
+const html=x=>x.replace("</head>",fetchShim+offlineControls+embeddedPencilControls+"</head>").replaceAll('location.origin !== "https://learn.societyofmind.co"','location.origin !== "'+origin+'"');
 const shell=html(fs.readFileSync(path.join(ROOT,"index.html"),"utf8"))
  .replace(/<script src="data\.js[^"]*"><\/script>\s*/i,"")
  .replace(/<script src="app\.js\?v=([^"]+)"><\/script>/i,'<script type="module" src="/c++/course-web.mjs?app=$1"></script>')

@@ -188,15 +188,13 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         val aspect=paper.measuredAspect(page)
         scroller.forceFinished(true)
         cleanupPage=page
-        visibility=View.INVISIBLE
         return aspect
     }
     fun finishCleanup() {
         cleanupPage=null
-        visibility=View.VISIBLE
         paper.invalidate()
     }
-    fun insertCleanup(page:Int, copied:JSONArray) {
+    fun insertCleanup(page:Int, copied:JSONArray, erased:JSONArray) {
         check(cleanupPage==page && pageLoaded(page) && !busy)
         require(copied.length() in 1..64)
         val additions=ArrayList<Mark>()
@@ -224,7 +222,16 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
             require(coordinates+pts.length()+samples.length()<150000)
             additions.add(Mark(d))
         }
-        localEdit(PageEdit(page,additions,emptyList()))
+        require(erased.length() in 1..1600)
+        val removed=ArrayList<Mark>()
+        for(i in 0 until erased.length()){
+            val id=erased.getString(i)
+            require(ids.add(id))
+            val mark=marksOn(page).firstOrNull{it.id==id} ?: error("Original ink changed")
+            require(mark.data.getString("brush")=="pen" && mark.data.optString("tool")!="handwriting-cleanup")
+            removed.add(mark)
+        }
+        localEdit(PageEdit(page,additions,removed))
     }
 
     fun configure(mode: String, rgb: String, size: Float) {
@@ -650,7 +657,7 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
     }
 
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
-        if (frozen) return true
+        if (frozen || cleaning) return true
         boostRefreshRate()
         val index = e.actionIndex
         val action = e.actionMasked

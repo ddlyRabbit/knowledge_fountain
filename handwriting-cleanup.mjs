@@ -1,9 +1,9 @@
-// The reviewed transcription is additive vector ink, not a new sync schema.
-// Existing clients can render/export its appearance; this tool never erases
-// the source marks or sends their contents to a server for recognition.
+// Recognized handwriting is normal vector ink in the existing sync schema.
+// Page replacement happens only after a conservative local OCR plan succeeds.
 import glyphs from "./vendor/handwriting/caveat-outline.mjs";
-import {recognitionStatus,installRecognitionModel,recognizeHandwriting} from "./handwriting-recognition.mjs";
-import {drawMark} from "./ink-layer.mjs?v=2";
+import {recognitionStatus,recognizeHandwriting,prepareRecognition} from "./handwriting-recognition.mjs";
+import {planTextRegions,acceptedText,terminalMarkPreserved} from "./page-cleanup.mjs";
+import {canLocalOCR,modelReady,startLocalOCR,DOWNLOAD_SIZE} from "./local-ocr.mjs";
 
 export const CLEANUP_TOOL="handwriting-cleanup";
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
@@ -73,86 +73,84 @@ export function layoutCleanCopy(text,{page,aspect,x=.05,y=.05,size=.029,color=li
   return marks;
 }
 
-// Shared by the web and packaged Android reader. Existing PDF marks are
-// rendered in the miniature without the PDF itself. No image/OCR upload.
-export async function reviewHandwriting({page,aspect,marks,color,commit,bridge}){
-  const dialog=document.createElement("dialog");dialog.className="handwriting-review";
-  dialog.setAttribute("aria-label","Handwriting cleanup");
-  dialog.innerHTML=`<h2>Clean up handwriting</h2>
-    <p>Make a neat, handwritten-style copy. Original ink stays on the PDF.</p>
-    <div class="cleanup-layout"><div class="cleanup-preview"><p>Drag around the handwriting to recognize, or tap “Place copy” and choose its position.</p>
-    <canvas aria-label="Page ink preview"></canvas><div class="cleanup-buttons"><button id="all" type="button">Select all ink</button><button id="place" type="button" aria-pressed="false">Place copy</button></div></div>
-    <div class="cleanup-fields"><label>Language <select id="language"><option value="en-US">English</option><option value="en-GB">English (UK)</option><option value="fr">French</option><option value="de">German</option><option value="es">Spanish</option></select></label>
-    <button id="recognize" type="button">Recognize handwriting</button><button id="install" type="button" hidden>Download recognition model</button>
-    <p id="recognition-status" role="status"></p><label>Review and edit transcription<textarea maxlength="400" rows="5" placeholder="Type or correct the transcription here"></textarea></label>
-    <label>Copy size <input id="size" type="range" min="0.012" max="0.075" step="0.001" value="0.029"></label>
-    <div class="cleanup-location"><label>Left (%) <input id="left" type="number" min="0" max="96" value="5"></label><label>Top (%) <input id="top" type="number" min="0" max="97" value="5"></label></div>
-    <p id="copy-status" role="status"></p></div></div>
-    <div class="cleanup-actions"><button id="cancel" type="button">Cancel</button><button id="apply" type="button" disabled>Insert copy</button></div>`;
-  const $=s=>dialog.querySelector(s), canvas=$("canvas"),ctx=canvas.getContext("2d");
-  const validAspect=clamp(aspect,.04,25);canvas.width=Math.max(24,Math.round(650/Math.max(1,validAspect)));
-  canvas.height=Math.max(24,Math.round(canvas.width*validAspect));
-  let rect=[0,0,1,1],selection=handwritingSelection(marks,rect),drag=null,placing=false,preview=[],pending=false,finished=false,recheck=0,canRecognize=false,applying=false;
-  const text=$("textarea"),lang=$("#language"),status=$("#recognition-status"),copyStatus=$("#copy-status");
-  const options=()=>({page,aspect:validAspect,color,x:$("#left").valueAsNumber/100,y:$("#top").valueAsNumber/100,size:$("#size").valueAsNumber});
-  const coords=e=>{const r=canvas.getBoundingClientRect();return [clamp((e.clientX-r.left)/r.width),clamp((e.clientY-r.top)/r.height)];};
-  function paint(){
-    ctx.resetTransform();ctx.fillStyle="#fffdf8";ctx.fillRect(0,0,canvas.width,canvas.height);
-    for(const mark of marks)drawMark(ctx,mark);
-    const box=drag?.end?[Math.min(drag.start[0],drag.end[0]),Math.min(drag.start[1],drag.end[1]),Math.max(drag.start[0],drag.end[0]),Math.max(drag.start[1],drag.end[1])]:rect;
-    ctx.strokeStyle="#795dc8";ctx.lineWidth=2;ctx.setLineDash([5,4]);ctx.strokeRect(box[0]*canvas.width,box[1]*canvas.height,(box[2]-box[0])*canvas.width,(box[3]-box[1])*canvas.height);ctx.setLineDash([]);
-    for(const mark of preview)drawMark(ctx,{...mark,color:[117,71,163],opacity:.85});
+const pointBounds=marks=>{
+  let l=Infinity,t=Infinity,r=-Infinity,b=-Infinity;
+  for(const m of marks)for(const ring of m.outlines||[])for(let i=0;i<ring.length;i+=2){l=Math.min(l,ring[i]);r=Math.max(r,ring[i]);t=Math.min(t,ring[i+1]);b=Math.max(b,ring[i+1]);}
+  return {l,t,r,b};
+};
+const sameColor=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const prose=text=>/^[A-Za-z][A-Za-z'’ .,!?;:-]*[A-Za-z.!?,]$/.test(text)&&text.split(/ +/).filter(w=>/^[A-Za-z]{2,}[A-Za-z'’]*[.!?,]?$/.test(w)).length>=2&&text.replace(/[^A-Za-z]/g,'').length>=8&&text.length<=100;
+export function pageRegions(marks){
+  if(marks.length>5000||marks.reduce((n,m)=>n+(m.points?.length||0),0)>2000000)return [];
+  const source=marks.map(m=>({id:m.inkId,tool:m.brush==="pen"&&m.tool!==CLEANUP_TOOL?"pen":"excluded",width:m.width,
+    points:Array.from({length:(m.points||[]).length/2},(_,i)=>({x:m.points[2*i],y:m.points[2*i+1]})),
+    nonHandwriting:m.tool===CLEANUP_TOOL||m.opacity!==1}));
+  const byId=new Map(marks.map(m=>[m.inkId,m]));
+  return planTextRegions(source).map(g=>({...g,marks:g.ids.map(id=>byId.get(id))})).filter(g=>g.marks.length>=3&&g.marks.every(m=>m&&Array.isArray(m.color)&&sameColor(m.color,g.marks[0].color)));
+}
+function fitCopy(text,group,page,aspect){
+  const {x,y,w,h}=group.geometry,color=group.marks[0].color;
+  for(let size=Math.min(.075,h*aspect*.95);size>=.012;size-=.0015){
+    try{const marks=layoutCleanCopy(text,{page,aspect,color,x:Math.min(.96,x+.002),y:Math.min(.97,y+.001),size});const b=pointBounds(marks);
+      if(marks.length===1&&b.l>=x&&b.t>=y&&b.r<=x+w&&b.b<=y+h)return marks;}
+    catch{/* Preserve region if it cannot fit. */}
+  }return [];
+}
+export async function planPageCleanup({page,aspect,marks,recognize,check=()=>true,onProgress=()=>{}}){
+  const groups=pageRegions(marks),add=[],remove=[],originals=[];let accepted=0;
+  for(let i=0;i<groups.length;i++){
+    if(!check())return {cancelled:true,add:[],remove:[],originals:[],accepted:0,attempted:groups.length};
+    const group=groups[i];onProgress(i,groups.length);
+    if(group.marks.length>1600||group.marks.reduce((n,m)=>n+(m.points?.length||0),0)>200000||remove.length+group.marks.length>1600)continue;
+    const result=await recognize(recognitionStrokes(group.marks),{pageWidth:600,pageHeight:600*aspect});
+    if(!check())return {cancelled:true,add:[],remove:[],originals:[],accepted:0,attempted:groups.length};
+    const text=acceptedText(result);if(!text||!prose(text)||!terminalMarkPreserved(group,text))continue;
+    const copies=fitCopy(text,group,page,aspect);if(!copies.length)continue;
+    add.push(...copies);remove.push(...group.ids.map(id=>({id,page})));originals.push(...group.marks);accepted++;
+  }return {add,remove,originals,accepted,attempted:groups.length};
+}
+export async function automaticPageCleanup({page,aspect,marks,check=()=>true,signal,status=()=>{},confirmDownload=globalThis.confirm,bridge,ocrFactory=startLocalOCR}){
+  if(!pageRegions(marks).length)return {add:[],remove:[],originals:[],accepted:0,attempted:0};
+  const live=()=>check()&&!signal?.aborted;
+  let local,native,declined=false;
+  const engine=await recognitionStatus("en-US",bridge).catch(()=>({available:false,ready:false}));
+  if(!live())return {add:[],remove:[],originals:[],accepted:0,attempted:0,cancelled:true};
+  async function localEngine(){
+    if(local)return local;if(declined||!canLocalOCR())return null;
+    const ready=await modelReady();
+    if(!live())return null;
+    if(!ready&&!confirmDownload("Download the optional English handwriting model once (about "+(DOWNLOAD_SIZE/1000000).toFixed(1)+" MB)? Recognition runs locally; handwriting is never uploaded.")){declined=true;return null;}
+    if(!live())return null;
+    local=await ocrFactory({allowDownload:!ready,signal,progress:(n,t)=>status("Preparing private handwriting model · "+Math.round(n/t*100)+"%")});return local;
   }
-  function update(){
-    try{preview=layoutCleanCopy(text.value,options());copyStatus.textContent=preview.length?"Purple preview shows the copy; position it in an open area.":"";}
-    catch(error){preview=[];copyStatus.textContent=error.message;}
-    $("#apply").disabled=pending||!preview.length;paint();
-  }
-  function selectionChanged(){selection=handwritingSelection(marks,rect);status.textContent=selection.length+" ink strokes selected."+(!canRecognize?" You can type manually.":"");paint();}
-  canvas.addEventListener("pointerdown",e=>{
-    if(pending||e.button!==0)return;
-    e.preventDefault();const p=coords(e);
-    if(placing){$("#left").value=Math.round(clamp(p[0],0,.96)*100);$("#top").value=Math.round(clamp(p[1],0,.97)*100);placing=false;$("#place").setAttribute("aria-pressed","false");update();return;}
-    canvas.setPointerCapture(e.pointerId);drag={pointer:e.pointerId,start:p,end:p};paint();
-  });
-  canvas.addEventListener("pointermove",e=>{if(drag?.pointer===e.pointerId){drag.end=coords(e);paint();}});
-  canvas.addEventListener("pointerup",e=>{if(drag?.pointer!==e.pointerId)return;const p=coords(e),q=drag.start;drag=null;rect=[Math.min(p[0],q[0]),Math.min(p[1],q[1]),Math.max(p[0],q[0]),Math.max(p[1],q[1])];selectionChanged();});
-  canvas.addEventListener("pointercancel",()=>{drag=null;paint();});
-  $("#all").onclick=()=>{rect=[0,0,1,1];selectionChanged();};
-  $("#place").onclick=()=>{placing=!placing;$("#place").setAttribute("aria-pressed",String(placing));};
-  for(const field of [text,$("#size"),$("#left"),$("#top")])field.addEventListener("input",update);
-  async function check(){
-    const v=++recheck;
-    try{const state=await recognitionStatus(lang.value,bridge);if(finished||v!==recheck)return;
-      canRecognize=state.ready;$("#recognize").disabled=!state.ready;$("#install").hidden=!state.requiresDownload;
-      status.textContent=state.ready?"On-device recognition is ready.":state.requiresDownload?"Download the optional language model before recognition.":"Automatic recognition is unavailable here. Type your transcription manually.";
-    }catch(error){if(!finished&&v===recheck){canRecognize=false;$("#recognize").disabled=true;status.textContent=error.message+" You can type manually.";}}
-  }
-  lang.onchange=check;
-  $("#install").onclick=async()=>{
-    if(pending)return;pending=true;$("#install").disabled=true;$("#recognize").disabled=true;lang.disabled=true;update();
-    status.textContent="Downloading language model. Your handwriting is not uploaded.";
-    try{await installRecognitionModel(lang.value,bridge);if(!finished)await check();}
-    catch(error){if(!finished)status.textContent=error.message;}
-    finally{pending=false;$("#install").disabled=false;lang.disabled=false;if(!finished)update();}
-  };
-  $("#recognize").onclick=async()=>{
-    if(pending)return;if(!selection.length){status.textContent="Select some handwriting first.";return;}
-    pending=true;$("#recognize").disabled=true;lang.disabled=true;update();status.textContent="Recognizing the selected ink locally…";
-    try{const result=await recognizeHandwriting(recognitionStrokes(selection),{pageWidth:600,pageHeight:600*validAspect,language:lang.value,bridge});if(finished)return;
-      if(result.text.length>400)throw Error("Recognition exceeds 400 characters. Select a smaller area.");
-      text.value=result.text;status.textContent="Review the recognized text. It may contain mistakes.";update();
-    }catch(error){if(!finished)status.textContent=error.message;}
-    finally{pending=false;lang.disabled=false;$("#recognize").disabled=false;if(!finished)update();}
-  };
-  return new Promise(resolve=>{
-    function finish(value){if(finished)return;finished=true;dialog.close();dialog.remove();resolve(value);}
-    $("#cancel").onclick=()=>finish(false);dialog.oncancel=e=>{e.preventDefault();if(!applying)finish(false);};
-    $("#apply").onclick=async()=>{
-      if(pending||!preview.length)return;pending=true;applying=true;$("#cancel").disabled=true;update();
-      try{const result=layoutCleanCopy(text.value,options());await commit(result);finish(true);}
-      catch(error){copyStatus.textContent=error.message;pending=false;applying=false;$("#cancel").disabled=false;$("#apply").disabled=false;}
-    };
-    document.body.append(dialog);dialog.showModal();$("#recognize").disabled=true;update();void check();
-  });
+  try{
+    // The tested default English ML Kit model can return candidates with
+    // no confidence at all. Do not incur a separate native model download
+    // for automatic cleanup; the qualified local English specialist is the
+    // default on supported WebViews whether ML Kit is installed or not.
+    // iOS Vision remains native-first; no second-model auto download.
+    if(engine.ready&&engine.engine==="ios-vision")native=true;
+    if(!native&&!await localEngine()){if(!live()||declined)return {add:[],remove:[],originals:[],accepted:0,attempted:0,cancelled:true};throw Error("No local handwriting model available. Original ink is unchanged.");}
+    return await planPageCleanup({page,aspect,marks,check:live,onProgress:(i,total)=>status("Reading handwriting locally · "+(i+1)+"/"+total),
+      recognize:async(strokes,dims)=>{
+        // ML Kit scores may be absent with ordinary handwriting models. A
+        // candidate rank alone is not a confidence; use local handwriting specialist then.
+        if(native){
+          const r=await recognizeHandwriting(strokes,{...dims,bridge});
+          if(live()&&acceptedText(r)){
+            // Require agreement after a slight aspect/line-width perturbation.
+            // No confidence is invented when the native model omits scores.
+            const variant=strokes.map(s=>({width:s.width*.92,points:s.points.map(p=>({x:.5+(p.x-.5)*.985,y:p.y}))}));
+            const alternate=await recognizeHandwriting(variant,{...dims,bridge});
+            if(acceptedText(alternate)&&r.text===alternate.text)return r;
+          }
+          // Native Vision uncertainty leaves the region unchanged; never
+          // start a second model download as a side effect.
+          return {};
+        }
+        if(declined||!live())return {};
+        const e=await localEngine();if(!e)return {};
+        return e.recognize(prepareRecognition(strokes,dims));
+      }});
+  }finally{local?.stop();}
 }

@@ -15,14 +15,14 @@ export function ensureHandwritingFont() {
   return fontPromise;
 }
 const bridgeDefault=()=>{
-  const own=globalThis.Capacitor?.Plugins?.HandwritingNative;
+  const own=globalThis.Capacitor?.Plugins?.HandwritingNative||globalThis.learnIOSHandwritingBridge;
   if(own)return own;
   // The pinned embedded editor may use the same on-device recognizer as the
   // Learn PDF reader, without exporting ink or obtaining cloud credentials.
   try{
     if(window.parent!==window&&window.parent.location.origin===window.location.origin&&
        new URLSearchParams(location.search).get('embed')==='1')
-      return window.parent.Capacitor?.Plugins?.HandwritingNative;
+      return window.parent.Capacitor?.Plugins?.HandwritingNative||window.parent.learnIOSHandwritingBridge;
   }catch{}
 };
 const lang=value=>{ const s=String(value||'en-US'); if(!/^[a-zA-Z]{2,3}(-[a-zA-Z0-9]{2,8}){0,3}$/.test(s))throw Error('Invalid handwriting language');return s;};
@@ -95,7 +95,12 @@ export async function recognizeHandwriting(strokes,{pageWidth,pageHeight,languag
     if(!bridge?.recognizeImage)throw Error('Handwriting recognition is not installed.');
     result=await bridge.recognizeImage({...args,png:rasterize(prepared)});
   }else throw Error('Unsupported local handwriting recognition engine.');
-  const candidates=Array.isArray(result?.candidates)?[...new Set(result.candidates.filter(s=>typeof s==='string').map(s=>s.trim().slice(0,12000)).filter(Boolean))].slice(0,5):[];
+  const entries=[];
+  for(let i=0;i<Math.min(5,result?.candidates?.length||0);i++){
+    const text=typeof result.candidates[i]==="string"?result.candidates[i].trim().slice(0,12000):"";
+    if(text&&!entries.some(e=>e.text===text))entries.push({text,score:result.scores?.[i]});
+  }
+  const candidates=entries.map(e=>e.text);
   if(!candidates.length)throw Error('No handwriting was recognized. Try a smaller selection or enter the text manually.');
-  return {text:candidates[0],candidates,bounds:prepared.bounds,engine:status.engine};
+  return {text:candidates[0],candidates,scores:entries.map(e=>Number.isFinite(e.score)?e.score:null),confidence:Number.isFinite(result?.confidence)&&result.confidence>=0&&result.confidence<=1?result.confidence:undefined,bounds:prepared.bounds,engine:status.engine};
 }

@@ -30,7 +30,9 @@ internal fun learnFrameHeaders(response: WebResourceResponse, url: Uri): WebReso
     val headers = response.responseHeaders?.toMutableMap() ?: mutableMapOf()
     val cspKey = headers.keys.firstOrNull { it.equals("Content-Security-Policy", true) } ?: "Content-Security-Policy"
     val existing = headers[cspKey].orEmpty().trim()
-    headers[cspKey] = if (existing.isEmpty()) "frame-ancestors 'self'" else "$existing, frame-ancestors 'self'"
+    val ancestor = "frame-ancestors 'self'"
+    val localWorker = if (url.path == "/c++/local-ocr-worker.mjs") ", default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'; worker-src 'none'" else ""
+    headers[cspKey] = (if (existing.isEmpty()) ancestor else "$existing, $ancestor") + localWorker
     if (headers.keys.none { it.equals("X-Frame-Options", true) }) headers["X-Frame-Options"] = "SAMEORIGIN"
     response.responseHeaders = headers
     return response

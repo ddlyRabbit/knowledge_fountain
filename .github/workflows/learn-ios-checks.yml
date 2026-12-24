@@ -11,6 +11,7 @@ on:
       - 'worker/src/**'
       - 'worker/tests/ios-auth.mjs'
       - 'tests/web-native-pencil.cjs'
+      - 'tests/web-native-pencil-study.cjs'
       - '.github/workflows/learn-ios-checks.yml'
 permissions:
   contents: read
@@ -70,8 +71,8 @@ jobs:
           xcrun simctl bootstatus "$SIM_UDID" -b
       - name: Compile Release (unsigned) and Debug test targets
         run: |
-          xcodebuild -project ios/Learn.xcodeproj -scheme Learn -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -derivedDataPath "$RUNNER_TEMP/release" build
-          xcodebuild -project ios/Learn.xcodeproj -scheme Learn -configuration Debug -destination "platform=iOS Simulator,id=$SIM_UDID" CODE_SIGNING_ALLOWED=NO -derivedDataPath "$RUNNER_TEMP/learn" build-for-testing
+          xcodebuild -quiet -project ios/Learn.xcodeproj -scheme Learn -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -derivedDataPath "$RUNNER_TEMP/release" build
+          xcodebuild -quiet -project ios/Learn.xcodeproj -scheme Learn -configuration Debug -destination "platform=iOS Simulator,id=$SIM_UDID" CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=- ENABLE_DEBUG_DYLIB=NO -derivedDataPath "$RUNNER_TEMP/learn" build-for-testing
       - name: Ad-hoc simulator-only test Keychain entitlement
         run: |
           app="$RUNNER_TEMP/learn/Build/Products/Debug-iphonesimulator/Learn.app"
@@ -85,8 +86,20 @@ jobs:
           <key>keychain-access-groups</key><array><string>TESTTEAM01.co.societyofmind.learn.ios</string></array>
           </dict></plist>
           PLIST
-          codesign --force --sign - --entitlements "$RUNNER_TEMP/sim-entitlements.plist" "$app"
+          # Use Xcode's normal ad-hoc signing for simulator test bundles, then
+          # re-sign just the host with the isolated synthetic Keychain group.
+          # Avoid the Debug dylib loader and verify all nested signatures.
+          codesign --force --sign - --generate-entitlement-der --entitlements "$RUNNER_TEMP/sim-entitlements.plist" "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
           codesign -d --entitlements :- "$app"
+          runner="$RUNNER_TEMP/learn/Build/Products/Debug-iphonesimulator/LearnUITests-Runner.app"
+          codesign --verify --deep --strict --verbose=2 "$runner"
+          xcrun simctl install "$SIM_UDID" "$app"
+          xcrun simctl launch "$SIM_UDID" co.societyofmind.learn.ios --learn-fixture-origin=http://localhost:18765 || {
+            xcrun simctl spawn "$SIM_UDID" log show --last 2m --style compact --predicate 'process == "launchd" OR process == "SpringBoard" OR process == "amfid" OR process == "Learn"' | tail -100
+            exit 1
+          }
+          xcrun simctl terminate "$SIM_UDID" co.societyofmind.learn.ios
       - name: Run real iOS WebKit and native candidate tests
         run: |
           set -euo pipefail
@@ -96,6 +109,13 @@ jobs:
           for i in {1..30}; do curl -fsS http://localhost:18765/__test/reset >/dev/null && break; sleep 1; done
           curl -fsS http://localhost:18765/__test/reset >/dev/null
           xcodebuild -project ios/Learn.xcodeproj -scheme Learn -configuration Debug -destination "platform=iOS Simulator,id=$SIM_UDID" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO -derivedDataPath "$RUNNER_TEMP/learn" -resultBundlePath "$RUNNER_TEMP/LearnTests.xcresult" test-without-building
+      - name: Report exact XCTest outcomes and launch diagnostics
+        if: always()
+        run: |
+          if test -d "$RUNNER_TEMP/LearnTests.xcresult"; then
+            xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/LearnTests.xcresult" || true
+          fi
+          xcrun simctl spawn "$SIM_UDID" log show --last 5m --style compact --predicate 'process == "amfid" OR process == "Learn" OR process == "launchd" AND eventMessage CONTAINS "co.societyofmind.learn.ios"' | tail -100 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -112,4 +132,4 @@ jobs:
         with:
           node-version: 24
       - run: npm install --no-save --package-lock=false playwright && npx playwright install --with-deps chromium
-      - run: node tests/web-native-pencil.cjs
+      - run: node tests/web-native-pencil.cjs && node tests/web-native-pencil-study.cjs
