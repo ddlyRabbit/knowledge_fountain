@@ -1,0 +1,168 @@
+# Temporary branch-only diagnostic for Android 16 x86_64 HWUI SIGSEGVs.
+# Keep this out of the integrated production candidate. Build the exact latest
+# candidate source with the synthetic debug instrumentation certificate;
+# the release APK cannot be instrumented by our unsigned test runner.
+name: Exact Learn Android 30-minute active instrumentation soak
+on:
+  push:
+    branches: [dot/learn-native-soak]
+    paths: ['.github/workflows/learn-android-timed-soak.yml']
+permissions:
+  contents: read
+concurrency:
+  group: learn-android-soak-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    name: 30-minute active Android soak / ${{ matrix.profile.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        profile:
+          - {name: s8-ultra-landscape-240, size: 2960x1848, density: 240, gpu: swiftshader}
+          - {name: phone-portrait, size: 1080x2400, density: 420, gpu: swiftshader}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 36a932df0d59e6d6a4ec8f28276d5ff77682957b
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Build debug test from exact integrated candidate source
+        working-directory: android
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 36a932df0d59e6d6a4ec8f28276d5ff77682957b
+          node ../scripts/vendor-notebooks.mjs
+          npm ci --ignore-scripts
+          gradle --console=plain :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: Repeat full native reader, security, OCR, and private enrollment instrumentation
+        timeout-minutes: 60
+        working-directory: android
+        env:
+          PROFILE: ${{ matrix.profile.name }}
+          SCREEN_SIZE: ${{ matrix.profile.size }}
+          SCREEN_DENSITY: ${{ matrix.profile.density }}
+          GPU_MODE: ${{ matrix.profile.gpu }}
+        run: |
+          set -euo pipefail
+          sudo chmod 666 /dev/kvm
+          ulimit -c 0
+          export ANDROID_USER_HOME="$RUNNER_TEMP/android-user"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME" "$RUNNER_TEMP/baseline-diagnostic"
+          sdk_bin="$ANDROID_HOME/cmdline-tools/latest/bin"
+          if [ ! -x "$sdk_bin/sdkmanager" ]; then
+            sdk_bin=$(dirname "$(find -L "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)")
+          fi
+          export PATH="$sdk_bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          timeout -k 5s 5m "$sdk_bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platform-tools" "emulator" "system-images;android-36;google_apis;x86_64"
+          printf 'no\n' | timeout -k 5s 30s "$sdk_bin/avdmanager" create avd -f -n device -p "$ANDROID_AVD_HOME/device.avd" -k "system-images;android-36;google_apis;x86_64"
+          config="$ANDROID_AVD_HOME/device.avd/config.ini"
+          sed -i -E '/^hw\.lcd\.(width|height|density)[[:space:]]*=/d' "$config"
+          printf '\nhw.lcd.width=%s\nhw.lcd.height=%s\nhw.lcd.density=%s\n' "${SCREEN_SIZE%x*}" "${SCREEN_SIZE#*x}" "$SCREEN_DENSITY" >> "$config"
+          export ANDROID_SERIAL=emulator-5554
+          out="$RUNNER_TEMP/baseline-diagnostic"
+          device(){ timeout -k 3s 10s adb -s "$ANDROID_SERIAL" "$@"; }
+          online(){ [ "$(timeout -k 2s 4s adb -s "$ANDROID_SERIAL" get-state 2>/dev/null)" = device ]; }
+          cleanup(){
+            result=$?;trap - EXIT;set +e
+            if online; then
+              device logcat -d -b crash > "$out/last-crash.log"
+              device logcat -d -s LayoutRegression:I AndroidRuntime:E TestRunner:E chromium:E > "$out/device.log"
+              device emu kill
+            fi
+            kill -TERM "$emulator_pid" 2>/dev/null
+            exit "$result"
+          }
+          grep -E '^Pkg\.Revision[[:space:]]*=' "$ANDROID_HOME/emulator/source.properties" || true
+          echo "Exact candidate source $(git rev-parse HEAD); API36 x86_64; $PROFILE; $SCREEN_SIZE @ $SCREEN_DENSITY; GPU=$GPU_MODE"
+          "$ANDROID_HOME/emulator/emulator" -avd device -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu "$GPU_MODE" -memory 4096 -skin "$SCREEN_SIZE" > "$out/emulator.log" 2>&1 &
+          emulator_pid=$!;trap cleanup EXIT
+          for _ in $(seq 1 60); do
+            kill -0 "$emulator_pid"
+            if online && device shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | grep -qx 1; then break; fi
+            sleep 3
+          done
+          online
+          device shell getprop sys.boot_completed | tr -d '\r' | grep -qx 1
+          device shell wm size | tr -d '\r' | grep -Fx "Physical size: $SCREEN_SIZE"
+          device shell wm density | tr -d '\r' | grep -Fx "Physical density: $SCREEN_DENSITY"
+          device shell getprop ro.build.fingerprint | tee "$out/system-image.txt"
+          device shell input keyevent 82
+          timeout -k 5s 90s adb install -r app/build/outputs/apk/debug/app-debug.apk
+          timeout -k 5s 90s adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          package=co.societyofmind.learn.preview
+          runner="$package.test/androidx.test.runner.AndroidJUnitRunner"
+          active=0; cycle=0; completed_cycles=0; passed=0
+          printf 'cycle\tphase\tseconds\tassertion_tests\tstatus\n' > "$out/active-seconds.tsv"
+          excluded="co.societyofmind.learn.PrivateCourseReaderTest,co.societyofmind.learn.ReaderTest,co.societyofmind.learn.StudyDriveBridgeTest,co.societyofmind.learn.StudyVideoFrameSecurityTest,co.societyofmind.learn.HandwritingModelProbeTest,co.societyofmind.learn.LocalOCRWebViewTest"
+          stage() {
+            local phase="$1" selector="$2" name="$3" minimum="$4" status=0 before after elapsed tests label
+            label="cycle-$cycle-$phase"
+            echo "::group::$label"
+            device shell am force-stop "$package"
+            device shell am force-stop "$package.test"
+            device shell pm clear "$package" | grep -q Success
+            device logcat -c -b crash || true
+            before=$(date +%s)
+            timeout -k 10s 7m adb shell am instrument -w -e "$selector" "$name" "$runner" | tee "$out/$label.txt" || status=1
+            after=$(date +%s); elapsed=$((after-before)); active=$((active+elapsed))
+            tests=$(grep -E '^OK \([0-9]+ tests?\)' "$out/$label.txt" | sed -E 's/^OK \(([0-9]+) tests?\).*/\1/' | tail -1 || true)
+            [[ "$tests" =~ ^[0-9]+$ ]] && [ "$tests" -ge "$minimum" ] || status=1
+            device logcat -d -b crash > "$out/$label-crash.log" || true
+            device logcat -d -b system -s ActivityManager:I lmkd:I lowmemorykiller:I > "$out/$label-system.log" || true
+            device logcat -d -s LayoutRegression:I AndroidRuntime:E TestRunner:E chromium:E > "$out/$label-device.log" || true
+            device shell dumpsys meminfo > "$out/$label-memory.txt" || true
+            printf '%s\t%s\t%s\t%s\t%s\n' "$cycle" "$phase" "$elapsed" "${tests:-0}" "$status" >> "$out/active-seconds.tsv"
+            echo "Active instrumentation: +$elapsed sec, total $active sec; test count ${tests:-0}; status $status"
+            echo "::endgroup::"
+            [ "$status" = 0 ] || return 1
+            passed=$((passed+tests))
+          }
+          stop_after_minimum(){ [ "$cycle" -gt 1 ] && [ "$active" -ge 1800 ]; }
+          while [ "$active" -lt 1800 ]; do
+            cycle=$((cycle+1))
+            stage baseline notClass "$excluded" 17
+            if stop_after_minimum; then break; fi
+            stage resources class 'co.societyofmind.learn.ReaderTest#selectedResourcesOpenInPackagedCourse' 1
+            if stop_after_minimum; then break; fi
+            stage reader-ink class 'co.societyofmind.learn.ReaderTest#libraryCourseReaderAndInk' 1
+            if stop_after_minimum; then break; fi
+            stage drive-security class co.societyofmind.learn.StudyDriveBridgeTest 1
+            if stop_after_minimum; then break; fi
+            stage video-security class co.societyofmind.learn.StudyVideoFrameSecurityTest 1
+            if stop_after_minimum; then break; fi
+            stage native-handwriting-model class co.societyofmind.learn.HandwritingModelProbeTest 1
+            if stop_after_minimum; then break; fi
+            stage local-ocr-webview class co.societyofmind.learn.LocalOCRWebViewTest 1
+            if stop_after_minimum; then break; fi
+            stage private-reader class co.societyofmind.learn.PrivateCourseReaderTest 1
+            if stop_after_minimum; then break; fi
+            # Deliberately run both reader classes in one instrumentation/app
+            # process on this same emulator host, not only fresh-isolated tests.
+            stage combined-reader class 'co.societyofmind.learn.ReaderTest,co.societyofmind.learn.PrivateCourseReaderTest' 3
+            completed_cycles=$((completed_cycles+1))
+          done
+          printf 'complete_cycles=%s\nstarted_cycles=%s\nactive_instrumentation_seconds=%s\nassertion_test_count=%s\n' "$completed_cycles" "$cycle" "$active" "$passed" | tee "$out/summary.txt"
+          # Explicitly record real OCR observations; assumptions in the existing
+          # model probe tests are not equivalent to a verified model inference.
+          grep -hE 'genuine OCR candidates|Actual Android WebView local OCR|actual model unavailable' "$out"/*-device.log > "$out/ocr-observations.txt" || true
+          test "$active" -ge 1800
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: learn-android-active-soak-${{ matrix.profile.name }}
+          path: ${{ runner.temp }}/baseline-diagnostic
+          retention-days: 7
