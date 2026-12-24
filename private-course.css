@@ -1,6 +1,5 @@
 .private-drive-courses{margin-top:2.4rem;padding-top:1.5rem;border-top:1px solid var(--line,#7775)}
-.private-drive-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
-.private-drive-head h2{margin:.1rem 0}.private-drive-head p{color:var(--mute);max-width:58ch;margin:.35rem 0}
+.private-drive-tools{margin-top:1rem}.private-drive-tools .private-drive-caption,.private-drive-tools .private-drive-status{font-size:14px;color:var(--mute);margin:.35rem 0}.private-drive-tools .private-drive-status:empty{display:none}.private-drive-courses[hidden],.private-drive-tools button[hidden]{display:none!important}.private-drive-courses h2{margin:0 0 .8rem}
 .private-drive-actions{display:flex;gap:.6rem;flex-wrap:wrap}.private-drive-actions button,.private-drive-courses button,.private-course-dialog button{min-height:44px}
 .private-drive-course{min-width:0;display:flex;flex-direction:column;gap:.5rem}.private-drive-course .course{flex:1}
 .private-drive-remove{align-self:flex-end;font-size:.85rem}
@@ -11,8 +10,8 @@
 .private-drive-pdf{width:min(1300px,99vw);height:95dvh;max-width:100vw;max-height:100dvh;padding:.5rem;display:flex;flex-direction:column;background:var(--card,#FFF2E4);color:var(--ink,#1C1E2A);border:1px solid var(--line2,#777);border-radius:12px}
 .private-drive-pdf:not([open]){display:none}.private-drive-pdf>iframe{border:0;flex:1;width:100%;min-height:0}.private-drive-pdf::backdrop{background:#0009}.private-drive-pdf>header{display:flex;justify-content:space-between;align-items:center;gap:1rem}.private-drive-pdf>header button{min-height:44px}
 
-.private-drive-courses .btn,.private-course-dialog .btn,.private-drive-pdf .btn{appearance:none;font:650 14px/1.25 var(--sans,system-ui);color:var(--ink);background:linear-gradient(var(--card),var(--bg));border:1px solid var(--line2);border-radius:10px;padding:9px 14px;cursor:pointer;box-shadow:var(--control,none)}
-.private-drive-courses .btn:hover,.private-course-dialog .btn:hover,.private-drive-pdf .btn:hover{border-color:var(--accent)}
+.private-drive-tools .btn,.private-drive-courses .btn,.private-course-dialog .btn,.private-drive-pdf .btn{appearance:none;font:650 14px/1.25 var(--sans,system-ui);color:var(--ink);background:linear-gradient(var(--card),var(--bg));border:1px solid var(--line2);border-radius:10px;padding:9px 14px;cursor:pointer;box-shadow:var(--control,none)}
+.private-drive-tools .btn:hover,.private-drive-courses .btn:hover,.private-course-dialog .btn:hover,.private-drive-pdf .btn:hover{border-color:var(--accent)}
 .private-course-dialog .btn.primary{background:var(--action,var(--btn));color:var(--on-color);border-color:var(--action,var(--btn))}
 .private-course-dialog .btn:disabled{opacity:.55;cursor:not-allowed}
 .private-drive-pdf>header{border-bottom:1px solid var(--line);padding:.25rem .4rem .5rem}

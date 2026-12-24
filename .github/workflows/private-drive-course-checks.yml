@@ -37,5 +37,7 @@ jobs:
         working-directory: android
         run: |
           node package-site.mjs
+          node package-test-fixture.mjs
+          NODE_PATH="$RUNNER_TEMP/private-browser/node_modules" node ../tests/private-drive-course-layout.cjs
           test -f app/build/site/public/c++/private-course-validate-worker.mjs
           test -f app/build/site/public/c++/notebooks/src/course-pdfs.js

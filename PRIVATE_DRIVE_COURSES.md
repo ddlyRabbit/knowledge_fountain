@@ -1,7 +1,7 @@
 # Private AI-authored courses (draft)
  
 ## Learner workflow
-1. On Courses, use **Your own courses → Create a course**. Copy the AI prompt, or download the versioned JSON schema and a working example ZIP. Paste the prompt into the AI service of your choice, customize the learning request, and ask it for the archive. Learn does not need an AI key or send your request to an AI service.
+1. On Courses, use **Create a course (home action)**. Copy the AI prompt, or download the versioned JSON schema and a working example ZIP. Paste the prompt into the AI service of your choice, customize the learning request, and ask it for the archive. Learn does not need an AI key or send your request to an AI service.
 2. Sign into Learn and connect your private Google Drive with limited access. Choose a local ZIP or one from the system Files picker (including a Drive provider when the OS offers it). On a configured web installation the official Google Picker also selects an owned private ZIP directly from Drive.
 3. Learn validates the ZIP on the device in a separate, time-bounded worker. Review the title, daily topics, PDF/quiz count. No Drive file is written during this review. Confirm to import. Original selected ZIP is untouched, and Learn does not copy it to its servers or create a redundant ZIP in Drive.
 4. The private course card opens the same day/checklist/Read/Watch/Depth/Build/Problems UI as Learn's hosted courses. Quiz questions are optional but must cover all days if supplied. Results are graded locally with the existing quiz engine. Course notes via Study Mode and the PDF annotation reader use the same private workspace as Notebooks.
