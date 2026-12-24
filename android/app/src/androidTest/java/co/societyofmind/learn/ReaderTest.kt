@@ -318,15 +318,35 @@ class ReaderTest {
                 val parent=activity.findViewById<ViewGroup>(android.R.id.content)
                 assertEquals(android.view.View.INVISIBLE,(parent.getChildAt(parent.childCount-1) as Reader).visibility)
             }
+            // Measure when Android actually reaches a visible pre-draw frame,
+            // not when the instrumentation thread returns from onActivity.
+            // Large busy emulators can delay that round-trip after rendering.
+            val restoreStartClock=java.util.concurrent.atomic.AtomicLong(0)
+            val firstReadyFrame=java.util.concurrent.atomic.AtomicLong(0)
+            lateinit var measuredReader:Reader
+            lateinit var frameListener:android.view.ViewTreeObserver.OnPreDrawListener
+            fun restoredNative(reader:Reader):Boolean =
+                reader.visibility==android.view.View.VISIBLE&&reader.isShown&&
+                    reader.pageLoaded(2)&&reader.paper.pageAt(reader.width/2f,120f)?.first==1&&
+                    geometry(reader)==fullReaderGeometry
+            scenario.onActivity { activity ->
+                val parent=activity.findViewById<ViewGroup>(android.R.id.content)
+                measuredReader=parent.getChildAt(parent.childCount-1) as Reader
+                frameListener=android.view.ViewTreeObserver.OnPreDrawListener {
+                    val started=restoreStartClock.get()
+                    if(started>0&&firstReadyFrame.get()==0L&&restoredNative(measuredReader)) {
+                        firstReadyFrame.compareAndSet(0,SystemClock.elapsedRealtime())
+                    }
+                    true
+                }
+                measuredReader.viewTreeObserver.addOnPreDrawListener(frameListener)
+            }
             val restoreStarted=SystemClock.elapsedRealtime()
+            restoreStartClock.set(restoreStarted)
             js("document.querySelector('.study-notes-panel [aria-label=\"Close notebook\"]').click()")
             val restoreDispatch=SystemClock.elapsedRealtime()-restoreStarted
             waitFor("!document.querySelector('.ink-reader.study-mode-open') && document.querySelector('.ink-reader input[type=number]').value==='2'")
             val restoreDom=SystemClock.elapsedRealtime()-restoreStarted
-            // Study close schedules a real native resize on animation frame;
-            // a loaded PDF page can still be INVISIBLE during that handoff.
-            // Require the original full-screen native geometry, correct page
-            // and visible surface within two seconds, not merely a loaded page.
             var restored=false
             var observed=""
             do {
@@ -335,17 +355,21 @@ class ReaderTest {
                     val reader=parent.getChildAt(parent.childCount-1) as Reader
                     val actualGeometry=geometry(reader)
                     val pageReady=reader.pageLoaded(2)&&reader.paper.pageAt(reader.width/2f,120f)?.first==1
-                    restored=reader.visibility==android.view.View.VISIBLE&&reader.isShown&&pageReady&&actualGeometry==fullReaderGeometry
+                    restored=restoredNative(reader)
                     observed="visibility=${reader.visibility}, shown=${reader.isShown}, geometry=$actualGeometry, expected=$fullReaderGeometry, pageReady=$pageReady"
                 }
-                if(!restored) {
-                    val remaining=2000-(SystemClock.elapsedRealtime()-restoreStarted)
-                    if(remaining>0)SystemClock.sleep(minOf(50L,remaining))
-                }
-            } while(!restored&&SystemClock.elapsedRealtime()-restoreStarted<2000)
-            val restoreElapsed=SystemClock.elapsedRealtime()-restoreStarted
-            android.util.Log.i("LayoutRegression","Native reader restore: ${restoreElapsed}ms (dispatch=${restoreDispatch}ms, DOM=${restoreDom}ms); $observed")
-            assertTrue("Native reader must regain exact full geometry, page 2 and VISIBLE within 2s: ${restoreElapsed}ms (dispatch=${restoreDispatch}ms, DOM=${restoreDom}ms); $observed",restored&&restoreElapsed<=2000)
+                if(!restored||firstReadyFrame.get()==0L)SystemClock.sleep(50)
+            } while((!restored||firstReadyFrame.get()==0L)&&SystemClock.elapsedRealtime()-restoreStarted<5000)
+            // Five seconds above only bounds collection of the timestamp.
+            // The actual native pre-draw frame MUST be ready within two.
+            val observedElapsed=SystemClock.elapsedRealtime()-restoreStarted
+            val frameAt=firstReadyFrame.get()
+            val frameElapsed=if(frameAt>0)frameAt-restoreStarted else Long.MAX_VALUE
+            scenario.onActivity {
+                if(measuredReader.viewTreeObserver.isAlive)measuredReader.viewTreeObserver.removeOnPreDrawListener(frameListener)
+            }
+            android.util.Log.i("LayoutRegression","Native reader restore: frame=${frameElapsed}ms (dispatch=${restoreDispatch}ms, DOM=${restoreDom}ms, observed=${observedElapsed}ms); $observed")
+            assertTrue("Native reader pre-draw must regain exact full geometry, page 2 and VISIBLE within 2s: frame=${frameElapsed}ms, observed=${observedElapsed}ms; $observed",restored&&frameElapsed in 0L..2000L)
             waitReady()
             assertEquals("1",js("window.verified"))
             val committed=raster()
