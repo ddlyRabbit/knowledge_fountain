@@ -597,3 +597,17 @@ body:has(.ink-reader[open]){overflow:hidden}
 /* Keep the Society of Mind wordmark on the Blog's type scale. */
 @media(max-width:700px){.library .brand,.plan-page .home-link{font-size:17px}}
 @media(max-width:390px){.library .brand,.plan-page .home-link{font-size:15.5px}}
+
+/* Local handwriting review. Separate from the native or HTML PDF surface. */
+.handwriting-review{max-width:min(850px,94vw);width:100%;max-height:94dvh;overflow:auto;border:1px solid var(--line2);border-radius:16px;padding:16px;background:var(--card);color:var(--ink);font:14px/1.45 var(--sans);box-shadow:var(--shadow)}
+.handwriting-review h2{margin:0 0 8px}.handwriting-review p{margin:6px 0;color:var(--ink2)}
+.handwriting-review::backdrop{background:#0008}
+.cleanup-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.cleanup-preview canvas{display:block;max-width:100%;max-height:min(47dvh,480px);width:auto;height:auto;margin:8px auto;border:1px solid var(--line2);touch-action:none;cursor:crosshair}
+.cleanup-fields{display:flex;flex-direction:column;gap:7px;min-width:0}.cleanup-fields label{display:grid;gap:3px}
+.cleanup-fields textarea,.cleanup-fields select,.cleanup-fields input{width:100%;min-width:0;box-sizing:border-box;background:var(--bg);color:var(--ink);border:1px solid var(--line2);border-radius:8px;font:inherit;padding:7px}
+.cleanup-location{display:flex;gap:8px}.cleanup-location label{flex:1;min-width:0}.cleanup-actions,.cleanup-buttons{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px}
+.handwriting-review button{min-height:40px;padding:7px 10px;border:1px solid var(--line2);border-radius:8px;background:var(--bg);color:var(--ink);font:600 13px var(--sans);cursor:pointer}
+.handwriting-review button[aria-pressed=true],.handwriting-review #apply{background:var(--action);color:var(--on-color,#ffe5c8)}.handwriting-review button:disabled{opacity:.5;cursor:default}
+.handwriting-review [hidden]{display:none!important}
+@media(max-width:620px){.cleanup-layout{grid-template-columns:minmax(0,1fr)}.cleanup-preview canvas{max-height:29dvh}.handwriting-review{max-height:92dvh;padding:12px}.cleanup-buttons{justify-content:center}}

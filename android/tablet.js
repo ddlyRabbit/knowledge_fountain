@@ -132,6 +132,8 @@ window.tabletOffline = {
 };
 
 window.tabletBack = () => {
+  const review=document.querySelector(".handwriting-review[open] #cancel");
+  if(review){review.click();return true;}
   const mind = document.querySelector("#concept-mind[open]");
   if (mind) { mind.mapBack(); return true; }
   if (new URLSearchParams(location.search).get("mind")==="1" &&
@@ -163,7 +165,7 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
         <button data-mode="highlight" aria-pressed="false">Highlight</button>
         <button data-mode="erase" aria-pressed="false">Eraser</button>
       </div>
-      <div><button id="undo">Undo</button><button id="redo">Redo</button></div>
+      <div><button id="undo">Undo</button><button id="redo">Redo</button><button id="clean-ink">Clean handwriting</button></div>
       <div>
         <button id="prev" aria-label="Previous page">‹</button>
         <input aria-label="Page number" type="number" min="1">
@@ -183,7 +185,7 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
   const control = (action,options={}) => plugin.control({action,...options});
   const showError = error => status.textContent = error.message;
   let dirty = false, busy = true, opened = false, current = page || 1, mode = "pen";
-  let saveTimer, saving=null, closing=false, exporting=false, sourceBlob, baseReady=false, journalError=null;
+  let saveTimer, saving=null, closing=false, exporting=false, cleaning=false, sourceBlob, baseReady=false, journalError=null;
   let layer,unwatch,pageTimer,pageJob=null,pageCount=0,visiblePages=[current],drawing=false;
   const loadedPages=new Set();
   // The PDF and its native tiles can appear immediately. Keep only the
@@ -197,7 +199,7 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
   }
   function schedulePages(delay=0){
     clearTimeout(pageTimer);
-    if(!opened||!baseReady||closing||exporting||drawing)return;
+    if(!opened||!baseReady||closing||exporting||cleaning||drawing)return;
     pageTimer=setTimeout(()=>loadPages().catch(error=>{
       status.textContent=error.message+" · Retrying annotations…";
       schedulePages(350);
@@ -216,25 +218,26 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
         // Re-evaluate priority after each bridge handoff. Fast jumps don't
         // queue all intervening pages or await an earlier network transfer.
         for(;;){
-          if(closing||exporting||!opened||drawing)return;
+          if(closing||exporting||cleaning||!opened||drawing)return;
           const target=desiredPages().find(n=>!loadedPages.has(n));
           if(target===undefined)break;
           const marks=await layer.loadPage(target);
-          if(closing||exporting||!opened||drawing||!desiredPages().includes(target)){
+          if(closing||exporting||cleaning||!opened||drawing||!desiredPages().includes(target)){
             layer.releasePage(target);continue;
           }
           try{
             await control("loadPage",{page:target,marks});
             loadedPages.add(target);
           }catch(error){layer.releasePage(target);throw error;}
-          if(loadedPages.has(current)&&busy){busy=false;controls();}
+          if(loadedPages.has(current)&&busy&&!cleaning){busy=false;}
+          controls();
           // Let input/paint run before processing another page.
           await new Promise(resolve=>setTimeout(resolve,0));
           await trimPages();
         }
       }finally{
         pageJob=null;
-        if(opened&&!closing&&!exporting&&desiredPages().some(n=>!loadedPages.has(n)))schedulePages(150);
+        if(opened&&!closing&&!exporting&&!cleaning&&desiredPages().some(n=>!loadedPages.has(n)))schedulePages(150);
       }
     })();
     return pageJob;
@@ -256,6 +259,7 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
     dialog.querySelectorAll("button,input").forEach(b => b.disabled = busy);
     $("#prev").disabled = busy || current <= 1;
     $("#next").disabled = busy || current >= Number(input.max);
+    $("#clean-ink").disabled=busy||drawing||closing||exporting||cleaning||!baseReady||!loadedPages.has(current);
   }
   function cleanup() {
     opened = false;
@@ -272,7 +276,7 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
     dialog.remove();
   }
   async function close() {
-    if (busy || closing || exporting) return false;
+    if (busy || closing || exporting || cleaning) return false;
     closing=true;
     clearTimeout(pageTimer);
     try {
@@ -372,12 +376,32 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
     try{await saving;}finally{saving=null;}
     if(dirty && !closing)schedule();
     if(dirty && closing)return flush();
-    if(!closing&&!exporting)schedulePages();
+    if(!closing&&!exporting&&!cleaning)schedulePages();
   }
   function pause(){ if(document.visibilityState==="hidden")flush().catch(showError); }
   document.addEventListener('visibilitychange',pause);
+  $("#clean-ink").onclick=async()=>{
+    if(!baseReady||cleaning||exporting||closing||drawing||!loadedPages.has(current))return;
+    cleaning=true;busy=true;clearTimeout(pageTimer);controls();
+    const target=current;let hidden=false;
+    try{
+      if(pageJob)await pageJob.catch(()=>{});
+      await flush();
+      const marks=await layer.loadPage(target);
+      const {reviewHandwriting}=await import("/c++/handwriting-cleanup.mjs");
+      const {aspect}=await control("beginCleanup",{page:target});hidden=true;
+      const color=$("#clean-ink").closest(".ink-tools").querySelector("input[type=color]").value.slice(1).match(/../g).map(v=>parseInt(v,16));
+      await reviewHandwriting({page:target,aspect,marks,color,
+        commit:async copies=>{await control("insertCleanup",{page:target,marks:copies});}});
+      await flush();
+    }catch(error){showError(error);}
+    finally{
+      if(hidden)await control("endCleanup").catch(showError);
+      cleaning=false;busy=false;controls();schedulePages();
+    }
+  };
   $("#download").onclick=async()=>{
-    if(!baseReady||exporting||closing)return;
+    if(!baseReady||exporting||closing||cleaning)return;
     exporting=true;
     busy=true;
     clearTimeout(pageTimer);
@@ -419,6 +443,7 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
     }));
     listeners.push(await plugin.addListener("inkGesture",event=>{
       drawing=event.drawing;
+      controls();
       if(drawing){clearTimeout(pageTimer);clearTimeout(saveTimer);}
       else{schedulePages();if(dirty)schedule();}
     }));
@@ -440,7 +465,7 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
     // Consume previous-process handoffs before loading cached marks into the
     // native surface. Recovery is local and never waits on network.
     await flush();
-    unwatch=layer.watch(()=>opened&&!closing&&!exporting&&!saving&&!dirty&&!pageJob&&!drawing,
+    unwatch=layer.watch(()=>opened&&!closing&&!exporting&&!cleaning&&!saving&&!dirty&&!pageJob&&!drawing,
       async(added,removed)=>{
         await control("remoteInk",{marks:added,removed});
       });

@@ -1901,7 +1901,7 @@
     if (uploading[id]) throw new Error("Wait for the upload to finish first.");
     var [source, editor, lib] = await Promise.all([
       readBook(id, !window.tabletReader, tabletMode && !!window.tabletReader, progress),
-      import("./annotate.mjs?v=41"),
+      import("./annotate.mjs?v=42"),
       window.tabletReader ? null : pdfjs()
     ]);
     if (!current()) return;

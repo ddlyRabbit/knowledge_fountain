@@ -110,6 +110,7 @@ class MainActivity : BridgeActivity() {
 
     override fun load() {
         registerPlugin(Tablet::class.java)
+        registerPlugin(HandwritingNative::class.java)
         super.load()
         openNewWindowsOutside()
     }

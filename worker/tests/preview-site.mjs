@@ -40,11 +40,14 @@ test("guest preview renders a website and cannot reach sign-in, DB or upload han
 
 test("compressed preview modules are returned as JavaScript", async () => {
   const code="export const test = true;";
-  for(const file of ["vendor/pdf-lib.mjs","ink-codec.mjs","ink-codec-worker.mjs","ink-wire.mjs","private-course-client.mjs","course-web.mjs","course-catalog.mjs","notebook-copies.mjs"]) {
+  for(const file of ["vendor/pdf-lib.mjs","handwriting-cleanup.mjs","handwriting-recognition.mjs","vendor/handwriting/caveat-outline.mjs","ink-codec.mjs","ink-codec-worker.mjs","ink-wire.mjs","private-course-client.mjs","course-web.mjs","course-catalog.mjs","notebook-copies.mjs"]) {
     const response=previewAsset(file,{}, { [file]:"gzip:"+gzipSync(code).toString("base64") },revision);
     assert.equal(response.headers.get("Content-Type"),"application/javascript; charset=utf-8");
     assert.equal(await response.text(),code);
   }
+  const license=previewAsset("vendor/handwriting/OFL.txt",{}, {"vendor/handwriting/OFL.txt":Buffer.from("SIL OFL").toString("base64")},revision);
+  assert.equal(license.headers.get("Content-Type"),"text/plain; charset=utf-8");
+  assert.equal(await license.text(),"SIL OFL");
 });
 
 // A 200 course shell is not sufficient: all static module imports must be

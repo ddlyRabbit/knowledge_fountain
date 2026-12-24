@@ -477,7 +477,14 @@ class Tablet : Plugin() {
                 val action = call.getString("action")
                 if (view.busy && action !in setOf("resize","pendingInk","ackInk")) error("Finish the stroke first")
                 if (view.frozen && action !in setOf("resume", "resize","pendingInk","ackInk")) error("PDF save is in progress")
+                if(view.cleaning && action !in setOf("resize","pendingInk","ackInk","insertCleanup","endCleanup"))error("Finish handwriting cleanup first")
                 when (action) {
+                    "beginCleanup" -> {
+                        val aspect=view.beginCleanup(call.getInt("page")!!)
+                        call.resolve(JSObject().put("aspect",aspect.toDouble()));return@runOnUiThread
+                    }
+                    "insertCleanup" -> view.insertCleanup(call.getInt("page")!!,call.getArray("marks")!!)
+                    "endCleanup" -> view.finishCleanup()
                     "resize" -> place(view,call)
                     "jump" -> view.paper.jump(call.getInt("page")!!)
                     "fit" -> view.paper.scaleBy(.1f,0f,0f)

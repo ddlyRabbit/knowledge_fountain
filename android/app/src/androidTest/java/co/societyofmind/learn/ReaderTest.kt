@@ -225,7 +225,7 @@ class ReaderTest {
                     layer.edit=async(add,remove)=>{
                       await edit(add,remove);
                       const saved=await openLayer(key,digest,undefined,{page:2,prefetch:false});
-                      if(saved.marks.some(m=>!m.outlines.length||!m.samples.length||!m.native))throw Error('Incomplete ink');
+                      if(saved.marks.some(m=>!m.outlines.length||!m.samples.length||(!m.native&&m.tool!=="handwriting-cleanup")))throw Error('Incomplete ink');
                       if(saved.marks.length===1 && !window.webInk){
                         const canvas=document.createElement('canvas');
                         canvas.width=1224;canvas.height=1584;
@@ -315,6 +315,25 @@ class ReaderTest {
             waitFor("!document.querySelector('#save')")
             waitFor("window.verified===2")
             waitFor("document.querySelector('#close:enabled')")
+            // Real native reader hides its PDF surface for the review and
+            // reuses its durable page outbox for the additive vector copy.
+            waitFor("document.querySelector('#clean-ink:enabled')")
+            js("document.querySelector('#clean-ink').click()")
+            waitFor("document.querySelector('.handwriting-review[open]') && !!window.Capacitor.Plugins.HandwritingNative")
+            scenario.onActivity { activity ->
+                val parent=activity.findViewById<ViewGroup>(android.R.id.content)
+                assertEquals(android.view.View.INVISIBLE,(parent.getChildAt(parent.childCount-1) as Reader).visibility)
+            }
+            js("(()=>{const r=document.querySelector('.handwriting-review');const t=r.querySelector('textarea');t.value='Reviewed copy';t.dispatchEvent(new Event('input'));const top=r.querySelector('#top');top.value='45';top.dispatchEvent(new Event('input'));})()")
+            waitFor("document.querySelector('.handwriting-review #apply:enabled')")
+            js("document.querySelector('.handwriting-review #apply').click()")
+            waitFor("!document.querySelector('.handwriting-review') && window.verified===3 && document.querySelector('#undo:enabled')")
+            scenario.onActivity { activity ->
+                val parent=activity.findViewById<ViewGroup>(android.R.id.content)
+                assertEquals(android.view.View.VISIBLE,(parent.getChildAt(parent.childCount-1) as Reader).visibility)
+            }
+            js("document.querySelector('#undo').click()")
+            waitFor("window.verified===2 && document.querySelector('#close:enabled')")
             fun jumpTo(n:Int){
                 val start=SystemClock.elapsedRealtime()
                 js("""(()=>{const input=document.querySelector('.ink-reader input[type=number]');input.value='$n';input.dispatchEvent(new Event('change'));})()""")

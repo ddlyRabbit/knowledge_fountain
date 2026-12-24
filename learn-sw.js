@@ -1,14 +1,14 @@
 // Only the public shell is handled here. Course data is validated by the
 // renderer. Auth, user PDFs, API requests and third-party content bypass us.
 const prefix="learn-public-shell-";
-const version=prefix+"17";
+const version=prefix+"18";
 const root="/c++/";
 const assets=new Set([
   "learn.webmanifest","layers.svg","learn-192.png","learn-512.png",
   "learn-web-session.js","books.js","course-web.mjs","app.js","learn.css","style.css",
   "vendor/cytoscape-3.33.1.mjs","concept-layout.mjs","concept-mind.mjs","concept-graph.mjs","concept-registry.mjs","concept-mind.css",
   "study.css","study.mjs","web-study.mjs","course-catalog.mjs","private-course-client.mjs",
-  "daily-quiz.mjs","quiz.mjs","annotate.mjs","ink-layer.mjs","ink-codec.mjs","ink-codec-worker.mjs","ink-wire.mjs","vendor/pdf-lib.mjs","progress-sync.mjs","vendor/pdfjs/pdf.min.mjs","vendor/pdfjs/pdf.worker.min.mjs",
+  "daily-quiz.mjs","quiz.mjs","annotate.mjs","ink-layer.mjs","ink-codec.mjs","ink-codec-worker.mjs","ink-wire.mjs","handwriting-recognition.mjs","handwriting-cleanup.mjs","vendor/handwriting/caveat-outline.mjs","vendor/handwriting/OFL.txt","vendor/pdf-lib.mjs","progress-sync.mjs","vendor/pdfjs/pdf.min.mjs","vendor/pdfjs/pdf.worker.min.mjs",
   "alpine.webp","observatory.webp"
 ].map(x=>root+x));
 function shellKey(url,mode) {
