@@ -1,4 +1,6 @@
 import XCTest
+import UIKit
+import WebKit
 @testable import SoM
 
 final class LearnPolicyTests:XCTestCase {
@@ -48,6 +50,21 @@ final class LearnPolicyTests:XCTestCase {
             XCTAssertFalse(p.allowsTopNavigation(to:url,sourceTrusted:false,pendingNative:url,initial:false),bad)
             XCTAssertFalse(p.allowsTopNavigation(to:url,sourceTrusted:true,pendingNative:nil,initial:true),bad)
         }
+    }
+    @MainActor func testActualNativeWebViewSafeAreaGeometry() throws {
+        let appDelegate=try XCTUnwrap(UIApplication.shared.delegate as? LearnAppDelegate)
+        let root=try XCTUnwrap(appDelegate.window?.rootViewController as? LearnWebController)
+        root.view.layoutIfNeeded()
+        let web=try XCTUnwrap(root.view.subviews.first(where:{$0 is WKWebView}) as? WKWebView)
+        let safe=root.view.safeAreaLayoutGuide.layoutFrame
+        XCTAssertGreaterThan(safe.width,100)
+        XCTAssertGreaterThan(safe.height,100)
+        XCTAssertEqual(web.frame.minX,safe.minX,accuracy:0.5)
+        XCTAssertEqual(web.frame.minY,safe.minY,accuracy:0.5)
+        XCTAssertEqual(web.frame.maxX,safe.maxX,accuracy:0.5)
+        XCTAssertEqual(web.frame.maxY,safe.maxY,accuracy:0.5)
+        XCTAssertEqual(web.scrollView.contentInsetAdjustmentBehavior,.never)
+        print("Actual native WKWebView frame="+String(describing:web.frame)+" safe="+String(describing:safe)+" insets="+String(describing:root.view.safeAreaInsets))
     }
     func testPencilGeometryClipsAndNormalizes(){
         let r=PencilRegion(id:"pencil-1",epoch:3,left:20,top:50,width:400,height:800,clipLeft:30,clipTop:100,clipWidth:380,clipHeight:400)

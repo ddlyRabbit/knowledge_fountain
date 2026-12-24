@@ -26,6 +26,22 @@ final class LearnUITests: XCTestCase {
     private func fixtureStatus(_ app:XCUIApplication)->String{
         app.webViews.firstMatch.staticTexts.allElementsBoundByIndex.map(\.label).filter{!$0.isEmpty}.prefix(20).joined(separator:" | ")
     }
+    private func assertVisibleSafeArea(_ app:XCUIApplication,_ label:String) {
+        let web=app.webViews.firstMatch
+        XCTAssertTrue(web.exists)
+        let frame=web.frame,screen=app.frame
+        XCTAssertGreaterThan(frame.height,100)
+        XCTAssertGreaterThanOrEqual(frame.minY,screen.minY-1)
+        XCTAssertGreaterThanOrEqual(frame.minX,screen.minX-1)
+        XCTAssertLessThanOrEqual(frame.maxX,screen.maxX+1)
+        XCTAssertLessThanOrEqual(frame.maxY,screen.maxY+1)
+        let status=app.statusBars.firstMatch
+        if status.exists && status.frame.height>0 && status.frame.height<screen.height/3 {
+            XCTAssertGreaterThanOrEqual(frame.minY,status.frame.maxY-1,"Web content overlaps visible native status area")
+        }
+        let shot=XCTAttachment(screenshot:app.screenshot());shot.name=label;shot.lifetime = .keepAlways;add(shot)
+        print("Safe area "+label+" web="+String(describing:frame)+" status="+String(describing:status.exists ? status.frame : .zero))
+    }
     override func setUpWithError() throws { continueAfterFailure=false }
     func testCandidateCatalogAndCourseViewer(){
         let app=launch("/")
@@ -47,8 +63,10 @@ final class LearnUITests: XCTestCase {
         let embedded=button(day,"Test embedded Pencil")
         XCTAssertTrue(embedded.waitForExistence(timeout:10));let enabled=NSPredicate(format:"enabled == true");expectation(for:enabled,evaluatedWith:embedded);waitForExpectations(timeout:20);embedded.tap()
         XCTAssertTrue(text(day,"Embedded Pencil verified").waitForExistence(timeout:20))
+        assertVisibleSafeArea(day,"LearnStudyPortrait")
         XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertTrue(button(day,"Close notebook").waitForExistence(timeout:10))
+        assertVisibleSafeArea(day,"LearnStudyLandscape")
         XCUIDevice.shared.orientation = .portrait
         button(day,"Close notebook").tap()
         XCTAssertTrue(text(day,"Compilation and linking").waitForExistence(timeout:10))
