@@ -1,5 +1,10 @@
 package co.societyofmind.learn
 
+import android.app.Activity
+import android.app.Application
+import android.content.Intent
+import android.content.pm.ShortcutManager
+import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.os.SystemClock
@@ -8,6 +13,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.util.UUID
 import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -76,8 +83,54 @@ class StudyDriveBridgeTest {
                     q.onload=()=>{const b=q.contentWindow.learnWorkspaceBridge;if(b){b.onmessage=()=>window.__workspaceFrame=true;b.postMessage(JSON.stringify({method:'probe',id:'workspace-frame'}));}window.__workspaceAttempt=true;};document.body.append(q);true""")
                 waitFor("window.__workspaceAttempt===true");SystemClock.sleep(1200)
                 assertEquals("false",js("window.__workspaceFrame"))
+                // Exercise the real exported singleTask Activity ingress,
+                // not a protected lifecycle callback. Wait for the same
+                // Activity to actually resume after delivering each intent.
+                val accepted=AtomicInteger()
+                lateinit var genuine:Intent
                 scenario.onActivity { activity ->
-                    activity.onNewIntent(android.content.Intent("co.societyofmind.learn.action.QUICK_NOTE").putExtra("shortcutProof","forged"))
+                    assertNull(activity.takeQuickNoteRequest())
+                    // Observe acceptance before the production JS listener can
+                    // consume the one-shot request. No raw proof is logged.
+                    activity.listenQuickNote(Runnable{accepted.incrementAndGet()})
+                    val manager=activity.getSystemService(ShortcutManager::class.java)
+                        ?: throw AssertionError("Shortcut manager unavailable")
+                    val shortcut=manager.dynamicShortcuts.firstOrNull{it.id=="quick-note"}
+                        ?: throw AssertionError("Installed Quick Note shortcut missing")
+                    genuine=Intent(shortcut.intent ?: throw AssertionError("Launcher intent missing"))
+                    assertEquals("co.societyofmind.learn.action.QUICK_NOTE",genuine.action)
+                    assertNotNull(genuine.getStringExtra("shortcutProof"))
+                }
+                fun deliver(intent:Intent){
+                    val resumed=CountDownLatch(1)
+                    lateinit var app:Application
+                    lateinit var observer:Application.ActivityLifecycleCallbacks
+                    scenario.onActivity { activity ->
+                        app=activity.application
+                        observer=object:Application.ActivityLifecycleCallbacks{
+                            override fun onActivityCreated(a:Activity,state:Bundle?){}
+                            override fun onActivityStarted(a:Activity){}
+                            override fun onActivityResumed(a:Activity){if(a===activity)resumed.countDown()}
+                            override fun onActivityPaused(a:Activity){}
+                            override fun onActivityStopped(a:Activity){}
+                            override fun onActivitySaveInstanceState(a:Activity,state:Bundle){}
+                            override fun onActivityDestroyed(a:Activity){}
+                        }
+                        app.registerActivityLifecycleCallbacks(observer)
+                        activity.startActivity(intent.setClass(activity,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                    }
+                    try{assertTrue("Explicit intent did not resume the existing Activity",resumed.await(10,TimeUnit.SECONDS));instrumentation.waitForIdleSync()}
+                    finally{instrumentation.runOnMainSync{app.unregisterActivityLifecycleCallbacks(observer)}}
+                }
+                deliver(Intent("co.societyofmind.learn.action.QUICK_NOTE").putExtra("shortcutProof","forged"))
+                scenario.onActivity { activity ->assertNull(activity.takeQuickNoteRequest());assertEquals(0,accepted.get())}
+                // Use the actual installed launcher intent: valid proof yields
+                // one UUID request, which is consumed once and never leaked.
+                deliver(genuine)
+                scenario.onActivity { activity ->
+                    assertEquals(1,accepted.get())
+                    val request=activity.takeQuickNoteRequest() ?: throw AssertionError("Valid Quick Note was not queued")
+                    assertEquals(request,UUID.fromString(request).toString())
                     assertNull(activity.takeQuickNoteRequest())
                 }
                 // Confirm main frame still replies after both forbidden paths.

@@ -33,8 +33,17 @@ export function startTour({app,steps,version=1}){
   // Avoid covering the highlighted control. No scrolling, resizing or
   // viewport interception; user can continue using the app at any time.
   const rect=target?.getBoundingClientRect();
-  const placement=rect&&rect.top+rect.height/2>innerHeight/2?"top":"bottom";
-  if(card.dataset.place!==placement)card.dataset.place=placement;
+  const preferred=rect&&rect.top+rect.height/2>innerHeight/2?"top":"bottom";
+  // A held catalog can make the search target appear and move the card to
+  // the top while a learner is already aiming at the stable import actions.
+  // Measure the real card geometry (including wrapped text / safe areas)
+  // against the highlighted target and those primary actions before choosing.
+  const heroControls=[...document.querySelectorAll(".private-drive-tools button,.private-drive-tools a")].filter(visible);
+  if(!heroControls.length){if(card.dataset.place!==preferred)card.dataset.place=preferred;return;}
+  const controls=[candidate,...heroControls].filter(n=>n&&visible(n)).map(n=>n.getBoundingClientRect());
+  const intersects=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
+  const fits=place=>{if(card.dataset.place!==place)card.dataset.place=place;const r=card.getBoundingClientRect();return !controls.some(c=>intersects(r,c));};
+  if(!fits(preferred)&&!fits(preferred==="top"?"bottom":"top"))finish("paused",false);
  }
  function schedule(){if(!frame)frame=requestAnimationFrame(update);}
  function show({focus=false}={}){
@@ -69,6 +78,7 @@ export function startTour({app,steps,version=1}){
   if(started&&state.status==="active"&&!card.contains(e.target)&&e.target.matches?.("input,textarea,select,[contenteditable=true]"))finish("paused",false);
  });
  new MutationObserver(schedule).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["hidden","class"]});
+ if(typeof ResizeObserver==="function")new ResizeObserver(schedule).observe(card);
  addEventListener("resize",schedule,{passive:true});addEventListener("scroll",schedule,{passive:true,capture:true});
  save();show();started=true;
  return {replay:begin,getState:()=>({...state})};

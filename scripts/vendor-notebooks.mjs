@@ -31,10 +31,11 @@ function transform(p,bytes){
  document.body.classList.add('embedded-notebooks');`;
     assert.ok(bytes.toString().includes(old),"Review upstream embedded mode before repinning");
     assert.ok(bytes.toString().includes("import('../local-ocr.mjs')"),"Review shared local OCR path before repinning");
+    assert.ok(bytes.toString().includes("const scale=Math.min(aw/w,ah/h)*zoom;return {w:w*scale,h:h*scale};"),"Review adaptive writing-window and compact split fit before repinning");
     return Buffer.from(bytes.toString().replace(old,replacement)
       .replace("jump('Record voice note','recordAudio');","jump('Record voice note','recordAudio');if(embedded&&$('recordAudio').hidden)toolsList.append(el('p','Voice recording is available on Learn web and in Notebooks.',{class:'muted small'}));")
       .replace("jump('Lasso ink','lasso');","jump('Type text','insertText');jump('Insert image','insertImage');jump('Paper style','paperStyle');jump('Lasso ink','lasso');")
-      .replace("scale=(writingMode?aw/w:Math.min(aw/w,ah/h))*zoom","scale=(writingMode||embedded&&area.clientHeight<260?aw/w:Math.min(aw/w,ah/h))*zoom")
+      .replace("const scale=Math.min(aw/w,ah/h)*zoom;return {w:w*scale,h:h*scale};","const scale=(embedded&&area.clientHeight<260?aw/w:Math.min(aw/w,ah/h))*zoom;return {w:w*scale,h:h*scale};")
       .replace("import('../local-ocr.mjs')","import('../../local-ocr.mjs')"));
   }
   if(["src/reader.js","src/document-scan.js","src/pdf-export-core.js"].includes(p))return Buffer.from(bytes.toString().replaceAll("../vendor/pdf","../../vendor/pdf"));
