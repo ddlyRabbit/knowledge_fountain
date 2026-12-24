@@ -92,7 +92,7 @@ export async function reviewHandwriting({page,aspect,marks,color,commit,bridge})
   const $=s=>dialog.querySelector(s), canvas=$("canvas"),ctx=canvas.getContext("2d");
   const validAspect=clamp(aspect,.04,25);canvas.width=Math.max(24,Math.round(650/Math.max(1,validAspect)));
   canvas.height=Math.max(24,Math.round(canvas.width*validAspect));
-  let rect=[0,0,1,1],selection=handwritingSelection(marks,rect),drag=null,placing=false,preview=[],pending=false,finished=false,recheck=0,canRecognize=false;
+  let rect=[0,0,1,1],selection=handwritingSelection(marks,rect),drag=null,placing=false,preview=[],pending=false,finished=false,recheck=0,canRecognize=false,applying=false;
   const text=$("textarea"),lang=$("#language"),status=$("#recognition-status"),copyStatus=$("#copy-status");
   const options=()=>({page,aspect:validAspect,color,x:$("#left").valueAsNumber/100,y:$("#top").valueAsNumber/100,size:$("#size").valueAsNumber});
   const coords=e=>{const r=canvas.getBoundingClientRect();return [clamp((e.clientX-r.left)/r.width),clamp((e.clientY-r.top)/r.height)];};
@@ -147,11 +147,11 @@ export async function reviewHandwriting({page,aspect,marks,color,commit,bridge})
   };
   return new Promise(resolve=>{
     function finish(value){if(finished)return;finished=true;dialog.close();dialog.remove();resolve(value);}
-    $("#cancel").onclick=()=>finish(false);dialog.oncancel=e=>{e.preventDefault();finish(false);};
+    $("#cancel").onclick=()=>finish(false);dialog.oncancel=e=>{e.preventDefault();if(!applying)finish(false);};
     $("#apply").onclick=async()=>{
-      if(pending||!preview.length)return;pending=true;$("#cancel").disabled=true;update();
+      if(pending||!preview.length)return;pending=true;applying=true;$("#cancel").disabled=true;update();
       try{const result=layoutCleanCopy(text.value,options());await commit(result);finish(true);}
-      catch(error){copyStatus.textContent=error.message;pending=false;$("#cancel").disabled=false;$("#apply").disabled=false;}
+      catch(error){copyStatus.textContent=error.message;pending=false;applying=false;$("#cancel").disabled=false;$("#apply").disabled=false;}
     };
     document.body.append(dialog);dialog.showModal();$("#recognize").disabled=true;update();void check();
   });

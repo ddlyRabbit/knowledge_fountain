@@ -180,6 +180,23 @@ const server=http.createServer((req,res)=>{
     await first.locator(".handwriting-review textarea").fill("Corrected notes");
     await first.locator(".handwriting-review #cancel").click();
     assert.deepEqual(await first.evaluate(async()=>await layer.loadPage(1)),original);
+    // Escape while a confirmed insertion is still persisting must not
+    // dismiss the review and falsely report cancellation.
+    await first.evaluate(async()=>{
+      const {reviewHandwriting}=await import("/handwriting-cleanup.mjs");
+      window.reviewResult=null;
+      void reviewHandwriting({page:1,aspect:1.4,marks:[],color:[0,0,0],bridge:{},
+        commit:()=>new Promise(resolve=>window.releaseReview=resolve)}).then(result=>window.reviewResult=result);
+    });
+    await first.locator(".handwriting-review textarea").fill("Pending copy");
+    await first.locator(".handwriting-review #apply").click();
+    await first.waitForFunction(()=>typeof window.releaseReview==="function");
+    await first.keyboard.press("Escape");
+    assert.ok(await first.locator(".handwriting-review[open]").isVisible());
+    assert.equal(await first.evaluate(()=>window.reviewResult),null);
+    await first.evaluate(()=>window.releaseReview());
+    await first.locator(".handwriting-review").waitFor({state:"detached"});
+    assert.equal(await first.evaluate(()=>window.reviewResult),true);
     console.log("PASS: handwriting copy review, real v2 worker sync, export, grouped undo, cancellation; original ink preserved.");
   }finally{
     sqlite?.close();await browser.close();server.close();
