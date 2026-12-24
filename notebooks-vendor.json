@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": "6b0b502e5e2ab909a398de957aa5971b0a193bf2",
+  "revision": "6aae9feba93ca67b19e0fc103721fe296c86839e",
   "files": {
     "fonts/Caveat-Bold.ttf": {
       "upstream": "b42cc772f3528d9150c29d6051e2ed3fd472ad4e584c73fe1500ee628d6b1ac0",
@@ -19,16 +19,16 @@
       "learn": "85cae77ce1978ce4c1af81f82e02c5758e9a5733b626d510b380e95a73c9c00a"
     },
     "src/app.js": {
-      "upstream": "f8520d2c4bfad16bdc8006e92a97fe285698ee8521ed17fdee0dec290da8bd41",
-      "learn": "a2ff0f2f08731afefe2458a87aa4a4a17fc151eb032943a08334448979882d84"
+      "upstream": "70844def5189d86527bc78a421e553ebd3d5c14fa9a784978783ec4f5875d84c",
+      "learn": "2caaf51c4e104c2dab573c9cee8c7fcfd79b5f74f423fcc740c13ab00e194f24"
     },
     "src/audio.js": {
       "upstream": "03fa9d99c685494f8a822aafb63a0dff095a14a6937d359879c3823ba7af3e63",
       "learn": "03fa9d99c685494f8a822aafb63a0dff095a14a6937d359879c3823ba7af3e63"
     },
     "src/cloud.js": {
-      "upstream": "1dd00f2aa8ceb59ce6a953cd1d1194d8f500bdfb36310704296af5032457f8d6",
-      "learn": "1dd00f2aa8ceb59ce6a953cd1d1194d8f500bdfb36310704296af5032457f8d6"
+      "upstream": "bf7b2a9bca39dd3c8fdaa37ba6f824617166cb747b5ce8477c0c1bf605150bc8",
+      "learn": "bf7b2a9bca39dd3c8fdaa37ba6f824617166cb747b5ce8477c0c1bf605150bc8"
     },
     "src/config.js": {
       "upstream": "55ae19463091d78f480a659fc36d57156462f519fdec330a7abd0f86478620fc",
@@ -37,6 +37,10 @@
     "src/course-notebooks.js": {
       "upstream": "1e92124b98b602081c3c53c20c80e633ffa169da424119442b311f4d8b82efed",
       "learn": "1e92124b98b602081c3c53c20c80e633ffa169da424119442b311f4d8b82efed"
+    },
+    "src/course-pdfs.js": {
+      "upstream": "dad418e47fe43052dcb67941dd8e2dac01f69acdc0743c1969d6a662a5984e93",
+      "learn": "dad418e47fe43052dcb67941dd8e2dac01f69acdc0743c1969d6a662a5984e93"
     },
     "src/handwriting.js": {
       "upstream": "c0eb17a39cc183963bd8e475084663afccbdb876e46d3ea4a6cae2282fc1a649",
@@ -59,8 +63,8 @@
       "learn": "f4353cffd5d04ed4e4b81fcf575ad92d618def139bda08dbd8ebadd3b7e01517"
     },
     "src/library.js": {
-      "upstream": "12d11cbe16f24c6570c4fb162f80593870a200f4adab80684ed1190e9a691818",
-      "learn": "12d11cbe16f24c6570c4fb162f80593870a200f4adab80684ed1190e9a691818"
+      "upstream": "c12d004ab4b58e43dd46cd8db3b25c472a275f80af066824db9af4ee9f920f96",
+      "learn": "c12d004ab4b58e43dd46cd8db3b25c472a275f80af066824db9af4ee9f920f96"
     },
     "src/native-pencil-adapter.js": {
       "upstream": "8be166d985de40fb6c62da9f4c4de2f7ecd16fa12e02db7c8636d9dae208b32b",
@@ -91,8 +95,8 @@
       "learn": "96a731b6f0791baf5ae5f4befb73a7636e00c9706dcdacd46dbebeeb5fa4a863"
     },
     "src/sync.js": {
-      "upstream": "e5593f281bf4dc411e816c82c8cc74c27dfa9da01d57e1d2549b3dfb9dd13532",
-      "learn": "e5593f281bf4dc411e816c82c8cc74c27dfa9da01d57e1d2549b3dfb9dd13532"
+      "upstream": "dee72704872bdbc64a9ef9d22e2108e8cf7db742bace7d31d8922793fb3c1440",
+      "learn": "dee72704872bdbc64a9ef9d22e2108e8cf7db742bace7d31d8922793fb3c1440"
     },
     "src/updates.js": {
       "upstream": "e3ad42e178c9006f3470ee6421aecc7be3f9731d5cf8460751bac66740afcd42",
