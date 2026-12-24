@@ -292,6 +292,14 @@ class ReaderTest {
             // The actual native surface must never cover the split panel.
             // No production Google login or notebook writes during emulator tests.
             waitFor("document.querySelector('.ink-reader [aria-label=\"My notebook\"]:enabled')")
+            lateinit var fullReaderGeometry: List<Int>
+            fun geometry(reader: Reader) = listOf(reader.left,reader.top,reader.width,reader.height)
+            scenario.onActivity { activity ->
+                val parent=activity.findViewById<ViewGroup>(android.R.id.content)
+                val reader=parent.getChildAt(parent.childCount-1) as Reader
+                assertEquals(android.view.View.VISIBLE,reader.visibility)
+                fullReaderGeometry=geometry(reader)
+            }
             js("document.querySelector('.ink-reader [aria-label=\"My notebook\"]').click()")
             waitFor("document.querySelector('.ink-reader.study-mode-open .study-notes-panel')")
             waitFor("""(() => {const p=document.querySelector('.native-surface').getBoundingClientRect(),n=document.querySelector('.study-notes-panel').getBoundingClientRect();return p.right<=n.left+1||n.right<=p.left+1||p.bottom<=n.top+1;})()""")
@@ -310,13 +318,33 @@ class ReaderTest {
                 val parent=activity.findViewById<ViewGroup>(android.R.id.content)
                 assertEquals(android.view.View.INVISIBLE,(parent.getChildAt(parent.childCount-1) as Reader).visibility)
             }
+            val restoreStarted=SystemClock.elapsedRealtime()
             js("document.querySelector('.study-notes-panel [aria-label=\"Close notebook\"]').click()")
             waitFor("!document.querySelector('.ink-reader.study-mode-open') && document.querySelector('.ink-reader input[type=number]').value==='2'")
+            // Study close schedules a real native resize on animation frame;
+            // a loaded PDF page can still be INVISIBLE during that handoff.
+            // Require the original full-screen native geometry, correct page
+            // and visible surface within two seconds, not merely a loaded page.
+            var restored=false
+            var observed=""
+            do {
+                scenario.onActivity { activity ->
+                    val parent=activity.findViewById<ViewGroup>(android.R.id.content)
+                    val reader=parent.getChildAt(parent.childCount-1) as Reader
+                    val actualGeometry=geometry(reader)
+                    val pageReady=reader.pageLoaded(2)&&reader.paper.pageAt(reader.width/2f,120f)?.first==1
+                    restored=reader.visibility==android.view.View.VISIBLE&&reader.isShown&&pageReady&&actualGeometry==fullReaderGeometry
+                    observed="visibility=${reader.visibility}, shown=${reader.isShown}, geometry=$actualGeometry, expected=$fullReaderGeometry, pageReady=$pageReady"
+                }
+                if(!restored) {
+                    val remaining=2000-(SystemClock.elapsedRealtime()-restoreStarted)
+                    if(remaining>0)SystemClock.sleep(minOf(50L,remaining))
+                }
+            } while(!restored&&SystemClock.elapsedRealtime()-restoreStarted<2000)
+            val restoreElapsed=SystemClock.elapsedRealtime()-restoreStarted
+            android.util.Log.i("LayoutRegression","Native reader restore: ${restoreElapsed}ms; $observed")
+            assertTrue("Native reader must regain exact full geometry, page 2 and VISIBLE within 2s: ${restoreElapsed}ms; $observed",restored&&restoreElapsed<=2000)
             waitReady()
-            scenario.onActivity { activity ->
-                val parent=activity.findViewById<ViewGroup>(android.R.id.content)
-                assertEquals(android.view.View.VISIBLE,(parent.getChildAt(parent.childCount-1) as Reader).visibility)
-            }
             assertEquals("1",js("window.verified"))
             val committed=raster()
             // The production web painter and native renderer receive the same
