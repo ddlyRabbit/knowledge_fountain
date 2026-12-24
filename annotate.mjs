@@ -73,6 +73,7 @@ function erasedBy(mark,a,b,w,h,r=8){
 
 const ZOOMS = [0.5, 0.67, 0.8, 1, 1.5, 2, 2.5, 3];
 export async function openReader(lib, blob, start, name, resume) {
+  const nativeReaderKey=crypto.randomUUID();
   const dialog = document.createElement("dialog");
   dialog.className = "ink-reader";
   dialog.setAttribute("aria-label", "Annotate PDF");
@@ -256,6 +257,7 @@ export async function openReader(lib, blob, start, name, resume) {
     $("#continuous").setAttribute("aria-pressed",String(continuous));
     $("#spread").setAttribute("aria-pressed",String(spread));
     if(document.activeElement!==input)input.value=page;
+    window.learnPencilHost?.refresh();
   }
   function clear(ctx){ctx.resetTransform();ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);}
   function paintFinished(slot){
@@ -292,6 +294,7 @@ export async function openReader(lib, blob, start, name, resume) {
     last.style.marginBottom=Math.max(12,scroll.clientHeight-12-parseFloat(last.style.height))+"px";
   }
   function release(slot){
+    slot.nativePencilDispose?.();slot.nativePencilDispose=null;
     slot.task?.cancel();
     slot.token=null;
     slot.view=null;
@@ -479,6 +482,7 @@ export async function openReader(lib, blob, start, name, resume) {
       slot.ink.classList.toggle("move",tool==="move");
       slot.ink.style.cursor=tool==="erase"?"cell":"";
     }
+    window.learnPencilHost?.refresh();
   });
   function bindInk(slot){
     const {ink,view}=slot;
@@ -493,10 +497,11 @@ export async function openReader(lib, blob, start, name, resume) {
           event.altitudeAngle==null?-1:Math.PI/2-event.altitudeAngle,event.azimuthAngle??-1);
       }
     }
-    ink.onpointerdown=e=>{
+    function begin(e,native=false){
       if(busy||closing||journalFailed||active||!pages.get(slot.n)?.loaded||e.button!==0||tool==="move"||
         (e.pointerType==="touch"&&!$("input[type=checkbox]").checked))return;
-      ink.setPointerCapture(pointer=e.pointerId);
+      pointer=e.pointerId;
+      if(!native)ink.setPointerCapture(pointer);
       page=slot.n;
       if(tool==="erase"){
         active={page,erasing:true,erased:[],last:null};erase(e);return;
@@ -507,7 +512,7 @@ export async function openReader(lib, blob, start, name, resume) {
         width:(marker?14:1.8)*view.scale/view.width,opacity:marker?0.36:1,
         color:marker?[255,203,0]:$("input[type=color]").value.slice(1).match(/../g).map(v=>parseInt(v,16))};
       append(e);preview();
-    };
+    }
     function erase(e){
       const entry=pages.get(slot.n),rect=ink.getBoundingClientRect();
       const events=e.getCoalescedEvents?.(),removed=[];
@@ -529,13 +534,13 @@ export async function openReader(lib, blob, start, name, resume) {
       extendOutline(active,ink.height/ink.width);
       paintActive(slot);
     }
-    ink.onpointermove=e=>{
+    function move(e){
       if(!active||e.pointerId!==pointer)return;
       if(active.erasing){erase(e);return;}
       append(e);
       preview();
-    };
-    ink.onpointerup=ink.onlostpointercapture=e=>{
+    }
+    function finish(e){
       if(!active||pointer!==e.pointerId)return;
       if(active.erasing){
         if(e.type==="pointerup")erase(e);
@@ -566,7 +571,33 @@ export async function openReader(lib, blob, start, name, resume) {
       if(ownUndo.length>UNDO_LIMIT)ownUndo.shift();
       record([mark]);controls();
       if(scroll.clientWidth!==renderedWidth)relayout(scale,continuous);
-    };
+    }
+    // Browser and Android retain their original PointerEvent paths. A native
+    // Pencil region is enabled only after its current geometry is acknowledged.
+    // A browser pen stroke already in progress continues to its own completion.
+    const nativeHost=window.learnPencilHost;
+    ink.onpointerdown=e=>{if(e.pointerType!=="pen"||!nativeHost?.isCaptureEnabled(ink))begin(e);};
+    ink.onpointermove=move;
+    ink.onpointerup=ink.onlostpointercapture=finish;
+    if(nativeHost)slot.nativePencilDispose=nativeHost.register(ink,batch=>{
+      const rect=ink.getBoundingClientRect();
+      const events=batch.samples.map(sample=>({
+        clientX:rect.left+sample.x*rect.width,clientY:rect.top+sample.y*rect.height,
+        pressure:sample.pressure,timeStamp:sample.time,pointerType:"pen",pointerId:batch.pointerId,button:0,
+        altitudeAngle:sample.altitude>=0?sample.altitude:undefined,
+        azimuthAngle:sample.azimuth>=0?sample.azimuth:undefined
+      }));
+      const first=events[0];
+      const event={...first,pointerId:batch.pointerId,pointerType:"pen",button:0,
+        type:batch.phase==="end"&&events.length?"pointerup":"lostpointercapture",
+        getCoalescedEvents:()=>events};
+      if(batch.phase==="begin"&&first)begin(event,true);
+      else if(batch.phase==="move"&&first)move(event);
+      else if(batch.phase==="end"||batch.phase==="cancel")finish(event);
+    },{
+      key:()=>nativeReaderKey+":"+slot.n+":"+epoch,
+      active:()=>dialog.open&&!document.querySelector(".handwriting-review[open]")&&!busy&&!closing&&!journalFailed&&tool!=="move"&&!!slot.view&&!!pages.get(slot.n)?.loaded
+    });
   }
   $("#undo").onclick=()=>{
     const i=undoIndex();if(i<0)return;

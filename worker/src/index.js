@@ -19,6 +19,7 @@ import { secureLearnSite } from "./site-security.js";
 import { previewAsset, previewResponse } from "./preview-site.js";
 import { attemptCookie, attemptKey, browserNonce, clearAttemptCookie, OAUTH_ATTEMPT_MS } from "./oauth-attempt.js";
 import { WEB_SCHEMA, webOrigin, browserAccount, browserSession } from "./web-session.js";
+import { IOS_RETURN, IOS_SCHEMA, iosAttemptParams, iosBeginWrites, claimIosAttempt, iosCodeWrite, iosCallbackLocation, iosWebSession } from "./ios-auth.js";
 
 const DEFAULT_SITES = ["https://learn.societyofmind.co/c++/", "https://ddlyrabbit.github.io/knowledge_fountain/", "https://learn.societyofmind.co/"];
 // learn.societyofmind.co is the course home page; /c++/ serves the C++ site from GitHub Pages, which stays the source.
@@ -30,6 +31,7 @@ const SESSION_DAYS = 30;
 
 const SCHEMA = [
   WEB_SCHEMA,
+  ...IOS_SCHEMA,
   "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, login TEXT NOT NULL, avatar TEXT, created INTEGER NOT NULL, seen INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, uid INTEGER NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS oauth_states (state TEXT PRIMARY KEY, return_to TEXT NOT NULL, created INTEGER NOT NULL)",
@@ -104,18 +106,19 @@ function githubBase(env) { return (env.GITHUB_BASE || "https://github.com").repl
 function githubApi(env) { return (env.GITHUB_API || "https://api.github.com").replace(/\/$/, ""); }
 function callbackUrl(env, req) { return new URL("/callback", req.url).toString(); }
 
-async function login(env, req, url) {
-  const ret = safeReturn(env, url.searchParams.get("return") || sites(env)[0]);
+async function login(env, req, url, iosProof = null) {
+  const ret = iosProof ? IOS_RETURN : safeReturn(env, url.searchParams.get("return") || sites(env)[0]);
   if (!ret) return new Response("That return address isn't allowed.", { status: 400 });
   if (!env.GITHUB_CLIENT_ID) return new Response("Sign-in isn't set up yet (GITHUB_CLIENT_ID missing).", { status: 503 });
   const state = randomToken(24);
   const nonce = randomToken(24);
-  const t = now();
+  const t = now(), key = await attemptKey(state, nonce);
   await env.DB.batch([
     env.DB.prepare("DELETE FROM oauth_states WHERE created < ?").bind(t - OAUTH_ATTEMPT_MS),
     env.DB.prepare("DELETE FROM login_codes WHERE created < ?").bind(t - 5 * 60 * 1000),
     env.DB.prepare("DELETE FROM sessions WHERE expires < ?").bind(t),
-    env.DB.prepare("INSERT INTO oauth_states (state, return_to, created) VALUES (?, ?, ?)").bind(await attemptKey(state, nonce), ret, t)
+    env.DB.prepare("INSERT INTO oauth_states (state, return_to, created) VALUES (?, ?, ?)").bind(key, ret, t),
+    ...(iosProof ? iosBeginWrites(env, key, iosProof, t) : [])
   ]);
   const gh = new URL(githubBase(env) + "/login/oauth/authorize");
   gh.searchParams.set("client_id", env.GITHUB_CLIENT_ID);
@@ -149,11 +152,17 @@ async function callback(env, req, url, ctx) {
   const nonce = browserNonce(req, state);
   if (!nonce) return expiredLogin();
   // Claim the matched browser's attempt in one D1 write. Another callback cannot claim it again.
+  const key = await attemptKey(state, nonce);
   const row = await env.DB.prepare("DELETE FROM oauth_states WHERE state = ? RETURNING return_to, created")
-    .bind(await attemptKey(state, nonce)).first();
+    .bind(key).first();
   if (!row) return expiredLogin(state);
-  if (now() - row.created >= OAUTH_ATTEMPT_MS) return backTo(row.return_to, "login-error=expired", state);
-  if (!code) return backTo(row.return_to, "login-error=cancelled", state);
+  const ios = row.return_to === IOS_RETURN ? await claimIosAttempt(env, key) : null;
+  if (row.return_to === IOS_RETURN && !ios) return expiredLogin(state);
+  const finish = frag => ios ? new Response(null, { status: 302, headers: {
+    ...OAUTH_RESPONSE_HEADERS, Location: iosCallbackLocation(ios, frag), "Set-Cookie": clearAttemptCookie(state)
+  }}) : backTo(row.return_to, frag, state);
+  if (now() - row.created >= OAUTH_ATTEMPT_MS) return finish("login-error=expired");
+  if (!code || (ios && url.searchParams.getAll("code").length !== 1)) return finish("login-error=cancelled");
 
   let gu;
   try {
@@ -164,15 +173,15 @@ async function callback(env, req, url, ctx) {
     });
     const tok = await tokRes.json();
     if (!tokRes.ok || typeof tok?.access_token !== "string" || !tok.access_token) {
-      return backTo(row.return_to, "login-error=github", state);
+      return finish("login-error=github");
     }
     const userRes = await fetch(githubApi(env) + "/user", {
       headers: { "Authorization": "Bearer " + tok.access_token, "Accept": "application/vnd.github+json", "User-Agent": "cpp-refresh-api" }
     });
     gu = await userRes.json();
-    if (!userRes.ok || typeof gu?.id !== "number") return backTo(row.return_to, "login-error=github", state);
+    if (!userRes.ok || typeof gu?.id !== "number") return finish("login-error=github");
   } catch {
-    return backTo(row.return_to, "login-error=github", state);
+    return finish("login-error=github");
   }
 
   const t = now();
@@ -188,7 +197,8 @@ async function callback(env, req, url, ctx) {
         .bind(gu.id, String(gu.login || ""), String(gu.avatar_url || ""), t, t),
       env.DB.prepare("UPDATE users SET login = ?, avatar = ?, seen = ? WHERE id = ?")
         .bind(String(gu.login || ""), String(gu.avatar_url || ""), t, gu.id),
-      env.DB.prepare("INSERT INTO login_codes (code_hash, uid, created) VALUES (?, ?, ?)").bind(await sha256Hex(loginCode), gu.id, t)
+      ios ? iosCodeWrite(env, await sha256Hex(loginCode), gu.id, ios, t) :
+        env.DB.prepare("INSERT INTO login_codes (code_hash, uid, created) VALUES (?, ?, ?)").bind(await sha256Hex(loginCode), gu.id, t)
     ]);
     isNewUser = results?.[0]?.meta?.changes === 1;
   } catch {
@@ -201,7 +211,7 @@ async function callback(env, req, url, ctx) {
   // best-effort owner alert must not delay or invalidate sign-in.
   if (isNewUser) queueSignupNotice(env, ctx, t, gu.login);
   // The GitHub token is not kept; it was only needed to learn who signed in.
-  return backTo(row.return_to, "login=" + loginCode, state);
+  return finish("login=" + loginCode);
 }
 
 // The destination, sender, and opt-in switch are private operator settings.
@@ -437,6 +447,12 @@ async function handle(req, env, courses, ctx, handleQuiz) {
   }
   await ensureSchema(env);
   if (p === "/login" && req.method === "GET") return login(env, req, url);
+  if (p === "/ios-login" && req.method === "GET") {
+    const proof = iosAttemptParams(env, req, url);
+    if (!proof) return err(env, req, 400, "iOS sign-in unavailable or invalid proof.");
+    return login(env, req, url, proof);
+  }
+  if (p === "/ios-web-session") return iosWebSession(env, req, { json, err, randomToken });
   if (p === "/callback" && req.method === "GET") return callback(env, req, url, ctx);
   if (p === "/web-session") return browserSession(env, req, { json, err, randomToken });
   if (p === "/session" && req.method === "POST") return session(env, req);

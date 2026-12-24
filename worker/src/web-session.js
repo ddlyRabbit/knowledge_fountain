@@ -4,7 +4,7 @@ import { sha256Hex } from "./s3.js";
 export const WEB_ORIGIN = "https://learn.societyofmind.co";
 const API_ORIGIN = "https://api.societyofmind.co";
 const COOKIE = "__Host-learn-session";
-const AGE = 30 * 86400;
+export const AGE = 30 * 86400;
 export const WEB_SCHEMA =
   "CREATE TABLE IF NOT EXISTS web_sessions (token_hash TEXT PRIMARY KEY, uid INTEGER NOT NULL, expires INTEGER NOT NULL)";
 export const webOrigin = (req) =>
@@ -18,8 +18,8 @@ const cookieToken = (req) => {
   const token = matches.length === 1 ? matches[0].slice(COOKIE.length + 1) : "";
   return /^[A-Za-z0-9_-]{43}$/.test(token) ? token : null;
 };
-const cookie = (token, age) => `${COOKIE}=${token}; Path=/; Max-Age=${age}; Secure; HttpOnly; SameSite=Lax`;
-const selectUser = "SELECT u.id, u.login, u.avatar FROM web_sessions s JOIN users u ON u.id = s.uid WHERE s.token_hash = ? AND s.expires > ?";
+export const cookie = (token, age) => `${COOKIE}=${token}; Path=/; Max-Age=${age}; Secure; HttpOnly; SameSite=Lax`;
+export const selectUser = "SELECT u.id, u.login, u.avatar FROM web_sessions s JOIN users u ON u.id = s.uid WHERE s.token_hash = ? AND s.expires > ?";
 async function webUser(env, req) {
   const token = cookieToken(req);
   if (!token) return null;

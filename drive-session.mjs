@@ -15,8 +15,10 @@ const guard = o => { if (!o || o !== currentOwner()) throw Error("Learn account 
 // token-returning Capacitor plugin method (legacy interfaces reach iframes).
 let nativeQueue=null;
 const nativeBridge=()=>globalThis.window?.studyDriveAuthBridge;
-const isNative=()=>!!(globalThis.window?.tabletOffline||globalThis.Capacitor?.isNativePlatform?.());
-const native=()=>nativeBridge()?{authorize:nativeAuthorize}:null;
+const iosBridge=()=>globalThis.window?.__somIOSNative===true?globalThis.window?.__somIOSGoogleAuth:null;
+const iosShell=()=>globalThis.window?.__somIOSNative===true||String(globalThis.navigator?.userAgent||"").includes("SoMLearnIOS/1");
+const isNative=()=>!!(globalThis.window?.tabletOffline||iosShell()||globalThis.Capacitor?.isNativePlatform?.());
+const native=()=>nativeBridge()?{authorize:nativeAuthorize}:iosBridge()?.authorize?{authorize:opts=>iosBridge().authorize(opts)}:null;
 function nativeAuthorize({interactive,force,selectAccount}) {
   const bridge=nativeBridge();
   if(!bridge?.postMessage)return Promise.reject(Error("Secure Google Drive bridge unavailable. Update Android System WebView."));
@@ -59,7 +61,7 @@ function scopeCheck(t) {
 }
 export function loadGoogle() {
   if(native())return Promise.resolve();
-  if(isNative())return Promise.reject(Error("Secure Google Drive bridge unavailable. Update Android System WebView."));
+  if(isNative())return Promise.reject(Error(iosShell()?"Secure Google Drive bridge unavailable. Reload Learn and reconnect.":"Secure Google Drive bridge unavailable. Update Android System WebView."));
   if(globalThis.window?.google?.accounts?.oauth2)return Promise.resolve();
   if(!globalThis.document)return Promise.reject(Error("Google authorization is unavailable."));
   gis ||= new Promise((resolve,reject)=>{
@@ -196,6 +198,8 @@ export function disconnectDrive() {
   // In-flight operations recheck account/context and binding; a late callback
   // cannot reconnect unless it belongs to the current explicit authorization.
   if(authorizing) authorizing.cancelled=true;
+  // iOS SDK sign-out is local only; epochs above invalidate all in-flight JS.
+  iosBridge()?.disconnect?.().catch(()=>{});
 }
 const onlyGoogle=p=>{if(p!=="google"&&p!=="gdrive")throw Error("Study notebooks use your connected Google Drive.");};
 const guarded=async(fn)=>{const owner=currentOwner();guard(owner);const binding=readBinding(owner);if(!binding?.folderId||binding.disconnected)throw Error("Connect the shared Drive workspace first.");const result=await fn(await provider(),binding.accountId);guard(owner);if(readBinding(owner)?.disconnected||readBinding(owner)?.accountId!==binding.accountId||readBinding(owner)?.folderId!==binding.folderId)throw Error("Drive workspace changed during sync.");return result;};

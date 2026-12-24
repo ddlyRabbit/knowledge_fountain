@@ -1,0 +1,40 @@
+import XCTest
+@testable import SoM
+
+final class LearnPolicyTests:XCTestCase {
+    func testCanonicalOriginAndDebugFixtureIsolation(){
+        let p=LearnWebPolicy(arguments:[])
+        XCTAssertTrue(p.allowedTopPath(URL(string:"https://learn.societyofmind.co/c++/?course=cpp#/day/1")!))
+        XCTAssertFalse(p.allowedTopPath(URL(string:"https://learn.societyofmind.co.evil.test/c++/")!))
+        XCTAssertFalse(p.allowedTopPath(URL(string:"https://learn.societyofmind.co:444/c++/")!))
+        XCTAssertFalse(p.allowedTopPath(URL(string:"https://api.societyofmind.co/login")!))
+        XCTAssertTrue(p.isLogin(URL(string:"https://api.societyofmind.co/login?return=malicious")!))
+        XCTAssertFalse(p.trustedDownloadURL(URL(string:"blob:https://evil.test/abc")!))
+        XCTAssertTrue(p.trustedDownloadURL(URL(string:"blob:https://learn.societyofmind.co/abc")!))
+        let invalid=LearnWebPolicy(arguments:["--learn-fixture-origin=http://evil.test:18765"])
+        XCTAssertNil(invalid.fixtureOrigin)
+        #if DEBUG
+        let debug=LearnWebPolicy(arguments:["--learn-fixture-origin=http://localhost:18765","--learn-fixture-path=/c++/?course=cpp#/day/1"])
+        XCTAssertEqual(debug.startURL.host,"localhost")
+        XCTAssertEqual(debug.startURL.fragment,"/day/1")
+        XCTAssertFalse(debug.isLogin(URL(string:"https://api.societyofmind.co/login")!))
+        XCTAssertFalse(debug.isTrustedURL(URL(string:LearnWebPolicy.canonicalOrigin)!))
+        let escape=LearnWebPolicy(arguments:["--learn-fixture-origin=http://localhost:18765","--learn-fixture-path=//evil.test/"])
+        XCTAssertEqual(escape.startURL.host,"localhost")
+        #endif
+    }
+    func testPencilGeometryClipsAndNormalizes(){
+        let r=PencilRegion(id:"pencil-1",epoch:3,left:20,top:50,width:400,height:800,clipLeft:30,clipTop:100,clipWidth:380,clipHeight:400)
+        XCTAssertTrue(r.isValid)
+        XCTAssertTrue(r.contains(CGPoint(x:220,y:250)))
+        XCTAssertFalse(r.contains(CGPoint(x:10,y:250)))
+        XCTAssertFalse(r.contains(CGPoint(x:220,y:700)))
+        XCTAssertEqual(r.normalized(CGPoint(x:220,y:450)).x,0.5,accuracy:1e-8)
+        XCTAssertEqual(r.normalized(CGPoint(x:220,y:450)).y,0.5,accuracy:1e-8)
+        XCTAssertEqual(r.normalized(CGPoint(x:-100,y:1300)),CGPoint(x:0,y:1))
+        let update=PencilRegionUpdate(kind:"regions",generation:1,width:1024,height:768,regions:[r])
+        XCTAssertTrue(update.isValid)
+        XCTAssertFalse(PencilRegionUpdate(kind:"regions",generation:2,width:1024,height:768,regions:[r,r]).isValid)
+        XCTAssertFalse(PencilRegionUpdate(kind:"regions",generation:2,width:.nan,height:768,regions:[r]).isValid)
+    }
+}

@@ -197,6 +197,20 @@ owner='unsupported-native';window.tabletOffline=true;
 globalThis.Capacitor.Plugins.StudyDriveNative={authorize:()=>{throw Error('must not call legacy plugin');}};
 await assert.rejects(()=>getDriveAccess({owner,interactive:true}),/Secure Google Drive bridge unavailable/);
 delete window.tabletOffline;delete globalThis.Capacitor.Plugins.StudyDriveNative;
+// Native iOS uses the identical in-memory provider and never opens GIS if its
+// app-bound WebKit message handler disappears.
+owner='ios-owner';googleId='g-ios';root={id:'ios-root',ownedByMe:true,shared:false};
+window.__somIOSNative=true;
+await assert.rejects(()=>getDriveAccess({owner,interactive:true}),/Secure Google Drive bridge unavailable/);
+const iosCalls=[];let iosDisconnected=0;
+window.__somIOSGoogleAuth={authorize:async options=>{iosCalls.push(options);return {accessToken:'test-credential',grantedScopes:[SCOPE]};},disconnect:async()=>{iosDisconnected++;}};
+await connectDrive({allowCreate:false});
+assert.equal(iosCalls.length,1);assert.equal(iosCalls[0].interactive,true);
+assert.equal(driveSessionStatus().workspaceConnected,true);
+disconnectDrive();assert.equal(iosDisconnected,1);
+assert.ok(!driveSessionStatus().workspaceConnected);
+delete window.__somIOSNative;delete window.__somIOSGoogleAuth;
+console.log('PASS: iOS native Drive bridge shares connection contract, explicit local disconnect, no browser fallback.');
 console.log('PASS: unsupported native bridge fails closed; late callback after local disconnect ignored; paginated Colab account switch stops before next request.');
 console.log('PASS: duplicate root, limited scope, foreign URL, in-flight account switch, partial upload, idempotent retry, web expiry, native expiry, broad scope rejected.');
 console.log('PASS: one consent for Colab and study, explicit private root, standalone bidirectional sync, no token persistence, owner isolation, mismatch and revoked-root fail closed.');

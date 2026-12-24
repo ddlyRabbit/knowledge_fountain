@@ -26,3 +26,4 @@ jobs:
         with:
           node-version: '24'
       - run: node worker/tests/oauth-attempt.mjs
+      - run: node worker/tests/ios-auth.mjs

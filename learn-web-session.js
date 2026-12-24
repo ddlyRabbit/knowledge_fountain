@@ -19,7 +19,18 @@
     if (oldBearer) headers.Authorization = "Bearer " + oldBearer;
     return request({ method: "POST", headers, body: JSON.stringify(code ? { code } : {}) });
   }
-  function signOut(id) { return request({ method: "DELETE", headers: { "X-Learn-Account": String(id) } }); }
+  async function signOut(id) {
+    const result = await request({ method: "DELETE", headers: { "X-Learn-Account": String(id) } });
+    // The server has revoked the cookie. Native iOS can now cancel pending
+    // auth and clear only its local SDK/cache, not the shared Google grant.
+    if (window.__somIOSNative === true && typeof window.__somIOSNativeLogout === "function") {
+      // Never delay a successful server logout if WebKit loses its handler.
+      let timer;
+      try { await Promise.race([Promise.resolve().then(() => window.__somIOSNativeLogout()), new Promise(resolve => { timer=setTimeout(resolve, 2000); })]); }
+      catch {} finally { clearTimeout(timer); }
+    }
+    return result;
+  }
   const hasCookie = (a) => a?.cookie === true;
   function account(result, previous) {
     if (!result.user) return {};

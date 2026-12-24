@@ -1,0 +1,115 @@
+name: Learn iOS development checks
+on:
+  pull_request:
+    branches: [main, dot/study-mode-shared-drive]
+    paths:
+      - 'ios/**'
+      - 'annotate.mjs'
+      - 'app.js'
+      - 'drive-session.mjs'
+      - 'notebooks/**'
+      - 'worker/src/**'
+      - 'worker/tests/ios-auth.mjs'
+      - 'tests/web-native-pencil.cjs'
+      - '.github/workflows/learn-ios-checks.yml'
+permissions:
+  contents: read
+concurrency:
+  group: learn-ios-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  simulator:
+    name: iOS 26 / ${{ matrix.device }}
+    runs-on: macos-26
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iPhone, iPad]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          xcodebuild -version
+          brew install xcodegen
+          cd ios && xcodegen generate
+      - name: Validate auth, candidate fixture and packaged origin boundary
+        run: |
+          node worker/tests/ios-auth.mjs
+          node tests/shared-drive-session.mjs
+          node tests/ios-web-session-bridge.mjs
+          node --check ios/scripts/fixture-server.mjs
+          node --check ios/Resources/native-pencil.js
+          python3 - <<'PY'
+          import plistlib
+          a=plistlib.load(open('ios/App/Info.plist','rb'));b=plistlib.load(open('ios/App/DebugInfo.plist','rb'))
+          assert a['WKAppBoundDomains']==['learn.societyofmind.co','api.societyofmind.co']
+          assert b['WKAppBoundDomains']==a['WKAppBoundDomains']+['localhost']
+          assert 'NSAppTransportSecurity' not in a
+          PY
+      - name: Select actual iOS simulator
+        env:
+          DEVICE: ${{ matrix.device }}
+        run: |
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/sim.json"
+          python3 - <<'PY' >> "$GITHUB_ENV"
+          import json,os
+          data=json.load(open(os.environ['RUNNER_TEMP']+'/sim.json'))['devices']
+          matches=[x for k,items in data.items() if 'iOS-26' in k for x in items if x.get('isAvailable') and x['name'].startswith(os.environ['DEVICE'])]
+          assert matches, "No matching iOS 26 simulator"
+          print("SIM_UDID="+matches[0]['udid'])
+          print("SIM_NAME="+matches[0]['name'])
+          PY
+      - name: Boot selected simulator
+        run: |
+          xcrun simctl boot "$SIM_UDID" || true
+          xcrun simctl bootstatus "$SIM_UDID" -b
+      - name: Compile Release (unsigned) and Debug test targets
+        run: |
+          xcodebuild -project ios/Learn.xcodeproj -scheme Learn -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -derivedDataPath "$RUNNER_TEMP/release" build
+          xcodebuild -project ios/Learn.xcodeproj -scheme Learn -configuration Debug -destination "platform=iOS Simulator,id=$SIM_UDID" CODE_SIGNING_ALLOWED=NO -derivedDataPath "$RUNNER_TEMP/learn" build-for-testing
+      - name: Ad-hoc simulator-only test Keychain entitlement
+        run: |
+          app=$(find "$RUNNER_TEMP/learn/Build/Products/Debug-iphonesimulator" -maxdepth 1 -name '*.app' -print -quit)
+          test -d "$app"
+          cat > "$RUNNER_TEMP/sim-entitlements.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>application-identifier</key><string>TESTTEAM01.co.societyofmind.learn.ios</string>
+          <key>com.apple.developer.team-identifier</key><string>TESTTEAM01</string>
+          <key>keychain-access-groups</key><array><string>TESTTEAM01.co.societyofmind.learn.ios</string></array>
+          </dict></plist>
+          PLIST
+          codesign --force --sign - --entitlements "$RUNNER_TEMP/sim-entitlements.plist" "$app"
+          codesign -d --entitlements :- "$app"
+      - name: Run real iOS WebKit and native candidate tests
+        run: |
+          set -euo pipefail
+          node ios/scripts/fixture-server.mjs > "$RUNNER_TEMP/fixture.log" 2>&1 &
+          fixture=$!
+          trap 'kill "$fixture" 2>/dev/null || true; cat "$RUNNER_TEMP/fixture.log"' EXIT
+          for i in {1..30}; do curl -fsS http://localhost:18765/__test/reset >/dev/null && break; sleep 1; done
+          curl -fsS http://localhost:18765/__test/reset >/dev/null
+          xcodebuild -project ios/Learn.xcodeproj -scheme Learn -configuration Debug -destination "platform=iOS Simulator,id=$SIM_UDID" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO -derivedDataPath "$RUNNER_TEMP/learn" -resultBundlePath "$RUNNER_TEMP/LearnTests.xcresult" test-without-building
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: learn-ios-${{ matrix.device }}-xcresult
+          path: ${{ runner.temp }}/LearnTests.xcresult
+          retention-days: 7
+  browser-pencil:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-save --package-lock=false playwright && npx playwright install --with-deps chromium
+      - run: node tests/web-native-pencil.cjs
