@@ -116,13 +116,13 @@ const server=http.createServer((req,res)=>{
       await l.edit([...window.originals,window.page2]);
       window.seedSync=await l.sync();l.releasePage(1);
       window.mode="good";window.recognitions=0;
-      window.Capacitor={Plugins:{HandwritingNative:{
-        status:async()=>({available:true,ready:true,requiresDownload:false,engine:"android-digital-ink"}),
-        recognizeInk:async args=>{window.recognitions++;
+      window.learnIOSHandwritingBridge={
+        status:async()=>({available:true,ready:true,requiresDownload:false,engine:"ios-vision"}),
+        recognizeImage:async args=>{window.recognitions++;
           if(window.mode==="fail")throw Error("Model failed");
           if(window.mode==="late")await new Promise(resolve=>window.releaseOCR=resolve);
-          return {candidates:["robot notes","robot votes"],scores:window.mode==="uncertain"?[.1,.11]:[.1,3.9]};
-        }}}};
+          return {candidates:["robot notes","robot votes"],confidence:window.mode==="uncertain"?.4:.99};
+        }};
     });
     assert.match(await first.evaluate(()=>seedSync),/Synced to your account/);
     await open(first);
@@ -160,7 +160,7 @@ const server=http.createServer((req,res)=>{
     await close(second);await open(second);
     await second.waitForFunction(async expected=>{await layer.sync();const marks=await layer.loadPage(1);return marks.length===expected.length&&expected.every(m=>marks.some(v=>v.inkId===m.inkId));},restored,{timeout:15000});
     assert.deepEqual(geometry(await second.evaluate(async()=>await layer.loadPage(1))),geometry(original));
-    // Decline optional model when the installed native recognizer is unsure.
+    // Uncertain native Vision must not trigger a second model download.
     first.removeAllListeners("dialog");first.on("dialog",d=>{confirms.push(d.message());d.dismiss()});
     await first.evaluate(()=>window.mode="uncertain");await first.locator("#clean-ink").click();
     await status(first).filter({hasText:"Original ink is unchanged"}).waitFor();assert.deepEqual(await first.evaluate(async()=>await layer.loadPage(1)),restored);

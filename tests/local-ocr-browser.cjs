@@ -53,6 +53,11 @@ const server=http.createServer((req,res)=>{
    }return strokes;
   }
   window.fixtureStroke=vector;
+  // Simulate Capacitor's patched GET fetch: OCR assets must use the saved
+  // original browser streaming API, never the native proxy.
+  window.CapacitorWebFetch=window.fetch.bind(window);
+  const originalFetch=window.fetch;
+  window.fetch=(input,opts)=>{if(String(input).includes('huggingface.co/')||String(input).includes('cdn.jsdelivr.net/'))throw Error('OCR used the patched HTTP proxy');return originalFetch(input,opts);};
   const {startLocalOCR,modelReady}=await import('/local-ocr.mjs'),{prepareRecognition}=await import('/handwriting-recognition.mjs');
   const dims={pageWidth:600,pageHeight:792};
   const missingBefore=!(await modelReady());
@@ -80,7 +85,14 @@ const server=http.createServer((req,res)=>{
   const highlight={...marks[0],inkId:crypto.randomUUID(),brush:'highlight',tool:'highlight',opacity:.4,points:[.05,.5,.8,.5],width:.02};
   const underline={...marks[0],inkId:crypto.randomUUID(),points:[.05,.6,.8,.6]};
   const all=[...marks,highlight,underline],before=JSON.stringify(all);
-  const result=await automaticPageCleanup({page:1,aspect:792/600,marks:all,bridge:{},confirmDownload:()=>{throw Error('Unexpected model consent');}});
+  let nativeInstalled=false;
+  const bridge={status:async()=>({available:true,ready:false,requiresDownload:true,engine:'android-digital-ink'}),installModel:async()=>{nativeInstalled=true;throw Error('Unnecessary native model download');}};
+  const result=await automaticPageCleanup({page:1,aspect:792/600,marks:all,bridge,confirmDownload:()=>{throw Error('Unexpected model consent');}});
+  if(nativeInstalled)throw Error('Unexpected native installation');
+  let tries=0;
+  const unscored={status:async()=>({available:true,ready:true,engine:'android-digital-ink'}),recognizeInk:async()=>{tries++;return {candidates:['robot notos','robot notes'],scores:[null,null]};}};
+  const fallback=await automaticPageCleanup({page:1,aspect:792/600,marks:all,bridge:unscored,confirmDownload:()=>{throw Error('Unexpected model consent');}});
+  if(tries!==0||fallback.accepted!==1)throw Error('Installed unscored native model must not be used for automatic English cleanup');
   return {regions:pageRegions(all).map(r=>r.ids.length),accepted:result.accepted,added:result.add.length,removed:result.remove.length,sourceCount:marks.length,unchanged:JSON.stringify(all)===before,unrelated:result.remove.some(m=>m.id===highlight.inkId||m.id===underline.inkId)};
  });
  assert.equal(planner.accepted,1,JSON.stringify(planner));assert.equal(planner.added,1);assert.equal(planner.removed,planner.sourceCount);assert.equal(planner.unchanged,true);assert.equal(planner.unrelated,false);

@@ -1,7 +1,7 @@
 // Recognized handwriting is normal vector ink in the existing sync schema.
 // Page replacement happens only after a conservative local OCR plan succeeds.
 import glyphs from "./vendor/handwriting/caveat-outline.mjs";
-import {recognitionStatus,installRecognitionModel,recognizeHandwriting,prepareRecognition} from "./handwriting-recognition.mjs";
+import {recognitionStatus,recognizeHandwriting,prepareRecognition} from "./handwriting-recognition.mjs";
 import {planTextRegions,acceptedText,terminalMarkPreserved} from "./page-cleanup.mjs";
 import {canLocalOCR,modelReady,startLocalOCR,DOWNLOAD_SIZE} from "./local-ocr.mjs";
 
@@ -119,17 +119,17 @@ export async function automaticPageCleanup({page,aspect,marks,check=()=>true,sig
     if(local)return local;if(declined||!canLocalOCR())return null;
     const ready=await modelReady();
     if(!live())return null;
-    if(!ready&&!confirmDownload("Download the optional handwriting model (about "+Math.ceil(DOWNLOAD_SIZE/1000000)+" MB)? Recognition runs locally; handwriting is never uploaded.")){declined=true;return null;}
+    if(!ready&&!confirmDownload("Download the optional English handwriting model once (about "+(DOWNLOAD_SIZE/1000000).toFixed(1)+" MB)? Recognition runs locally; handwriting is never uploaded.")){declined=true;return null;}
     if(!live())return null;
     local=await ocrFactory({allowDownload:!ready,signal,progress:(n,t)=>status("Preparing private handwriting model · "+Math.round(n/t*100)+"%")});return local;
   }
   try{
-    if(engine.ready)native=true;
-    else if(engine.requiresDownload){
-      if(!confirmDownload("Download the optional Android handwriting language model? Recognition stays on this device."))return {add:[],remove:[],originals:[],accepted:0,attempted:0,cancelled:true};
-      const installed=await installRecognitionModel("en-US",bridge);native=installed.ready;
-      if(!native)throw Error("Handwriting model installation incomplete. Original ink is unchanged.");
-    }
+    // The tested default English ML Kit model can return candidates with
+    // no confidence at all. Do not incur a separate native model download
+    // for automatic cleanup; the qualified local English specialist is the
+    // default on supported WebViews whether ML Kit is installed or not.
+    // iOS Vision remains native-first; no second-model auto download.
+    if(engine.ready&&engine.engine==="ios-vision")native=true;
     if(!native&&!await localEngine()){if(!live()||declined)return {add:[],remove:[],originals:[],accepted:0,attempted:0,cancelled:true};throw Error("No local handwriting model available. Original ink is unchanged.");}
     return await planPageCleanup({page,aspect,marks,check:live,onProgress:(i,total)=>status("Reading handwriting locally · "+(i+1)+"/"+total),
       recognize:async(strokes,dims)=>{
@@ -144,6 +144,9 @@ export async function automaticPageCleanup({page,aspect,marks,check=()=>true,sig
             const alternate=await recognizeHandwriting(variant,{...dims,bridge});
             if(acceptedText(alternate)&&r.text===alternate.text)return r;
           }
+          // Native Vision uncertainty leaves the region unchanged; never
+          // start a second model download as a side effect.
+          return {};
         }
         if(declined||!live())return {};
         const e=await localEngine();if(!e)return {};
