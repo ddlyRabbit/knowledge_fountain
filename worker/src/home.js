@@ -113,7 +113,7 @@ ${website ? `<footer class="wrap home-footer"><span>Progress saves in this brows
     if (!(a.token || a.cookie === true) || !a.user) {
       if (b.classList.contains("in")) {
         b.replaceChildren(...loginLink.cloneNode(true).childNodes);
-        b.href = loginLink.href; b.setAttribute("aria-label",loginLink.getAttribute("aria-label")); b.removeAttribute("title"); b.classList.remove("in");
+        b.href = window.__somIOSNative===true?"/c++/#/settings":loginLink.href; b.setAttribute("aria-label",loginLink.getAttribute("aria-label")); b.removeAttribute("title"); b.classList.remove("in");
       }
       return;
     }
@@ -127,6 +127,7 @@ ${website ? `<footer class="wrap home-footer"><span>Progress saves in this brows
   var h = location.hash, m = h.match(/^#login=([A-Za-z0-9_-]+)$/), e = h.match(/^#login-error=([a-z]+)$/);
   if (m || e) history.replaceState(null, "", location.pathname + location.search);
   if (e) msg(e[1] === "cancelled" ? "Sign-in was cancelled." : "Sign-in didn't finish. Try again.");
+  if(window.__somIOSNative===true){b.href="/c++/#/settings";loginLink.href="https://api.societyofmind.co/login?drive=0&return="+encodeURIComponent(location.origin+"/");}
   var web = window.learnWebSession;
   function adoptGrant(result) {
     const u=result?.user,owner=String(u?.id??"");

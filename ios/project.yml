@@ -31,6 +31,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: co.societyofmind.learn.ios
         PRODUCT_MODULE_NAME: SoM
         GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_ENTITLEMENTS: App/Learn.entitlements
         LEARN_GOOGLE_IOS_CLIENT_ID: REPLACELEARNIOSCLIENTID.apps.googleusercontent.com
         LEARN_GOOGLE_IOS_REVERSED_ID: com.googleusercontent.apps.REPLACELEARNIOSCLIENTID
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

@@ -1,0 +1,44 @@
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import worker from '../src/index.js';
+import {processAccountDeletions,canonicalAccount} from '../src/account-core.js';
+import {revokeAppleTokens} from '../src/apple-auth.js';
+import {sha256Hex} from '../src/s3.js';
+const db=new DatabaseSync(':memory:');
+const DB={prepare(sql){const q=(a)=>({bind:(...b)=>q(b),first:async()=>db.prepare(sql).get(...a)??null,all:async()=>({results:db.prepare(sql).all(...a)}),run:async()=>({meta:db.prepare(sql).run(...a)}),runSync:()=>db.prepare(sql).run(...a)});return q([]);},async batch(q){db.exec('BEGIN');try{const out=q.map(x=>({meta:x.runSync()}));db.exec('COMMIT');return out;}catch(e){db.exec('ROLLBACK');throw e;}}};
+const enc=x=>Buffer.from(x).toString('base64url');
+const rsa=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
+const ec=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+const pkcs8=Buffer.from(await crypto.subtle.exportKey('pkcs8',ec.privateKey)).toString('base64');
+const env={DB,SOM_ACCOUNT_DELETION:'1',SOM_APPLE_AUTH:'1',SOM_APPLE_TEAM_ID:'ABCD123456',SOM_APPLE_KEY_ID:'ABCD123457',SOM_APPLE_PRIVATE_KEY:'-----BEGIN PRIVATE KEY-----\n'+pkcs8+'\n-----END PRIVATE KEY-----',SOM_APPLE_REVOKE_KEY:enc(crypto.getRandomValues(new Uint8Array(32))),LEARN_GOOGLE_AUTH:'1',LEARN_GOOGLE_CLIENT_ID:'fixture.apps.googleusercontent.com',LEARN_GOOGLE_CLIENT_SECRET:'fixture',LEARN_WEB_COOKIE:'1',LEARN_IOS_AUTH:'1'};
+const jwk={...await crypto.subtle.exportKey('jwk',rsa.publicKey),kid:'fixture',alg:'RS256',use:'sig'};
+const call=(path,method='GET',data=null,token=null,origin=null)=>worker.fetch(new Request('https://api.societyofmind.co'+path,{method,headers:{...(data?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{}),...(origin?{Origin:origin}:{})},body:data?JSON.stringify(data):undefined}),env,{waitUntil(){}});
+let nonce,sub='fixture.apple.1',revoked=0,exchanges=0;
+async function jwt(aud='co.societyofmind.notebooks',override={}){const h=enc(JSON.stringify({alg:'RS256',kid:'fixture'})),p=enc(JSON.stringify({iss:'https://appleid.apple.com',aud,sub,nonce,exp:Math.floor(Date.now()/1000)+300,iat:Math.floor(Date.now()/1000),...override}));return h+'.'+p+'.'+enc(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',rsa.privateKey,Buffer.from(h+'.'+p)));}
+globalThis.fetch=async(url,options)=>{
+ if(url==='https://appleid.apple.com/auth/keys')return Response.json({keys:[jwk]});
+ if(url==='https://appleid.apple.com/auth/token'){assert.equal(options.redirect,'error');exchanges++;return Response.json({id_token:await jwt(options.body.get('client_id')),refresh_token:'fixture-refresh-secret'});}
+ if(url==='https://appleid.apple.com/auth/revoke'){assert.equal(options.body.get('token'),'fixture-refresh-secret');revoked++;return new Response('',{status:200});}
+ throw Error('unexpected fixture fetch '+url);
+};
+assert.equal((await(await call('/auth-config')).json()).appleEnabled,true);
+const challenge=async(purpose='sign-in',token=null,platform='notebooks-ios')=>{const r=await call('/account/apple/challenge','POST',{platform,purpose},token);assert.equal(r.status,200);const x=await r.json();nonce=x.nonce;return x.challenge;};
+const complete=async(challenge,token=null,override={})=>call('/account/apple/complete','POST',{platform:'notebooks-ios',challenge,authorizationCode:'fixture-code',identityToken:await jwt('co.societyofmind.notebooks',override)},token);
+const c=await challenge();const wrong=await complete(c,null,{nonce:'bad'});assert.equal(wrong.status,401);assert.equal(exchanges,0);
+const cc=await challenge(),r=await complete(cc);assert.equal(r.status,200);const result=await r.json(),u=result.user,token=result.token;assert.match(u.canonicalId,/^[a-f0-9-]{36}$/);assert.equal(u.provider,'apple');assert.equal((await complete(cc)).status,401);
+assert.equal((await (await call('/account/me','GET',null,token)).json()).user.canonicalId,u.canonicalId);
+assert(!JSON.stringify(db.prepare('SELECT * FROM apple_tokens').all()).includes('fixture-refresh-secret'));
+sub='fixture.apple.2';const other=await(await complete(await challenge())).json();assert.notEqual(other.user.id,u.id);
+sub='fixture.apple.1';const linked=await challenge('link',other.token);assert.equal((await complete(linked,other.token)).status,409);
+assert.equal((await call('/account/delete','POST',{confirm:'no'},token)).status,400);
+assert.equal((await call('/account/delete','POST',{confirm:'DELETE MY ACCOUNT'},token,'https://evil.invalid')).status,403);
+db.exec('CREATE TABLE membership_inflight(account_id TEXT);CREATE TABLE membership_rate(account_id TEXT);CREATE TABLE membership_purchases(account_id TEXT);');
+for(const t of ['membership_inflight','membership_rate','membership_purchases'])db.prepare('INSERT INTO '+t+' VALUES(?)').run(u.canonicalId);
+const deletion=await call('/account/delete','POST',{confirm:'DELETE MY ACCOUNT'},token);assert.equal(deletion.status,202);const receipt=await deletion.json();assert.match(receipt.ticket,/^[A-Za-z0-9_-]{43}$/);assert.equal((await call('/account/me','GET',null,token)).status,401);assert.equal((await (await call('/account/deletion/status','POST',{ticket:receipt.ticket})).json()).status,'queued');
+assert.equal((await complete(await challenge())).status,409);
+await processAccountDeletions(env,{revokeApple:revokeAppleTokens,now:Date.now()+16*60000});
+assert.equal((await (await call('/account/deletion/status','POST',{ticket:receipt.ticket})).json()).status,'completed');assert.equal(revoked,1);
+assert(!db.prepare('SELECT * FROM users WHERE id=?').get(u.id));
+assert(db.prepare('SELECT * FROM users WHERE id=?').get(other.user.id));assert.equal(db.prepare('SELECT COUNT(*) n FROM membership_inflight').get().n,0);assert.equal(db.prepare('SELECT COUNT(*) n FROM membership_purchases').get().n,1);
+const again=await(await complete(await challenge())).json();assert.notEqual(again.user.id,u.id);assert.notEqual(again.user.canonicalId,u.canonicalId);
+console.log('PASS account Apple JWT, single-use challenge, encrypted refresh, explicit link conflict, cross-origin refusal, deletion receipt and isolated idempotent cleanup, billing record retention, new identity after deletion.');

@@ -83,7 +83,7 @@ struct LearnWebPolicy {
         #if DEBUG
         if fixtureOrigin != nil && p.hasPrefix("/__test/") { return true }
         #endif
-        if ["","/","/index.html","/privacy","/privacy/","/privacy/index.html"].contains(p){return true}
+        if ["","/","/index.html","/privacy","/privacy/","/privacy/index.html","/account/delete","/account/delete/","/support","/support/"].contains(p){return true}
         if p.range(of:#"^/[a-z0-9][a-z0-9+_-]{0,79}(?:/(?:index\.html)?)?$"#,options:.regularExpression) != nil{return true}
         // Public discovery summaries and Concept Mind describe a course or
         // concept without exposing protected course content.

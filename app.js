@@ -9,6 +9,7 @@
   var authProvider = ["google","github"].includes(document.body.dataset.authProvider)?document.body.dataset.authProvider:null;
   var authProviderKnown = document.body.dataset.authProvider === "google" || document.body.dataset.authProvider === "github";
   window.learnAuthProvider=authProvider;
+  var storeAuthConfig={};
   function signInLabel(){return authProvider==="google"?"Sign in with Google":authProvider==="github"?"Sign in with GitHub":"Sign in";}
   function showAuthProvider(value){
     if(value!=="google"&&value!=="github")return;
@@ -19,8 +20,8 @@
   }
   // Provider configuration is public, never a cached identity or Drive grant.
   function loadAuthProvider(){
-    if(!previewMode&&!authProviderKnown&&tabletMode)fetch("https://api.societyofmind.co/auth-config",{cache:"no-store",credentials:"omit"})
-      .then(r=>r.ok?r.json():null).then(x=>showAuthProvider(x?.authProvider)).catch(()=>{});
+    if(!previewMode)fetch("https://api.societyofmind.co/auth-config",{cache:"no-store",credentials:"omit"})
+      .then(r=>r.ok?r.json():null).then(x=>{if(!x)return;storeAuthConfig=x;showAuthProvider(x.authProvider);paintAcct();if(location.hash==="#/settings"&&!document.querySelector(".ink-reader"))render();}).catch(()=>{});
   }
   function googleSubject(account){
     return account?.user?.provider==="google"&&/^[A-Za-z0-9_-]{1,128}$/.test(String(account.user.googleSub||""))?String(account.user.googleSub):null;
@@ -2738,7 +2739,7 @@
     show(null);
     if(tabletMode&&signedIn()&&window.tabletOffline.progressInfo)window.tabletOffline.progressInfo(tabletScope).then(show).catch(function(){});
   }
-  function loginHref(drive=true) {
+  function loginHref(drive=false) {
     const target=location.origin+location.pathname+(tabletMode?location.search:"");
     return API+"/login?"+(drive===false?"drive=0&":"")+"return="+encodeURIComponent(target);
   }
@@ -2757,7 +2758,7 @@
       b.classList.add("in");
     } else {
       b.appendChild(el("span", null, "Sign in"));
-      b.setAttribute("href", loginHref());
+      b.setAttribute("href", (window.__somIOSNative===true||storeAuthConfig.appleWebEnabled)?"#/settings":loginHref());
       b.setAttribute("aria-label",signInLabel());
       b.setAttribute("title", signInLabel()+" to keep your progress and books in your account");
       b.classList.remove("in");
@@ -2772,9 +2773,15 @@
     if (!signedIn()) {
       c.innerHTML = '<div class="sec-h"><h3>Your account</h3><small>'+signInLabel()+' to sync checkmarks, notes, dates and private book PDFs across devices.'+(authProvider==="google"?" You can also grant limited Google Drive access for private notebooks.":"")+'</small></div>';
       var row = el("div", { "class": "row" });
-      var go = el("a", { "class": "btn primary gh", href: loginHref() }, signInLabel());
+      var go = el("a", { "class": "btn primary gh", href: loginHref(false) }, signInLabel());
       row.appendChild(go);
-      if(authProvider==="google")row.appendChild(el("a",{"class":"btn",href:loginHref(false)},"Sign in without Drive access"));
+      if(authProvider==="google")row.appendChild(el("a",{"class":"btn",href:loginHref(true)},"Sign in and connect Drive (optional)"));
+      if(storeAuthConfig.appleEnabled&&window.__somIOSNative===true&&window.__somIOSAppleAuth){
+        const apple=el("button",{"class":"btn primary",type:"button"},"Sign in with Apple");apple.onclick=()=>window.__somIOSAppleAuth.signIn().catch(e=>toast(e.message,5000));row.appendChild(apple);
+      }else if(storeAuthConfig.appleWebEnabled){
+        const apple=el("button",{"class":"btn primary",type:"button"},"Sign in with Apple");
+        apple.onclick=()=>{if(tabletMode)return window.Capacitor.Plugins.Tablet.login({course:courseId,google:true,apple:true,requestDrive:false}).catch(e=>toast(e.message,5000));location.href=API+"/apple-login?return="+encodeURIComponent(location.origin+"/c++/");};row.appendChild(apple);
+      }
       if (acctMsg) row.appendChild(el("span", { "class": "muted" }, esc(acctMsg)));
       c.appendChild(row);
       return c;
@@ -2799,6 +2806,31 @@
         .catch(function (e) { if(acct===session) toast("Couldn't sign out: " + e.message, 5000); });
     });
     row2.appendChild(sync); row2.appendChild(out);
+    if(storeAuthConfig.appleEnabled&&window.__somIOSNative===true&&window.__somIOSAppleAuth&&!u.appleLinked){
+      const link=el("button",{"class":"btn",type:"button"},"Link Apple sign-in");
+      link.onclick=()=>{if(confirm("Link your verified Apple identity to this account? No other account will be merged."))window.__somIOSAppleAuth.signIn({link:true}).catch(e=>toast(e.message,5000));};row2.appendChild(link);
+    }
+    if(authProvider==="google"&&!u.googleSub&&u.appleLinked){
+      const link=el("button",{"class":"btn",type:"button"},"Link Google sign-in");
+      link.onclick=async()=>{if(!confirm("Link Google identity to this same Society of Mind account? Drive access remains optional."))return;try{
+        const proof=await (await api("/account/link/google",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirm:"LINK GOOGLE"})})).json();
+        if(window.__somIOSAppleAuth)return window.__somIOSAppleAuth.linkGoogle({proof:proof.code});
+        if(tabletMode)return window.Capacitor.Plugins.Tablet.login({course:courseId,google:true,requestDrive:false,linkProof:proof.code});
+        location.href=loginHref(false)+"&link="+encodeURIComponent(proof.code);
+      }catch(e){toast(e.message,5000)}};row2.appendChild(link);
+    }
+    if(storeAuthConfig.accountDeletion){
+      const details=el("details",{"class":"account-delete"});details.appendChild(el("summary",null,"Delete account"));
+      details.appendChild(el("p",{"class":"muted"},"Permanently delete the shared Society of Mind account and Learn-hosted synced progress, quizzes, annotations and PDF copies. Your own Drive, OneDrive and iCloud files, and device-local exports, stay yours. Export first. Store subscriptions must be cancelled in your store settings."));
+      const label=el("label",{for:"account-delete-confirm"},"Type DELETE MY ACCOUNT");const input=el("input",{id:"account-delete-confirm",type:"text",autocomplete:"off"});label.appendChild(input);details.appendChild(label);
+      const del=el("button",{"class":"btn",type:"button"},"Request permanent deletion");del.disabled=true;input.oninput=()=>del.disabled=input.value!=="DELETE MY ACCOUNT";
+      const status=el("p",{role:"status"});del.onclick=async()=>{if(input.value!=="DELETE MY ACCOUNT")return;del.disabled=true;try{
+        const result=await(await api("/account/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirm:input.value})})).json();
+        if(window.__somIOSNativeLogout)await window.__somIOSNativeLogout().catch(()=>{});
+        dropAccount("Deletion requested. Keep this private receipt: "+result.ticket+" · Check status on the public deletion page.");
+      }catch(e){status.textContent=e.message;del.disabled=false;}};
+      details.appendChild(del);details.appendChild(status);details.appendChild(el("a",{href:"https://learn.societyofmind.co/account/delete/",target:"_blank",rel:"noopener noreferrer"},"Public deletion and receipt page"));c.appendChild(details);
+    }
     if (acctMsg) row2.appendChild(el("span", { "class": "muted" }, esc(acctMsg)));
     c.appendChild(row2);
     setTimeout(syncNote, 0);
@@ -2807,8 +2839,8 @@
   function cloudStart() {
     loadAuthProvider();
     if(tabletMode) setInterval(function(){ if(document.visibilityState==="visible"){if(location.hash==="#/books")bookPlaceAll();if(location.hash==="#/settings")syncNote();} },4000);
-    var h = location.hash, m = h.match(/^#login=([A-Za-z0-9_-]+)$/), e = h.match(/^#login-error=(\w+)$/), nativeGoogle=tabletMode&&h==="#native-google-login";
-    if (m || e || nativeGoogle) history.replaceState(null, "", location.pathname + location.search + "#/settings");
+    var h = location.hash, m = h.match(/^#login=([A-Za-z0-9_-]+)$/), appleLogin=h.match(/^#apple-login=([A-Za-z0-9_-]{32})$/), e = h.match(/^#login-error=(\w+)$/), nativeGoogle=tabletMode&&h==="#native-google-login";
+    if (m || appleLogin || e || nativeGoogle) history.replaceState(null, "", location.pathname + location.search + "#/settings");
     if (e) acctMsg = { cancelled: "Sign-in was cancelled.", expired: "That sign-in took too long. Try again." }[e[1]] || "Sign-in didn't finish. Try again.";
     function legacyStart() {
     if (m || nativeGoogle) {
@@ -2818,7 +2850,7 @@
         : fetch(API + "/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: m[1] }) }).then(function (r) { return r.json().then(function (b) { if (!r.ok) throw new Error(b.error || "sign-in failed"); return b; }); });
       return consume.then(async function (b) {
           if(acct!==before)return;
-          if(ownerFor(b)==="guest"||typeof b.token!=="string"||!b.token||nativeGoogle&&b.user?.provider!=="google")throw Error("Account sign-in was not completed.");
+          if(ownerFor(b)==="guest"||typeof b.token!=="string"||!b.token||nativeGoogle&&!["google","apple"].includes(b.user?.provider))throw Error("Account sign-in was not completed.");
           var guest=tabletScope==="guest"?snapshot().progress:null;
           switchTabletScope(b);
           var known=baseline(),imported=false;
@@ -2869,6 +2901,7 @@
           webSessionReady = true; return legacyStart();
         }
         if (m) result = await webSession.signIn(m[1]);
+        else if(appleLogin){const response=await fetch(API+"/apple-web-session",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:appleLogin[1]})});result=await response.json();if(!response.ok)throw Error(result.error||"Apple sign-in failed.");}
         else if (!result.user && before.token) {
           try { result = await webSession.signIn(null, before.token); }
           catch (error) { if (error.status !== 401) throw error; }

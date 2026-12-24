@@ -14,6 +14,18 @@ android {
         versionName = '0.1.' + versionCode
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
     }
+    buildTypes {
+        sideload {
+            initWith release
+            matchingFallbacks = ['release']
+        }
+    }
+    sourceSets {
+        debug.java.srcDir 'src/directUpdate/java'
+        debug.res.srcDir 'src/directUpdate/res'
+        sideload.java.srcDir 'src/directUpdate/java'
+        sideload.res.srcDir 'src/directUpdate/res'
+    }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_21
         targetCompatibility JavaVersion.VERSION_21

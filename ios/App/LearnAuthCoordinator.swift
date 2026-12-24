@@ -102,6 +102,7 @@ final class LearnAuthCoordinator:NSObject, WKScriptMessageHandlerWithReply, ASWe
     private var githubSession:ASWebAuthenticationSession?
     private var pending:LearnIOSAuthProof.Pending?
     private var googleBusy=false
+    private var applePrompt:LearnApplePrompt?
     private var lastIssuedToken:String?
     private var exchange:Task<Void,Never>?
     private var logoutInProgress=false
@@ -131,6 +132,7 @@ final class LearnAuthCoordinator:NSObject, WKScriptMessageHandlerWithReply, ASWe
             disconnect:()=>handshake("disconnect"),
             takeSignupGrant:({owner,googleSub})=>handshake("signupDrive",{owner,googleSub})
           })});
+          Object.defineProperty(window,"__somIOSAppleAuth",{value:Object.freeze({signIn:({link=false}={})=>handshake("apple",{link:!!link}),linkGoogle:({proof})=>handshake("linkGoogle",{proof})})});
           Object.defineProperty(window,"__somIOSNativeLogout",{value:()=>handshake("logout")});
           })();
           """#,injectionTime:.atDocumentStart,forMainFrameOnly:true))
@@ -155,7 +157,7 @@ final class LearnAuthCoordinator:NSObject, WKScriptMessageHandlerWithReply, ASWe
         let alert=UIAlertController(title:"Learn sign-in",message:text,preferredStyle:.alert)
         alert.addAction(UIAlertAction(title:"OK",style:.default));controller.present(alert,animated:true)
     }
-    func beginSignIn(requestDrive:Bool=true) {
+    func beginSignIn(requestDrive:Bool=true,linkProof:String?=nil) {
         guard committed,policy.fixtureOrigin==nil,let source=webView?.url,LearnWebPolicy.isCanonical(source),githubSession==nil,exchange==nil,!logoutInProgress else{return}
         do {
             clearSignupGrant()
@@ -164,6 +166,7 @@ final class LearnAuthCoordinator:NSObject, WKScriptMessageHandlerWithReply, ASWe
             var components=URLComponents(string:LearnIOSAuthProof.api+"/ios-login")!
             components.queryItems=[URLQueryItem(name:"challenge",value:LearnIOSAuthProof.challenge(proof.verifier)),URLQueryItem(name:"state",value:proof.nonce)]
             if !requestDrive {components.queryItems?.append(URLQueryItem(name:"drive",value:"0"))}
+            if let linkProof {guard LearnIOSAuthProof.valid(linkProof,n:43) else{throw LearnIOSAuthProof.Failure.invalid};components.queryItems?.append(URLQueryItem(name:"link",value:linkProof))}
             let g=generation
             let session=ASWebAuthenticationSession(url:components.url!,callbackURLScheme:LearnIOSAuthProof.callbackScheme){ [weak self] callback,error in
                 Task { @MainActor [weak self] in
@@ -229,6 +232,45 @@ final class LearnAuthCoordinator:NSObject, WKScriptMessageHandlerWithReply, ASWe
             throw LearnIOSAuthProof.Failure.invalid
         }
     }
+    private func appleSignIn(link:Bool,g:Int,source:URL) async throws {
+        guard validGeneration(g),let webView else{throw LearnIOSAuthProof.Failure.invalid}
+        let store=webView.configuration.websiteDataStore.httpCookieStore
+        let cookies=await store.allCookies()
+        let existing=cookies.first(where:{LearnIOSAuthProof.acceptable($0)})
+        guard !link||existing != nil else{throw LearnIOSAuthProof.Failure.invalid}
+        let config=URLSessionConfiguration.ephemeral
+        config.httpCookieAcceptPolicy = .never;config.httpShouldSetCookies=false;config.httpCookieStorage=nil;config.urlCache=nil;config.requestCachePolicy = .reloadIgnoringLocalCacheData
+        let session=URLSession(configuration:config,delegate:NoAuthRedirect(),delegateQueue:nil)
+        defer{session.finishTasksAndInvalidate()}
+        func send(_ path:String,_ body:[String:Any]) async throws -> ([String:Any],HTTPURLResponse) {
+            let url=URL(string:LearnIOSAuthProof.api+path)!
+            var request=URLRequest(url:url,timeoutInterval:30)
+            request.httpMethod="POST";request.setValue("application/json",forHTTPHeaderField:"Content-Type")
+            if link,let existing{request.setValue("__Host-learn-session="+existing.value,forHTTPHeaderField:"Cookie")}
+            request.httpBody=try JSONSerialization.data(withJSONObject:body)
+            let(data,response)=try await session.data(for:request)
+            guard !Task.isCancelled,validGeneration(g),let http=response as? HTTPURLResponse,http.url==url,http.statusCode==200,
+                  let value=try JSONSerialization.jsonObject(with:data) as? [String:Any] else{throw LearnIOSAuthProof.Failure.invalid}
+            return(value,http)
+        }
+        let (start,_)=try await send("/account/apple/challenge",["platform":"learn-ios","purpose":link ? "link":"sign-in"])
+        guard let nonce=start["nonce"] as? String,let proof=start["challenge"] as? String,
+              LearnIOSAuthProof.valid(nonce,n:43),LearnIOSAuthProof.valid(proof,n:43) else{throw LearnIOSAuthProof.Failure.invalid}
+        let prompt=LearnApplePrompt(anchor:anchor);applePrompt=prompt
+        defer{applePrompt=nil}
+        let credential=try await prompt.request(nonce:nonce)
+        guard !Task.isCancelled,validGeneration(g),let data=credential.identityToken,
+              let jwt=String(data:data,encoding:.utf8),let bytes=credential.authorizationCode,
+              let code=String(data:bytes,encoding:.utf8) else{throw LearnIOSAuthProof.Failure.invalid}
+        let (result,http)=try await send("/account/apple/complete",["platform":"learn-ios","challenge":proof,"identityToken":jwt,"authorizationCode":code])
+        guard result["enabled"] as? Bool==true,result["user"] is [String:Any],
+              let raw=http.value(forHTTPHeaderField:"Set-Cookie") else{throw LearnIOSAuthProof.Failure.invalid}
+        let cookie=try LearnIOSAuthProof.cookie(raw)
+        await store.setCookie(cookie)
+        guard !Task.isCancelled,validGeneration(g),(await store.allCookies()).contains(where:{LearnIOSAuthProof.acceptable($0)&&$0.value==cookie.value}),reloadTrusted(source) else{
+            await store.deleteCookie(cookie);throw LearnIOSAuthProof.Failure.invalid
+        }
+    }
     func handleProviderCallback(_ url:URL)->Bool {
         // ASWebAuthenticationSession owns GitHub callbacks. Never accept them
         // through a generic application open-URL event.
@@ -253,6 +295,19 @@ final class LearnAuthCoordinator:NSObject, WKScriptMessageHandlerWithReply, ASWe
         if policy.fixtureOrigin != nil,method=="probe",body.count==2 {replyHandler(["ok":true],nil);return}
         #endif
         guard policy.fixtureOrigin==nil else{replyHandler(nil,"Live OAuth is disabled in the test fixture.");return}
+        if method=="apple",body.count==3,let link=body["link"] as? Bool,exchange==nil,githubSession==nil,let source=webView?.url,LearnWebPolicy.isCanonical(source) {
+            clearSignupGrant()
+            exchange=Task { @MainActor [weak self] in
+                guard let self else{replyHandler(nil,"Apple sign-in unavailable.");return}
+                defer{self.exchange=nil}
+                do{try await self.appleSignIn(link:link,g:g,source:source);replyHandler(["ok":true],nil)}
+                catch{replyHandler(nil,"Apple sign-in was cancelled or couldn't be completed. No account was linked.")}
+            }
+            return
+        }
+        if method=="linkGoogle",body.count==3,let proof=body["proof"] as? String,LearnIOSAuthProof.valid(proof,n:43),exchange==nil,githubSession==nil {
+            beginSignIn(requestDrive:false,linkProof:proof);replyHandler(["ok":true],nil);return
+        }
         if method=="signupDrive",body.count==4 {
             guard let grant=signupGrant,Date()<signupExpiry,let owner=body["owner"] as? String,owner==signupOwner,
                   let sub=body["googleSub"] as? String,sub==grant["googleSub"] as? String else{clearSignupGrant();replyHandler(NSNull(),nil);return}

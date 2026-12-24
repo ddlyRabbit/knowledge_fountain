@@ -185,7 +185,7 @@ class MainActivity : BridgeActivity() {
 
     private val courseIdPattern = Regex("[a-z][a-z0-9-]{0,39}")
 
-    private data class GoogleProof(val nonce:String,val verifier:String,val created:Long)
+    private data class GoogleProof(val nonce:String,val verifier:String,val created:Long,val apple:Boolean=false)
     private var googleProof:GoogleProof?=null
     private var googleSignInResult:JSONObject?=null
     private var googleSignInExpires=0L
@@ -197,22 +197,23 @@ class MainActivity : BridgeActivity() {
         googleSignInResult=null;googleSignInExpires=0
         return result
     }
-    fun signIn(course: String = OfflineBooks.LEGACY_COURSE, google:Boolean=false, requestDrive:Boolean=true) {
+    fun signIn(course: String = OfflineBooks.LEGACY_COURSE, google:Boolean=false, requestDrive:Boolean=true, apple:Boolean=false, linkProof:String?=null) {
         require(courseIdPattern.matches(course))
+        require(!apple||google);require(linkProof==null||(!apple&&linkProof.matches(Regex("[A-Za-z0-9_-]{43}"))))
         if(google) {
             val current=Uri.parse(bridge.webView.url ?: "")
             require(androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.WEB_MESSAGE_LISTENER) && current.scheme=="https" && current.host=="learn.societyofmind.co" && (current.port==-1||current.port==443)) { "Secure Google sign-in unavailable." }
         }
         signInGeneration++
         googleSignInResult=null;googleSignInExpires=0
-        googleProof=if(google)GoogleProof(randomProof(),randomProof(),System.currentTimeMillis()) else null
+        googleProof=if(google)GoogleProof(randomProof(),randomProof(),System.currentTimeMillis(),apple) else null
         val nonce = googleProof?.nonce ?: UUID.randomUUID().toString().replace("-", "")
         getPreferences(MODE_PRIVATE).edit().putString("pending", nonce)
             .putString("pending-course",course).putLong("started", System.currentTimeMillis()).apply()
         val target = "https://learn.societyofmind.co/c++/android-return.html?state=$nonce"
         val url=googleProof?.let{proof->
             val challenge=proof64(MessageDigest.getInstance("SHA-256").digest(proof.verifier.toByteArray(Charsets.UTF_8)))
-            "https://api.societyofmind.co/android-login?challenge=$challenge&state=$nonce"+(if(requestDrive)"" else "&drive=0")
+            "https://api.societyofmind.co/"+(if(apple)"learn-apple-login" else "android-login")+"?challenge=$challenge&state=$nonce"+(if(apple||requestDrive)"" else "&drive=0")+(linkProof?.let{ "&link="+it }?:"")
         } ?: ("https://api.societyofmind.co/login?return=" + Uri.encode(target))
         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     }
@@ -242,13 +243,13 @@ class MainActivity : BridgeActivity() {
             val code=pieces[1];val generation=signInGeneration
             Thread{
                 val result=try {
-                    val connection=URL("https://api.societyofmind.co/android-session").openConnection() as HttpsURLConnection
+                    val connection=URL("https://api.societyofmind.co/"+(if(proof.apple)"learn-apple-session" else "android-session")).openConnection() as HttpsURLConnection
                     try {
                         connection.instanceFollowRedirects=false;connection.connectTimeout=30000;connection.readTimeout=30000
                         connection.requestMethod="POST";connection.doOutput=true;connection.setRequestProperty("Content-Type","application/json")
                         connection.outputStream.use{it.write(JSONObject().put("code",code).put("nonce",proof.nonce).put("verifier",proof.verifier).toString().toByteArray(Charsets.UTF_8))}
                         if(connection.responseCode!=200)null else connection.inputStream.bufferedReader().use{reader->
-                            val resultBuffer=CharArray(16385);var length=0;while(length<resultBuffer.size){val count=reader.read(resultBuffer,length,resultBuffer.size-length);if(count<0)break;length+=count};if(length>16384)null else JSONObject(String(resultBuffer,0,length)).takeIf{it.optString("token").matches(Regex("[A-Za-z0-9_-]{43}"))&&it.optJSONObject("user")?.optString("provider")=="google"}
+                            val resultBuffer=CharArray(16385);var length=0;while(length<resultBuffer.size){val count=reader.read(resultBuffer,length,resultBuffer.size-length);if(count<0)break;length+=count};if(length>16384)null else JSONObject(String(resultBuffer,0,length)).takeIf{it.optString("token").matches(Regex("[A-Za-z0-9_-]{43}"))&&(if(proof.apple)it.optJSONObject("user")?.optBoolean("appleLinked")==true else it.optJSONObject("user")?.optString("provider")=="google")}
                         }
                     } finally {connection.disconnect()}
                 }catch(_:Exception){null}
