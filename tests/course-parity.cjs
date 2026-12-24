@@ -49,7 +49,7 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    const states=new Map(), writes=[];
    let loggedIn=user, pauseOwnerRequest;
    await context.addInitScript(()=>{
-    if(location.origin!=='https://learn.societyofmind.co'||localStorage.getItem('parity-qa-seed'))return;
+    if(window.top!==window||location.origin!=='https://learn.societyofmind.co'||localStorage.getItem('parity-qa-seed'))return;
     localStorage.setItem('parity-qa-seed','1');
     localStorage.setItem('cpp-refresh-account-v1',JSON.stringify({cookie:true,user:{id:42,login:'parity-fixture'},synced:17,at:1}));
     localStorage.setItem('cpp-refresh-progress-v1:42',JSON.stringify({notes:{'v2-1':'C++ note only'}}));
@@ -138,6 +138,7 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    await page.getByRole('link',{name:'Back to Learn',exact:true}).click();
    await page.getByRole('link',{name:/Python for robotics/}).click();
    await page.getByRole('heading',{name:'Python for robotics',exact:true}).waitFor();
+   await page.locator('.lesson').first().waitFor();
    assert.equal(await page.locator('.lesson').count(),5);
    await page.locator('.study-downloads summary').click();
    await page.locator('.study-downloads p:not([role])').filter({hasText:/9 hosted articles · 0 PDFs/}).waitFor();

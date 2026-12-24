@@ -236,7 +236,8 @@ class ReaderTest {
                     };
                     return layer;
                   };
-                  await tabletReader({id:'test',blob,page:2,name:'test.pdf',editor,pdfjs:async()=>lib,openInk:window.fixtureLayer});
+                  await tabletReader({id:'test',blob,page:2,name:'test.pdf',editor,pdfjs:async()=>lib,openInk:window.fixtureLayer,
+                    study:{context:{courseId:'cpp',courseTitle:'C++ refresh',dayId:'1',dayTitle:'Day 1'}}});
                 })().catch(e=>window.problem=String(e));true
             """)
             waitFor("document.querySelector('#count')?.textContent==='/ 300'")
@@ -287,6 +288,35 @@ class ReaderTest {
             draw(0f)
             waitFor("!document.querySelector('#save')")
             waitFor("window.verified===1")
+            // The actual native surface must never cover the split panel.
+            // No production Google login or notebook writes during emulator tests.
+            waitFor("document.querySelector('.ink-reader [aria-label=\"My notebook\"]:enabled')")
+            js("document.querySelector('.ink-reader [aria-label=\"My notebook\"]').click()")
+            waitFor("document.querySelector('.ink-reader.study-mode-open .study-notes-panel')")
+            waitFor("""(() => {const p=document.querySelector('.native-surface').getBoundingClientRect(),n=document.querySelector('.study-notes-panel').getBoundingClientRect();return p.right<=n.left+1||n.right<=p.left+1||p.bottom<=n.top+1;})()""")
+            val compact=js("matchMedia('(max-width: 760px), (orientation: portrait) and (max-width: 1024px)').matches")=="true"
+            val maximize=if(compact) "Expand notebook" else "Maximize notebook"
+            js("document.querySelector('.study-notes-panel [aria-label=\"$maximize\"]').click()")
+            repeat(30){
+                var hidden=false
+                scenario.onActivity { activity ->
+                    val parent=activity.findViewById<ViewGroup>(android.R.id.content)
+                    hidden=(parent.getChildAt(parent.childCount-1) as Reader).visibility==android.view.View.INVISIBLE
+                }
+                if(!hidden)SystemClock.sleep(60)
+            }
+            scenario.onActivity { activity ->
+                val parent=activity.findViewById<ViewGroup>(android.R.id.content)
+                assertEquals(android.view.View.INVISIBLE,(parent.getChildAt(parent.childCount-1) as Reader).visibility)
+            }
+            js("document.querySelector('.study-notes-panel [aria-label=\"Close notebook\"]').click()")
+            waitFor("!document.querySelector('.ink-reader.study-mode-open') && document.querySelector('.ink-reader input[type=number]').value==='2'")
+            waitReady()
+            scenario.onActivity { activity ->
+                val parent=activity.findViewById<ViewGroup>(android.R.id.content)
+                assertEquals(android.view.View.VISIBLE,(parent.getChildAt(parent.childCount-1) as Reader).visibility)
+            }
+            assertEquals("1",js("window.verified"))
             val committed=raster()
             // The production web painter and native renderer receive the same
             // varying-pressure stroke. Allow only edge antialiasing differences.

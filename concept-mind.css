@@ -103,3 +103,7 @@ body:has(#concept-mind[open]){overflow:hidden}
 #concept-mind .cm-chip:hover{border-color:var(--accent)}
 #concept-mind .cm-path{border:1px solid var(--accent)!important;color:var(--accent)}
 #concept-mind .cm-covers{font-size:13px;color:var(--mute);margin:2px 0 6px;line-height:1.45}
+
+#concept-mind .cm-notes-list{display:grid;gap:6px;margin:10px 0}
+#concept-mind .cm-notes-list summary{cursor:pointer;font-weight:650;padding:8px 0}
+#concept-mind .cm-notes-list button{display:block;width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;min-height:44px;border-radius:10px;margin-top:6px}

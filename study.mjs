@@ -217,7 +217,8 @@ export const study={
       const source=resume?saved.source:query.get("source");
       const href=/^\d+$/.test(source)?steps[k].sourceButtons?.[Number(source)]?.url:
         steps[k].guide?.id===item?steps[k].guide.read:null;
-      return {k,resume,href,mind:query.get("mind")==="1"};
+      const pos=(key,minimum,maximum)=>{const raw=query.get(key);if(resume||!/^\d{1,8}$/.test(raw||""))return null;const n=Number(raw);return Number.isSafeInteger(n)&&n>=minimum&&n<=maximum?n:null;};
+      return {k,resume,href,mind:query.get("mind")==="1",notePosition:{page:pos("notePage",1,100000),time:pos("noteTime",0,3599999)}};
     }
   },
   quiz(list){

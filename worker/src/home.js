@@ -110,7 +110,9 @@ ${website ? `<footer class="wrap home-footer"><span>Progress saves in this brows
   if (e) msg(e[1] === "cancelled" ? "Sign-in was cancelled." : "GitHub sign-in didn't finish. Try again.");
   var web = window.learnWebSession;
   function store(value) {
+    const oldOwner=localOwner(get());
     try { localStorage.setItem(AKEY, JSON.stringify(value)); } catch (error) {}
+    if(oldOwner!==localOwner(value))window.dispatchEvent(new Event("learn-study-owner-change"));
     paint(value);
   }
   const grid = document.querySelector(".courses");

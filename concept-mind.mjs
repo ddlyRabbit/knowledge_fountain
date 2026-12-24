@@ -1,6 +1,7 @@
 import cytoscape from "/c++/vendor/cytoscape-3.33.1.mjs";
 import {buildGraph,connections,normalize,prerequisites,ROLES} from "./concept-graph.mjs";
 import {colors,discipline,layout} from "./concept-layout.mjs";
+import {conceptDestinations,openNotebookDialog} from "/c++/study-mode.mjs";
 
 function el(tag,cls,text){
   const result=document.createElement(tag);
@@ -216,6 +217,28 @@ export function openMind(initial,owner,records){
     chips("Includes",n.narrower);
     chips("Related",[...new Set([...n.links,...n.related.keys()])]);
     chips("Leads to",n.after);
+    const destinations=conceptDestinations(courses,n.sources,id);
+    if(destinations.length){
+      const details=el("details","cm-notes-list");
+      details.append(el("summary","","My notes · "+count(destinations.length,"section")));
+      for(const ctx of destinations){
+        const control=button(ctx.courseTitle+" · "+ctx.dayTitle+(ctx.topicTitle?" · "+ctx.topicTitle:""),async()=>{
+          try {
+            const drive=await import("/c++/drive-session.mjs");
+            drive.bindStudyDriveHost({owner:()=>{
+              try{
+                const current=JSON.parse(localStorage.getItem("cpp-refresh-account-v1")||"{}");
+                const currentOwner=(current.token||current.cookie===true)&&current.user?.id!=null?String(current.user.id):"guest";
+                return currentOwner===String(owner)?String(owner):"guest";
+              }catch{return "guest";}
+            }});
+            if(dialog.open&&active===id)openNotebookDialog(ctx);
+          }catch(error){console.warn("Study notebook not available",error);}
+        },"cm-chip");
+        details.append(control);
+      }
+      drawer.append(details);
+    }
     drawer.scrollTop=0;
     for(const c of courses){
       if(!n.courses.has(c.id))continue;

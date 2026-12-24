@@ -111,6 +111,7 @@ class MainActivity : BridgeActivity() {
     override fun load() {
         registerPlugin(Tablet::class.java)
         registerPlugin(HandwritingNative::class.java)
+        registerPlugin(StudyDriveNative::class.java)
         super.load()
         openNewWindowsOutside()
     }
