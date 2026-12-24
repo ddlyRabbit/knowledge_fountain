@@ -9,6 +9,7 @@ final class LearnWebController: UIViewController, WKNavigationDelegate, WKUIDele
     private var auth: LearnAuthCoordinator!
     private var pencil: LearnPencilBridge!
     private var handwriting: LearnHandwritingBridge!
+    private var membership: MembershipNative!
     private var download: LearnDownloadCoordinator!
     private var failedOverlay: UIView?
     private var nativeRequest: URL?
@@ -37,6 +38,8 @@ final class LearnWebController: UIViewController, WKNavigationDelegate, WKUIDele
         pencil.install(in: configuration.userContentController)
         handwriting = LearnHandwritingBridge(policy: policy)
         handwriting.install(in: configuration.userContentController)
+        membership=MembershipNative(bundle:"co.societyofmind.learn.ios",origin:"https://learn.societyofmind.co",trusted:{ [policy] in policy.trustedFrame($0) })
+        membership.install(in:configuration.userContentController)
         webView = WKWebView(frame: .zero, configuration: configuration)
         webView.accessibilityIdentifier = "LearnWebView"
         webView.navigationDelegate = self; webView.uiDelegate = self
@@ -119,9 +122,9 @@ final class LearnWebController: UIViewController, WKNavigationDelegate, WKUIDele
         decisionHandler(response.canShowMIMEType ? .allow : .cancel)
     }
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
-        auth.navigationDidStart(); pencil.cancelAndClear(); handwriting.navigationDidStart()
+        auth.navigationDidStart(); pencil.cancelAndClear(); handwriting.navigationDidStart();membership.navigationDidStart()
     }
-    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { auth.navigationDidCommit();pencil.navigationDidCommit();handwriting.navigationDidCommit() }
+    func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { auth.navigationDidCommit();pencil.navigationDidCommit();handwriting.navigationDidCommit();membership.navigationDidCommit() }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         guard let url = webView.url, policy.isTrustedURL(url) else { return }
         lastGoodURL = url
@@ -158,11 +161,11 @@ final class LearnWebController: UIViewController, WKNavigationDelegate, WKUIDele
         if previousTraitCollection?.userInterfaceStyle != traitCollection.userInterfaceStyle { updateTheme() }
     }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        auth.navigationDidFail();pencil.navigationDidFail();handwriting.navigationDidFail()
+        auth.navigationDidFail();pencil.navigationDidFail();handwriting.navigationDidFail();membership.navigationDidFail()
         if (error as NSError).code != NSURLErrorCancelled { showRetry() }
     }
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        auth.navigationDidStart(); pencil.cancelAndClear(); handwriting.navigationDidStart(); showRetry()
+        auth.navigationDidStart(); pencil.cancelAndClear(); handwriting.navigationDidStart();membership.navigationDidStart(); showRetry()
     }
     private func showRetry() {
         failedOverlay?.removeFromSuperview()

@@ -110,7 +110,7 @@ async function upload(token, metadata, body, owner) {
 }
 
 // Copies every missing notebook. Existing copies are kept as they are.
-export async function setUpNotebooks({ courseId, courseTitle, owner, notebooks, progress = () => {} }) {
+export async function setUpNotebooks({ courseId, courseTitle, owner, notebooks, progress = () => {}, allowCreate = true }) {
   await loadGoogle();
   const token = await getDriveAccess({ owner, interactive:true });
   const accountId = driveSessionStatus().accountId;
@@ -127,6 +127,7 @@ export async function setUpNotebooks({ courseId, courseTitle, owner, notebooks, 
   saveCopies(courseId, owner, copies);
   const missing = notebooks.filter(nb => !copies[nb.key]);
   if (!missing.length) return { copies, created: 0 };
+  if (!allowCreate) return { copies, created: 0, missing: missing.length };
   let folder = own.find(file => file.mimeType === FOLDER && file.appProperties?.learnFolder === "1")?.id;
   if (!folder) {
     assertAccount();

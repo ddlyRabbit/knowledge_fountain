@@ -98,7 +98,7 @@ function icon(b){
 }
 export function createStudyHost(host,{onOpen=()=>{},onClose=()=>{},onResize=()=>{},sourceProvider=null,loginHref=null,notebookOnly=false}={}){
   styles();let panel,frame,grip,ready=false,active=false,context,buttonNode,focus=false,swapped=false,expanded=false,lastWidth=40,lastHeight=48,wasCompact=null;
-  let deadline,observer,connectDrive,disconnectDrive,driveStatus,openedKey=null,authConfigRequested=false;
+  let deadline,observer,connectDrive,disconnectDrive,driveStatus,openedKey=null,authConfigRequested=false,sessionWritable=false,sessionPending=false,sessionEpoch=0,writeSession=null;
   const contextKey=c=>c&&JSON.stringify([c.courseId,c.dayId,c.topicId||""]);
   const driveReady=import("/c++/drive-session.mjs").then(m=>{connectDrive=m.connectDrive;disconnectDrive=m.disconnectDrive;driveStatus=m.driveSessionStatus;return true;}).catch(()=>false);
   host.classList.add("study-mode-host");
@@ -106,11 +106,13 @@ export function createStudyHost(host,{onOpen=()=>{},onClose=()=>{},onResize=()=>
   const setContext=(next,force=false)=>{
     context=next;
     if(active&&ready&&frame?.contentWindow&&context){
+      if(sessionPending){status.hidden=false;status.textContent="Checking workspace access…";if(sourceButton)sourceButton.disabled=true;return;}
+      if(writeSession&&!writeSession.stillCurrent()){sessionWritable=false;writeSession=null;}
       // Read and Watch of one stable topic share the same notebook page.
       // Changing only the resource retains the learner's current page or
       // explicitly selected ordinary notebook; a different topic reopens
       // the canonical contextual notebook.
-      if(!force&&openedKey===contextKey(context)){if(sourceButton)sourceButton.disabled=false;return;}
+      if(!force&&openedKey===contextKey(context)){if(sourceButton)sourceButton.disabled=!sessionWritable;return;}
       if(sourceButton)sourceButton.disabled=true;
       if(!driveStatus){
         status.hidden=false;status.textContent="Checking your notebook connection…";
@@ -119,7 +121,7 @@ export function createStudyHost(host,{onOpen=()=>{},onClose=()=>{},onResize=()=>
       const session=driveStatus();
       if(!session.owner){guestStatus();return;}
       if(session&&!session.workspaceConnected){showConnect();return;}
-      frame.contentWindow.postMessage({type:"som-notebooks:open",context:sourceProvider?.(context)||context},location.origin);
+      frame.contentWindow.postMessage({type:"som-notebooks:open",context:sourceProvider?.(context)||context,readOnly:!sessionWritable},location.origin);
     }
   };
   function changed(){onResize();host.dispatchEvent(new CustomEvent("study-layout-change"));}
@@ -212,13 +214,14 @@ export function createStudyHost(host,{onOpen=()=>{},onClose=()=>{},onResize=()=>
       status.append(button("Retry contextual notebook","Retry",()=>setContext(context,true)),button("Open Drive settings","Storage",showConnect));
     }
     if(e.data.type==="som-notebooks:opened"&&contextKey(e.data)===contextKey(context)){
-      openedKey=contextKey(context);status.hidden=true;if(sourceButton)sourceButton.disabled=false;
+      openedKey=contextKey(context);status.hidden=true;if(sourceButton)sourceButton.disabled=!sessionWritable;
     }
     if(e.data.type==="som-notebooks:referenced"){status.hidden=false;status.textContent="Source saved in your notebook.";setTimeout(()=>{if(status?.textContent==="Source saved in your notebook.")status.hidden=true;},2500);}
     if(e.data.type==="som-notebooks:connect")showConnect();
+    if(e.data.type==="som-notebooks:membership")import("/c++/membership-learn.mjs").then(m=>m.showLearnMembership()).catch(()=>{});
   }
   function saveSource(){
-    if(!active||!ready||!context)return;
+    if(!active||!ready||!context||sessionPending||!sessionWritable||writeSession&&!writeSession.stillCurrent())return;
     const source=sourceProvider?.(context)||context;
     if(!source?.sourceUrl)return;
     function send(value){
@@ -270,7 +273,7 @@ export function createStudyHost(host,{onOpen=()=>{},onClose=()=>{},onResize=()=>
       catch(error){
         const message=String(error.message||"Drive connection not completed").slice(0,260);
         showConnect();status.prepend(document.createTextNode(message+" "));
-        if(message.startsWith("No private workspace is visible")){
+        if(message.startsWith("No private workspace is visible")&&sessionWritable&&!sessionPending){
           const create=button("Create private workspace","Create private workspace",async()=>{
             create.disabled=true;
             try{await connectDrive({interactive:true,allowCreate:true});status.hidden=true;setContext(context,true);}
@@ -297,15 +300,21 @@ export function createStudyHost(host,{onOpen=()=>{},onClose=()=>{},onResize=()=>
   }
   async function open(){
     if(active||!context)return;
+    const epoch=++sessionEpoch;sessionWritable=false;sessionPending=true;writeSession=null;
     // The callback may collapse the checklist, but never remounts the lesson.
     onOpen();
     if(!panel)mount();
     active=true;window.addEventListener("learn-auth-provider-change",refreshGuestAuth);panel.hidden=false;grip.hidden=notebookOnly;host.classList.add("study-mode-open");
     wasCompact=compact();setExpanded(wasCompact&&innerHeight<650&&!notebookOnly);
     buttonNode?.setAttribute("aria-pressed","true");changed();if(ready)setContext(context);
+    try{const grant=await (await import("/c++/membership-learn.mjs")).beginLearnWorkspace();
+      if(!active||epoch!==sessionEpoch)return;
+      writeSession=grant;sessionWritable=grant.writable&&grant.stillCurrent();
+    }catch{if(!active||epoch!==sessionEpoch)return;sessionWritable=false;}
+    sessionPending=false;if(ready)setContext(context,true);
   }
   function close(){
-    if(!active)return;active=false;window.removeEventListener("learn-auth-provider-change",refreshGuestAuth);focus=expanded=false;openedKey=null;
+    if(!active)return;active=false;++sessionEpoch;sessionPending=false;sessionWritable=false;writeSession=null;window.removeEventListener("learn-auth-provider-change",refreshGuestAuth);focus=expanded=false;openedKey=null;
     if(maximize){maximize.textContent="Maximize";maximize.setAttribute("aria-pressed","false");}
     if(expand){expand.textContent="Expand";expand.setAttribute("aria-expanded","false");}
     host.classList.remove("study-mode-open","study-focus","study-expanded");
