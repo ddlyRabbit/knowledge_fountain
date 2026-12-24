@@ -25,6 +25,21 @@ on:
       - 'private-course-client.mjs'
       - 'notebook-copies.mjs'
       - 'tests/notebook-copies-web.cjs'
+      - 'study-mode.*'
+      - 'drive-session.mjs'
+      - 'notebooks/**'
+      - 'notebooks-vendor.json'
+      - 'scripts/vendor-notebooks.mjs'
+      - 'scripts/notebooks-learn-theme.css'
+      - 'tests/study-mode.mjs'
+      - 'tests/shared-drive-session.mjs'
+      - 'tests/web-study-mode.cjs'
+      - 'tests/web-study-security.cjs'
+      - 'tests/web-study-concept.cjs'
+      - 'tests/study-route-ids.cjs'
+      - 'tests/web-study-security.cjs'
+      - 'tests/web-study-concept.cjs'
+      - 'tests/study-route-ids.cjs'
       - 'annotate.mjs'
       - 'handwriting-*.mjs'
       - 'vendor/handwriting/**'
@@ -63,6 +78,21 @@ on:
       - 'private-course-client.mjs'
       - 'notebook-copies.mjs'
       - 'tests/notebook-copies-web.cjs'
+      - 'study-mode.*'
+      - 'drive-session.mjs'
+      - 'notebooks/**'
+      - 'notebooks-vendor.json'
+      - 'scripts/vendor-notebooks.mjs'
+      - 'scripts/notebooks-learn-theme.css'
+      - 'tests/study-mode.mjs'
+      - 'tests/shared-drive-session.mjs'
+      - 'tests/web-study-mode.cjs'
+      - 'tests/web-study-security.cjs'
+      - 'tests/web-study-concept.cjs'
+      - 'tests/study-route-ids.cjs'
+      - 'tests/web-study-security.cjs'
+      - 'tests/web-study-concept.cjs'
+      - 'tests/study-route-ids.cjs'
       - 'annotate.mjs'
       - 'handwriting-*.mjs'
       - 'vendor/handwriting/**'
@@ -92,6 +122,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: node --check app.js && node --test tests/handwriting-cleanup.mjs && node worker/tests/ink-v2.mjs && node worker/tests/public-paper-sources.mjs && node worker/tests/web-session.mjs && node worker/tests/progress-cas.mjs && node --test worker/tests/preview-site.mjs worker/tests/site-security.mjs
+      - run: node scripts/vendor-notebooks.mjs && node --check app.js && node --test tests/handwriting-cleanup.mjs tests/study-mode.mjs tests/shared-drive-session.mjs && node worker/tests/ink-v2.mjs && node worker/tests/public-paper-sources.mjs && node worker/tests/web-session.mjs && node worker/tests/progress-cas.mjs && node --test worker/tests/preview-site.mjs worker/tests/site-security.mjs
       - run: npm install --no-save --package-lock=false playwright && npx playwright install --with-deps chromium
-      - run: node tests/web-session.cjs && node tests/private-course-web.cjs && node tests/public-paper-web.cjs && node tests/notebook-copies-web.cjs && node tests/ink-page-store.cjs && node tests/web-ink-sync.cjs && node tests/web-handwriting.cjs && node tests/private-cards-cache.cjs && node tests/pane-tools-web.cjs && node tests/web-pdf-layout.cjs && node tests/mrp-private.cjs
+      - run: node tests/web-session.cjs && node tests/private-course-web.cjs && node tests/public-paper-web.cjs && node tests/notebook-copies-web.cjs && node tests/ink-page-store.cjs && node tests/web-ink-sync.cjs && node tests/web-handwriting.cjs && node tests/web-study-mode.cjs && node tests/web-study-security.cjs && node tests/web-study-concept.cjs && node tests/study-route-ids.cjs && node tests/private-cards-cache.cjs && node tests/pane-tools-web.cjs && node tests/web-pdf-layout.cjs && node tests/mrp-private.cjs

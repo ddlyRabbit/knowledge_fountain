@@ -6,8 +6,9 @@ const root = new URL(".", import.meta.url);
 const scriptUrl = new URL(import.meta.url);
 const appVersion = scriptUrl.searchParams.get("app");
 const locator = new URL(location.href).searchParams.getAll("course");
-const privateID = coursePath(location.pathname) === "/c++/" &&
-  locator.length === 1 && isPrivateCourseId(locator[0]) ? locator[0] : null;
+const explicitID=coursePath(location.pathname)==="/c++/"&&locator.length===1&&/^[a-z0-9-]{1,100}$/.test(locator[0])?locator[0]:null;
+const privateID=explicitID&&isPrivateCourseId(explicitID)?explicitID:null;
+const publicID=explicitID&&!privateID?explicitID:null;
 let opening = false;
 let opened = false;
 
@@ -66,7 +67,7 @@ async function openCourse() {
       course = await openPrivate(controller.signal);
     } else if(tools) {
       const path=coursePath(location.pathname);
-      const find=catalog=>catalog?.courses.find(item=>item.status==="available"&&item.path===path);
+      const find=catalog=>catalog?.courses.find(item=>item.status==="available"&&(publicID?item.id===publicID:item.path===path));
       const local=find(await tools.savedCatalog());
       const refresh=tools.refreshPublic();
       if(local){
@@ -84,7 +85,7 @@ async function openCourse() {
       if (!response.ok || !/^application\/json\b/i.test(response.headers.get("content-type") || "")) throw Error("Missing course catalog");
       const catalog = validateHostedCourseCatalog(await response.json());
       const path = coursePath(location.pathname);
-      course = catalog.courses.find(item => item.status === "available" && item.path === path);
+      course = catalog.courses.find(item => item.status === "available" && (publicID?item.id===publicID:item.path===path));
     }
     if (!course) {
       notice("Course unavailable", privateID

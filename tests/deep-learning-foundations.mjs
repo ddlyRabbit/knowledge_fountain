@@ -48,6 +48,7 @@ globalThis.fetch=async(url,init={})=>{
   }
   assert.equal(u.hostname,"www.googleapis.com");
   assert.equal(init.headers.Authorization,"Bearer fixture");
+  if(u.pathname==="/drive/v3/about")return Response.json({user:{permissionId:"fixture-account",displayName:"Fixture"}});
   if(u.pathname==="/drive/v3/files"&&!init.method) return Response.json({files:filesDrive});
   if(u.pathname==="/drive/v3/files"&&init.method==="POST"){
     const meta=JSON.parse(init.body);

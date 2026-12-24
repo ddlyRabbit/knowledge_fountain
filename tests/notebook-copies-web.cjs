@@ -50,10 +50,10 @@ course.plan.days[1].slots = {};
       '<script type="module" src="/c++/course-web.mjs?app=$1"></script>');
   const browser = await chromium.launch({ ...(process.env.CHROMIUM_PATH && { executablePath: process.env.CHROMIUM_PATH }),
     args: ["--no-sandbox"] });
-  let driveFiles = [], uploads = 0, consents = 0, granted = true, accountCopies = {}, accountPuts = 0;
+  let driveFiles = [], uploads = 0, consents = 0, granted = true, accountCopies = {}, accountPuts = 0, workspaceRoot=null, privateFiles=new Map(), fixtureGoogleId="fixture-google-account";
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
-    await context.route("**/*", async route => {
+    const routeFixture=async route => {
       const req = route.request(), url = new URL(req.url());
       if (url.origin === origin) {
         if (url.pathname === "/") return route.fulfill({ contentType: "text/html", body: homePage(published.courses) });
@@ -79,23 +79,40 @@ course.plan.days[1].slots = {};
           body: JSON.stringify({ cells: [], metadata: {}, nbformat: 4, nbformat_minor: 5 }) });
       }
       if (url.origin === "https://www.googleapis.com") {
-        const cors = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "Authorization, Content-Type" };
+        const cors = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "Authorization, Content-Type", "Access-Control-Allow-Methods":"GET, POST, OPTIONS" };
         if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
         assert.equal(req.headers().authorization, "Bearer fixture-token");
+        if(req.method()==="GET" && url.pathname==="/drive/v3/about")return route.fulfill({headers:cors,json:{user:{permissionId:fixtureGoogleId,displayName:"Fixture user"}}});
         if (req.method() === "GET" && url.pathname === "/drive/v3/files") {
+          const q=url.searchParams.get("q");
+          if(q.includes("soMWorkspacePrivateV1"))return route.fulfill({headers:cors,json:{files:workspaceRoot?[workspaceRoot]:[]}});
+          if(workspaceRoot&&q.includes(workspaceRoot.id))return route.fulfill({headers:cors,json:{files:[...privateFiles.values()].map(({bytes,...f})=>f)}});
           assert.match(url.searchParams.get("q"), /appProperties has \{ key='learnCourse' and value='private-manipulation' \}/);
           return route.fulfill({ headers: cors, json: { files: driveFiles.filter(f => !f.trashed) } });
         }
         if (req.method() === "POST" && url.pathname === "/drive/v3/files") {
           const meta = JSON.parse(req.postData());
           assert.equal(meta.mimeType, "application/vnd.google-apps.folder");
+          if(meta.appProperties?.soMWorkspacePrivateV1==="1"){
+            assert.equal(workspaceRoot,null);workspaceRoot={id:"private-workspace",name:meta.name,ownedByMe:true,shared:false};
+            return route.fulfill({headers:cors,json:workspaceRoot});
+          }
           const file = { id: "folder-" + driveFiles.length, mimeType: meta.mimeType, appProperties: meta.appProperties };
           driveFiles.push(file);
           return route.fulfill({ headers: cors, json: { id: file.id } });
         }
         if (req.method() === "POST" && url.pathname === "/upload/drive/v3/files") {
-          const body = req.postData();
+          const data = req.postDataBuffer(); const body = data.toString("latin1");
           const meta = JSON.parse(/\r\n\r\n(\{.*?\})\r\n--/s.exec(body)[1]);
+          if(meta.mimeType==="application/octet-stream"){
+            assert.deepEqual(meta.parents,[workspaceRoot.id]);
+            const boundary=req.headers()["content-type"].split("boundary=")[1];
+            const start=body.indexOf("Content-Type: application/octet-stream\r\n\r\n")+"Content-Type: application/octet-stream\r\n\r\n".length;
+            const end=body.lastIndexOf("\r\n--"+boundary+"--"),bytes=data.subarray(start,end);
+            assert.ok(bytes.length);
+            const f={id:"private-file-"+privateFiles.size,name:meta.name,size:String(bytes.length),ownedByMe:true,shared:false,trashed:false,mimeType:meta.mimeType,parents:meta.parents,bytes};
+            privateFiles.set(f.id,f);return route.fulfill({headers:cors,json:{...f,bytes:undefined}});
+          }
           assert.equal(meta.mimeType, "application/vnd.google.colaboratory");
           assert.equal(meta.parents.length, 1);
           uploads++;
@@ -103,6 +120,10 @@ course.plan.days[1].slots = {};
           driveFiles.push(file);
           return route.fulfill({ headers: cors, json: { id: file.id } });
         }
+        const existing=privateFiles.get(url.pathname.split("/").at(-1));
+        if(existing&&req.method()==="GET")return url.searchParams.get("alt")==="media"
+          ?route.fulfill({headers:cors,body:existing.bytes,contentType:"application/octet-stream"})
+          :route.fulfill({headers:cors,json:{...existing,bytes:undefined}});
         return route.fulfill({ status: 404, headers: cors });
       }
       if (url.origin !== api) return route.abort();
@@ -118,7 +139,8 @@ course.plan.days[1].slots = {};
         return route.fulfill({ headers, json: { copies: accountCopies } });
       }
       return route.fulfill({ headers, json: url.pathname.endsWith("/state") ? { data: null, updated: 0 } : { books: [] } });
-    });
+    };
+    await context.route("**/*",routeFixture);
     const page = await context.newPage();
     const errors = [];
     page.on("pageerror", e => errors.push(e.message));
@@ -158,6 +180,7 @@ course.plan.days[1].slots = {};
     await panel.getByRole("button", { name: "Check my notebooks" }).click();
     await panel.getByText("Copied 1 notebook to your Google Drive.").waitFor();
     assert.equal(uploads, 3);
+    assert.equal(await page.evaluate(()=>window.__consents),2);
 
     // Day view: Problems rows open the learner's copy; rows without a notebook get nothing.
     await page.evaluate(() => location.hash = "#/day/1");
@@ -177,6 +200,72 @@ course.plan.days[1].slots = {};
     // The prompt opens in the viewer.
     await page.getByRole("button", { name: "Open 4.6 Bunny ICP · MIT notebook here" }).click();
     assert.equal(await page.locator(".p-body iframe").getAttribute("src"), prompt);
+    // The real shared provider/session and the embedded editor reuse the
+    // already-authorized Colab grant. A private root requires explicit creation.
+    await page.getByRole("button",{name:"My notebook",exact:true}).click();
+    await page.getByRole("button",{name:"Connect Google Drive",exact:true}).click();
+    await page.getByRole("button",{name:"Create private workspace",exact:true}).waitFor();
+    assert.equal(workspaceRoot,null);
+    await page.getByRole("button",{name:"Create private workspace",exact:true}).click();
+    const study=page.frameLocator(".study-notes-panel iframe");
+    await study.locator("#courseContext").getByText("4.6 Bunny ICP",{exact:false}).waitFor();
+    assert.equal(await page.evaluate(()=>window.__consents),2);
+    assert.ok(workspaceRoot);
+    await page.waitForFunction(()=>!JSON.stringify(localStorage).includes("fixture-token"));
+    assert.ok(await page.evaluate(()=>!Object.keys(window.__somStudyDriveHost).includes("getDriveAccess")));
+    await study.locator("#inkCanvas").scrollIntoViewIfNeeded();
+    const inkArea=await study.locator("#inkCanvas").boundingBox();
+    await page.mouse.move(inkArea.x+30,inkArea.y+35);
+    await page.mouse.down();await page.mouse.move(inkArea.x+75,inkArea.y+80,{steps:8});await page.mouse.up();
+    const hasInk=()=>[...privateFiles.values()].some(f=>Buffer.from(f.name.slice(4,-65),"base64url").toString("utf8").startsWith("i/"));
+    for(let retry=0;retry<60&&!hasInk();retry++)await page.waitForTimeout(200);
+    assert.ok(hasInk(),"Actual handwritten ink uploaded to the private Drive root");
+    await study.locator("#cloudOpen").click();
+    await page.getByText("Connected to Fixture user.",{exact:false}).waitFor();
+    await page.getByRole("button",{name:"Disconnect Drive on this device"}).click();
+    await page.getByRole("button",{name:"Keep Drive connected"}).click();
+    await page.getByRole("button",{name:"Disconnect Drive on this device"}).click();
+    await page.getByRole("button",{name:"Confirm disconnect"}).click();
+    await study.locator("#editor").waitFor({state:"hidden"});
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("som-learn-drive-v1:42")).disconnected),true);
+    assert.ok(hasInk(),"Disconnect retains uploaded ink");
+    const beforeWrongAccount=privateFiles.size;
+    fixtureGoogleId="different-fixture-google";
+    await page.getByRole("button",{name:"Connect Google Drive",exact:true}).click();
+    await page.getByText("different Google Drive account",{exact:false}).waitFor();
+    assert.equal(await study.locator("#editor").isVisible(),false);
+    assert.equal(privateFiles.size,beforeWrongAccount);
+    fixtureGoogleId="fixture-google-account";
+    await page.getByRole("button",{name:"Connect Google Drive",exact:true}).click();
+    await study.locator("#courseContext").getByText("4.6 Bunny ICP",{exact:false}).waitFor();
+    assert.equal(await page.evaluate(()=>window.__consents),4);
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("som-learn-drive-v1:42")).folderId),"private-workspace");
+    assert.equal(await page.getByRole("button",{name:"Create private workspace",exact:true}).count(),0);
+    // A truly separate browser profile has no localStorage or IndexedDB from
+    // device A. Discover the same Drive account/root and pull the notebook ink.
+    const freshContext=await browser.newContext({viewport:{width:1280,height:900}});
+    await freshContext.route("**/*",routeFixture);
+    const fresh=await freshContext.newPage();const freshErrors=[];
+    fresh.on("pageerror",e=>freshErrors.push(e.message));
+    await fresh.goto(origin+"/c++/?course=private-manipulation#/day/1");
+    await fresh.getByRole("heading",{name:"Problems",exact:true}).waitFor();
+    await fresh.getByRole("button",{name:"Open 4.6 Bunny ICP · MIT notebook here"}).click();
+    await fresh.getByRole("button",{name:"My notebook",exact:true}).click();
+    await fresh.getByRole("button",{name:"Connect Google Drive",exact:true}).click();
+    const freshStudy=fresh.frameLocator(".study-notes-panel iframe");
+    await freshStudy.locator("#courseContext").getByText("4.6 Bunny ICP",{exact:false}).waitFor();
+    assert.equal(await fresh.getByRole("button",{name:"Create private workspace",exact:true}).count(),0);
+    assert.equal(await fresh.evaluate(()=>window.__consents),1);
+    assert.equal(await fresh.evaluate(()=>JSON.parse(localStorage.getItem("som-learn-drive-v1:42")).folderId),"private-workspace");
+    let drawn=false;
+    for(let attempt=0;attempt<60&&!drawn;attempt++){
+      drawn=await freshStudy.locator("#baseInkCanvas").evaluate(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>0));
+      if(!drawn)await fresh.waitForTimeout(100);
+    }
+    assert.ok(drawn,"Fresh browser profile reconstructed actual handwritten ink from Drive");
+    assert.deepEqual(freshErrors,[]);
+    await freshContext.close();
+    await page.locator(".study-notes-panel").getByRole("button",{name:"Close notebook"}).click();
     assert.equal(await page.getByRole("button", { name: "Jump to section" }).count(), 0);
     assert.equal(await page.locator(".resume-link").count(), 0);
 

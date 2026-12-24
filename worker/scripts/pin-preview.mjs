@@ -20,7 +20,7 @@ if (branch && branch !== "main") {
   for (const file of git("ls-files", "-z").split("\0").filter(isPublicPreviewFile)) {
     const url = new URL(file, root);
     if (!lstatSync(url).isFile()) throw Error("Preview asset must be a regular file: " + file);
-    const compress = file.startsWith("vendor/") && file.endsWith(".mjs");
+    const compress = (file.startsWith("vendor/") && file.endsWith(".mjs")) || file.startsWith("notebooks/");
     const bytes = compress ? gzipSync(readFileSync(url)) : readFileSync(url);
     size += bytes.length;
     if (size > 3 * 1024 * 1024) throw Error("Preview assets exceed the 3 MiB raw budget");

@@ -222,7 +222,7 @@ const server=http.createServer((req,res)=>{
      const row=button.locator('xpath=ancestor::li');
      assert.equal(await row.getByRole('checkbox').count(),1);
      await button.click();
-     const url=new URL(await page.locator('.p-body iframe').getAttribute('src'));
+     const url=new URL(await page.locator('.p-body iframe').getAttribute('data-video-src'));
      assert.equal(url.pathname,'/embed/'+id);
      assert.equal(url.searchParams.get('start'),start===null?null:String(start));
      assert.equal(url.searchParams.get('end'),end===null?null:String(end));
@@ -241,7 +241,7 @@ const server=http.createServer((req,res)=>{
    const diagnostic=await clip(1,'GDB and ASan','MTkDTjdDP3c',3201,5288,2);
    if(width<=900) await page.getByRole('button',{name:'Close viewer',exact:true}).click();
    await diagnostic.locator('[data-source-kind=watch][data-source-index="1"]').click();
-   const asan=new URL(await page.locator('.p-body iframe').getAttribute('src'));
+   const asan=new URL(await page.locator('.p-body iframe').getAttribute('data-video-src'));
    assert.equal(asan.pathname,'/embed/DblCoI8oAfQ');assert.equal(asan.searchParams.get('end'),'695');
    assert.equal(await diagnostic.getByRole('checkbox').count(),1);
    await clip(17,'BFS, Dijkstra and A*','s-CYnVz-uh4',null,null,3);
@@ -260,7 +260,7 @@ const server=http.createServer((req,res)=>{
    const nodes=await clip(19,'Nodes and topics','Gg25GfA456o',699,1289,2);
    if(width<=900) await page.getByRole('button',{name:'Close viewer',exact:true}).click();
    await nodes.locator('[data-source-kind=watch][data-source-index="1"]').click();
-   const next=new URL(await page.locator('.p-body iframe').getAttribute('src'));
+   const next=new URL(await page.locator('.p-body iframe').getAttribute('data-video-src'));
    assert.equal(next.pathname,'/embed/Gg25GfA456o');
    assert.equal(next.searchParams.get('start'),'3815');
    assert.equal(next.searchParams.get('end'),'4445');
@@ -272,7 +272,7 @@ const server=http.createServer((req,res)=>{
    const cmake=await clip(1,'CMake/CTest','7YcbaupsY8I',null,null,2);
    if(width<=900) await page.getByRole('button',{name:'Close viewer',exact:true}).click();
    await cmake.locator('[data-source-kind=watch][data-source-index="1"]').click();
-   const ctest=new URL(await page.locator('.p-body iframe').getAttribute('src'));
+   const ctest=new URL(await page.locator('.p-body iframe').getAttribute('data-video-src'));
    assert.equal(ctest.pathname,'/embed/MRcztiUS7Uk');
    assert.equal(ctest.searchParams.get('start'),'180');
    assert.equal(ctest.searchParams.get('end'),'2487');

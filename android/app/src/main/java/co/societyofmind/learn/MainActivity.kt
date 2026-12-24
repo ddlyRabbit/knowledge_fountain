@@ -12,13 +12,29 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.addCallback
 import androidx.core.view.WindowCompat
 import com.getcapacitor.BridgeActivity
 import com.getcapacitor.BridgeWebChromeClient
+import com.getcapacitor.BridgeWebViewClient
 import java.util.UUID
+
+// Apply to every packaged canonical-origin response, including HTML aliases,
+// SPA fallbacks and local errors, without consuming or rewriting the body.
+internal fun learnFrameHeaders(response: WebResourceResponse, url: Uri): WebResourceResponse {
+    if (url.scheme != "https" || url.host != "learn.societyofmind.co" ||
+        (url.port != -1 && url.port != 443)) return response
+    val headers = response.responseHeaders?.toMutableMap() ?: mutableMapOf()
+    val cspKey = headers.keys.firstOrNull { it.equals("Content-Security-Policy", true) } ?: "Content-Security-Policy"
+    val existing = headers[cspKey].orEmpty().trim()
+    headers[cspKey] = if (existing.isEmpty()) "frame-ancestors 'self'" else "$existing, frame-ancestors 'self'"
+    if (headers.keys.none { it.equals("X-Frame-Options", true) }) headers["X-Frame-Options"] = "SAMEORIGIN"
+    response.responseHeaders = headers
+    return response
+}
 
 class MainActivity : BridgeActivity() {
     private val topBar = ColorDrawable(Color.TRANSPARENT)
@@ -111,7 +127,14 @@ class MainActivity : BridgeActivity() {
     override fun load() {
         registerPlugin(Tablet::class.java)
         registerPlugin(HandwritingNative::class.java)
+        registerPlugin(StudyDriveNative::class.java)
         super.load()
+        val learnBridge = bridge
+        learnBridge.setWebViewClient(object : BridgeWebViewClient(learnBridge) {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                return super.shouldInterceptRequest(view, request)?.let { learnFrameHeaders(it, request.url) }
+            }
+        })
         openNewWindowsOutside()
     }
 

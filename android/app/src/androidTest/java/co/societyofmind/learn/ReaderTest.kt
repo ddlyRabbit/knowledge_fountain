@@ -54,9 +54,10 @@ class ReaderTest {
                 (() => {
                   const set = Element.prototype.setAttribute;
                   Element.prototype.setAttribute = function(name, value) {
-                    if (this.tagName==='IFRAME' && name==='src' && (value.startsWith('https://www.youtube.com/embed/') || value.startsWith('https://player.vimeo.com/video/'))) {
+                    if (this.tagName==='IFRAME' && name==='data-video-src' && (value.startsWith('https://www.youtube.com/embed/') || value.startsWith('https://player.vimeo.com/video/'))) {
                       set.call(this,'data-watch-test-src',value);
-                      value='about:blank';
+                    } else if (this.tagName==='IFRAME' && name==='srcdoc' && this.hasAttribute('data-watch-test-src')) {
+                      value='<!doctype html><title>Mock video</title>';
                     } else if (this.tagName==='IFRAME' && name==='src' && typeof value==='string' && (value.startsWith('https://www.learncpp.com/') ||
                         value.startsWith('https://ddlyrabbit.github.io/knowledge_fountain/read/build/'))) {
                       set.call(this,'data-read-test-src',value);
@@ -236,7 +237,8 @@ class ReaderTest {
                     };
                     return layer;
                   };
-                  await tabletReader({id:'test',blob,page:2,name:'test.pdf',editor,pdfjs:async()=>lib,openInk:window.fixtureLayer});
+                  await tabletReader({id:'test',blob,page:2,name:'test.pdf',editor,pdfjs:async()=>lib,openInk:window.fixtureLayer,
+                    study:{context:{courseId:'cpp',courseTitle:'C++ refresh',dayId:'1',dayTitle:'Day 1'}}});
                 })().catch(e=>window.problem=String(e));true
             """)
             waitFor("document.querySelector('#count')?.textContent==='/ 300'")
@@ -287,6 +289,89 @@ class ReaderTest {
             draw(0f)
             waitFor("!document.querySelector('#save')")
             waitFor("window.verified===1")
+            // The actual native surface must never cover the split panel.
+            // No production Google login or notebook writes during emulator tests.
+            waitFor("document.querySelector('.ink-reader [aria-label=\"My notebook\"]:enabled')")
+            lateinit var fullReaderGeometry: List<Int>
+            fun geometry(reader: Reader) = listOf(reader.left,reader.top,reader.width,reader.height)
+            scenario.onActivity { activity ->
+                val parent=activity.findViewById<ViewGroup>(android.R.id.content)
+                val reader=parent.getChildAt(parent.childCount-1) as Reader
+                assertEquals(android.view.View.VISIBLE,reader.visibility)
+                fullReaderGeometry=geometry(reader)
+            }
+            js("document.querySelector('.ink-reader [aria-label=\"My notebook\"]').click()")
+            waitFor("document.querySelector('.ink-reader.study-mode-open .study-notes-panel')")
+            waitFor("""(() => {const p=document.querySelector('.native-surface').getBoundingClientRect(),n=document.querySelector('.study-notes-panel').getBoundingClientRect();return p.right<=n.left+1||n.right<=p.left+1||p.bottom<=n.top+1;})()""")
+            val compact=js("matchMedia('(max-width: 760px), (orientation: portrait) and (max-width: 1024px)').matches")=="true"
+            val maximize=if(compact) "Expand notebook" else "Maximize notebook"
+            js("document.querySelector('.study-notes-panel [aria-label=\"$maximize\"]').click()")
+            repeat(30){
+                var hidden=false
+                scenario.onActivity { activity ->
+                    val parent=activity.findViewById<ViewGroup>(android.R.id.content)
+                    hidden=(parent.getChildAt(parent.childCount-1) as Reader).visibility==android.view.View.INVISIBLE
+                }
+                if(!hidden)SystemClock.sleep(60)
+            }
+            scenario.onActivity { activity ->
+                val parent=activity.findViewById<ViewGroup>(android.R.id.content)
+                assertEquals(android.view.View.INVISIBLE,(parent.getChildAt(parent.childCount-1) as Reader).visibility)
+            }
+            // Measure when Android actually reaches a visible pre-draw frame,
+            // not when the instrumentation thread returns from onActivity.
+            // Large busy emulators can delay that round-trip after rendering.
+            val restoreStartClock=java.util.concurrent.atomic.AtomicLong(0)
+            val firstReadyFrame=java.util.concurrent.atomic.AtomicLong(0)
+            lateinit var measuredReader:Reader
+            lateinit var frameListener:android.view.ViewTreeObserver.OnPreDrawListener
+            fun restoredNative(reader:Reader):Boolean =
+                reader.visibility==android.view.View.VISIBLE&&reader.isShown&&
+                    reader.pageLoaded(2)&&reader.paper.pageAt(reader.width/2f,120f)?.first==1&&
+                    geometry(reader)==fullReaderGeometry
+            scenario.onActivity { activity ->
+                val parent=activity.findViewById<ViewGroup>(android.R.id.content)
+                measuredReader=parent.getChildAt(parent.childCount-1) as Reader
+                frameListener=android.view.ViewTreeObserver.OnPreDrawListener {
+                    val started=restoreStartClock.get()
+                    if(started>0&&firstReadyFrame.get()==0L&&restoredNative(measuredReader)) {
+                        firstReadyFrame.compareAndSet(0,SystemClock.elapsedRealtime())
+                    }
+                    true
+                }
+                measuredReader.viewTreeObserver.addOnPreDrawListener(frameListener)
+            }
+            val restoreStarted=SystemClock.elapsedRealtime()
+            restoreStartClock.set(restoreStarted)
+            js("document.querySelector('.study-notes-panel [aria-label=\"Close notebook\"]').click()")
+            val restoreDispatch=SystemClock.elapsedRealtime()-restoreStarted
+            waitFor("!document.querySelector('.ink-reader.study-mode-open') && document.querySelector('.ink-reader input[type=number]').value==='2'")
+            val restoreDom=SystemClock.elapsedRealtime()-restoreStarted
+            var restored=false
+            var observed=""
+            do {
+                scenario.onActivity { activity ->
+                    val parent=activity.findViewById<ViewGroup>(android.R.id.content)
+                    val reader=parent.getChildAt(parent.childCount-1) as Reader
+                    val actualGeometry=geometry(reader)
+                    val pageReady=reader.pageLoaded(2)&&reader.paper.pageAt(reader.width/2f,120f)?.first==1
+                    restored=restoredNative(reader)
+                    observed="visibility=${reader.visibility}, shown=${reader.isShown}, geometry=$actualGeometry, expected=$fullReaderGeometry, pageReady=$pageReady"
+                }
+                if(!restored||firstReadyFrame.get()==0L)SystemClock.sleep(50)
+            } while((!restored||firstReadyFrame.get()==0L)&&SystemClock.elapsedRealtime()-restoreStarted<5000)
+            // Five seconds above only bounds collection of the timestamp.
+            // The actual native pre-draw frame MUST be ready within two.
+            val observedElapsed=SystemClock.elapsedRealtime()-restoreStarted
+            val frameAt=firstReadyFrame.get()
+            val frameElapsed=if(frameAt>0)frameAt-restoreStarted else Long.MAX_VALUE
+            scenario.onActivity {
+                if(measuredReader.viewTreeObserver.isAlive)measuredReader.viewTreeObserver.removeOnPreDrawListener(frameListener)
+            }
+            android.util.Log.i("LayoutRegression","Native reader restore: frame=${frameElapsed}ms (dispatch=${restoreDispatch}ms, DOM=${restoreDom}ms, observed=${observedElapsed}ms); $observed")
+            assertTrue("Native reader pre-draw must regain exact full geometry, page 2 and VISIBLE within 2s: frame=${frameElapsed}ms, observed=${observedElapsed}ms; $observed",restored&&frameElapsed in 0L..2000L)
+            waitReady()
+            assertEquals("1",js("window.verified"))
             val committed=raster()
             // The production web painter and native renderer receive the same
             // varying-pressure stroke. Allow only edge antialiasing differences.

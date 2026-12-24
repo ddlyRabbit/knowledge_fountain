@@ -32,7 +32,7 @@ const pdf = blankPdf();
   const {homePage}=await import("../worker/src/home.js");
   const {encodeInkPage,decodeInkChanges}=await import("../ink-wire.mjs");
   const savedFetch=globalThis.fetch;
-  let shell;
+  let shell,genericShell;
   try {
     globalThis.fetch=async url=>{
       assert.match(String(url),/^https:\/\/ddlyrabbit\.github\.io\/knowledge_fountain\//);
@@ -42,6 +42,7 @@ const pdf = blankPdf();
     assert.equal(publicShell.status,200);
     shell=await publicShell.text();
     assert.match(shell,/src="\/c\+\+\/learn-web-session\.js/);
+    const generic=await worker.fetch(new Request(origin+"/c++/?course="+course.id),{});assert.equal(generic.status,200);genericShell=await generic.text();
   } finally {globalThis.fetch=savedFetch;}
   const browser=await chromium.launch({...(process.env.CHROMIUM_PATH&&{executablePath:process.env.CHROMIUM_PATH}),args:["--no-sandbox"]});
   try {
@@ -52,6 +53,7 @@ const pdf = blankPdf();
         if(url.origin===origin){
           if(url.pathname==="/")return route.fulfill({contentType:"text/html",body:homePage(published.courses)});
           if(url.pathname===course.path)return route.fulfill({contentType:"text/html",body:shell});
+          if(url.pathname==="/c++/")return route.fulfill({contentType:"text/html",body:genericShell});
           if(url.pathname==="/course-catalog/v1.json")return route.fulfill({json:published});
           const full=path.resolve(ROOT,url.pathname.replace(/^\/c\+\+\//,""));
           if(!full.startsWith(ROOT+path.sep)||!fs.existsSync(full)||!fs.statSync(full).isFile())return route.fulfill({status:404});
@@ -113,6 +115,21 @@ const pdf = blankPdf();
       assert.equal(await reader.getByRole("button",{name:"Pen",exact:true}).isEnabled(),true);assert.equal(downloads,1);
       await closeReader(reader);
       await read.click();await reader.waitFor();assert.equal(downloads,1);await closeReader(reader);
+      // A saved Study Mode PDF link navigates the actual hosted course,
+      // resolves the source by validated stable ID/index, and opens page 2.
+      const pdfConcept=course.plan.days[0].concepts.find(c=>c.readTitle?.includes("InstructGPT"));
+      assert.ok(pdfConcept);
+      const sources=[...new Set([pdfConcept.read,...(pdfConcept.readOptions||[]).map(x=>x.url)].filter(Boolean))];
+      const source=sources.findIndex(x=>x===pdfConcept.read);
+      const savedLink=origin+"/c++/?"+new URLSearchParams({course:course.id,item:pdfConcept.id,source:String(source),notePage:"2"})+"#/day/1";
+      await page.goto(savedLink);
+      try{await reader.waitFor({timeout:10000});}catch(error){console.error("Saved PDF route state",await page.evaluate(()=>({url:location.href,body:document.body.innerText.slice(0,3000),pane:document.querySelector(".p-body")?.innerText,plan:window.hostedCourse?.id,study:!!window.learnStudy,session:window.learnWebSession?.canonical()})));throw error;}
+      await page.waitForFunction(()=>document.querySelector(".ink-reader input[type=number]")?.value==="2");
+      assert.equal(downloads,1,"saved page link reopened cached original");
+      await reader.getByRole("button",{name:"My notebook",exact:true}).waitFor();
+      const geometry=await reader.locator("header").evaluate(h=>[h.querySelector("#close").getBoundingClientRect().top,h.querySelector("#download").getBoundingClientRect().top]);
+      assert.ok(Math.abs(geometry[0]-geometry[1])<8,"reader close remains on original header row");
+      await closeReader(reader);
       await page.getByRole("link",{name:"Books",exact:true}).click();await page.getByRole("heading",{name:"Course PDFs",exact:true}).waitFor();assert.equal(await page.getByRole("button",{name:/^Read and annotate /}).count(),7);
       if(viewport.width===1280){
         // Simulate two durable outboxes left by a terminated reader on

@@ -231,10 +231,20 @@ export async function openReader(lib, blob, start, name, resume) {
   $("strong").textContent=name;
   document.body.append(dialog);
   dialog.showModal();
+  let studyHost;
+  if(resume?.study?.context){
+    try {
+      const {createStudyHost}=await import("/c++/study-mode.mjs");
+      studyHost=createStudyHost(dialog,{loginHref:resume.study.loginHref,onOpen:()=>resume.study.bind?.(),sourceProvider:context=>resume.study.sourceProvider?.(context,page)||context});
+      studyHost.setContext(resume.study.context);
+      studyHost.attachButton(dialog.querySelector("header"),$("#close"));
+
+    }catch(e){console.warn("Study notebook not available",e);}
+  }
 
   function controls() {
     const disabled=busy||closing||!pdf||!slots.length;
-    dialog.querySelectorAll("button,input").forEach(b=>b.disabled=disabled);
+    dialog.querySelectorAll("button,input").forEach(b=>{if(!b.closest(".study-notes-panel"))b.disabled=disabled;});
     $("#close").disabled=busy||closing;
     $("#save").disabled=disabled||!layer||(!layer.account&&!journalFailed);
     $("#undo").disabled=disabled||undoIndex()<0;
@@ -679,6 +689,7 @@ export async function openReader(lib, blob, start, name, resume) {
     observer?.disconnect();
     window.removeEventListener("keydown",keys);
     dispose();
+    studyHost?.dispose();
     dialog.close();dialog.remove();
     void pdf?.destroy();
     // The shared outbox outlives the editor. Request a background flush even
@@ -688,7 +699,7 @@ export async function openReader(lib, blob, start, name, resume) {
   function hidden(){if(document.visibilityState==="hidden")void sync();}
   document.addEventListener("visibilitychange",hidden);
   $("#close").onclick=close;
-  dialog.oncancel=e=>{e.preventDefault();void close();};
+  dialog.oncancel=e=>{e.preventDefault();if(studyHost?.active)studyHost.close();else void close();};
   window.addEventListener("beforeunload",warn);
   controls();
   try{
@@ -708,6 +719,7 @@ export async function openReader(lib, blob, start, name, resume) {
       window.addEventListener("online",reconnect);
     }
     navigate(restore?.page||start||1);
+    if(resume?.study?.open)studyHost?.open();
     if(!dialog.open)return;
     unwatch=layer?.watch(
       ()=>!closed&&!active&&!busy&&!pending.length,

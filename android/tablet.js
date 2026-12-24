@@ -134,17 +134,28 @@ window.tabletOffline = {
 window.tabletBack = () => {
   const review=document.querySelector(".handwriting-review[open] #cancel");
   if(review){review.click();return true;}
+  const notes = document.querySelector(".study-mode-open [aria-label='Close notebook']");
+  if(notes){
+    // Back dismisses the trusted embedded editor's active dialog before
+    // closing its workspace. Never inspect an untrusted resource iframe.
+    try{
+      const frame=notes.closest(".study-notes-panel")?.querySelector("iframe");
+      const active=frame?.contentDocument?.querySelector("dialog[open]");
+      if(active){const cancel=new Event("cancel",{cancelable:true});if(active.dispatchEvent(cancel)&&active.open)active.close();return true;}
+    }catch{}
+    notes.click();return true;
+  }
   const mind = document.querySelector("#concept-mind[open]");
   if (mind) { mind.mapBack(); return true; }
   if (new URLSearchParams(location.search).get("mind")==="1" &&
       !document.querySelector(".ink-reader") && document.querySelector(".day.open")) return false;
-  const close = document.querySelector(".ink-reader #close, .day.open [aria-label='Close viewer']");
+  const close = document.querySelector(".ink-reader.study-mode-open [aria-label='Close notebook'], .day.open .pane.study-mode-open [aria-label='Close notebook']") || document.querySelector(".ink-reader #close, .day.open [aria-label='Close viewer']");
   if (!close) return false;
   close.click();
   return true;
 };
 
-window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,loadBlob}) => {
+window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,loadBlob,study}) => {
   if (document.querySelector(".ink-reader")) return;
   const plugin = tablet();
   const dialog = document.createElement("dialog");
@@ -251,18 +262,42 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
   const listeners = [];
   const bounds = () => {
     const {x,y,width,height} = paper.getBoundingClientRect();
-    return {x,y,width,height,viewport:innerWidth};
+    return {x,y,width,height,viewport:innerWidth,studyHidden:dialog.classList.contains("study-focus")||dialog.classList.contains("study-expanded")};
   };
-  const resize = () => { if (opened) control("resize",bounds()).catch(showError); };
+  // Course Study Mode changes the native view's visibility and geometry at
+  // once. Send the measured current bounds immediately, not one animation
+  // frame later, and keep only the latest pending layout while the prior
+  // Capacitor call settles. A ResizeObserver still corrects later reflows.
+  // Ordinary readers without Study Mode retain their existing resize path.
+  let studyResize=false, resizeInFlight=false, queuedResize=null, appliedResizeKey=null;
+  async function drainStudyResize(){
+    if(resizeInFlight||!opened)return;
+    resizeInFlight=true;
+    try{
+      while(opened&&queuedResize){
+        const {next,key}=queuedResize;queuedResize=null;
+        if(key===appliedResizeKey)continue;
+        try{await control("resize",next);appliedResizeKey=key;}
+        catch(error){appliedResizeKey=null;showError(error);}
+      }
+    }finally{resizeInFlight=false;}
+  }
+  const resize = () => {
+    if(!opened)return;
+    const next=bounds();
+    if(!studyResize){control("resize",next).catch(showError);return;}
+    queuedResize={next,key:JSON.stringify(next)};
+    void drainStudyResize();
+  };
   const observer = new ResizeObserver(resize);
   function controls() {
-    dialog.querySelectorAll("button,input").forEach(b => b.disabled = busy);
+    dialog.querySelectorAll("button,input").forEach(b => {if(!b.closest(".study-notes-panel"))b.disabled=busy;});
     $("#prev").disabled = busy || current <= 1;
     $("#next").disabled = busy || current >= Number(input.max);
     $("#clean-ink").disabled=busy||drawing||closing||exporting||cleaning||!baseReady||!loadedPages.has(current);
   }
   function cleanup() {
-    opened = false;
+    opened = false;queuedResize=null;
     unwatch?.();
     window.removeEventListener("online",reconnect);
     clearTimeout(saveTimer);
@@ -272,6 +307,7 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
     document.removeEventListener('visibilitychange',pause);
     observer.disconnect();
     listeners.forEach(l => { l.remove().catch(()=>{}); });
+    studyHost?.dispose();
     dialog.close();
     dialog.remove();
   }
@@ -316,9 +352,25 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
     };
     if (innerWidth >= 1100) $("#list").click();
   }
+  let studyHost;
+  if(study?.context){
+    try {
+      const {createStudyHost}=await import("/c++/study-mode.mjs");
+      let wasListHidden=list.hidden;
+      studyHost=createStudyHost(dialog,{
+        loginHref:study.loginHref,onOpen:()=>{study.bind?.();wasListHidden=list.hidden;list.hidden=true;$("#list").setAttribute("aria-pressed","false");},
+        onClose:()=>{list.hidden=wasListHidden;$("#list").setAttribute("aria-pressed",String(!list.hidden));},
+        onResize:resize,sourceProvider:context=>study.sourceProvider?.(context,current)||context
+      });
+      studyResize=true;
+      studyHost.setContext(study.context);
+      studyHost.attachButton(dialog.querySelector("header"),$("#close"));
+
+    }catch(error){console.warn("Study notebook not available",error);}
+  }
   $("strong").textContent = name;
   $("#close").onclick = close;
-  dialog.oncancel = event => { event.preventDefault(); close(); };
+  dialog.oncancel = event => { event.preventDefault(); if(studyHost?.active)studyHost.close();else close(); };
   function configure() {
     control("pen",{tool:mode,color:$("input[type=color]").value,size:+$("input[type=range]").value}).catch(showError);
   }
@@ -424,6 +476,7 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
   controls();
   document.body.append(dialog);
   dialog.showModal();
+
   try {
     listeners.push(await plugin.addListener("position", ({page,percent,pages}) => {
       const changed=current!==page || JSON.stringify(visiblePages)!==JSON.stringify(pages||[page]);
@@ -472,6 +525,7 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
     if(!desiredPages().includes(initialPage))layer.releasePage(initialPage);
     busy=false;
     controls();
+    if(study?.open)studyHost?.open();
     // A resumed page or early scroll may have changed the initial target.
     schedulePages();
     status.textContent=layer.message;

@@ -1,0 +1,77 @@
+package co.societyofmind.learn
+
+import android.os.ParcelFileDescriptor
+import android.os.Process
+import android.os.SystemClock
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import java.util.UUID
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.TimeUnit
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** Tests installed WebView routing without any Google account or OAuth grant. */
+@RunWith(AndroidJUnit4::class)
+class StudyDriveBridgeTest {
+    @Test fun onlyCanonicalMainFrameCanUseDriveAuthorizationChannel() {
+        val instrumentation=InstrumentationRegistry.getInstrumentation()
+        val canary="study-drive-probe-"+UUID.randomUUID().toString()
+        CatalogTestData.install()
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                fun js(expr:String):String {
+                    val out=ArrayBlockingQueue<String>(1)
+                    scenario.onActivity { it.bridge.webView.evaluateJavascript(expr){v->out.offer(v)} }
+                    return out.poll(5,TimeUnit.SECONDS)?:"timeout"
+                }
+                fun waitFor(expr:String) {
+                    repeat(100){if(js("Boolean($expr)")=="true")return;SystemClock.sleep(100)}
+                    fail("Missing expected bridge state")
+                }
+                waitFor("document.readyState==='complete' && location.origin==='https://learn.societyofmind.co' && typeof window.studyDriveAuthBridge?.postMessage==='function'")
+                val quote=JSONObject.quote(canary)
+                js("""window.__driveProbe=null;window.studyDriveAuthBridge.onmessage=function(e){ window.__driveProbe=JSON.parse(e.data); };
+                    window.studyDriveAuthBridge.postMessage(JSON.stringify({method:'probe',id:'main-probe',ignoredCanary:$quote}));true""")
+                waitFor("window.__driveProbe?.ready===true")
+                assertEquals("true",js("Boolean(__driveProbe.id==='main-probe'&&Object.keys(__driveProbe).sort().join(',')==='id,ready')"))
+                // A same-origin subframe is also forbidden from calling native
+                // authorization directly; the trusted parent is the broker.
+                js("""window.__frameReply=false; window.__frameAttempted=false;
+                    const f=document.createElement('iframe');f.id='drive-bridge-same-origin';
+                    f.srcdoc='<html><body></body></html>';f.onload=()=>{const b=f.contentWindow.studyDriveAuthBridge;
+                    if(b){b.onmessage=()=>window.__frameReply=true;b.postMessage(JSON.stringify({method:'probe',id:'iframe-probe',ignoredCanary:$quote}));}
+                    window.__frameAttempted=true;};document.body.append(f);true""")
+                waitFor("window.__frameAttempted===true")
+                SystemClock.sleep(1200)
+                assertEquals("false",js("window.__frameReply"))
+                // An opaque-origin external-content-style sandbox must not even
+                // receive a JavaScript authorization object.
+                val source=JSONObject.quote("<script>let canReachParent=false;try{canReachParent=!!parent.studyDriveAuthBridge}catch{}parent.postMessage({type:'study-drive-opaque',exposed:!!window.studyDriveAuthBridge,canReachParent},'*')</script>")
+                js("""window.__opaque=null;const o=document.createElement('iframe');o.id='drive-bridge-opaque';o.sandbox='allow-scripts';o.srcdoc=$source;
+                  window.addEventListener('message',event=>{if(event.source===o.contentWindow&&event.data?.type==='study-drive-opaque')window.__opaque=event.data;});
+                  document.body.append(o);true""")
+                waitFor("window.__opaque!==null")
+                assertEquals("false",js("window.__opaque.exposed||window.__opaque.canReachParent"))
+                // Confirm main frame still replies after both forbidden paths.
+                js("window.__driveProbe=null;window.studyDriveAuthBridge.postMessage(JSON.stringify({method:'probe',id:'main-again'}));true")
+                waitFor("window.__driveProbe?.id==='main-again'")
+                // Drive API HTTP uses the standard Capacitor bridge. Its
+                // logger would otherwise serialize every methodData argument.
+                // An inert local status call checks that loggingBehavior:none
+                // suppresses a synthetic token-like payload even in debug CI.
+                js("""window.__capProbe=false;window.Capacitor.Plugins.Tablet.releaseUpdate({action:'state',ignoredCanary:$quote})
+                    .then(()=>window.__capProbe=true).catch(()=>window.__capProbe=false);true""")
+                waitFor("window.__capProbe===true")
+            }
+            // Only a synthetic canary, never a real access token, is supplied.
+            // Verify the app process has not logged the raw bridge payload.
+            val fd=instrumentation.uiAutomation.executeShellCommand("logcat -d --pid=${Process.myPid()}")
+            val log=ParcelFileDescriptor.AutoCloseInputStream(fd).bufferedReader().use{it.readText()}
+            assertFalse("Synthetic authorization payload must not appear in logs",log.contains(canary))
+        } finally {CatalogTestData.install(null)}
+    }
+}
