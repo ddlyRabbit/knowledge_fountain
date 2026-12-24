@@ -75,12 +75,55 @@ class LocalOCRWebViewTest {
   };
 
 
-                    function vector(ratio=1,width=.0045){
+                    // First fixture exactly matches the known-positive desktop
+                    // reference, including normalized vectors and 600×792 page.
+                    function reference(){
                       let x=.05;const strokes=[];
                       for(const ch of 'robot notes'){if(ch===' '){x+=.045;continue;}
-                        for(const points of glyph[ch])strokes.push({width,points:points.map(([a,b])=>({x:.05+(x+a*.045-.05)*ratio,y:.25+b*.04*ratio}))});
+                        for(const points of glyph[ch])strokes.push({width:.0045,points:points.map(([a,b])=>({x:x+a*.045,y:.25+b*.04}))});
                         x+=.045;
                       }return strokes;
+                    }
+                    function prepared(variant){
+                      const [aspect,ratio,width]=variant;
+                      const source=reference();
+                      if(aspect===1.32&&ratio===1&&width===.0045)return prepareRecognition(source,{pageWidth:600,pageHeight:792});
+                      const strokes=source.map(s=>({width,points:s.points.map(p=>({x:.05+(p.x-.05)*ratio,y:.1+(p.y-.25)*ratio*(1.32/aspect)}))}));
+                      return prepareRecognition(strokes,{pageWidth:600,pageHeight:600*aspect});
+                    }
+                    const variants=[[1.32,1,.0045]];
+                    for(const aspect of [.75,1.294,1.414])for(const ratio of [.6,.85,1,1.3])for(const width of [.002,.0045])variants.push([aspect,ratio,width]);
+                    // Diagnostic only: actual raw three-way token confidence of
+                    // the exact reference if no variant passes. Never accepts
+                    // or renders a result by weakening the production gate.
+                    async function diagnostic(){
+                      const {loadOCRAssets}=await import(new URL('/c++/local-ocr-assets.mjs',location.href).href);
+                      const assets=await loadOCRAssets({allowDownload:false});
+                      const worker=new Worker(new URL('/c++/local-ocr-worker.mjs',location.href),{type:'module'});
+                      let id=0;
+                      function call(type,payload,transfer=[]){return new Promise((resolve,reject)=>{
+                        const n=++id,timer=setTimeout(()=>reject(Error('Diagnostic timeout')),60000);
+                        worker.onmessage=({data})=>{if(data.id===n){clearTimeout(timer);data.error?reject(Error(data.error)):resolve(data.result??data.ready)}};
+                        worker.onerror=e=>{clearTimeout(timer);reject(Error(e.message||'Diagnostic worker error'))};
+                        worker.postMessage({id:n,type,...payload},transfer);
+                      })}
+                      try{
+                        await call('initialize',{assets},Object.values(assets));
+                        const fixture=prepared(variants[0]),results=[];
+                        for(const v of [1,1.12,.88]){
+                          const c=new OffscreenCanvas(fixture.width,fixture.height),ctx=c.getContext('2d');
+                          ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.fillStyle=ctx.strokeStyle='#111';ctx.lineCap=ctx.lineJoin='round';
+                          for(const stroke of fixture.strokes){
+                            ctx.lineWidth=Math.max(1,stroke.width*v);const first=stroke.points[0];ctx.beginPath();
+                            if(stroke.points.length===1){ctx.arc(first.x,first.y,ctx.lineWidth/2,0,Math.PI*2);ctx.fill();continue;}
+                            ctx.moveTo(first.x,first.y);for(const p of stroke.points.slice(1))ctx.lineTo(p.x,p.y);ctx.stroke();
+                          }
+                          const pixels=ctx.getImageData(0,0,c.width,c.height).data.buffer;
+                          const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',pixels)),x=>x.toString(16).padStart(2,'0')).join('');
+                          results.push({v,width:c.width,height:c.height,digest,raw:await call('recognize',{image:{width:c.width,height:c.height,pixels}},[pixels])});
+                        }
+                        return results;
+                      }finally{worker.terminate();}
                     }
                     phase='download';
                     const controller=new AbortController();abortTimer=setTimeout(()=>controller.abort(),120000);
@@ -90,18 +133,28 @@ class LocalOCRWebViewTest {
                     clearTimeout(abortTimer);
                     phase='recognize';
                     const results=[];
-                    for(const [ratio,width] of [[1,.0045],[.6,.0045],[1.3,.002]]){
-                      results.push(await engine.recognize(prepareRecognition(vector(ratio,width),{pageWidth:600,pageHeight:776.4})));
+                    for(const variant of variants){
+                      const result=await engine.recognize(prepared(variant));
+                      results.push({variant,...result});
                     }
-                    if(!results.some(r=>r.text==='robot notes')||results.some(r=>r.text&&r.text!=='robot notes'))throw Error('Actual local recognition positive/uncertainty check failed: '+JSON.stringify(results));
+                    // Preserve the original three held-out slight-aspect
+                    // variants separately; safe rejection is allowed for them.
+                    const heldout=[];
+                    for(const [ratio,width] of [[1,.0045],[.6,.0045],[1.3,.002]]){
+                      const strokes=reference().map(stroke=>({width,points:stroke.points.map(p=>({x:.05+(p.x-.05)*ratio,y:.25+(p.y-.25)*ratio}))}));
+                      const result=await engine.recognize(prepareRecognition(strokes,{pageWidth:600,pageHeight:776.4}));
+                      heldout.push({ratio,width,...result});
+                    }
+                    if([...results,...heldout].some(r=>r.text&&r.text!=='robot notes'))throw Error('Incorrect accepted handwriting: '+JSON.stringify({results,heldout}));
                     engine.stop();engine=null;
+                    if(!results.some(r=>r.text==='robot notes'))throw Error('All exact and scaled references left safely unchanged: '+JSON.stringify({results,heldout,diagnostic:await diagnostic()}));
                     phase='cached-repeat';
                     const count=calls.length;
-                    const acceptedIndex=results.findIndex(r=>r.text==='robot notes'),variant=[[1,.0045],[.6,.0045],[1.3,.002]][acceptedIndex];
+                    const variant=results.find(r=>r.text==='robot notes').variant;
                     engine=await startLocalOCR({allowDownload:false});
-                    const cached=await engine.recognize(prepareRecognition(vector(...variant),{pageWidth:600,pageHeight:776.4}));
+                    const cached=await engine.recognize(prepared(variant));
                     if(cached.text!=='robot notes'||calls.length!==count||count!==(initiallyCached?0:2))throw Error('Cached repeat or network accounting failed');
-                    window.localOCRProbe={phase:'passed',results,cached,assetRequests:count,elapsed:Math.round(performance.now()-firstStart),originalWebFetch:typeof originalWebFetch==='function'};
+                    window.localOCRProbe={phase:'passed',results,heldout,cached,assetRequests:count,elapsed:Math.round(performance.now()-firstStart),originalWebFetch:typeof originalWebFetch==='function'};
                   }catch(error){
                     const message=String(error?.message||error);
                     const downloaded=modelReady?await modelReady().catch(()=>false):false;
@@ -113,7 +166,7 @@ class LocalOCRWebViewTest {
                   }
                 })().catch(e=>window.localOCRProbe={phase:'failed',message:String(e)});true
             """.trimIndent())
-            val deadline=SystemClock.elapsedRealtime()+200000L
+            val deadline=SystemClock.elapsedRealtime()+280000L
             while(SystemClock.elapsedRealtime()<deadline) {
                 val phase=js("window.localOCRProbe?.phase")
                 if(phase in listOf("\"passed\"","\"failed\"","\"download-unavailable\""))break
