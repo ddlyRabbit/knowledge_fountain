@@ -161,20 +161,22 @@ const securityPage=`<!doctype html><meta name="viewport" content="width=device-w
  try{
   const auth=window.webkit.messageHandlers.learnAuth,hello=await auth.postMessage({method:'hello'});
   const main=await auth.postMessage({method:'probe',nonce:hello.nonce});if(!main.ok)throw Error('Main probe failed');
+  const workspace=window.webkit.messageHandlers.learnWorkspace,device=await workspace.postMessage({method:'probe'});if(!device.ready)throw Error('Workspace main probe failed');
+  const locked=await workspace.postMessage({method:'authenticate',challenge:'fake',docId:'d',owner:'o'});if(!locked.unavailable||locked.verified)throw Error('Fixture requested device credentials');
   const direct=document.createElement('iframe');direct.src='/__test/frame-attacker?tag=direct&key='+key;document.body.append(direct);
   const outer=document.createElement('iframe');outer.sandbox='allow-scripts';
   outer.srcdoc="<!doctype html><body><script>const f=document.createElement('iframe');f.src='http://localhost:"+location.port+"/__test/frame-attacker?tag=nested&key="+key+"';document.body.append(f);let blocked=false;try{void parent.webkit.messageHandlers.learnAuth}catch(e){blocked=true}top.postMessage({kind:'frame-test',tag:'opaque',blocked},'*');</"+"script>";
   document.body.append(outer);
   for(let i=0;i<50&&!events.some(x=>x.tag==='direct');i++)await new Promise(r=>setTimeout(r,50));
   await new Promise(r=>setTimeout(r,800));
-  if(!events.some(x=>x.tag==='direct'&&x.blocked&&x.source===direct.contentWindow)||!events.some(x=>x.tag==='opaque'&&x.blocked&&x.source===outer.contentWindow)||events.some(x=>x.tag==='nested'))throw Error('Frame boundary failed '+JSON.stringify(events.map(x=>({tag:x.tag,blocked:x.blocked}))));
+  if(!events.some(x=>x.tag==='direct'&&x.blocked&&x.workspaceBlocked&&x.source===direct.contentWindow)||!events.some(x=>x.tag==='opaque'&&x.blocked&&x.source===outer.contentWindow)||events.some(x=>x.tag==='nested'))throw Error('Frame boundary failed '+JSON.stringify(events.map(x=>({tag:x.tag,blocked:x.blocked}))));
   // Different host (127.0.0.1 vs localhost), not listed in WKAppBoundDomains.
   // All requests stay on this local fixture server, not a real provider.
   const remote='http://127.0.0.1:'+location.port;
   const external=document.createElement('iframe');external.sandbox='allow-scripts';external.src=remote+'/__test/external-frame?key='+key;
   document.body.append(external);
   for(let i=0;i<100&&!events.some(x=>x.tag==='external');i++)await new Promise(r=>setTimeout(r,50));
-  if(!events.some(x=>x.tag==='external'&&x.blocked&&x.host==='127.0.0.1'&&x.source===external.contentWindow))throw Error('Non-app-bound frame not proven denied');
+  if(!events.some(x=>x.tag==='external'&&x.blocked&&x.workspaceBlocked&&x.host==='127.0.0.1'&&x.source===external.contentWindow))throw Error('Non-app-bound frame not proven denied');
   // App policy must cancel a non-user-initiated main-frame departure.
   try{location.assign(remote+'/__test/external-top?key='+key)}catch{}
   await new Promise(r=>setTimeout(r,500));
@@ -231,8 +233,8 @@ const securityPage=`<!doctype html><meta name="viewport" content="width=device-w
  }catch(e){label.textContent='Native Vision failed: '+e.message}
  };
 </script></body>`;
-const attacker=`<!doctype html><body><script>(async()=>{let blocked=false;try{const r=await window.webkit.messageHandlers.learnAuth.postMessage({method:'hello'});blocked=!r?.nonce;}catch{blocked=true;}top.postMessage({kind:'frame-test',tag:new URL(location.href).searchParams.get('tag'),blocked},'*');})();</script></body>`;
-const externalAttacker=`<!doctype html><body><script>(async()=>{let blocked=false;try{const r=await window.webkit?.messageHandlers?.learnAuth?.postMessage({method:'hello'});blocked=!r?.nonce;}catch{blocked=true;}top.postMessage({kind:'frame-test',tag:'external',blocked,host:location.hostname},'*');})();</script></body>`;
+const attacker=`<!doctype html><body><script>(async()=>{let blocked=false;try{const r=await window.webkit.messageHandlers.learnAuth.postMessage({method:'hello'});blocked=!r?.nonce;}catch{blocked=true;}let workspaceBlocked=false;try{const w=await window.webkit?.messageHandlers?.learnWorkspace?.postMessage({method:'probe'});workspaceBlocked=!w?.ready}catch{workspaceBlocked=true}top.postMessage({kind:'frame-test',tag:new URL(location.href).searchParams.get('tag'),blocked,workspaceBlocked},'*');})();</script></body>`;
+const externalAttacker=`<!doctype html><body><script>(async()=>{let blocked=false;try{const r=await window.webkit?.messageHandlers?.learnAuth?.postMessage({method:'hello'});blocked=!r?.nonce;}catch{blocked=true;}let workspaceBlocked=false;try{const w=await window.webkit?.messageHandlers?.learnWorkspace?.postMessage({method:'probe'});workspaceBlocked=!w?.ready}catch{workspaceBlocked=true}top.postMessage({kind:'frame-test',tag:'external',blocked,workspaceBlocked,host:location.hostname},'*');})();</script></body>`;
 async function read(req){
  const chunks=[];let size=0;for await(const c of req){size+=c.length;if(size>8*1024*1024)throw Error("Too large");chunks.push(c)}
  return JSON.parse(Buffer.concat(chunks).toString()||"{}");

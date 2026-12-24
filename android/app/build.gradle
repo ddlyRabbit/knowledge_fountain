@@ -73,6 +73,7 @@ tasks.matching { it.name == 'mergeDebugAndroidTestAssets' }.configureEach {
 
 dependencies {
     implementation "com.android.billingclient:billing:8.3.0"
+    implementation "androidx.biometric:biometric:1.1.0"
     implementation project(':capacitor-android')
     implementation 'com.google.android.gms:play-services-auth:21.5.0'
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'

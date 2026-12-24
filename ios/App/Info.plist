@@ -21,4 +21,15 @@
 <key>NSMicrophoneUsageDescription</key><string>Record a voice note only when you choose Record in your private notebook.</string>
 <key>GIDClientID</key><string>$(LEARN_GOOGLE_IOS_CLIENT_ID)</string>
 <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>co.societyofmind.learn.ios</string><string>$(LEARN_GOOGLE_IOS_REVERSED_ID)</string></array></dict></array>
+    <key>UTExportedTypeDeclarations</key>
+    <array><dict>
+        <key>UTTypeIdentifier</key><string>co.societyofmind.notebooks.archive</string>
+        <key>UTTypeDescription</key><string>SoM Notebook Archive</string>
+        <key>UTTypeConformsTo</key><array><string>public.zip-archive</string></array>
+        <key>UTTypeTagSpecification</key><dict>
+            <key>public.filename-extension</key><array><string>somnb</string></array>
+        </dict>
+    </dict></array>
+<key>NSFaceIDUsageDescription</key><string>Verify on this device to unlock a notebook you chose to lock.</string>
+<key>UIApplicationShortcutItems</key><array><dict><key>UIApplicationShortcutItemType</key><string>co.societyofmind.learn.ios.quick-note</string><key>UIApplicationShortcutItemTitle</key><string>Quick Note</string><key>UIApplicationShortcutItemIconType</key><string>UIApplicationShortcutIconTypeCompose</string></dict></array>
 </dict></plist>

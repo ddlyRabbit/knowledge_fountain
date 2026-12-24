@@ -2,7 +2,7 @@ name: Learn OAuth checks
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, dot/integrated-store-learn]
     paths:
       - 'worker/**'
       - '.github/workflows/learn-oauth-checks.yml'

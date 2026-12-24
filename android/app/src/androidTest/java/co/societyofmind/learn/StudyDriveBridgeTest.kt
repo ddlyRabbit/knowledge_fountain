@@ -61,6 +61,25 @@ class StudyDriveBridgeTest {
                   document.body.append(o);true""")
                 waitFor("window.__opaque!==null")
                 assertEquals("false",js("window.__opaque.exposed||window.__opaque.canReachParent"))
+                // The separate notebook device verification/launcher channel
+                // also fails closed from a same-origin subframe and malformed
+                // challenge. No real biometric credential is requested.
+                waitFor("typeof window.learnWorkspaceBridge?.postMessage==='function'")
+                js("""window.__workspaceProbe=null;window.learnWorkspaceBridge.onmessage=e=>window.__workspaceProbe=JSON.parse(e.data);
+                    window.learnWorkspaceBridge.postMessage(JSON.stringify({method:'probe',id:'workspace-main'}));true""")
+                waitFor("window.__workspaceProbe?.result?.ready===true")
+                js("""window.__workspaceProbe=null;window.learnWorkspaceBridge.postMessage(JSON.stringify({method:'authenticate',id:'workspace-invalid',challenge:'bad',docId:'d',owner:'o'}));true""")
+                waitFor("window.__workspaceProbe?.id==='workspace-invalid'")
+                assertEquals("true",js("Boolean(__workspaceProbe.result.error&&!__workspaceProbe.result.verified)"))
+                js("""window.__workspaceFrame=false;window.__workspaceAttempt=false;
+                    const q=document.createElement('iframe');q.srcdoc='<html><body></body></html>';
+                    q.onload=()=>{const b=q.contentWindow.learnWorkspaceBridge;if(b){b.onmessage=()=>window.__workspaceFrame=true;b.postMessage(JSON.stringify({method:'probe',id:'workspace-frame'}));}window.__workspaceAttempt=true;};document.body.append(q);true""")
+                waitFor("window.__workspaceAttempt===true");SystemClock.sleep(1200)
+                assertEquals("false",js("window.__workspaceFrame"))
+                scenario.onActivity { activity ->
+                    activity.onNewIntent(android.content.Intent("co.societyofmind.learn.action.QUICK_NOTE").putExtra("shortcutProof","forged"))
+                    assertNull(activity.takeQuickNoteRequest())
+                }
                 // Confirm main frame still replies after both forbidden paths.
                 js("window.__driveProbe=null;window.studyDriveAuthBridge.postMessage(JSON.stringify({method:'probe',id:'main-again'}));true")
                 waitFor("window.__driveProbe?.id==='main-again'")

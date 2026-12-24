@@ -51,6 +51,9 @@ class MainActivity : BridgeActivity() {
     private var startX = 0f
     private var startY = 0f
     private var tracking = false
+    private val quickNote=NativeQuickNote(this)
+    fun takeQuickNoteRequest():String?=quickNote.take()
+    fun listenQuickNote(listener:Runnable){quickNote.listen(listener)}
 
     fun setBarSurfaces(top: Int, bottom: Int) {
         topBar.color = top or Color.BLACK
@@ -92,6 +95,7 @@ class MainActivity : BridgeActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         LearnUpdate.schedule(this)
+        quickNote.install();quickNote.accept(intent)
         // Capacitor 8's SystemBars inset workaround is disabled in package-site.mjs.
         // Pad the common WebView/native reader parent exactly once, including IME.
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -137,6 +141,7 @@ class MainActivity : BridgeActivity() {
         registerPlugin(HandwritingNative::class.java)
         registerPlugin(StudyDriveNative::class.java)
         registerPlugin(MembershipNative::class.java)
+        registerPlugin(LearnWorkspaceNative::class.java)
         super.load()
         val learnBridge = bridge
         learnBridge.setWebViewClient(object : BridgeWebViewClient(learnBridge) {
@@ -221,7 +226,7 @@ class MainActivity : BridgeActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        restoreSignIn(intent)
+        if(!quickNote.accept(intent))restoreSignIn(intent)
     }
 
     private fun restoreSignIn(intent: Intent) {

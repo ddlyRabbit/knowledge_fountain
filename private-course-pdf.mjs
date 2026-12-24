@@ -9,15 +9,15 @@ export function openPrivatePdf({manifest,binding,assetId,page=1,current=()=>true
   const dialog=document.createElement("dialog");dialog.className="private-drive-pdf";dialog.setAttribute("aria-label","Read and annotate "+asset.title);
   const header=document.createElement("header"),heading=document.createElement("strong");heading.textContent=asset.title;
   const close=document.createElement("button");close.type="button";close.className="btn";close.textContent="Close PDF";close.onclick=()=>dialog.close();header.append(heading,close);
-  const status=document.createElement("p");status.setAttribute("role","status");status.textContent="Opening your private PDF…";dialog.append(header,status);
-  const connect=document.createElement("button");connect.type="button";connect.className="btn";connect.textContent="Connect Google Drive";connect.hidden=true;dialog.append(connect);
+  const status=document.createElement("p");status.setAttribute("role","status");status.textContent="Opening your private PDF…";const statusPanel=document.createElement("div");statusPanel.className="private-drive-pdf-status";statusPanel.append(status);dialog.append(header,statusPanel);
+  const connect=document.createElement("button");connect.type="button";connect.className="btn";connect.textContent="Connect Google Drive";connect.hidden=true;statusPanel.append(connect);
   const frame=document.createElement("iframe");frame.title="Private PDF annotation reader";frame.setAttribute("referrerpolicy","no-referrer");frame.setAttribute("allow","microphone 'none'; camera 'none'");frame.hidden=true;
   let settled=false,ready=false,accessReady=false,readOnly=true,grant=null,deadline,requestId=null;
   const active=()=>{try{return opened===dialog&&owner()===binding.owner&&!!requireCourseBinding(binding)&&(!settled?current():true);}catch{return false;}};
-  const failure=message=>{clearTimeout(deadline);if(!active()){dialog.close();return;}status.hidden=false;status.textContent=message;connect.hidden=false;};
+  const failure=message=>{clearTimeout(deadline);if(!active()){dialog.close();return;}statusPanel.hidden=false;status.hidden=false;status.textContent=message;connect.hidden=false;};
   function send(){
     if(!active()||!ready||!accessReady)return;
-    requestId=crypto.randomUUID();status.hidden=false;status.textContent="Opening your private PDF…";connect.hidden=true;frame.hidden=false;
+    requestId=crypto.randomUUID();statusPanel.hidden=false;status.hidden=false;status.textContent="Opening your private PDF…";connect.hidden=true;frame.hidden=false;
     frame.contentWindow.postMessage({type:"som-notebooks:open-pdf",context:{courseHash:manifest.courseHash,assetId,page,requestId},readOnly:readOnly||grant&&!grant.stillCurrent?.()},location.origin);
     clearTimeout(deadline);deadline=setTimeout(()=>failure("PDF did not open. Reconnect Drive and try again."),45000);
   }
@@ -27,7 +27,7 @@ export function openPrivatePdf({manifest,binding,assetId,page=1,current=()=>true
     else if(e.data.type==="som-notebooks:membership"){void import("./membership-learn.mjs").then(m=>m.showLearnMembership()).catch(()=>{});}
     else if(e.data.type==="som-notebooks:connect"){failure("Connect your original Google Drive account to open this PDF.");}
     else if(e.data.requestId===requestId&&e.data.type==="som-notebooks:error"){failure(String(e.data.message||"Could not open PDF.").slice(0,300));}
-    else if(e.data.type==="som-notebooks:pdf-opened"&&e.data.requestId===requestId&&e.data.courseHash===manifest.courseHash&&e.data.assetId===assetId&&e.data.page===page){clearTimeout(deadline);status.hidden=true;connect.hidden=true;if(!settled){settled=true;resolve();}}
+    else if(e.data.type==="som-notebooks:pdf-opened"&&e.data.requestId===requestId&&e.data.courseHash===manifest.courseHash&&e.data.assetId===assetId&&e.data.page===page){clearTimeout(deadline);statusPanel.hidden=true;status.hidden=true;connect.hidden=true;if(!settled){settled=true;resolve();}}
   }
   function ownerChanged(){if(!active())dialog.close();}
   function mount(){if(frame.isConnected){send();return;}frame.src="/c++/notebooks/index.html?embed=1";dialog.append(frame);deadline=setTimeout(()=>failure("Private PDF reader unavailable. Try again."),15000);}

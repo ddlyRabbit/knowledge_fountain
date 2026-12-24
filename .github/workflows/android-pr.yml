@@ -1,7 +1,7 @@
 name: Android development checks
 on:
   pull_request:
-    branches: [main, codex/android-app]
+    branches: [main, codex/android-app, dot/integrated-store-learn]
 permissions:
   contents: read
 concurrency:

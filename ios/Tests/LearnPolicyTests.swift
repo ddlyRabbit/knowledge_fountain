@@ -66,6 +66,24 @@ final class LearnPolicyTests:XCTestCase {
         XCTAssertEqual(web.scrollView.contentInsetAdjustmentBehavior,.never)
         print("Actual native WKWebView frame="+String(describing:web.frame)+" safe="+String(describing:safe)+" insets="+String(describing:root.view.safeAreaInsets))
     }
+    @MainActor func testNativeDeviceScopeAndPencilPreferenceActions(){
+        XCTAssertEqual(LearnPencilBridge.actionName(.switchEraser),"switchEraser")
+        XCTAssertEqual(LearnPencilBridge.actionName(.switchPrevious),"switchPrevious")
+        XCTAssertEqual(LearnPencilBridge.actionName(.showColorPalette),"showColorPalette")
+        XCTAssertNil(LearnPencilBridge.actionName(.ignore))
+        if #available(iOS 17.5, *){XCTAssertEqual(LearnPencilBridge.actionName(.showContextualPalette),"showContextualPalette")}
+        if #available(iOS 18.0, *){XCTAssertNil(LearnPencilBridge.actionName(.runSystemShortcut))}
+        XCTAssertTrue(WorkspaceDeviceTools.validScope(challenge:UUID().uuidString,doc:"notebook-1",owner:"private-account"))
+        XCTAssertFalse(WorkspaceDeviceTools.validScope(challenge:"bad",doc:"notebook-1",owner:"private-account"))
+        XCTAssertFalse(WorkspaceDeviceTools.validScope(challenge:UUID().uuidString,doc:"",owner:"private-account"))
+        XCTAssertFalse(WorkspaceDeviceTools.validScope(challenge:UUID().uuidString,doc:"notebook",owner:"owner\nother"))
+        let queue=NativeQuickNoteQueue.shared
+        _=queue.take()
+        XCTAssertFalse(queue.receive(UIApplicationShortcutItem(type:"forged",localizedTitle:"Forged")))
+        XCTAssertNil(queue.take())
+        XCTAssertTrue(queue.receive(UIApplicationShortcutItem(type:"co.societyofmind.learn.ios.quick-note",localizedTitle:"Quick Note")))
+        XCTAssertNotNil(queue.take());XCTAssertNil(queue.take())
+    }
     func testPencilGeometryClipsAndNormalizes(){
         let r=PencilRegion(id:"pencil-1",epoch:3,left:20,top:50,width:400,height:800,clipLeft:30,clipTop:100,clipWidth:380,clipHeight:400)
         XCTAssertTrue(r.isValid)

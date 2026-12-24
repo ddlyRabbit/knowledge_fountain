@@ -1,7 +1,7 @@
 name: Learn iOS development checks
 on:
   pull_request:
-    branches: [main, dot/study-mode-shared-drive]
+    branches: [main, dot/study-mode-shared-drive, dot/integrated-store-learn]
     paths:
       - 'ios/**'
       - 'annotate.mjs'
@@ -46,6 +46,7 @@ jobs:
           node worker/tests/google-auth.mjs
           node tests/shared-drive-session.mjs
           node tests/ios-web-session-bridge.mjs
+          node tests/ios-native-export.mjs
           node --check ios/scripts/fixture-server.mjs
           node --check ios/Resources/native-pencil.js
           python3 - <<'PYPLIST'

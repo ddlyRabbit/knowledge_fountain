@@ -37,13 +37,15 @@ struct PencilRegionUpdate: Codable {
 }
 
 @MainActor
-final class LearnPencilBridge: NSObject, WKScriptMessageHandlerWithReply, UIGestureRecognizerDelegate {
+final class LearnPencilBridge: NSObject, WKScriptMessageHandlerWithReply, UIGestureRecognizerDelegate, UIPencilInteractionDelegate {
     private let policy: LearnWebPolicy
     private weak var webView: WKWebView?
     private var capture: NativePencilCapture?
     private var generation = 0
     private var accepting=false
     private var token:String?
+    private var pendingBatches:[[String:Any]]=[]
+    private var draining=false
     init(policy: LearnWebPolicy) { self.policy=policy }
     func install(in content: WKUserContentController) {
         content.addScriptMessageHandler(self, contentWorld:.page, name:"learnPencil")
@@ -63,6 +65,9 @@ final class LearnPencilBridge: NSObject, WKScriptMessageHandlerWithReply, UIGest
         recognizer.output={ [weak self] batch in self?.emit(batch) }
         webView.addGestureRecognizer(recognizer)
         capture=recognizer
+        let interaction=UIPencilInteraction()
+        interaction.delegate=self
+        webView.addInteraction(interaction)
     }
     func userContentController(_ userContentController: WKUserContentController,
                                didReceive message: WKScriptMessage,
@@ -78,21 +83,63 @@ final class LearnPencilBridge: NSObject, WKScriptMessageHandlerWithReply, UIGest
     }
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer,
                            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer) -> Bool { true }
+    // Respect the hardware/System Settings action. Unsupported actions, a
+    // cancelled squeeze, or no exact active editor region are deliberately inert.
+    static func actionName(_ preferred: UIPencilPreferredAction) -> String? {
+        if preferred == .switchEraser { return "switchEraser" }
+        if preferred == .switchPrevious { return "switchPrevious" }
+        if preferred == .showColorPalette { return "showColorPalette" }
+        if #available(iOS 17.5, *) {
+            if preferred == .showInkAttributes { return "showInkAttributes" }
+            if preferred == .showContextualPalette { return "showContextualPalette" }
+        }
+        return nil
+    }
+    private func perform(_ preferred: UIPencilPreferredAction, hover: CGPoint? = nil) {
+        guard let action=Self.actionName(preferred),let region=capture?.actionRegion(hover: hover) else { return }
+        emit(["phase":"action","action":action,"regionId":region.id,"epoch":region.epoch])
+    }
+    func pencilInteractionDidTap(_ interaction: UIPencilInteraction) {
+        // Modern OS dispatches the richer callback; never handle both.
+        if #available(iOS 17.5, *) { return }
+        perform(UIPencilInteraction.preferredTapAction)
+    }
+    @available(iOS 17.5, *)
+    func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveTap tap: UIPencilInteraction.Tap) {
+        perform(UIPencilInteraction.preferredTapAction,hover:tap.hoverPose?.location)
+    }
+    @available(iOS 17.5, *)
+    func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveSqueeze squeeze: UIPencilInteraction.Squeeze) {
+        guard squeeze.phase == .ended else { return }
+        perform(UIPencilInteraction.preferredSqueezeAction,hover:squeeze.hoverPose?.location)
+    }
     private func emit(_ batch: [String:Any]) {
-        guard let webView,let token,policy.isTrustedURL(webView.url) else { return }
+        guard accepting,let webView,let token,policy.isTrustedURL(webView.url) else { return }
+        if pendingBatches.count>=128 { pendingBatches.removeAll();capture?.cancelActive();return }
         var scoped=batch;scoped["token"]=token
-        // callAsyncJavaScript passes data as arguments rather than interpolating
-        // native samples into JavaScript source.
-        webView.callAsyncJavaScript("window.learnPencilHost?.receive(batch); return true",
-                                    arguments:["batch":scoped],in:nil,in:.page) { _ in }
+        pendingBatches.append(scoped)
+        if draining{return};draining=true
+        Task { @MainActor [weak self] in
+            guard let self else{return}
+            defer{self.draining=false}
+            while !self.pendingBatches.isEmpty {
+                let next=self.pendingBatches.removeFirst()
+                guard self.accepting,let webView=self.webView,self.policy.isTrustedURL(webView.url),
+                      let expected=next["token"] as? String,expected==self.token else{continue}
+                // Native input batches are delivered in exact order. Navigation
+                // invalidates the token, including any result already in flight.
+                _ = try? await webView.callAsyncJavaScript("return window.learnPencilHost?.receive(batch) ?? false",
+                    arguments:["batch":next],in:nil,contentWorld:.page)
+            }
+        }
     }
     func cancel() { capture?.cancelActive() }
-    func cancelAndClear() { capture?.cancelActive();accepting=false;token=nil;capture?.setRegions([],viewport:.zero);generation=0 }
+    func cancelAndClear() { capture?.cancelActive();accepting=false;token=nil;pendingBatches.removeAll();capture?.setRegions([],viewport:.zero);generation=0 }
     private func activate(){
         guard let webView,let token,policy.isTrustedURL(webView.url)else{return}
         webView.callAsyncJavaScript("window.learnPencilHost?.activate(token); return true",arguments:["token":token],in:nil,in:.page){_ in}
     }
-    func navigationDidCommit(){accepting=true;token=UUID().uuidString;generation=0;activate()}
+    func navigationDidCommit(){pendingBatches.removeAll();accepting=true;token=UUID().uuidString;generation=0;activate()}
     func navigationDidFinish(){activate()}
     func navigationDidFail(){navigationDidCommit()}
 }
@@ -103,12 +150,24 @@ final class NativePencilCapture: UIGestureRecognizer {
     private var regions: [PencilRegion]=[]
     private var viewport: CGSize = .zero
     private var active: PencilRegion?
+    private var lastTouched: PencilRegion?
     private weak var tracked: UITouch?
     private var pointerId = -1000
     private var lastTime: TimeInterval = -1
     func setRegions(_ next:[PencilRegion],viewport size:CGSize) {
         if let active, !next.contains(active) || size != viewport { cancelActive() }
+        if let lastTouched, !next.contains(lastTouched) || size != viewport { self.lastTouched=nil }
         regions=next;viewport=size
+    }
+    func actionRegion(hover: CGPoint?) -> PencilRegion? {
+        guard active==nil else{return nil}
+        if let hover {
+            guard let view,view.bounds.width>0,view.bounds.height>0,viewport.width>0,viewport.height>0 else{return nil}
+            let p=CGPoint(x:hover.x*viewport.width/view.bounds.width,y:hover.y*viewport.height/view.bounds.height)
+            return regions.reversed().first(where:{$0.contains(p)})
+        }
+        if let lastTouched,regions.contains(lastTouched){return lastTouched}
+        return regions.count==1 ? regions.first : nil
     }
     private func point(_ touch:UITouch) -> CGPoint? {
         guard let view,view.bounds.width>0,view.bounds.height>0,viewport.width>0,viewport.height>0 else{return nil}
@@ -134,7 +193,7 @@ final class NativePencilCapture: UIGestureRecognizer {
         guard active==nil,let touch=touches.first(where:{$0.type == .pencil}),let p=point(touch),
               let region=regions.reversed().first(where:{$0.contains(p)}) else {state = .failed;return}
         pointerId = pointerId <= -1_000_000 ? -1000 : pointerId-1
-        active=region;tracked=touch;lastTime = -1
+        active=region;lastTouched=region;tracked=touch;lastTime = -1
         state = .began
         send("begin",[touch])
     }
