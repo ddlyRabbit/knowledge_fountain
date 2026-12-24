@@ -48,11 +48,11 @@ const ROOT=path.resolve(__dirname,".."),origin="https://learn.societyofmind.co",
   await page.goto(origin+"/");await page.getByRole("link",{name:"Sign in with Google"}).waitFor();
   assert.equal(await page.getByRole("link",{name:"Sign in with GitHub",exact:true}).count(),0);
   await page.goto(origin+"/c++/#/settings");
-  const account=page.locator(".card.account"),google=account.getByRole("link",{name:"Sign in with Google",exact:true}),without=account.getByRole("link",{name:"Sign in without Drive access"});
+  const account=page.locator(".card.account"),google=account.getByRole("link",{name:"Sign in with Google",exact:true}),without=account.getByRole("link",{name:"Sign in and connect Drive (optional)"});
   await google.waitFor();await without.waitFor();
   const normal=new URL(await google.getAttribute("href")),optional=new URL(await without.getAttribute("href"));
-  assert.equal(normal.origin,api);assert.equal(normal.pathname,"/login");assert.equal(normal.searchParams.has("drive"),false);
-  assert.equal(optional.pathname,"/login");assert.equal(optional.searchParams.get("drive"),"0");
+  assert.equal(normal.origin,api);assert.equal(normal.pathname,"/login");assert.equal(normal.searchParams.get("drive"),"0");
+  assert.equal(optional.pathname,"/login");assert.equal(optional.searchParams.has("drive"),false);
   assert.equal(await page.getByRole("link",{name:"Sign in with GitHub",exact:true}).count(),0);
   await page.goto(origin+"/c++/#/day/1");await page.getByRole("button",{name:/^Read Compilation and linking/}).click();
   await page.getByRole("button",{name:"My notebook",exact:true}).click();

@@ -80,6 +80,8 @@ function transferThen(blob, action) {
 }
 window.tabletDownload = (blob,json=false) =>
   transferThen(blob, () => tablet().download({json,name:blob.name || "",course:activeCourse()}));
+// Only the two bounded, app-generated private-course template exports.
+window.tabletCourseTemplateDownload=(blob,templateKind)=>{if(!["zip","schema"].includes(templateKind)||blob.size<1||blob.size>1024*1024)throw Error("Invalid course template");return transferThen(blob,()=>tablet().download({templateKind,course:activeCourse()}));};
 
 let lastOfflineSession = null;
 let sessionTail=Promise.resolve();
@@ -166,12 +168,13 @@ window.tabletBack = () => {
   return true;
 };
 
-window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,loadBlob,study}) => {
+window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,loadBlob,study,readOnly=false}) => {
   if (document.querySelector(".ink-reader")) return;
   const plugin = tablet();
   const dialog = document.createElement("dialog");
   dialog.className = "ink-reader tablet-reader";
-  dialog.setAttribute("aria-label","PDF reader");
+  dialog.setAttribute("aria-label",readOnly?"Read-only PDF reader":"PDF reader");
+  if(readOnly)dialog.dataset.membershipReadOnly="true";
   dialog.innerHTML = `
     <header>
       <button id="list" aria-pressed="false">Checklist</button>
@@ -326,7 +329,8 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
     dialog.querySelectorAll("button,input").forEach(b => {if(!b.closest(".study-notes-panel"))b.disabled=busy;});
     $("#prev").disabled = busy || current <= 1;
     $("#next").disabled = busy || current >= Number(input.max);
-    $("#clean-ink").disabled=busy||drawing||closing||exporting||cleaning||!baseReady||!loadedPages.has(current);
+    $("#clean-ink").disabled=readOnly||busy||drawing||closing||exporting||cleaning||!baseReady||!loadedPages.has(current);
+    if(readOnly)dialog.querySelectorAll("[data-mode],#undo,#redo,input[type=color],input[type=range]").forEach(b=>b.disabled=true);
     $("#cancel-cleanup").hidden=!cleanupController;$("#cancel-cleanup").disabled=!cleanupController;
   }
   function cleanup() {
@@ -401,7 +405,7 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
 
     }catch(error){console.warn("Study notebook not available",error);}
   }
-  $("strong").textContent = name;
+  $("strong").textContent = readOnly?"Read-only · "+name:name;
   $("#close").onclick = close;
   dialog.oncancel = event => { event.preventDefault(); if(studyHost?.active)studyHost.close();else close(); };
   function configure() {
@@ -544,8 +548,8 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
     listeners.push(await plugin.addListener("inkPause",()=>flush().catch(showError)));
     const digest=stored ? (await plugin.inkDigest({owner:stored.owner,book:id,course:stored.course||activeCourse(),generation:stored.generation})).digest :
       await (await import(new URL("/c++/ink-layer.mjs?v=2",location.href).href)).digest(blob);
-    const {count} = stored ? await plugin.openStored({...bounds(),owner:stored.owner,book:stored.book,course:stored.course||activeCourse(),generation:stored.generation,doc:digest,key:(activeCourse()==="cpp"?"":activeCourse()+"-")+stored.owner+"-"+id+"-"+name,page}) :
-      await transferThen(blob, () => plugin.open({...bounds(),book:id,course:activeCourse(),doc:digest,key:(activeCourse()==="cpp"?"":activeCourse()+"-")+id+"-"+name,page}));
+    const {count} = stored ? await plugin.openStored({...bounds(),owner:stored.owner,book:stored.book,course:stored.course||activeCourse(),generation:stored.generation,doc:digest,readOnly,key:(activeCourse()==="cpp"?"":activeCourse()+"-")+stored.owner+"-"+id+"-"+name,page}) :
+      await transferThen(blob, () => plugin.open({...bounds(),book:id,course:activeCourse(),doc:digest,readOnly,key:(activeCourse()==="cpp"?"":activeCourse()+"-")+id+"-"+name,page}));
     opened=true;
     pageCount=count;
     input.max=count;
@@ -569,7 +573,7 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
     if(study?.open)studyHost?.open();
     // A resumed page or early scroll may have changed the initial target.
     schedulePages();
-    status.textContent=layer.message;
+    status.textContent=readOnly?"Read-only · Export and your existing annotations remain available.":layer.message;
   } catch (e) {
     if(opened){
       closing=true;
@@ -621,6 +625,13 @@ window.tabletUpdates={
       const state=await release("state");
       if(last===JSON.stringify(state))return;
       last=JSON.stringify(state);
+      if(state.channel==="play"){
+        card.querySelector(".sec-h small").textContent="Google Play manages updates";
+        for(const label of card.querySelectorAll("label"))label.hidden=true;
+        const b=card.querySelector("button");b.textContent="Open Google Play";
+        b.onclick=()=>release("install").catch(showError);
+        status.textContent=state.status;links.replaceChildren();return;
+      }
       boxes.forEach(b=>{b.checked=state[b.name]});
       status.textContent=(state.version?"Learn 0.1."+state.version+" · ":"")+state.status;
       links.replaceChildren();

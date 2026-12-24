@@ -77,9 +77,9 @@ const server=http.createServer((req,res)=>{
           return new Response(Uint8Array.from(result.body),{status:result.status,headers:result.headers});
         };
         window.hash=hash;window.openLayer=(n=1)=>openLayer(["12","cpp",book],hash,request,{page:n});
-        window.show=async(n=1)=>{
+        window.show=async(n=1,readOnly=false)=>{
           window.layer=await openLayer(["12","cpp",book],hash,request,{page:n});
-          await editor.openReader(lib,blob,n,"Sync.pdf",{key:"shared-"+book,layer:window.layer});
+          await editor.openReader(lib,blob,n,"Sync.pdf",{key:"shared-"+book,layer:window.layer,readOnly});
         };
       },{bytes,book});
     }
@@ -126,6 +126,18 @@ const server=http.createServer((req,res)=>{
     assert.equal(fromWeb.length,2);assert.ok(fromWeb[0].samples.length>4&&fromWeb[0].outlines.length>1);
     await close(second);
 
+    // An expired membership must not strand existing marks or PDF export.
+    // Opening in read-only mode cannot add/erase/clean marks.
+    await second.evaluate(()=>show(1,true));await ready(second);
+    await second.waitForFunction(expected=>document.querySelector('canvas[data-ink="finished"]').toDataURL()===expected,localPixels);
+    assert(await second.locator('[data-tool="pen"]').isDisabled());
+    assert(await second.locator('[data-tool="erase"]').isDisabled());
+    assert(await second.locator('#clean-ink').isDisabled());
+    await stroke(second,30);
+    assert.equal((await second.evaluate(()=>layer.loadPage(1))).length,2);
+    const [download]=await Promise.all([second.waitForEvent('download'),second.locator('#download').click()]);
+    assert.equal(fs.readFileSync(await download.path()).subarray(0,5).toString(),'%PDF-');
+    await close(second);
     // A second device edits while offline and removes one original stroke.
     const native=await second.evaluate(async id=>{
       window.offline=true;const layer=await openLayer(1);

@@ -125,7 +125,7 @@ class Tablet : Plugin() {
     fun login(call: PluginCall) {
         activity.runOnUiThread {
             try {
-                (activity as MainActivity).signIn(course(call),call.getBoolean("google",false)==true,call.getBoolean("requestDrive",true)==true)
+                (activity as MainActivity).signIn(course(call),call.getBoolean("google",false)==true,call.getBoolean("requestDrive",true)==true,call.getBoolean("apple",false)==true,call.getString("linkProof"))
                 call.resolve()
             } catch (e: Exception) { call.reject("Open a browser to sign in.", e) }
         }
@@ -226,13 +226,17 @@ class Tablet : Plugin() {
     fun download(call: PluginCall) {
         val resolver = context.contentResolver
         val json = call.getBoolean("json",false) == true
+        val templateKind = call.getString("templateKind")
+        if (templateKind != null && (json || templateKind !in listOf("zip", "schema") || !incoming.isFile || incoming.length() !in 1L..(1024L*1024L))) {
+            incoming.delete(); call.reject("Invalid course template"); return
+        }
         val values = ContentValues().apply {
             val supplied = call.getString("name")?.replace(Regex("[^\\p{L}\\p{N}._ -]"), "_")?.take(160)
             val scope=course(call).takeIf { it.matches(Regex("[a-z][a-z0-9-]{0,39}")) } ?: OfflineBooks.LEGACY_COURSE
-            put(MediaStore.MediaColumns.DISPLAY_NAME, if (json) {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, if (templateKind == "zip") "Learn-example-course.zip" else if (templateKind == "schema") "Learn-course-schema-v1.json" else if (json) {
                 if(scope==OfflineBooks.LEGACY_COURSE) "cpp-refresh-progress.json" else "$scope-progress.json"
             } else (supplied?.takeIf { it.endsWith(".pdf", true) } ?: "Annotated book.pdf"))
-            put(MediaStore.MediaColumns.MIME_TYPE, if (json) "application/json" else "application/pdf")
+            put(MediaStore.MediaColumns.MIME_TYPE, if (templateKind == "zip") "application/zip" else if (templateKind == "schema" || json) "application/json" else "application/pdf")
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
         try {
@@ -438,7 +442,7 @@ class Tablet : Plugin() {
                             }
                         }
                     },
-                    { drawing -> notifyListeners("inkGesture",JSObject().put("drawing",drawing)) })
+                    { drawing -> notifyListeners("inkGesture",JSObject().put("drawing",drawing)) },call.getBoolean("readOnly",false)==true)
                 view = created
                 place(created,call)
                 val parent = activity.findViewById<FrameLayout>(android.R.id.content)
@@ -481,6 +485,7 @@ class Tablet : Plugin() {
             if (view == null || outbox == null) { call.reject("Reader closed"); return@runOnUiThread }
             try {
                 val action = call.getString("action")
+                if(view.readOnly && action in setOf("beginCleanup","insertCleanup","pen","undo","redo"))error("This reader opened in read-only mode")
                 if (view.busy && action !in setOf("resize","pendingInk","ackInk")) error("Finish the stroke first")
                 if (view.frozen && action !in setOf("resume", "resize","pendingInk","ackInk")) error("PDF save is in progress")
                 if(view.cleaning && action !in setOf("resize","pendingInk","ackInk","insertCleanup","endCleanup"))error("Finish handwriting cleanup first")

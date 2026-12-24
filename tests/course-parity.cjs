@@ -65,7 +65,21 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
      'Access-Control-Allow-Headers':'Content-Type,X-Learn-Account,Authorization','Access-Control-Allow-Methods':'GET,PUT,OPTIONS'
     };
     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
-    if(url.pathname==='/web-session')return route.fulfill({status:200,headers,json:{enabled:true,user:loggedIn}});
+    if(url.pathname==='/auth-config'){
+     assert.equal(req.method(),'GET');assert.equal(req.headers()['x-learn-account'],undefined);
+     return route.fulfill({status:200,headers,json:{enabled:true,authProvider:'google',appleWebEnabled:true}});
+    }
+    if(url.pathname==='/web-session')return route.fulfill({status:200,headers,json:{enabled:true,user:loggedIn,authProvider:'google'}});
+    if(url.pathname==='/membership/v1/status'){
+     assert.equal(req.method(),'GET');const account=req.headers()['x-learn-account'];
+     if(account&&account!==String(loggedIn?.id))return route.fulfill({status:409,headers,json:{error:'account changed'}});
+     return route.fulfill({status:200,headers,json:{enabled:false}});
+    }
+    if(url.pathname==='/account/me'){
+     assert.equal(req.method(),'GET');
+     if(req.headers()['x-learn-account']!==String(loggedIn?.id))return route.fulfill({status:401,headers,json:{error:'account changed'}});
+     return route.fulfill({status:200,headers,json:{user:{...loggedIn,canonicalId:'00000000-0000-4000-8000-'+String(loggedIn.id).padStart(12,'0')}}});
+    }
     if(url.pathname==='/private-course-catalog/v1.json'){
      assert.equal(req.method(),'GET');
      const owner=req.headers()['x-learn-account'];
@@ -237,7 +251,7 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    await other.evaluate(k=>localStorage.removeItem(k),accountKey);
    await page.waitForFunction(count=>document.querySelectorAll('.courses>.course').length===count,courses.length);
    await assertGrid(page,[]);
-   assert.equal(await page.locator('#acct').innerText(),'Sign in');
+   assert.match(await page.locator('#acct').innerText(),/Sign in|Continue with Google/);
    await page.reload();
    await assertGrid(page,[]);
    assert.deepEqual(errors,[]);

@@ -21,8 +21,14 @@ import { attemptCookie, attemptKey, browserNonce, clearAttemptCookie, OAUTH_ATTE
 import { WEB_SCHEMA, webOrigin, browserAccount, browserSession } from "./web-session.js";
 import { IOS_RETURN, IOS_SCHEMA, iosAttemptParams, iosBeginWrites, claimIosAttempt, iosCodeWrite, iosCallbackLocation, iosWebSession } from "./ios-auth.js";
 
+import { ACCOUNT_SCHEMA, canonicalAccount, boundedBody, requestDeletion, deletionStatus, processAccountDeletions, deleting } from "./account-core.js";
+import { appleEnabled, appleWebEnabled, appleChallenge, appleComplete, revokeAppleTokens, appleWebStart, appleWebCallback, redeemAppleWeb, appleAccountNotification } from "./apple-auth.js";
+import { ACCOUNT_DELETE_PAGE, accountDeletePage } from "./account-delete-page.js";
+
 import { GOOGLE_SCHEMA, authProvider, googleEnabled, nativeGoogleProof, googleStart, googleCallback, redeemGoogle, accountUser, identitySelect, identityJoin } from "./google-auth.js";
 
+import { membershipEnabled, membershipPath, membershipHandlers } from "./membership.js";
+import {membershipTerms} from "./membership-terms.js";
 const DEFAULT_SITES = ["https://learn.societyofmind.co/c++/", "https://ddlyrabbit.github.io/knowledge_fountain/", "https://learn.societyofmind.co/"];
 // learn.societyofmind.co is the course home page; /c++/ serves the C++ site from GitHub Pages, which stays the source.
 const SITE_HOST = "learn.societyofmind.co";
@@ -35,6 +41,7 @@ const SCHEMA = [
   WEB_SCHEMA,
   ...IOS_SCHEMA,
   ...GOOGLE_SCHEMA,
+  ...ACCOUNT_SCHEMA,
   "CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY, login TEXT NOT NULL, avatar TEXT, created INTEGER NOT NULL, seen INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, uid INTEGER NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL)",
   "CREATE TABLE IF NOT EXISTS oauth_states (state TEXT PRIMARY KEY, return_to TEXT NOT NULL, created INTEGER NOT NULL)",
@@ -241,7 +248,7 @@ function queueSignupNotice(env, ctx, created, username, provider="github") {
   const send = Promise.resolve().then(() => env.SIGNUP_EMAIL.send({
     from, to,
     subject: "New Learn sign-up",
-    text: "A new learner registered via " + (provider==="google"?"Google":"GitHub") + " on Society of Mind Learn.\n" +
+    text: "A new learner registered via " + (provider==="google"?"Google":provider==="apple"?"Apple":"GitHub") + " on Society of Mind Learn.\n" +
       handle + "Registered at: " + new Date(created).toISOString() + "\n"
   })).catch(() => {
     // Do not log recipient addresses, provider errors, or learner details.
@@ -365,8 +372,18 @@ async function serveSite(req, env, url, courses, handleQuiz) {
       const summary = summaries.find(c=>c.path===p);
       return summary ? publicText(summaryPage(summary,{authProvider:authProvider(env)}),"text/html") : new Response("Not found",{status:404});
     }
-    return publicText(homePage(courses,{summaries,website:true,authProvider:authProvider(env)}),"text/html");
+    return publicText(homePage(courses,{summaries,website:true,authProvider:authProvider(env),appleAvailable:appleWebEnabled(env)}),"text/html");
   }
+  if (p === "/support") return redirect("/support/");
+  if (p === "/support/") {
+    const email=/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(env.SOM_PUBLIC_SUPPORT_EMAIL||"")?env.SOM_PUBLIC_SUPPORT_EMAIL:null;
+    const html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Society of Mind support</title><link rel="stylesheet" href="/c++/learn.css"></head><body class="library"><main class="privacy-notice"><h1>Society of Mind support</h1><p>For Learn and SoM Notebooks.</p><h2>Account and privacy</h2><p><a href="/account/delete/">Delete your account or check a deletion receipt</a> · <a href="/privacy/">Privacy notice</a></p><h2>Membership</h2><p>Use Restore purchases in the app with your original account. Manage or cancel subscriptions in <a href="https://apps.apple.com/account/subscriptions">Apple</a> or <a href="https://play.google.com/store/account/subscriptions">Google Play</a>.</p><h2>Contact</h2>${email?`<p><a href="mailto:${email}">${email}</a></p>`:"<p>Support contact is not configured. Store distribution is not yet enabled.</p>"}<p>Never send your password, access tokens, or private notebook data.</p><p><a href="/">Return to Learn</a></p></main></body></html>`;
+    return new Response(req.method==="HEAD"?null:html,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"}});
+  }
+  if (p === "/account/delete") return redirect("/account/delete/");
+  if (p === ACCOUNT_DELETE_PAGE) return new Response(req.method==="HEAD"?null:accountDeletePage({enabled:env.SOM_ACCOUNT_DELETION==="1"}),{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"}});
+  if (p === "/membership-terms") return redirect("/membership-terms/" + url.search);
+  if (p === "/membership-terms/") return publicText(membershipTerms(),"text/html");
   if (p === "/privacy") return redirect("/privacy/" + url.search);
   if (p === "/privacy/") {
     return new Response(req.method === "HEAD" ? null : privacyPage({authProvider:authProvider(env)}), {
@@ -374,7 +391,7 @@ async function serveSite(req, env, url, courses, handleQuiz) {
     });
   }
   if (p === "/" || p === "/index.html") {
-    return new Response(req.method === "HEAD" ? null : homePage(courses, { preview, website:true,authProvider:authProvider(env) }), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" } });
+    return new Response(req.method === "HEAD" ? null : homePage(courses, { preview, website:true,authProvider:authProvider(env),appleAvailable:!preview&&appleWebEnabled(env) }), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" } });
   }
   if (p === "/cpp" || p === "/c++") return redirect(SITE_PREFIX + url.search);
   if (p.startsWith("/cpp/")) return redirect(SITE_PREFIX + p.slice(5) + url.search);
@@ -428,7 +445,7 @@ async function serveSite(req, env, url, courses, handleQuiz) {
   return new Response(response.body, { status: response.status, headers });
 }
 
-async function handle(req, env, courses, ctx, handleQuiz) {
+async function handle(req, env, courses, ctx, handleQuiz, membership) {
   const url = new URL(req.url);
   if (env.LEARN_PREVIEW === "1") {
     return previewResponse(secureLearnSite(await serveSite(req, env, url, courses, handleQuiz), url.protocol === "https:",url.pathname));
@@ -437,6 +454,7 @@ async function handle(req, env, courses, ctx, handleQuiz) {
     return secureLearnSite(await serveSite(req, env, url, courses, handleQuiz), url.protocol === "https:",url.pathname);
   }
   const p = url.pathname;
+  if(membershipPath(p)){if(membershipEnabled(env))await ensureSchema(env);return membership.handle(req,env);}
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(env, req) });
   if (p === "/" && req.method === "GET") return json(env, req, { ok: true, service: "cpp-refresh-api" });
   const quizCourse = QUIZ_PACK_PATH.exec(p)?.[1];
@@ -449,17 +467,43 @@ async function handle(req, env, courses, ctx, handleQuiz) {
     return handleQuiz.getPack(env,req,publicQuizCourse(courses,quizCourse));
   }
   await ensureSchema(env);
-  if (p === "/auth-config" && req.method === "GET") return json(env, req, {authProvider:authProvider(env),enabled:authProvider(env)==="google"?googleEnabled(env):!!env.GITHUB_CLIENT_ID});
+  if (p === "/auth-config" && req.method === "GET") return json(env, req, {authProvider:authProvider(env),enabled:authProvider(env)==="google"?googleEnabled(env):!!env.GITHUB_CLIENT_ID,appleEnabled:appleEnabled(env),appleWebEnabled:appleWebEnabled(env),accountDeletion:env.SOM_ACCOUNT_DELETION==="1",...(authProvider(env)==="google"&&/^AIza[\w-]{20,70}$/.test(env.LEARN_GOOGLE_PICKER_KEY||"")&&/^\d{5,20}$/.test(env.LEARN_GOOGLE_PROJECT_NUMBER||"")?{drivePicker:{apiKey:env.LEARN_GOOGLE_PICKER_KEY,projectNumber:env.LEARN_GOOGLE_PROJECT_NUMBER}}:{})});
   const primaryGoogle=authProvider(env)==="google";
-  if (p === "/login" && req.method === "GET") return primaryGoogle?googleStart(env,req,url,safeReturn(env,url.searchParams.get("return")||sites(env)[0])):login(env, req, url);
+  if(p==="/account/apple/notification")return appleAccountNotification(env,req,{json,err});
+  if(p==="/apple-login")return appleWebStart(env,req,url);
+  if(p==="/apple/callback")return appleWebCallback(env,req,fetch,created=>queueSignupNotice(env,ctx,created,null,"apple"));
+  if(p==="/apple-web-session")return redeemAppleWeb(env,req,{json,err,randomToken});
+  if(p==="/learn-apple-login")return appleWebStart(env,req,url,"learn-android");
+  if(p==="/learn-apple-session")return redeemAppleWeb(env,req,{json,err,randomToken},"learn-android");
+  if(p==="/notebooks-apple-login")return appleWebStart(env,req,url,"notebooks-android");
+  if(p==="/notebooks-apple-session")return redeemAppleWeb(env,req,{json,err,randomToken},"notebooks-android");
+  if(p==="/account/apple/challenge")return appleChallenge(env,req,{json,err});
+  if(p==="/account/apple/complete")return appleComplete(env,req,{json,err,randomToken,notice:created=>queueSignupNotice(env,ctx,created,null,"apple")});
+  if(p==="/account/deletion/status")return deletionStatus(env,req,{json,err});
+  async function startGoogle(ret,proof=null){
+    let uid=null;
+    if(url.searchParams.has("link")){
+      const link=url.searchParams.get("link");if(!/^[A-Za-z0-9_-]{43}$/.test(link||"")||url.searchParams.getAll("link").length!==1)return err(env,req,400,"Invalid link proof.");
+      const row=await env.DB.prepare("DELETE FROM account_link_codes WHERE code_hash=? AND created>? AND created<=? RETURNING uid").bind(await sha256Hex(link),Date.now()-120000,Date.now()).first();
+      if(!row||await deleting(env,row.uid))return err(env,req,401,"Link proof expired.");
+      uid=row.uid;
+    }
+    return googleStart(env,req,url,ret,proof,uid);
+  }
+  if(p==="/notebooks-android-login"||p==="/notebooks-ios-login"){
+    const platform=p.includes("android")?"notebooks-android":"notebooks-ios",proof=nativeGoogleProof(url,platform);
+    return primaryGoogle&&proof?startGoogle(null,proof):err(env,req,400,"Notebooks sign-in unavailable.");
+  }
+  if(p==="/notebooks-android-session"||p==="/notebooks-ios-session")return redeemGoogle(env,req,{json,err,randomToken},p.includes("android")?"notebooks-android":"notebooks-ios");
+  if (p === "/login" && req.method === "GET") return primaryGoogle?startGoogle(safeReturn(env,url.searchParams.get("return")||sites(env)[0])):login(env, req, url);
   if (p === "/google/callback" && req.method === "GET") return googleCallback(env,req,url,ctx,queueSignupNotice);
   if (p === "/android-login" && req.method === "GET") {
     const proof=nativeGoogleProof(url,"android");
-    return primaryGoogle && proof?googleStart(env,req,url,null,proof):err(env,req,400,"Android sign-in unavailable or invalid proof.");
+    return primaryGoogle && proof?startGoogle(null,proof):err(env,req,400,"Android sign-in unavailable or invalid proof.");
   }
   if(p === "/android-session")return redeemGoogle(env,req,{json,err,randomToken},"android");
   if (p === "/ios-login" && req.method === "GET") {
-    if(primaryGoogle){const proof=nativeGoogleProof(url,"ios");return proof && env.LEARN_IOS_AUTH==="1"?googleStart(env,req,url,null,proof):err(env,req,400,"iOS sign-in unavailable or invalid proof.");}
+    if(primaryGoogle){const proof=nativeGoogleProof(url,"ios");return proof && env.LEARN_IOS_AUTH==="1"?startGoogle(null,proof):err(env,req,400,"iOS sign-in unavailable or invalid proof.");}
     const proof = iosAttemptParams(env, req, url);
     if (!proof) return err(env, req, 400, "iOS sign-in unavailable or invalid proof.");
     return login(env, req, url, proof);
@@ -473,6 +517,16 @@ async function handle(req, env, courses, ctx, handleQuiz) {
   const user = await browserAccount(env, req) || await currentUser(env, req);
   if (!user) return err(env, req, 401, "Not signed in.");
   if (p === "/me" && req.method === "GET") return json(env, req, { user });
+  if(p==="/account/me"&&req.method==="GET")return json(env,req,{user:{...user,...await canonicalAccount(env,user)}});
+  if(p==="/account/delete")return requestDeletion(env,req,user,{json,err,randomToken});
+  if((p==="/account/link/google"||p==="/account/link/apple")&&req.method==="POST"){
+    const apple=p.endsWith("/apple");
+    if(req.headers.has("Origin")&&!webOrigin(req))return err(env,req,403,"Origin not allowed.");
+    if(apple?!appleWebEnabled(env):!primaryGoogle)return err(env,req,503,"Account linking unavailable.");
+    const body=await boundedBody(req,512);if(!body||body.confirm!==(apple?"LINK APPLE":"LINK GOOGLE")||Object.keys(body).join(",")!=="confirm")return err(env,req,400,"Confirm explicit account linking.");
+    const code=randomToken(32),table=apple?"apple_link_codes":"account_link_codes";await env.DB.batch([env.DB.prepare("DELETE FROM "+table+" WHERE uid=? OR created<=?").bind(user.id,Date.now()-120000),env.DB.prepare("INSERT INTO "+table+" VALUES(?,?,?)").bind(await sha256Hex(code),user.id,Date.now())]);
+    return json(env,req,{code,expiresIn:120});
+  }
   if (quizCourse || quizAttempts) {
     if (req.headers.has("Origin") && !webOrigin(req)) return err(env,req,403,"Origin not allowed.");
     const id = quizCourse || quizAttempts;
@@ -524,7 +578,8 @@ async function handle(req, env, courses, ctx, handleQuiz) {
   return err(env, req, 404, "Not found.");
 }
 
-export function createWorker(courses = publishedRuntimeCourses, {quizPacks,quizWires}={}) {
+export function createWorker(courses = publishedRuntimeCourses, {quizPacks,quizWires,membershipStore,membershipNow}={}) {
+  const membership=membershipHandlers({authenticate:async(env,req)=>await browserAccount(env,req)||await currentUser(env,req),store:membershipStore,now:membershipNow,...(membershipStore?{configured:()=>true}:{})});
   const handleQuiz=quizHandlers({json,err},quizPacks,quizWires);
   return {
     scheduled(event, env, ctx) {
@@ -535,11 +590,11 @@ export function createWorker(courses = publishedRuntimeCourses, {quizPacks,quizW
           console.warn("Scheduled private master import did not finish.");
         }));
       } else {
-        ctx.waitUntil(ensureSchema(env).then(async()=>{await env.DB.batch([env.DB.prepare("DELETE FROM google_attempts WHERE created<=?").bind(Date.now()-OAUTH_ATTEMPT_MS),env.DB.prepare("DELETE FROM google_login_codes WHERE created<=?").bind(Date.now()-120000)]);return sweepBookStorage(env);}));
+        ctx.waitUntil(ensureSchema(env).then(async()=>{await env.DB.batch([env.DB.prepare("DELETE FROM google_attempts WHERE created<=?").bind(Date.now()-OAUTH_ATTEMPT_MS),env.DB.prepare("DELETE FROM google_login_codes WHERE created<=?").bind(Date.now()-120000)]);await membership.sweep(env).catch(()=>console.warn("Membership reconciliation deferred."));await sweepBookStorage(env);return processAccountDeletions(env,{revokeApple:revokeAppleTokens});}));
       }
     },
     async fetch(req, env, ctx) {
-      try { return await handle(req, env, courses, ctx, handleQuiz); }
+      try { return await handle(req, env, courses, ctx, handleQuiz, membership); }
       catch (e) { return err(env, req, 500, "Server error."); }
     }
   };

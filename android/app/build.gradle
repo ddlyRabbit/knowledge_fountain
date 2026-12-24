@@ -3,16 +3,51 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
+def candidateVersionCode = (findProperty('learnVersionCode') ?: System.getenv('GITHUB_RUN_NUMBER') ?: '1').toString()
+def candidateVersionName = (findProperty('learnVersionName') ?: ('0.1.' + candidateVersionCode)).toString()
+if (!(candidateVersionCode ==~ /[1-9][0-9]{0,9}/) || candidateVersionCode.toLong()>2100000000L || !(candidateVersionName ==~ /[0-9]+\.[0-9]+\.[0-9]+/))
+    throw new GradleException('Invalid Learn release version')
+
 android {
     namespace 'co.societyofmind.learn'
     compileSdk 36
+    buildFeatures { buildConfig true }
     defaultConfig {
         applicationId 'co.societyofmind.learn.preview'
         minSdk 33
         targetSdk 36
-        versionCode = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
-        versionName = '0.1.' + versionCode
+        versionCode = candidateVersionCode.toInteger()
+        versionName = candidateVersionName
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    signingConfigs {
+        if (System.getenv('SOM_PLAY_SIGNING_ENABLED') == '1') {
+            def required = ['SOM_PLAY_UPLOAD_KEYSTORE','SOM_PLAY_UPLOAD_STORE_PASSWORD','SOM_PLAY_UPLOAD_KEY_ALIAS','SOM_PLAY_UPLOAD_KEY_PASSWORD']
+            if (required.any { !System.getenv(it) }) throw new GradleException('Play upload signing configuration incomplete')
+            if (!file(System.getenv('SOM_PLAY_UPLOAD_KEYSTORE')).isFile()) throw new GradleException('Play upload keystore unavailable')
+            playUpload {
+                storeFile file(System.getenv('SOM_PLAY_UPLOAD_KEYSTORE'))
+                storePassword System.getenv('SOM_PLAY_UPLOAD_STORE_PASSWORD')
+                keyAlias System.getenv('SOM_PLAY_UPLOAD_KEY_ALIAS')
+                keyPassword System.getenv('SOM_PLAY_UPLOAD_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release { if (System.getenv('SOM_PLAY_SIGNING_ENABLED') == '1') signingConfig signingConfigs.playUpload }
+        sideload {
+            initWith release
+            signingConfig null // Direct APK uses its existing independent verified signer.
+            matchingFallbacks = ['release']
+        }
+    }
+    sourceSets {
+        debug.java.srcDir 'src/directUpdate/java'
+        debug.res.srcDir 'src/directUpdate/res'
+        release.java.srcDir 'src/nonDebug/java'
+        sideload.java.srcDir 'src/nonDebug/java'
+        sideload.java.srcDir 'src/directUpdate/java'
+        sideload.res.srcDir 'src/directUpdate/res'
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_21
@@ -37,6 +72,7 @@ tasks.matching { it.name == 'mergeDebugAndroidTestAssets' }.configureEach {
 }
 
 dependencies {
+    implementation "com.android.billingclient:billing:8.3.0"
     implementation project(':capacitor-android')
     implementation 'com.google.android.gms:play-services-auth:21.5.0'
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
