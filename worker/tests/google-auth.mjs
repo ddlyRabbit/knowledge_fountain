@@ -23,7 +23,7 @@ const cookie=(res,name)=>res.headers.getSetCookie().find(c=>c.startsWith(name)).
 async function start(path='/login?return='+encodeURIComponent(origin+'/')){const r=await call(path);assert.equal(r.status,302);const url=new URL(r.headers.get('Location'));assert.equal(url.origin,'https://accounts.google.com');assert.equal(url.searchParams.get('code_challenge_method'),'S256');assert.equal(url.searchParams.get('include_granted_scopes'),'false');assert(!url.searchParams.get('scope').split(' ').includes('email'));nonce=url.searchParams.get('nonce');pkce=url.searchParams.get('code_challenge');return {state:url.searchParams.get('state'),cookie:cookie(r,'__Host-learn-oauth-'),url};}
 async function callback(a,browserCookie=a.cookie){return call('/google/callback?code=fixture&state='+a.state,'GET',{cookie:browserCookie});}
 const exchange=(code,c)=>call('/web-session','POST',{origin:true,cookie:c,data:{code}});
-const auth=await (await call('/auth-config')).json();assert.deepEqual(auth,{authProvider:'google',enabled:true});
+const auth=await (await call('/auth-config')).json();assert.deepEqual(auth,{authProvider:'google',enabled:true,appleEnabled:false,appleWebEnabled:false,accountDeletion:false});
 const a=await start();assert(a.url.searchParams.get('scope').includes(scope));assert.equal((await callback(a,'')).status,400);assert.equal(issued,0);
 sqlite.prepare('INSERT INTO users VALUES(?,?,?,?,?)').run(42,'legacy','',1,1);
 const callbackResponse=await callback(a);assert.equal(callbackResponse.status,302);const code=new URL(callbackResponse.headers.get('Location')).hash.split('=')[1];assert.match(code,/^[A-Za-z0-9_-]{32}$/);

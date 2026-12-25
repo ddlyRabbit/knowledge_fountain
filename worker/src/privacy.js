@@ -6,7 +6,7 @@ export const legalFooterCSS = `<style>
 .som-legal-links a{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:.2em}
 </style>`;
 export function legalFooterLinks() {
-  return `<div class="som-legal"><span>© ${new Date().getUTCFullYear()} Society of Mind</span><nav class="som-legal-links" aria-label="Legal"><a href="/privacy/">Privacy</a><a href="/privacy/#copyright">Copyright</a></nav></div>`;
+  return `<div class="som-legal"><span>© ${new Date().getUTCFullYear()} Society of Mind</span><nav class="som-legal-links" aria-label="Legal"><a href="/privacy/">Privacy</a><a href="/privacy/#copyright">Copyright</a><a href="/support/">Support</a><a href="/account/delete/">Delete account</a></nav></div>`;
 }
 
 // Public, unauthenticated notice for the Learn website and Android app.
@@ -34,6 +34,10 @@ ${legalFooterCSS}
 <main class="privacy-notice">
   <h1>Learn privacy notice</h1>
   <p>This notice covers Society of Mind Learn on the web, Android, iPhone and iPad.</p>
+  <h2>Shared account and membership</h2>
+  <p>Learn and SoM Notebooks can use the same Society of Mind account. Sign-in with Apple provides a provider-specific identifier; we do not request your Apple email address or real name. If you explicitly link Google and Apple sign-in, both credentials identify your same account. We do not merge accounts by matching email. The separate Drive consent is optional, and your Drive access token is not your Society of Mind membership identity.</p>
+  <p>When you purchase a membership, the stores process payment. Our service uses a pseudonymous account identifier, purchase identifiers and subscription state for validation, restoration, fraud prevention and legally required financial records. It does not receive card details.</p>
+  <h2>Delete your account</h2><p>Request permanent deletion in account settings or <a href="/account/delete/">on the web</a>. This removes hosted account data, progress, quizzes, annotations and private Learn PDF copies. Files that belong to you in Drive, OneDrive or iCloud are not deleted. Cancel store subscriptions separately. Required purchase/security records and temporarily retained storage versions may remain as described in the deletion flow. <a href="/support/">Support</a> can help with a deletion receipt.</p>
   <h2>What stays on your device</h2>
   <p>The installed web app saves public app files and the public course catalog. Downloaded articles, local PDFs, reading positions and unsaved pen strokes can remain in this browser after sign-out. Private courses require an online access check. On a shared computer use a separate browser profile. Export or sync your work before clearing site data, which removes offline copies and local drafts.</p>
   <p>You can study without signing in. Your progress, quiz drafts and results, notes, study dates, and PDFs you add can be saved in your browser or installed app. Other learners cannot see them. Clearing your browser’s site data or uninstalling the app can remove local copies that haven’t synced or been exported.</p>

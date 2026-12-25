@@ -621,6 +621,13 @@ window.tabletUpdates={
       const state=await release("state");
       if(last===JSON.stringify(state))return;
       last=JSON.stringify(state);
+      if(state.channel==="play"){
+        card.querySelector(".sec-h small").textContent="Google Play manages updates";
+        for(const label of card.querySelectorAll("label"))label.hidden=true;
+        const b=card.querySelector("button");b.textContent="Open Google Play";
+        b.onclick=()=>release("install").catch(showError);
+        status.textContent=state.status;links.replaceChildren();return;
+      }
       boxes.forEach(b=>{b.checked=state[b.name]});
       status.textContent=(state.version?"Learn 0.1."+state.version+" · ":"")+state.status;
       links.replaceChildren();

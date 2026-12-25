@@ -20,7 +20,7 @@ export const cookieToken = (req) => {
   return /^[A-Za-z0-9_-]{43}$/.test(token) ? token : null;
 };
 export const cookie = (token, age) => `${COOKIE}=${token}; Path=/; Max-Age=${age}; Secure; HttpOnly; SameSite=Lax`;
-export const selectUser = "SELECT u.id, u.login, u.avatar FROM web_sessions s JOIN users u ON u.id = s.uid WHERE s.token_hash = ? AND s.expires > ?";
+export const selectUser = "SELECT u.id, u.login, u.avatar FROM web_sessions s JOIN users u ON u.id = s.uid WHERE s.token_hash = ? AND s.expires > ? AND NOT EXISTS(SELECT 1 FROM account_deletions d WHERE d.uid=u.id)";
 async function webUser(env, req) {
   const token = cookieToken(req);
   if (!token) return null;

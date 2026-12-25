@@ -3,6 +3,7 @@ import { sha256Hex } from './s3.js';
 import { attemptCookie, attemptKey, browserNonce, clearAttemptCookie, OAUTH_ATTEMPT_MS } from './oauth-attempt.js';
 import { cookie, cookieToken, AGE, webOrigin, webEnabled, selectUser } from './web-session.js';
 import { iosS256, iosCallbackLocation } from './ios-auth.js';
+import {nextUidSql,markUid,deleting,canonicalAccount} from "./account-core.js";
 const API='https://api.societyofmind.co', CALLBACK=API+'/google/callback';
 const FILE='https://www.googleapis.com/auth/drive.file', SCOPES=['openid','profile',FILE];
 const ALLOWED=new Set([...SCOPES,'email','https://www.googleapis.com/auth/userinfo.email','https://www.googleapis.com/auth/userinfo.profile']);
@@ -22,24 +23,25 @@ const headers={'Cache-Control':'no-store','Referrer-Policy':'no-referrer'};
 const failure=(status=400)=>new Response('Sign-in could not be completed. Return to Learn and sign in again.',{status,headers});
 const grantCookie=(value,age)=>`__Host-learn-google-code=${value}; Path=/; Max-Age=${age}; Secure; HttpOnly; SameSite=Lax`;
 const redeemCookie=req=>{const a=(req.headers.get('Cookie')||'').split(';').map(x=>x.trim()).filter(x=>x.startsWith('__Host-learn-google-code='));const v=a.length===1?a[0].split('=')[1]:'';return PROOF.test(v)?v:null;};
-export const accountUser=row=>row?{id:row.id,login:row.login,avatar:row.avatar,...(row.googleSub?{provider:'google',googleSub:row.googleSub}:{})}:null;
-export const identitySelect='SELECT u.id,u.login,u.avatar,g.sub AS googleSub';
-export const identityJoin=' JOIN users u ON u.id=s.uid LEFT JOIN google_identities g ON g.uid=u.id ';
+export const accountUser=row=>row?{id:row.id,login:row.login,avatar:row.avatar,...(row.googleSub?{provider:'google',googleSub:row.googleSub}:row.appleSub?{provider:'apple'}:{}),...(row.appleSub?{appleLinked:true}:{})}:null;
+export const identitySelect='SELECT u.id,u.login,u.avatar,g.sub AS googleSub,a.sub AS appleSub';
+export const identityJoin=' JOIN users u ON u.id=s.uid AND NOT EXISTS(SELECT 1 FROM account_deletions d WHERE d.uid=u.id) LEFT JOIN google_identities g ON g.uid=u.id LEFT JOIN apple_identities a ON a.uid=u.id ';
 export function nativeGoogleProof(url,platform){
  const challenge=url.searchParams.get('challenge'),nonce=url.searchParams.get('state');
- if (!PROOF.test(challenge||'')||!PROOF.test(nonce||'')||url.searchParams.getAll('challenge').length!==1||url.searchParams.getAll('state').length!==1||[...url.searchParams.keys()].some(k=>!['challenge','state','drive'].includes(k)))return null;
+ if (!PROOF.test(challenge||'')||!PROOF.test(nonce||'')||url.searchParams.getAll('challenge').length!==1||url.searchParams.getAll('state').length!==1||[...url.searchParams.keys()].some(k=>!['challenge','state','drive','link'].includes(k)))return null;
  return {platform,challenge,nonce};
 }
-export async function googleStart(env,req,url,ret,proof=null){
+export async function googleStart(env,req,url,ret,proof=null,linkUID=null){
  if(!googleEnabled(env)||url.origin!==API)return failure(503);
  if(!proof){try{const u=new URL(ret);if(u.origin!=='https://learn.societyofmind.co'||u.username||u.password)return failure();}catch{return failure();}}
- const state=random(24),browser=random(24),pkce=random(32),oidcNonce=random(32),now=Date.now(),key=await attemptKey(state,browser);
+ const state=random(24),browser=random(24),pkce=random(32),oidcNonce=random(32),now=Date.now(),key=await attemptKey(state,browser),platform=(proof?.platform||'web')+(linkUID?'-link':'');
  await env.DB.batch([
  env.DB.prepare('DELETE FROM google_attempts WHERE created <= ?').bind(now-OAUTH_ATTEMPT_MS),
  env.DB.prepare('DELETE FROM google_login_codes WHERE created <= ?').bind(now-TTL),
- env.DB.prepare('INSERT INTO google_attempts VALUES (?,?,?,?,?,?,?,?)').bind(key,ret||'',proof?.platform||'web',proof?.challenge||'',proof?.nonce||'',pkce,oidcNonce,now)]);
+ env.DB.prepare('INSERT INTO google_attempts VALUES (?,?,?,?,?,?,?,?)').bind(key,ret||'',platform,proof?.challenge||'',proof?.nonce||'',pkce,oidcNonce,now),
+ ...(linkUID?[env.DB.prepare('INSERT INTO google_link_attempts VALUES (?,?,?)').bind(key,linkUID,now)]:[])]);
  const target=new URL('https://accounts.google.com/o/oauth2/v2/auth');
- const params={client_id:env.LEARN_GOOGLE_CLIENT_ID,redirect_uri:CALLBACK,response_type:'code',scope:(url.searchParams.get('drive')==='0'?SCOPES.slice(0,2):SCOPES).join(' '),state,nonce:oidcNonce,code_challenge:await iosS256(pkce),code_challenge_method:'S256',access_type:'online',include_granted_scopes:'false',prompt:'select_account'};
+ const params={client_id:env.LEARN_GOOGLE_CLIENT_ID,redirect_uri:CALLBACK,response_type:'code',scope:(linkUID||platform.startsWith('notebooks-')||url.searchParams.get('drive')==='0'?SCOPES.slice(0,2):SCOPES).join(' '),state,nonce:oidcNonce,code_challenge:await iosS256(pkce),code_challenge_method:'S256',access_type:'online',include_granted_scopes:'false',prompt:'select_account'};
  for(const [k,v] of Object.entries(params))target.searchParams.set(k,v);
  return new Response(null,{status:302,headers:{...headers,Location:target.toString(),'Set-Cookie':attemptCookie(state,browser)}});
 }
@@ -61,29 +63,34 @@ export async function verifyGoogleID(token,{clientId,nonce,fetcher=fetch,now=Dat
 const cipherKey=async env=>crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',encoder.encode('learn-google-drive-handoff-v1\0'+env.LEARN_GOOGLE_CLIENT_SECRET)),{name:'AES-GCM'},false,['encrypt','decrypt']);
 async function encryptGrant(env,grant,aad){if(!grant)return null;const iv=crypto.getRandomValues(new Uint8Array(12));const data=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encoder.encode(aad)},await cipherKey(env),encoder.encode(JSON.stringify(grant)));return b64(iv)+'.'+b64(new Uint8Array(data));}
 async function decryptGrant(env,cipher,aad){if(!cipher)return null;const [iv,data]=cipher.split('.');const grant=JSON.parse(decoder.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(iv),additionalData:encoder.encode(aad)},await cipherKey(env),unb64(data))));const expiresIn=Math.floor((grant.expiresAt-Date.now())/1000);if(expiresIn<=0)return null;delete grant.expiresAt;return {...grant,expiresIn};}
-function callbackLocation(a,fragment){if(a.platform==='ios')return iosCallbackLocation(a,fragment);if(a.platform==='android')return 'https://learn.societyofmind.co/c++/android-return.html?state='+a.native_nonce+'#'+fragment;return a.return_to+'#'+fragment;}
+function callbackLocation(a,fragment){if(a.platform.startsWith('notebooks-')){const code=/^login=([A-Za-z0-9_-]{32})$/.exec(fragment);return 'co.societyofmind.notebooks://account/'+a.native_nonce+'/'+(code?code[1]:'cancelled');}if(a.platform==='ios')return iosCallbackLocation(a,fragment);if(a.platform==='android')return 'https://learn.societyofmind.co/c++/android-return.html?state='+a.native_nonce+'#'+fragment;return a.return_to+'#'+fragment;}
 function finish(a,fragment,state,redeem){const h=new Headers({...headers,Location:callbackLocation(a,fragment)});h.append('Set-Cookie',clearAttemptCookie(state));if(redeem)h.append('Set-Cookie',grantCookie(redeem,TTL/1000));return new Response(null,{status:302,headers:h});}
 export async function googleCallback(env,req,url,ctx,notice,fetcher=fetch){
  if(!googleEnabled(env)||url.origin!==API)return failure(503);
  const state=url.searchParams.get('state')||'',browser=browserNonce(req,state);if(!browser||url.searchParams.getAll('state').length!==1)return failure();
- const now=Date.now(),db=env.DB;const a=await db.prepare('DELETE FROM google_attempts WHERE attempt_key=? RETURNING *').bind(await attemptKey(state,browser)).first();
+ const now=Date.now(),db=env.DB,key=await attemptKey(state,browser);const a=await db.prepare('DELETE FROM google_attempts WHERE attempt_key=? RETURNING *').bind(key).first();
  if(!a||a.created>now||a.created<=now-OAUTH_ATTEMPT_MS)return failure();
+ let link=null;if(a.platform.endsWith('-link')){a.platform=a.platform.slice(0,-5);link=await db.prepare('DELETE FROM google_link_attempts WHERE attempt_key=? RETURNING uid,created').bind(key).first();if(!link||link.created<=now-OAUTH_ATTEMPT_MS||await deleting(env,link.uid))return finish(a,'login-error=expired',state);}
  const code=url.searchParams.get('code');if(url.searchParams.has('error')||!code||code.length>4096||url.searchParams.getAll('code').length!==1)return finish(a,'login-error=cancelled',state);
  try{
  const tokenReply=await fetcher('https://oauth2.googleapis.com/token',{method:'POST',redirect:'error',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({code,client_id:env.LEARN_GOOGLE_CLIENT_ID,client_secret:env.LEARN_GOOGLE_CLIENT_SECRET,redirect_uri:CALLBACK,grant_type:'authorization_code',code_verifier:a.pkce})});if(!tokenReply.ok)throw Error('Token exchange failed');
  const tokens=await tokenReply.json();const claims=await verifyGoogleID(tokens.id_token,{clientId:env.LEARN_GOOGLE_CLIENT_ID,nonce:a.oidc_nonce,fetcher});
  const scopes=typeof tokens.scope==='string'?tokens.scope.split(/\s+/).filter(Boolean):[];
- let grant=null;if(scopes.includes(FILE)&&scopes.every(s=>ALLOWED.has(s))&&tokens.token_type?.toLowerCase()==='bearer'&&typeof tokens.access_token==='string'&&tokens.access_token.length<=4096&&Number.isFinite(tokens.expires_in)&&tokens.expires_in>0){
+ let grant=null;if(!a.platform.startsWith('notebooks-')&&!link&&scopes.includes(FILE)&&scopes.every(s=>ALLOWED.has(s))&&tokens.token_type?.toLowerCase()==='bearer'&&typeof tokens.access_token==='string'&&tokens.access_token.length<=4096&&Number.isFinite(tokens.expires_in)&&tokens.expires_in>0){
  try{const who=await fetcher('https://openidconnect.googleapis.com/v1/userinfo',{redirect:'error',headers:{Authorization:'Bearer '+tokens.access_token}});if(who.ok&&(await who.json()).sub===claims.sub)grant={accessToken:tokens.access_token,grantedScopes:scopes,googleSub:claims.sub,expiresAt:Date.now()+Math.min(tokens.expires_in,3600)*1000};}catch{/* Identity remains valid without Drive. */}}
+ const existing=await db.prepare('SELECT uid FROM google_identities WHERE sub=?').bind(claims.sub).first();
+ if((existing&&await deleting(env,existing.uid))||(link&&existing&&existing.uid!==link.uid)||(link&&await db.prepare('SELECT 1 FROM google_identities WHERE uid=? AND sub!=?').bind(link.uid,claims.sub).first()))return finish(a,'login-error=expired',state);
  const name=typeof claims.name==='string'?claims.name.replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,120)||'Learner':'Learner';
  const avatar=typeof claims.picture==='string'&&/^https:\/\/lh[0-9]+\.googleusercontent\.com\//.test(claims.picture)?claims.picture.slice(0,2048):'';
  const oneTime=random(24),digest=await sha256Hex(oneTime),redeem=a.platform==='web'?random(32):null;
  const cipher=await encryptGrant(env,grant,digest+'|'+a.platform),time=Date.now();
  const result=await db.batch([
- db.prepare('INSERT OR IGNORE INTO google_identities(sub,uid) SELECT ?,MAX(?,COALESCE((SELECT MAX(uid)+1 FROM google_identities),?),COALESCE((SELECT MAX(id)+1 FROM users),?))').bind(claims.sub,UID_BASE,UID_BASE,UID_BASE),
- db.prepare('INSERT INTO users(id,login,avatar,created,seen) SELECT uid,?,?,?,? FROM google_identities WHERE sub=? ON CONFLICT(id) DO UPDATE SET login=excluded.login,avatar=excluded.avatar,seen=excluded.seen').bind(name,avatar,time,time,claims.sub),
- db.prepare('INSERT INTO google_login_codes SELECT ?,uid,?,?,?,?,? FROM google_identities WHERE sub=?').bind(digest,a.platform,redeem?await sha256Hex(redeem):a.challenge,a.native_nonce,cipher,time,claims.sub)]);
- if(result[0]?.meta?.changes===1)notice(env,ctx,time,name,'google');
+ db.prepare('INSERT OR IGNORE INTO google_identities(sub,uid) SELECT ?,COALESCE(?,'+nextUidSql+') WHERE ? IS NULL OR EXISTS(SELECT 1 FROM users WHERE id=? AND NOT EXISTS(SELECT 1 FROM account_deletions WHERE uid=?))').bind(claims.sub,link?.uid??null,link?.uid??null,link?.uid??null,link?.uid??null),
+ db.prepare('INSERT INTO users(id,login,avatar,created,seen) SELECT uid,?,?,?,? FROM google_identities WHERE sub=? AND NOT EXISTS(SELECT 1 FROM account_deletions WHERE uid=google_identities.uid) AND (? IS NULL OR uid=?) ON CONFLICT(id) DO UPDATE SET login=excluded.login,avatar=excluded.avatar,seen=excluded.seen').bind(name,avatar,time,time,claims.sub,link?.uid??null,link?.uid??null),
+ db.prepare('INSERT INTO google_login_codes SELECT ?,uid,?,?,?,?,? FROM google_identities WHERE sub=? AND NOT EXISTS(SELECT 1 FROM account_deletions WHERE uid=google_identities.uid) AND (? IS NULL OR uid=?)').bind(digest,a.platform,redeem?await sha256Hex(redeem):a.challenge,a.native_nonce,cipher,time,claims.sub,link?.uid??null,link?.uid??null)]);
+ if(result[2]?.meta?.changes!==1)return finish(a,'login-error=expired',state);
+ const uid=(await db.prepare('SELECT uid FROM google_identities WHERE sub=?').bind(claims.sub).first())?.uid;if(uid)await markUid(db,uid).run();
+ if(result[0]?.meta?.changes===1&&!link)notice(env,ctx,time,name,'google');
  return finish(a,'login='+oneTime,state,redeem);
  }catch{return finish(a,'login-error=expired',state);}
 }
@@ -96,11 +103,11 @@ export async function redeemGoogle(env,req,helpers,platform,input=null){
  const challenge=native?await iosS256(input.verifier):await sha256Hex(redemption),source=await sha256Hex(input.code),now=Date.now(),token=randomToken(32),digest=await sha256Hex(token),expiry=now+AGE*1000;
  const where='code_hash=? AND platform=? AND challenge=? AND native_nonce=? AND created>? AND created<=?',proof=[source,platform,challenge,native?input.nonce:'',now-TTL,now],db=env.DB;
  const row=await db.prepare('SELECT grant_cipher FROM google_login_codes WHERE '+where).bind(...proof).first();if(!row)return err(env,req,401,'Invalid or expired sign-in proof.');
- const table=platform==='android'?'sessions':'web_sessions';
- const insert=platform==='android'?'INSERT INTO sessions(token_hash,uid,created,expires) SELECT ?,uid,?,? FROM google_login_codes WHERE ':'INSERT INTO web_sessions(token_hash,uid,expires) SELECT ?,uid,? FROM google_login_codes WHERE ';
- const writes=[db.prepare(insert+where).bind(...(platform==='android'?[digest,now,expiry]:[digest,expiry]),...proof),db.prepare('DELETE FROM google_login_codes WHERE '+where+' AND EXISTS (SELECT 1 FROM '+table+' WHERE token_hash=?)').bind(...proof,digest),db.prepare('DELETE FROM google_login_codes WHERE created<=?').bind(now-TTL),db.prepare('DELETE FROM '+table+' WHERE expires<=?').bind(now)];
+ const bearer=platform==='android'||platform.startsWith('notebooks-');const table=bearer?'sessions':'web_sessions';
+ const insert=bearer?'INSERT INTO sessions(token_hash,uid,created,expires) SELECT ?,uid,?,? FROM google_login_codes WHERE ':'INSERT INTO web_sessions(token_hash,uid,expires) SELECT ?,uid,? FROM google_login_codes WHERE ';
+ const writes=[db.prepare(insert+where).bind(...(bearer?[digest,now,expiry]:[digest,expiry]),...proof),db.prepare('DELETE FROM google_login_codes WHERE '+where+' AND EXISTS (SELECT 1 FROM '+table+' WHERE token_hash=?)').bind(...proof,digest),db.prepare('DELETE FROM google_login_codes WHERE created<=?').bind(now-TTL),db.prepare('DELETE FROM '+table+' WHERE expires<=?').bind(now)];
  const old=platform==='web'?cookieToken(req):null;if(old)writes.push(db.prepare('DELETE FROM web_sessions WHERE token_hash=? AND EXISTS (SELECT 1 FROM web_sessions WHERE token_hash=?)').bind(await sha256Hex(old),digest));
  await db.batch(writes);const user=accountUser(await db.prepare(identitySelect+' FROM '+table+' s'+identityJoin+'WHERE s.token_hash=? AND s.expires>?').bind(digest,now).first());if(!user)return err(env,req,401,'Invalid or expired sign-in proof.');
  let driveGrant=null;try{driveGrant=await decryptGrant(env,row.grant_cipher,source+'|'+platform);}catch{}if(driveGrant?.googleSub!==user.googleSub)driveGrant=null;
- const response=json(env,req,{...(platform==='android'?{token}:{enabled:true}),user,...(driveGrant?{driveGrant}:{})});if(platform!=='android')response.headers.append('Set-Cookie',cookie(token,AGE));if(platform==='web')response.headers.append('Set-Cookie',grantCookie('',0));response.headers.set('Referrer-Policy','no-referrer');return response;
+ const identity=platform.startsWith('notebooks-')?{...user,...await canonicalAccount(env,user)}:user;const response=json(env,req,{...(bearer?{token}:{enabled:true}),user:identity,...(driveGrant?{driveGrant}:{})});if(!bearer)response.headers.append('Set-Cookie',cookie(token,AGE));if(platform==='web')response.headers.append('Set-Cookie',grantCookie('',0));response.headers.set('Referrer-Policy','no-referrer');return response;
 }
