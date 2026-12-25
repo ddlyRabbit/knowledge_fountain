@@ -3,7 +3,7 @@
 import glyphs from "./vendor/handwriting/caveat-outline.mjs";
 import {recognitionStatus,recognizeHandwriting,prepareRecognition} from "./handwriting-recognition.mjs";
 import {planTextRegions,acceptedText,terminalMarkPreserved} from "./page-cleanup.mjs";
-import {canLocalOCR,modelReady,startLocalOCR,DOWNLOAD_SIZE} from "./local-ocr.mjs";
+import {canLocalOCR,modelReady,startLocalOCR,DOWNLOAD_SIZE} from "./trocr.mjs";
 
 export const CLEANUP_TOOL="handwriting-cleanup";
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
@@ -92,7 +92,9 @@ function fitCopy(text,group,page,aspect){
   const {x,y,w,h}=group.geometry,color=group.marks[0].color;
   for(let size=Math.min(.075,h*aspect*.95);size>=.012;size-=.0015){
     try{const marks=layoutCleanCopy(text,{page,aspect,color,x:Math.min(.96,x+.002),y:Math.min(.97,y+.001),size});const b=pointBounds(marks);
-      if(marks.length===1&&b.l>=x&&b.t>=y&&b.r<=x+w&&b.b<=y+h)return marks;}
+      // One text box per handwriting group: its recognized text travels
+      // with the vector lettering so it can be edited later.
+      if(marks.length===1&&b.l>=x&&b.t>=y&&b.r<=x+w&&b.b<=y+h)return [{...marks[0],text}];}
     catch{/* Preserve region if it cannot fit. */}
   }return [];
 }
@@ -119,7 +121,7 @@ export async function automaticPageCleanup({page,aspect,marks,check=()=>true,sig
     if(local)return local;if(declined||!canLocalOCR())return null;
     const ready=await modelReady();
     if(!live())return null;
-    if(!ready&&!confirmDownload("Download the optional English handwriting model once (about "+(DOWNLOAD_SIZE/1000000).toFixed(1)+" MB)? Recognition runs locally; handwriting is never uploaded.")){declined=true;return null;}
+    if(!ready&&!confirmDownload("Download the optional English handwriting model once (about "+Math.round(DOWNLOAD_SIZE/1000000)+" MB)? Recognition runs on this device; handwriting is never uploaded.")){declined=true;return null;}
     if(!live())return null;
     local=await ocrFactory({allowDownload:!ready,signal,progress:(n,t)=>status("Preparing private handwriting model · "+Math.round(n/t*100)+"%")});return local;
   }
@@ -153,4 +155,28 @@ export async function automaticPageCleanup({page,aspect,marks,check=()=>true,sig
         return e.recognize(prepareRecognition(strokes,dims));
       }});
   }finally{local?.stop();}
+}
+// Edit a cleaned-up text box in place: keep its position and letter size,
+// shrinking only when the new wording would not fit on one line.
+export function textBoxAt(marks,x,y,aspect){
+  const pad=.006;
+  return [...marks].reverse().find(m=>{
+    if(m.tool!==CLEANUP_TOOL||typeof m.text!=="string"||!m.outlines?.length)return false;
+    const b=pointBounds([m]);return x>=b.l-pad&&x<=b.r+pad&&y>=b.t-pad*aspect&&y<=b.b+pad*aspect;
+  })||null;
+}
+export function editedTextBox(mark,text,{aspect,id=()=>crypto.randomUUID(),created=Date.now()}={}){
+  const value=String(text||"").normalize("NFC").replace(/\s+/g," ").trim();
+  if(!value)throw Error("Type some text, or erase the text box instead.");
+  if(mark?.tool!==CLEANUP_TOOL||typeof mark.text!=="string")throw Error("Not a text box");
+  const old=pointBounds([mark]),probe=.03;
+  const sample=layoutCleanCopy(mark.text,{page:mark.page,aspect,x:.05,y:.05,size:probe,id,created})[0];
+  const b0=pointBounds([sample]),k=(old.b-old.t)/(b0.b-b0.t);
+  let size=Math.max(.012,Math.min(.1,probe*k));
+  const x=Math.max(0,Math.min(.96,old.l-(b0.l-.05)*k)),y=Math.max(0,Math.min(.97,old.t-(b0.t-.05)*k));
+  for(;size>=.012;size*=.94){
+    let marks;try{marks=layoutCleanCopy(value,{page:mark.page,aspect,color:mark.color,x,y,size,id,created});}catch(error){if(/cannot render/.test(error.message))throw error;continue;}
+    if(marks.length===1)return {...marks[0],created:mark.created,text:value};
+  }
+  throw Error("That text is too long for this line. Shorten it.");
 }

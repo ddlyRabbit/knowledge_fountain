@@ -703,6 +703,14 @@ export async function openReader(lib, blob, start, name, resume) {
     ink.onpointerdown=e=>{if(e.pointerType!=="pen"||!nativeHost?.isCaptureEnabled(ink))begin(e);};
     ink.onpointermove=move;
     ink.onpointerup=ink.onlostpointercapture=ink.onpointercancel=finish;
+    // With Move selected, tapping a cleaned-up text box edits its text.
+    ink.addEventListener("click",async e=>{
+      if(tool!=="move"||cannotStart()||busy||closing||journalFailed||active||!pages.get(slot.n)?.loaded)return;
+      const rect=ink.getBoundingClientRect(),aspect=rect.height/rect.width;
+      const {textBoxAt}=await import("./handwriting-cleanup.mjs");
+      const mark=textBoxAt(pages.get(slot.n).marks.values(),(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height,aspect);
+      if(mark)editTextBox(slot.n,mark,aspect);
+    });
     if(nativeHost)slot.nativePencilDispose=nativeHost.register(ink,batch=>{
       const rect=ink.getBoundingClientRect();
       const events=batch.samples.map(sample=>({
@@ -774,6 +782,32 @@ export async function openReader(lib, blob, start, name, resume) {
     for(const m of add)applyPage(m.page,m.inkId,m);
     for(const n of new Set([...remove.map(m=>m.page),...add.map(m=>m.page)]))repaint(n);
   }
+  function editTextBox(target,mark,aspect){
+    const box=document.createElement("dialog");box.className="handwriting-review text-box-edit";
+    box.setAttribute("aria-label","Edit text box");
+    box.innerHTML='<form method="dialog"><label>Text <input maxlength="400" autocomplete="off" spellcheck="true"></label><p role="alert"></p><div><button value="cancel" formnovalidate>Cancel</button><button value="save" id="save-text">Save</button></div></form>';
+    const field=box.querySelector("input"),alert=box.querySelector("[role=alert]");field.value=mark.text;
+    box.addEventListener("close",()=>box.remove(),{once:true});
+    box.querySelector("form").onsubmit=async e=>{
+      if(e.submitter?.value!=="save")return;
+      e.preventDefault();
+      if(field.value.trim()===mark.text){box.close();return;}
+      if(busy||closing||cannotStart())return;
+      busy=true;controls();
+      try{
+        if(!(await drainLocal()))throw Error("Save pending edits first.");
+        if(!pages.get(target)?.marks.has(mark.inkId))throw Error("This text box changed on another device.");
+        const {editedTextBox}=await import("./handwriting-cleanup.mjs");
+        const copy=editedTextBox(mark,field.value,{aspect});
+        await commitCleanup([copy],[{id:mark.inkId,page:target}]);
+        ownUndo.push({kind:"cleanup",page:target,ids:[copy.inkId],originals:[mark]});
+        if(ownUndo.length>UNDO_LIMIT)ownUndo.shift();
+        box.close();say("Text box updated · Undo restores the previous text.");
+      }catch(error){alert.textContent=error.message;}
+      finally{busy=false;controls();}
+    };
+    dialog.append(box);box.showModal();field.focus();field.select();
+  }
   $("#cancel-cleanup").onclick=()=>cleanupController?.abort();
   $("#clean-ink").onclick=async()=>{
     if(cannotStart()||busy||active||closing||journalFailed)return;
@@ -794,7 +828,7 @@ export async function openReader(lib, blob, start, name, resume) {
       await commitCleanup(result.add,result.remove);
       ownUndo.push({kind:"cleanup",page:target,ids:result.add.map(m=>m.inkId),originals:result.originals});
       if(ownUndo.length>UNDO_LIMIT)ownUndo.shift();
-      say("Cleaned "+result.accepted+" text group"+(result.accepted===1?"":"s")+". Other ink retained. Undo restores the original in this reader session.");
+      say("Cleaned "+result.accepted+" text group"+(result.accepted===1?"":"s")+" into text boxes. Other ink retained. Choose Move and tap a text box to edit it; Undo restores the handwriting.");
     }catch(error){say(signal.aborted?"Cleanup cancelled. Original ink is unchanged.":"Couldn’t clean handwriting. "+error.message);}
     finally{cleanupController=null;busy=false;controls();if(renderedWidth!==scroll.clientWidth)relayout(scale,continuous);}
   };

@@ -150,6 +150,30 @@ const server=http.createServer((req,res)=>{
       const doc=await lib.getDocument({data:new Uint8Array(await output.arrayBuffer())}).promise;
       try{return (await (await doc.getPage(1)).getAnnotations()).length;}finally{await doc.destroy();}
     });assert.equal(exported,3);
+    // Each recognized group is one text box whose text syncs; earlier builds
+    // (no text=1) receive the same mark without the text field.
+    assert.equal(copy.text,"robot notes");
+    assert.equal((await second.evaluate(async()=>await layer.loadPage(1))).find(m=>m.inkId===copy.inkId).text,"robot notes");
+    const {decodeInkPage}=await import("../ink-wire.mjs");
+    const raw=async query=>decodeInkPage(Uint8Array.from((await account("/books/emc/ink?doc="+(await first.evaluate(()=>hash))+"&v=2&page=1"+query)).body)).changes.map(r=>r.mark).find(m=>m?.inkId===copy.inkId);
+    assert.equal((await raw("&text=1")).text,"robot notes");
+    const legacy=await raw("");assert.equal("text" in legacy,false);assert.deepEqual(legacy.outlines,copy.outlines);
+    // Move + tap edits a text box in place; Undo brings back the previous text.
+    await first.locator('[data-tool="move"]').click();
+    const tap=await first.evaluate(({copy})=>{let l=1,t=1,r=0,b=0;for(const ring of copy.outlines)for(let i=0;i<ring.length;i+=2){l=Math.min(l,ring[i]);r=Math.max(r,ring[i]);t=Math.min(t,ring[i+1]);b=Math.max(b,ring[i+1]);}
+      const box=document.querySelector('.ink-paper[data-page="1"] canvas[data-ink="active"]').getBoundingClientRect();return {x:box.left+(l+r)/2*box.width,y:box.top+(t+b)/2*box.height};},{copy});
+    await first.mouse.click(tap.x,tap.y);
+    const field=first.locator(".text-box-edit input");await field.waitFor();assert.equal(await field.inputValue(),"robot notes");
+    await field.fill("robot nodes, fixed");await first.locator(".text-box-edit #save-text").click();
+    await status(first).filter({hasText:"Text box updated"}).waitFor();
+    const edited=(await first.evaluate(async()=>await layer.loadPage(1))).filter(m=>m.tool==="handwriting-cleanup");
+    assert.equal(edited.length,1);assert.equal(edited[0].text,"robot nodes, fixed");assert.notEqual(edited[0].inkId,copy.inkId);
+    await first.locator("#save").click();await status(first).filter({hasText:"Synced to your account"}).waitFor();
+    await second.waitForFunction(async()=>{await layer.sync();return (await layer.loadPage(1)).some(m=>m.text==="robot nodes, fixed");},null,{timeout:15000});
+    await first.locator("#undo").click();await status(first).filter({hasText:"Original handwriting restored"}).waitFor();
+    const back=(await first.evaluate(async()=>await layer.loadPage(1))).filter(m=>m.tool==="handwriting-cleanup");
+    assert.equal(back.length,1);assert.equal(back[0].text,"robot notes");assert.deepEqual(back[0].outlines,copy.outlines);
+    await first.locator('[data-tool="pen"]').click();
     await first.locator("#undo").click();await status(first).filter({hasText:"Original handwriting restored"}).waitFor();
     const restored=await first.evaluate(async()=>await layer.loadPage(1));
     const geometry=ms=>ms.map(({inkId,...m})=>JSON.stringify(m)).sort();
@@ -170,7 +194,7 @@ const server=http.createServer((req,res)=>{
     await first.evaluate(()=>window.mode="fail");await first.locator("#clean-ink").click();
     await status(first).filter({hasText:"Couldn’t clean handwriting"}).waitFor();assert.deepEqual(await first.evaluate(async()=>await layer.loadPage(1)),restored);
     await close(first);await open(first);assert.deepEqual(geometry(await first.evaluate(async()=>await layer.loadPage(1))),geometry(original));
-    console.log("PASS: automatic in-place cleanup, current page only, exact original geometry recovery, v2 sync/export, uncertainty, late cancellation, model failure.");
+    console.log("PASS: automatic in-place cleanup into editable text boxes (edit, sync, legacy-client fallback, undo), current page only, exact original geometry recovery, v2 sync/export, uncertainty, late cancellation, model failure.");
   }finally{
     sqlite?.close();await browser.close();server.close();
   }

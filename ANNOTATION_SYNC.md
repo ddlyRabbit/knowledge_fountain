@@ -58,26 +58,17 @@ silently sending them to the incompatible v1 endpoint.
 
 ### Handwriting cleanup (web and Android)
 
-The reader's **Clean handwriting** control opens a review of the page's pen
-strokes (highlighters and previously generated copies are excluded from
-recognition). Drag to select an area. On Android, recognition uses Google
-ML Kit Digital Ink Recognition locally after the optional language model
-download. The web reader offers manual transcription, not a simulated OCR
-result. Review the text and choose the copy's size and destination on the
-ink-only page preview. The bundled Caveat-derived vector outlines support
-Latin-script text; unsupported glyphs are reported instead of dropped.
+**Clean handwriting** is one click: no review window or selection. It
+recognizes the current page on the device and turns each confident group of
+handwriting into its own text box in place, removing those strokes in one
+local transaction (one undo step). Web and Android use the TrOCR-small model in
+the browser engine; iOS uses Apple Vision. Details, thresholds and tests are in
+[HANDWRITING_OCR.md](HANDWRITING_OCR.md).
 
-Insert creates additive ordinary annotation ink with new IDs and grouped undo.
-The source handwriting is untouched. The approved text becomes vector ink
-rather than a saved editable text field; erase/undo the generated copy and
-insert a revised version if needed. Native partial erasing removes complete
-generated lines rather than converting their font contours into pen caps.
-This follows the existing v2 page journal, tombstone rules and PDF export
-without a data migration or additional backend. Normal account sync can
-synchronize the resultant vectors. Handwriting recognition itself sends no
-ink to an external OCR service. Google's SDK may collect diagnostic metrics;
-see the privacy notice.
-
-Real-device recognition quality and model installation are separate from the
-automated browser/SDK-bridge fixtures. Native CI tests the shared review and
-copy insertion/undo in the PDF reader without needing a downloaded model.
+A text box is ordinary v2 ink (`tool: "handwriting-cleanup"`, vector
+lettering) with an optional `text` field holding the editable text. Clients
+that understand it send `text=1` when reading ink; the Worker strips `text`
+from replies to older builds, which still render and export the lettering.
+Editing creates a new mark and tombstones the old one, following the existing
+immutable-ID and delete-wins rules. Recognition sends no ink to an external
+service.

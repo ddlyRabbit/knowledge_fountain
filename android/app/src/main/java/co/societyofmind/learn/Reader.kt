@@ -187,18 +187,30 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         check(!busy && !dirty && !frozen && !cleaning && pageLoaded(page))
         val aspect=paper.measuredAspect(page)
         scroller.forceFinished(true)
+        // One-click cleanup keeps the page visible; new pen input on any page
+        // waits until the recognized text boxes have replaced the handwriting.
         cleanupPage=page
-        visibility=View.INVISIBLE
         return aspect
     }
     fun finishCleanup() {
         cleanupPage=null
-        visibility=View.VISIBLE
         paper.invalidate()
     }
-    fun insertCleanup(page:Int, copied:JSONArray) {
+    // Replace recognized handwriting with its text boxes as one undo step.
+    fun insertCleanup(page:Int, copied:JSONArray, removedIds:JSONArray?=null) {
         check(cleanupPage==page && pageLoaded(page) && !busy)
         require(copied.length() in 1..64)
+        val existing=marksOn(page).associateBy{it.id}
+        val removals=ArrayList<Mark>()
+        if(removedIds!=null){
+            require(removedIds.length() in 0..1600)
+            val seen=HashSet<String>()
+            for(i in 0 until removedIds.length()){
+                val id=removedIds.getString(i)
+                require(seen.add(id)){"Duplicate handwriting id"}
+                removals.add(existing[id] ?: error("Handwriting changed during cleanup"))
+            }
+        }
         val additions=ArrayList<Mark>()
         val ids=HashSet<String>()
         for(i in 0 until copied.length()){
@@ -224,7 +236,7 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
             require(coordinates+pts.length()+samples.length()<150000)
             additions.add(Mark(d))
         }
-        localEdit(PageEdit(page,additions,emptyList()))
+        localEdit(PageEdit(page,additions,removals))
     }
 
     fun configure(mode: String, rgb: String, size: Float) {
@@ -657,7 +669,7 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
             scroller.forceFinished(true)
             val type = e.getToolType(index)
-            if (ready && pen < 0 && (type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER)) {
+            if (ready && !cleaning && pen < 0 && (type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER)) {
                 val x = e.getX(index)
                 val y = e.getY(index)
                 val (page,bounds) = paper.pageAt(x,y) ?: return true

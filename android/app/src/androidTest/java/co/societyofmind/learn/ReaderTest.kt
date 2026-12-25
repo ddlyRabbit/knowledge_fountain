@@ -232,7 +232,7 @@ class ReaderTest {
                         drawMark(inkContext(canvas),saved.marks[0]);
                         window.webInk=canvas.toDataURL().split(',')[1];
                       }
-                      window.verified=saved.marks.length;
+                      window.savedMarks=saved.marks;window.verified=saved.marks.length;
                     };
                     return layer;
                   };
@@ -315,24 +315,48 @@ class ReaderTest {
             waitFor("!document.querySelector('#save')")
             waitFor("window.verified===2")
             waitFor("document.querySelector('#close:enabled')")
-            // Real native reader hides its PDF surface for the review and
-            // reuses its durable page outbox for the additive vector copy.
+            // One-click cleanup: no review dialog. A row of small handwriting-like
+            // strokes becomes one editable text box in the native reader, replacing
+            // the strokes in a single undo step. Recognition is mocked here.
+            fun drawPath(points:List<Pair<Float,Float>>) = scenario.onActivity { activity ->
+                val parent = activity.findViewById<ViewGroup>(android.R.id.content)
+                val reader = parent.getChildAt(parent.childCount-1) as Reader
+                val start = SystemClock.uptimeMillis()-60
+                points.forEachIndexed { i,(px,py) ->
+                    val properties = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_STYLUS }
+                    val coords = MotionEvent.PointerCoords().apply { x = px; y = py; pressure = .5f }
+                    val action = when (i) {0->MotionEvent.ACTION_DOWN;points.lastIndex->MotionEvent.ACTION_UP;else->MotionEvent.ACTION_MOVE}
+                    val event = MotionEvent.obtain(start,start+i*10L,action,1,arrayOf(properties),arrayOf(coords),0,0,1f,1f,0,0,InputDevice.SOURCE_STYLUS,0)
+                    reader.dispatchTouchEvent(event)
+                    event.recycle()
+                }
+            }
+            js("""(()=>{Object.defineProperty(window.Capacitor.Plugins,'HandwritingNative',{configurable:true,writable:true,value:undefined});
+              window.learnIOSHandwritingBridge={status:async()=>({available:true,ready:true,requiresDownload:false,engine:'ios-vision'}),
+                recognizeImage:async()=>({candidates:['robot notes'],confidence:.99})};
+              window.confirm=()=>{throw Error('Unexpected model download');};return true;})()""")
+            waitReady()
+            for (n in 0 until 10) {
+                val x = 300f + n*26f
+                drawPath(listOf(x to 300f, x+5f to 318f, x+10f to 303f, x+15f to 318f, x+20f to 300f))
+                waitFor("window.verified===${3+n}")
+            }
             waitFor("document.querySelector('#clean-ink:enabled')")
             js("document.querySelector('#clean-ink').click()")
-            waitFor("document.querySelector('.handwriting-review[open]') && !!window.Capacitor.Plugins.HandwritingNative")
-            scenario.onActivity { activity ->
-                val parent=activity.findViewById<ViewGroup>(android.R.id.content)
-                assertEquals(android.view.View.INVISIBLE,(parent.getChildAt(parent.childCount-1) as Reader).visibility)
-            }
-            js("(()=>{const r=document.querySelector('.handwriting-review');const t=r.querySelector('textarea');t.value='Reviewed copy';t.dispatchEvent(new Event('input'));const top=r.querySelector('#top');top.value='45';top.dispatchEvent(new Event('input'));})()")
-            waitFor("document.querySelector('.handwriting-review #apply:enabled')")
-            js("document.querySelector('.handwriting-review #apply').click()")
-            waitFor("!document.querySelector('.handwriting-review') && window.verified===3 && document.querySelector('#undo:enabled')")
+            waitFor("window.verified===3 && document.querySelector('#undo:enabled')")
+            assertEquals("0",js("String(document.querySelectorAll('.handwriting-review').length)"))
+            waitFor("[...document.querySelectorAll('[role=status]')].some(e=>/Cleaned 1 text group/.test(e.textContent))")
             scenario.onActivity { activity ->
                 val parent=activity.findViewById<ViewGroup>(android.R.id.content)
                 assertEquals(android.view.View.VISIBLE,(parent.getChildAt(parent.childCount-1) as Reader).visibility)
             }
+            waitFor("window.savedMarks.filter(m=>m.tool==='handwriting-cleanup'&&m.text==='robot notes').length===1")
             js("document.querySelector('#undo').click()")
+            waitFor("window.verified===12 && document.querySelector('#undo:enabled')")
+            repeat(10) { n ->
+                js("document.querySelector('#undo').click()")
+                waitFor("window.verified===${11-n}")
+            }
             waitFor("window.verified===2 && document.querySelector('#close:enabled')")
             fun jumpTo(n:Int){
                 val start=SystemClock.elapsedRealtime()

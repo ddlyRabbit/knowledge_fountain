@@ -388,11 +388,17 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
       if(pageJob)await pageJob.catch(()=>{});
       await flush();
       const marks=await layer.loadPage(target);
-      const {reviewHandwriting}=await import("/c++/handwriting-cleanup.mjs");
+      const {automaticPageCleanup}=await import("/c++/handwriting-cleanup.mjs");
       const {aspect}=await control("beginCleanup",{page:target});hidden=true;
-      const color=$("#clean-ink").closest(".ink-tools").querySelector("input[type=color]").value.slice(1).match(/../g).map(v=>parseInt(v,16));
-      await reviewHandwriting({page:target,aspect,marks,color,
-        commit:async copies=>{await control("insertCleanup",{page:target,marks:copies});}});
+      // One click: every confidently recognized handwriting group on this page
+      // becomes its own text box in place. Uncertain ink stays as it is.
+      const result=await automaticPageCleanup({page:target,aspect,marks,check:()=>opened&&!closing,status:text=>{status.textContent=text;}});
+      if(result.cancelled)status.textContent="Cleanup cancelled. Original ink is unchanged.";
+      else if(!result.add.length)status.textContent="No confidently recognized text. Original ink is unchanged.";
+      else{
+        await control("insertCleanup",{page:target,marks:result.add,removed:result.remove.map(m=>m.id)});
+        status.textContent="Cleaned "+result.accepted+" text group"+(result.accepted===1?"":"s")+" into text boxes. Other ink retained. Undo restores the handwriting.";
+      }
       await flush();
     }catch(error){showError(error);}
     finally{

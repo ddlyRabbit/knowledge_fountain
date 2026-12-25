@@ -1,23 +1,74 @@
 # Automatic handwriting cleanup
 
-The PDF reader's **Clean handwriting** button attempts one local OCR pass over the current annotatable page. It is not a manual transcription or a duplicate-copy flow. Confident, line-shaped English prose is replaced in place by fitted Caveat vector lettering, preserving color. Isolated words, mixed-color or overlapping groups, straight/large geometry, highlights, unsupported glyphs, equations, very small/unfit text and low-confidence text are deliberately not changed. OCR is imperfect and does not guarantee correct interpretation of every sketch or handwritten word. Undo immediately restores the exact original strokes (new immutable IDs) as a single group; the undo history, like ordinary reader erasure, is session-local and bounded. Verify the cleanup before closing the reader. No full-document conversion.
+**Clean handwriting** in the PDF reader is one click. There is no review window, selection or manual transcription. It reads the current page once on this device. Each confidently recognized group of handwriting becomes its own **text box**, placed where that handwriting was and in the same colour. The original strokes are removed.
 
-On supported Android WebViews, first-use automatic English cleanup downloads only the qualified local Latin handwriting model after explicit consent (46.6 MB). The default English ML Kit digital ink model was observed to return candidates without confidence scores; automatic cleanup does not separately download it. The qualified local model remains the automatic English default even when ML Kit is installed. iOS Vision remains native-first through the origin-restricted native bridge when available. Uncertain Vision results leave the original ink unchanged rather than triggering a second model download. Text models sometimes omit scores; rank alone is **not** confidence. The same browser-local handwriting model can be used on desktop and Android WebView when supported. If private local recognition is unavailable, cancelled, fails, or is uncertain, the original ink remains unchanged.
+- **What changes:** line-shaped English prose that the model reads confidently.
+- **What stays:** isolated words, mixed-colour or overlapping groups, straight or large shapes (diagrams, underlines), highlights, equations, text the lettering cannot render, text that does not fit its space, and anything read with low confidence.
+- **Undo** restores the exact original strokes, with new immutable IDs, as one step. Undo history is per reader session and bounded, like erasing.
+- **Edit a text box (web):** choose **Move**, tap the text box, change the text and **Save**. It keeps its position and letter size, and shrinks only if the new wording would not fit on one line. Undo brings back the previous text.
+- OCR is imperfect. Check the result before closing the reader. Cleanup never converts the whole document.
 
-## Browser recognition
+## Platforms
 
-- Model: official [PleIAs/Pleias-OCR](https://huggingface.co/PleIAs/Pleias-OCR) `rec_hw_latin` 8.84M-parameter Latin handwriting specialist, explicit MIT model license and publisher states synthetic-only training.
-- ONNX Runtime Web 1.22.0, WASM single thread, MIT.
-- Immutable model revision and exact byte lengths and SHA-256 digests in `local-ocr-assets.mjs`. The browser asks before a first download of about 47 MB; downloaded bytes are verified before caching and again before use. Assets are public model binaries only; requests omit credentials and referrers. No model or WASM weights packaged in APK/initial PWA shell.
-- The only bundled OCR assets are ~90 KB of runtime JS and generated character dictionary, plus notices, fetched lazily in the PWA.
-- A dedicated worker receives model buffers and rasterized eligible ink, never the PDF or account metadata. Worker network fetch is disabled and deployed web CSP forbids outbound connections. Cancellation terminates the worker during inference; no edits until full planning and transaction.
-- CTC mean, minimum character and margin scores are heuristics, not calibrated correctness probabilities. Require agreement across three slight stroke-width renderings and a conservative threshold. Scores are computed from the best posterior within each collapsed CTC token run rather than the first transition frame. Model trained for line recognition, not mathematical symbols or drawings. Long regions divide only at observed inter-word gaps, and only when both subregions retain multiple words.
+| Platform | Recogniser | Notes |
+|---|---|---|
+| Web (desktop and mobile browsers) | TrOCR-small handwritten, fp32, in a browser worker | Asks once before downloading the model (about 262 MB). |
+| Android | Same TrOCR model in the WebView | Same download prompt. ML Kit Digital Ink stays installed but is not used for automatic cleanup: its default English model returns candidates without confidence scores. |
+| iOS | Apple Vision through the native bridge | Used first. An uncertain Vision result leaves the ink unchanged; it never triggers a model download. |
 
-No schema/API migration: the new cleaned vector marks use existing Ink-v2 payloads; source removals and additions are one local transaction. Existing sync, rendering and export operate unchanged.
+If local recognition is unavailable, cancelled, fails or is uncertain, the page is unchanged.
 
+The embedded Notebooks editor still uses its pinned Pleias recogniser (`local-ocr*.mjs`). Those files are shared byte-for-byte with the Notebooks repository, so they change only when that repository does.
 
-## Recognition quality and release gate
+## Model and runtime
 
-Local Chromium evaluation used two disjoint sets of real handwriting scans, with fixed thresholds after choosing the CTC confidence aggregation: minimum mean .97, minimum token .90, minimum runner-up margin .55 and three-way text agreement. Among 31 initial lines, 8 passed and were exact (ignoring case/whitespace); among 30 new lines, 7 passed, with 6 exact and one missing a trailing comma (all lexical text correct). On 36 shorter complete-word phrases cropped from the second set, 13 passed and all 13 were exact. Crops are not a separate independent dataset, and the production prose/geometry/fit checks further reduce acceptance. These limited experiments are not an accuracy guarantee. In particular, most difficult handwriting stays untouched.
+- **Model:** [microsoft/trocr-small-handwritten](https://huggingface.co/microsoft/trocr-small-handwritten) (about 62M parameters), using the ONNX export [Xenova/trocr-small-handwritten](https://huggingface.co/Xenova/trocr-small-handwritten) pinned at revision `02bea33ca09a70e2e2d91140a7e6e1a729606a5b`. Files: `encoder_model.onnx` (87.5 MB), `decoder_model_merged.onnx` (159.0 MB, with key/value cache) and `tokenizer.json` (4.5 MB), plus ONNX Runtime Web 1.22.0 WASM (11.2 MB).
+- **Licence:** the TrOCR code is MIT. The `trocr-small-handwritten` model card declares no licence, and the model is fine-tuned on IAM, which is distributed for non-commercial research. Review both before commercial distribution. See `vendor/ocr/TROCR-NOTICE.txt`.
+- **Integrity:** exact sizes and SHA-256 digests are in `trocr-assets.mjs`. Bytes are verified before caching and again before use. Requests omit credentials and referrers. No model weights ship in the APK or the PWA shell.
+- **Isolation:** `trocr-worker.mjs` receives the model buffers and a raster of the selected ink only, never the PDF or account data. Worker network access is disabled. Cancelling terminates the worker; nothing is edited until the whole page has been planned.
+- **Decoding:** each line is cropped, stretched to 384 × 384 as TrOCR expects, encoded once, then decoded greedily with the key/value cache (at most 64 tokens).
 
-The portable real-model test `tests/local-ocr-browser.cjs` uses original synthetic pen vectors and pinned public assets only, not the research samples. It checks exact positive “robot notes”, uncertain phrase rejection, diagram/blank rejection, consent, cache reuse without extra model requests, original vector preservation during planning and no unrelated mark removal. A detached lower-baseline terminal mark included in an eligible region also requires punctuation at the end of the recognized text, to avoid silently deleting a handwritten comma or period. The existing two-device reader test uses mock native scores for deterministic sync/undo/edit correctness. First-use download and inference performance on physical Android/iOS devices require separate verification. No remote/cloud transcription or manual fallback is presented as automatic cleanup.
+## Acceptance rule
+
+Each group is rendered three times (pen width ×1, ×1.12 and ×0.88). The text is accepted only if all three readings agree and every reading has:
+
+- mean token probability ≥ 0.95,
+- lowest token probability ≥ 0.85,
+- lowest top-1 minus top-2 probability margin ≥ 0.70.
+
+These are heuristics, not calibrated probabilities. The page planner then applies its prose, geometry, punctuation and fit checks.
+
+## How the thresholds were chosen
+
+The thresholds were chosen on synthetic pen handwriting:
+- 240 short English lines, drawn in five public-domain Hershey stroke fonts;
+- random slant, baseline wobble, jitter and pen width;
+- split into alternate halves for tuning and holding out.
+
+They were set with headroom above every misread that agreed across the three readings.
+
+| fp32, Python reference pipeline | Lines | Accepted | Exact among accepted |
+|---|---|---|---|
+| All | 240 | 111 | 111 |
+| Tuning half | 120 | 60 | 60 |
+| Held-out half | 120 | 51 | 51 |
+
+The strongest rejected misread ("compute" read as "compete") fails all three thresholds. This is synthetic data, not real handwriting, so it is not an accuracy guarantee. Difficult handwriting will mostly stay untouched.
+
+## Tests
+
+- `tests/trocr-browser.cjs` runs the real pinned fp32 model in Chromium. It checks:
+  - consent and cache-only reuse;
+  - exact "robot notes";
+  - rejection of a diagram, a scribble and a blank image;
+  - the one-click page planner: two text boxes replace exactly their strokes, and highlights and underlines are left alone.
+
+  CI downloads and verifies the files (`local-ocr-checks.yml`, job `trocr-model`).
+- `tests/web-handwriting.cjs` drives the real reader and sync with a mocked recogniser. It covers one click with no dialog, text boxes, editing, two-device sync, the older-client reply without `text`, undo, export, uncertainty, cancellation and failure.
+- `tests/handwriting-cleanup.mjs` unit-tests the wire format, text validation, editing and the acceptance rule.
+- The Android `ReaderTest` draws handwriting-like strokes natively and checks one-click replacement and undo with a mocked recogniser.
+- First-use download time and inference speed on real phones still need measuring. In headless Chromium on a 4-core machine, one reading takes about 1.4 s, so three readings take about 4.3 s per group.
+
+## Sync format
+
+A text box is an ordinary ink-v2 mark with `tool: "handwriting-cleanup"`, vector lettering in `outlines`, and an optional `text` field: 1–400 characters, no control characters, allowed only on that tool. Clients that understand text boxes request ink with `text=1`. Older Learn builds reject unknown fields, so the Worker removes `text` from their replies. They still see and export the lettering. The marks stay immutable: an edit is a new mark plus a tombstone, the same as undo.

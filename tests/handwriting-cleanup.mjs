@@ -102,3 +102,30 @@ test('included lower-baseline terminal mark cannot be silently removed by punctu
  const upper=pageRegions([...marks,{...dot,points:[.494,.232,.496,.233]}])[0];
  assert.equal(terminalMarkPreserved(upper,'robot notes'),true);
 });
+test('text boxes: text travels with cleanup marks only, legacy replies strip it, edits keep position',async()=>{
+ const {stripInkText,validInkText}=await import('../ink-wire.mjs');
+ const {editedTextBox,textBoxAt}=await import('../handwriting-cleanup.mjs');
+ const {agreed,THRESHOLDS}=await import('../trocr.mjs');
+ const [line]=layoutCleanCopy('robot notes',{page:2,aspect:1.3,x:.2,y:.4,size:.03});
+ const box={...line,text:'robot notes'};
+ assert.deepEqual(decodeInkMark(encodeInkMark(box)),box);
+ const legacy=decodeInkMark(stripInkText(encodeInkMark(box)));
+ assert.equal('text' in legacy,false);const {text,...rest}=box;assert.deepEqual(legacy,rest);
+ assert.deepEqual(stripInkText(encodeInkMark(line)),encodeInkMark(line));
+ for(const bad of [{...base,text:'pen ink'},{...box,text:''},{...box,text:' padded'},{...box,text:'x'.repeat(401)},{...box,text:'line\nbreak'},{...box,text:7}]){
+  assert.equal(validInkText(bad),false);assert.throws(()=>encodeInkMark(bad));
+ }
+ const edited=editedTextBox(box,'  robot   nodes ',{aspect:1.3});
+ assert.equal(edited.text,'robot nodes');assert.notEqual(edited.inkId,box.inkId);assert.equal(edited.created,box.created);
+ const bounds=m=>{let l=1,t=1;for(const r of m.outlines)for(let i=0;i<r.length;i+=2){l=Math.min(l,r[i]);t=Math.min(t,r[i+1]);}return {l,t};};
+ assert.ok(Math.abs(bounds(edited).l-bounds(box).l)<.004&&Math.abs(bounds(edited).t-bounds(box).t)<.006);
+ assert.deepEqual(decodeInkMark(encodeInkMark(edited)),edited);
+ assert.throws(()=>editedTextBox(box,'   ',{aspect:1.3}),/Type some text/);
+ assert.throws(()=>editedTextBox(box,'robot '.repeat(40),{aspect:1.3}),/too long/);
+ assert.equal(textBoxAt([line,box],.21,.41,1.3),box);assert.equal(textBoxAt([line],.21,.41,1.3),null);
+ // TrOCR acceptance: three agreeing readings above every threshold.
+ const r={text:'robot notes',confidence:.97,min:.9,margin:.8};
+ assert.equal(agreed([r,r,r]).text,'robot notes');
+ assert.equal(agreed([r,{...r,text:'robot nodes'},r]).text,'');
+ for(const k of ['confidence','min','margin'])assert.equal(agreed([r,{...r,[k]:THRESHOLDS[k==='confidence'?'mean':k]-.01},r]).text,'');
+});

@@ -12,7 +12,14 @@ const utf8=new TextEncoder(),text=new TextDecoder("utf-8",{fatal:true});
 const littleEndian=new Uint8Array(new Uint32Array([1]).buffer)[0]===1;
 const HEX=Array.from({length:256},(_,i)=>i.toString(16).padStart(2,"0"));
 const ID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
-const scalarKeys=["inkId","created","page","brush","width","color","opacity","tool"];
+const scalarKeys=["inkId","created","page","brush","width","color","opacity","tool","text"];
+// A cleaned-up handwriting text box carries its editable recognized text.
+export const INK_TEXT_TOOL="handwriting-cleanup",INK_TEXT_MAX=400;
+export function validInkText(mark){
+  if(!own(mark,"text"))return true;
+  const t=mark.text;
+  return typeof t==="string"&&t.length>0&&t.length<=INK_TEXT_MAX&&t===t.trim()&&!/[\u0000-\u001f\u007f]/.test(t)&&mark.tool===INK_TEXT_TOOL;
+}
 const keys=new Set([...scalarKeys,"points","samples","outlines","native"]);
 const nativeKeys=["frame","argb","size","epsilon","unit"];
 const nativeMetaKeys=new Set(nativeKeys),nativeMarkKeys=new Set([...nativeKeys,"xy"]);
@@ -76,7 +83,7 @@ function readFloats(bytes,offset,count,views){
 
 export function encodeInkMark(mark){
   if(!strict(mark,keys)||!array(mark.points)||!array(mark.samples)||!Array.isArray(mark.outlines)||
-     !mark.outlines.every(array)||mark.samples.length!==mark.points.length*2)fail();
+     !mark.outlines.every(array)||mark.samples.length!==mark.points.length*2||!validInkText(mark))fail();
   const meta=copyScalars(mark,scalarKeys);
   const arrays=[mark.points,mark.samples,...mark.outlines];
   if(own(mark,"native")){
@@ -99,6 +106,22 @@ export function encodeInkMark(mark){
   let offset=head;
   for(const values of arrays)offset=writeFloats(bytes,offset,values);
   return bytes;
+}
+
+// Learn builds before text boxes reject unknown mark fields. Their GET replies
+// carry the same mark without "text": the vector lettering still renders.
+export function stripInkText(input){
+  const bytes=asBytes(input),v=view(bytes);
+  if(bytes.length<8||v.getUint32(0,true)!==MARK)fail();
+  const metaLen=v.getUint32(4,true),offset=align(8+metaLen);
+  if(metaLen<2||offset>bytes.length)fail();
+  const meta=JSON.parse(text.decode(bytes.subarray(8,8+metaLen)));
+  if(!record(meta)||!own(meta,"text"))return bytes;
+  delete meta.text;
+  const metadata=utf8.encode(JSON.stringify(meta)),head=align(8+metadata.length),payload=bytes.subarray(offset);
+  const out=new Uint8Array(head+payload.length),w=view(out);
+  w.setUint32(0,MARK,true);w.setUint32(4,metadata.length,true);out.set(metadata,8);out.set(payload,head);
+  return out;
 }
 
 // 'views' is for server validation only; clients get ordinary JS arrays by
@@ -129,6 +152,7 @@ export function decodeInkMark(input,{views=false}={}){
   }
   if(offset+8*floats!==bytes.length)fail();
   const mark=copyScalars(meta,scalarKeys);
+  if(!validInkText(mark))fail();
   mark.points=readFloats(bytes,offset,count,views);offset+=count*8;
   mark.samples=readFloats(bytes,offset,count*2,views);offset+=count*16;
   mark.outlines=[];

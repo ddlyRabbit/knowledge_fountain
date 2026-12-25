@@ -115,7 +115,7 @@ export async function digest(blob){
 export async function openLayer(scope,doc,request,{page=1,prefetch=true,resumeOnly=false}={}){
   if(!validPage(page))throw Error("Invalid ink page.");
   const key=JSON.stringify([...scope,doc]),owner=String(scope[0]);
-  const endpoint="/books/"+scope[2]+"/ink?doc="+doc+"&v=2";
+  const endpoint="/books/"+scope[2]+"/ink?doc="+doc+"&v=2&text=1";
   const tracked=new Map(),dirty=new Set(),compaction=new Set(),trackedPulls=new Map();
   let epoch=0,watcher=null,watchTimer=null,syncTimer=null,compactTimer=null,retryTimer=null,retryListening=false,retryDelay=5000,
       foreground=null,background=null,prefetchTimer=null,prefetchQueue=[],prefetchIndexNeeded=true,prefetchDelay=350,syncAgain=false,writeCap=8;

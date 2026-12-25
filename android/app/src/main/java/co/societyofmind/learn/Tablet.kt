@@ -483,7 +483,7 @@ class Tablet : Plugin() {
                         val aspect=view.beginCleanup(call.getInt("page")!!)
                         call.resolve(JSObject().put("aspect",aspect.toDouble()));return@runOnUiThread
                     }
-                    "insertCleanup" -> view.insertCleanup(call.getInt("page")!!,call.getArray("marks")!!)
+                    "insertCleanup" -> view.insertCleanup(call.getInt("page")!!,call.getArray("marks")!!,call.getArray("removed"))
                     "endCleanup" -> view.finishCleanup()
                     "resize" -> place(view,call)
                     "jump" -> view.paper.jump(call.getInt("page")!!)
