@@ -126,7 +126,7 @@ Object.assign(pdfLesson, {title:"Annotatable slides",readOptions:[],readTitle:"S
     await watch.waitFor();
     assert.equal(await watch.locator("xpath=ancestor::li[1]").locator('[data-source-kind="read"]').count(),0);
     await watch.click();
-    assert.match(await page.locator(".p-body iframe").getAttribute("src"),/NrfIikpUVXQ/);
+    assert.match(await page.locator(".p-body iframe").getAttribute("data-video-src"),/NrfIikpUVXQ/);
 
     await page.evaluate(() => { AbortSignal.timeout = undefined; });
     await page.getByRole("button",{name:"Close viewer",exact:true}).click();

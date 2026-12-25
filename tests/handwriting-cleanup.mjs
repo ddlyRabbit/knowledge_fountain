@@ -37,3 +37,68 @@ test('browser recognition is unavailable; mock local engine receives only normal
   assert.ok(received.strokes.flat().every(p=>p.x>=0&&p.x<=1600&&p.y>=0&&p.y<=1600));
   assert.equal(prepareRecognition(recognitionStrokes([base])).strokes.length,1);
 });
+
+import {pageRegions,planPageCleanup} from '../handwriting-cleanup.mjs';
+import {verifyOCRAsset} from '../local-ocr-assets.mjs';
+const row=(y=.23,page=1)=>Array.from({length:10},(_,i)=>({...base,inkId:crypto.randomUUID(),page,width:.004,
+ points:[.10+i*.04,y,.112+i*.04,y+.035,.123+i*.04,y+.001],samples:[0,.5,-1,-1,10,.5,-1,-1,20,.5,-1,-1]}));
+test('automatic cleanup replaces only confident prose in its own region; all source geometry retained for grouped undo',async()=>{
+ const pen=row(),highlight={...base,inkId:crypto.randomUUID(),brush:"highlight",points:[.08,.5,.6,.51]},underline={...base,inkId:crypto.randomUUID(),points:[.08,.56,.6,.56]};
+ const marks=[...pen,highlight,underline],before=structuredClone(marks);
+ const result=await planPageCleanup({page:1,aspect:1.4,marks,recognize:async()=>({text:"robot notes",confidence:.99})});
+ assert.equal(result.accepted,1);assert.equal(result.add.length,1);assert.equal(result.remove.length,10);
+ assert.deepEqual(result.originals.map(m=>m.inkId).sort(),pen.map(m=>m.inkId).sort());
+ assert.deepEqual(marks,before);assert.equal(result.add[0].page,1);
+ assert.deepEqual(decodeInkMark(encodeInkMark(result.add[0])),result.add[0]);
+ assert.ok(!result.remove.some(x=>[highlight.inkId,underline.inkId].includes(x.id)));
+});
+test('uncertain, math, diagrams, empty, overlapping highlight, late/cancel and model failure preserve originals',async()=>{
+ const marks=row(),run=recognize=>planPageCleanup({page:1,aspect:1.4,marks,recognize});
+ for(const result of [{text:"robot notes",confidence:.4},{text:"x + y = 3",confidence:1},{text:"foo bar",confidence:1},{text:"robot notes",scores:[null,null]}])assert.equal((await run(async()=>result)).add.length,0);
+ assert.equal(pageRegions([]).length,0);
+ assert.equal(pageRegions([...marks,{...base,inkId:crypto.randomUUID(),brush:"highlight",points:[.08,.23,.6,.24]}]).length,0);
+ assert.equal(pageRegions([{...base,inkId:crypto.randomUUID(),points:[.05,.05,.7,.05]}]).length,0);
+ let current=true;const late=await planPageCleanup({page:1,aspect:1.4,marks,check:()=>current,recognize:async()=>{current=false;return {text:"robot notes",confidence:1};}});
+ assert.equal(late.cancelled,true);assert.deepEqual(late.remove,[]);
+ await assert.rejects(()=>run(async()=>{throw Error("recognition failure")}),/failure/);
+});
+test('model assets require exact bytes before inference',async()=>{
+ const text=new TextEncoder().encode('abc'),good={size:3,sha:"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"};
+ assert.equal(await verifyOCRAsset(text.buffer,good),text.buffer);
+ await assert.rejects(()=>verifyOCRAsset(text.buffer,{...good,size:4}),/size/);
+ await assert.rejects(()=>verifyOCRAsset(text.buffer,{...good,sha:"0".repeat(64)}),/integrity/);
+});
+
+import {decode} from '../local-ocr-ctc.mjs';
+test('CTC confidence uses best per collapsed run, preserves repeats, blank and unknown safely',()=>{
+ const dict=['a','b'],logits=rows=>({dims:[1,rows.length,4],data:Float32Array.from(rows.flat())});
+ const rows=[[0,-8,1,0],[0,-8,12,0],[12,-8,0,0],[0,-8,11,0],[0,-8,0,12]];
+ const result=decode(logits(rows),{data:[rows.length]},dict);
+ assert.equal(result.text,'aab');assert.ok(result.min>.99&&result.margin>.99);
+ assert.deepEqual(decode(logits([[0,9,0,0]]),{data:[1]},dict),{text:'',confidence:0,min:0,margin:0});
+ assert.deepEqual(decode(logits([[9,0,0,0]]),{data:[1]},dict),{text:'',confidence:0,min:0,margin:0});
+ assert.equal(decode(logits([[0,0,NaN,12]]),{data:[1]},dict).text,'');
+ assert.throws(()=>decode(logits(rows),{data:[1.5]},dict),/shape/);
+});
+test('only genuine multiple-word gaps divide a line, never uniform letter spacing or isolated words',()=>{
+ const make=(x,extra={})=>({...base,inkId:crypto.randomUUID(),width:.003,points:[x,.25,x+.007,.285,x+.012,.25],...extra});
+ const words=Array.from({length:4},(_,w)=>Array.from({length:5},(_,i)=>make(.05+w*.18+i*.025))).flat();
+ let regions=pageRegions(words);assert.equal(regions.length,2);assert.equal(regions[0].marks.length,10);assert.equal(regions[1].marks.length,10);
+ assert.equal(new Set(regions.flatMap(r=>r.ids)).size,words.length);
+ // Adjacent large mark cannot be overwritten, including width outside center points.
+ const overlap={...make(.06),brush:'highlight',width:.06,points:[.05,.31,.325,.31]};
+ regions=pageRegions([...words,overlap]);assert.equal(regions.length,1);assert.deepEqual(regions[0].ids,words.slice(10).map(m=>m.inkId));
+});
+
+
+import {terminalMarkPreserved} from '../page-cleanup.mjs';
+test('included lower-baseline terminal mark cannot be silently removed by punctuation-free OCR',async()=>{
+ const marks=row(),dot={...base,inkId:crypto.randomUUID(),width:.002,points:[.494,.264,.496,.265],samples:[0,.5,-1,-1,10,.5,-1,-1]};
+ const groups=pageRegions([...marks,dot]);assert.equal(groups.length,1);assert.ok(groups[0].ids.includes(dot.inkId));
+ assert.equal(terminalMarkPreserved(groups[0],'robot notes'),false);assert.equal(terminalMarkPreserved(groups[0],'robot notes.'),true);
+ const run=text=>planPageCleanup({page:1,aspect:1.4,marks:[...marks,dot],recognize:async()=>({text,confidence:.99})});
+ assert.equal((await run('robot notes')).add.length,0);
+ assert.equal((await run('robot notes.')).accepted,1);
+ const upper=pageRegions([...marks,{...dot,points:[.494,.232,.496,.233]}])[0];
+ assert.equal(terminalMarkPreserved(upper,'robot notes'),true);
+});

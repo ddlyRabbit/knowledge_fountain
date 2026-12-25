@@ -49,7 +49,7 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    const states=new Map(), writes=[];
    let loggedIn=user, pauseOwnerRequest;
    await context.addInitScript(()=>{
-    if(location.origin!=='https://learn.societyofmind.co'||localStorage.getItem('parity-qa-seed'))return;
+    if(window.top!==window||location.origin!=='https://learn.societyofmind.co'||localStorage.getItem('parity-qa-seed'))return;
     localStorage.setItem('parity-qa-seed','1');
     localStorage.setItem('cpp-refresh-account-v1',JSON.stringify({cookie:true,user:{id:42,login:'parity-fixture'},synced:17,at:1}));
     localStorage.setItem('cpp-refresh-progress-v1:42',JSON.stringify({notes:{'v2-1':'C++ note only'}}));
@@ -65,7 +65,21 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
      'Access-Control-Allow-Headers':'Content-Type,X-Learn-Account,Authorization','Access-Control-Allow-Methods':'GET,PUT,OPTIONS'
     };
     if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
-    if(url.pathname==='/web-session')return route.fulfill({status:200,headers,json:{enabled:true,user:loggedIn}});
+    if(url.pathname==='/auth-config'){
+     assert.equal(req.method(),'GET');assert.equal(req.headers()['x-learn-account'],undefined);
+     return route.fulfill({status:200,headers,json:{enabled:true,authProvider:'google',appleWebEnabled:true}});
+    }
+    if(url.pathname==='/web-session')return route.fulfill({status:200,headers,json:{enabled:true,user:loggedIn,authProvider:'google'}});
+    if(url.pathname==='/membership/v1/status'){
+     assert.equal(req.method(),'GET');const account=req.headers()['x-learn-account'];
+     if(account&&account!==String(loggedIn?.id))return route.fulfill({status:409,headers,json:{error:'account changed'}});
+     return route.fulfill({status:200,headers,json:{enabled:false}});
+    }
+    if(url.pathname==='/account/me'){
+     assert.equal(req.method(),'GET');
+     if(req.headers()['x-learn-account']!==String(loggedIn?.id))return route.fulfill({status:401,headers,json:{error:'account changed'}});
+     return route.fulfill({status:200,headers,json:{user:{...loggedIn,canonicalId:'00000000-0000-4000-8000-'+String(loggedIn.id).padStart(12,'0')}}});
+    }
     if(url.pathname==='/private-course-catalog/v1.json'){
      assert.equal(req.method(),'GET');
      const owner=req.headers()['x-learn-account'];
@@ -138,6 +152,7 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    await page.getByRole('link',{name:'Back to Learn',exact:true}).click();
    await page.getByRole('link',{name:/Python for robotics/}).click();
    await page.getByRole('heading',{name:'Python for robotics',exact:true}).waitFor();
+   await page.locator('.lesson').first().waitFor();
    assert.equal(await page.locator('.lesson').count(),5);
    await page.locator('.study-downloads summary').click();
    await page.locator('.study-downloads p:not([role])').filter({hasText:/9 hosted articles · 0 PDFs/}).waitFor();
@@ -202,7 +217,7 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    await page.locator('.book-guide summary').click();
    const bookGuide=await page.locator('.book-guide').innerText();
    assert.match(bookGuide,/Save marks keeps your annotations separate/);
-   assert.match(bookGuide,/Export PDF downloads a separate copy/);
+   assert.match(bookGuide,/Export PDF lets you save or share a separate complete or selected-page copy/);
    assert.doesNotMatch(bookGuide,/Save PDF replaces/);
    const privacy=page.getByRole('link',{name:'Learn privacy notice',exact:true});
    await privacy.waitFor();
@@ -236,7 +251,7 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    await other.evaluate(k=>localStorage.removeItem(k),accountKey);
    await page.waitForFunction(count=>document.querySelectorAll('.courses>.course').length===count,courses.length);
    await assertGrid(page,[]);
-   assert.equal(await page.locator('#acct').innerText(),'Sign in');
+   assert.match(await page.locator('#acct').innerText(),/Sign in|Continue with Google/);
    await page.reload();
    await assertGrid(page,[]);
    assert.deepEqual(errors,[]);

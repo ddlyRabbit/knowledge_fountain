@@ -31,3 +31,5 @@
   .study-resume small{grid-column:2;grid-row:1/3;font-size:15px}
   .study-resume strong,.study-resume span{grid-column:1}
 }
+
+.pwa-install-help{width:min(420px,calc(100% - 30px));padding:22px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px}.pwa-install-help h2{font-size:20px;margin-top:0}.pwa-install-help button{font:inherit;background:var(--action);color:#fff;border:0;padding:10px 16px;min-height:44px;border-radius:12px;cursor:pointer}.pwa-install-help::backdrop{background:#18162270}

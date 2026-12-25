@@ -4,12 +4,49 @@
   var KEY_BASE = "cpp-refresh-progress-v1", BKEY_BASE = "cpp-refresh-books-v1";
   var AKEY = "cpp-refresh-account-v1";
   var previewMode = document.body.hasAttribute("data-learn-preview");
+  const updateRequired=()=>window.learnReleasePolicy?.required===true;
+  if(!previewMode)void import("/c++/learn-release-policy.mjs").then(m=>m.startLearnReleasePolicy()).catch(()=>{});
   var webSession = window.learnWebSession, canonicalWeb = location.origin === "https://learn.societyofmind.co" && !window.tabletOffline;
   var webSessionReady = !canonicalWeb, firstSession;
+  var authProvider = ["google","github"].includes(document.body.dataset.authProvider)?document.body.dataset.authProvider:null;
+  var authProviderKnown = document.body.dataset.authProvider === "google" || document.body.dataset.authProvider === "github";
+  window.learnAuthProvider=authProvider;
+  var storeAuthConfig={};
+  function signInLabel(){return legacyAndroidClient()?"Sign in with GitHub (existing Android)":authProvider==="google"?"Sign in with Google":authProvider==="github"?"Sign in with GitHub":"Sign in";}
+  function legacyAndroidClient(){return !!window.tabletOffline&&typeof window.learnNativeSession?.consumeGoogle!=="function";}
+  function showAuthProvider(value){
+    if(value==="google"&&legacyAndroidClient())value="github";
+    if(value!=="google"&&value!=="github")return;
+    const changed=authProvider!==value;authProvider=value;authProviderKnown=true;
+    window.learnAuthProvider=value;document.body.dataset.authProvider=value;
+    if(changed){paintAcct();if(location.hash==="#/settings"&&!document.querySelector(".ink-reader"))render();}
+    window.dispatchEvent(new Event("learn-auth-provider-change"));
+  }
+  // Provider configuration is public, never a cached identity or Drive grant.
+  function loadAuthProvider(){
+    if(!previewMode)fetch("https://api.societyofmind.co/auth-config",{cache:"no-store",credentials:"omit"})
+      .then(r=>r.ok?r.json():null).then(x=>{if(!x)return;storeAuthConfig=x;showAuthProvider(x.authProvider);paintAcct();if(location.hash==="#/settings"&&!document.querySelector(".ink-reader"))render();}).catch(()=>{});
+  }
+  function googleSubject(account){
+    return account?.user?.provider==="google"&&/^[A-Za-z0-9_-]{1,128}$/.test(String(account.user.googleSub||""))?String(account.user.googleSub):null;
+  }
+  function adoptDriveGrant(result){
+    // The access grant is deliberately NOT copied to the persisted account.
+    const session=acct,owner=ownerFor(session),subject=googleSubject(session);
+    if(!signedIn()||String(result?.user?.id)!==owner||!subject||googleSubject({user:result.user})!==subject)return;
+    return import("/c++/drive-session.mjs").then(drive=>{
+      if(acct!==session||ownerFor(parseLocal(AKEY,{}))!==owner)return;
+      drive.bindStudyDriveHost({owner:()=>signedIn()&&ownerFor(acct)===ownerFor(parseLocal(AKEY,{}))?ownerFor(acct):"guest",googleSub:()=>googleSubject(acct)});
+      return webSession?.adoptDriveGrant?.(result);
+    }).catch(()=>{});
+  }
   var tabletMode = !!window.tabletOffline, tabletScope = ownerFor(parseLocal(AKEY, {}));
   var course = window.hostedCourse || { id: "cpp", title: PLAN.title, path: "/c++/" };
   var courseId = course.id;
   var privateOwner = course.privateOwner || null;
+  var driveCourse=window.drivePrivateCourse||null,driveProgress=null,driveSyncJob=null;
+  var quizAvailable=!driveCourse||!!driveCourse.manifest.quizPack;
+  if(driveCourse&&!document.querySelector("link[data-drive-course-css]")){var sheet=document.createElement("link");sheet.rel="stylesheet";sheet.href="/c++/private-course.css";sheet.dataset.driveCourseCss="";document.head.append(sheet);}
   var assetBase = course.assetBase || new URL(".", location.href).href;
   var localCourse = courseId !== "cpp";
   if (localCourse) {
@@ -161,6 +198,7 @@
   }
   function depthLabel(r) { return bookInfo(r.b).title + " · " + r.l; }
   function depthText(r, d) {
+    if(driveCourse)return "<strong>"+esc(depthLabel(r))+"</strong><br><small>Your Drive PDF · p. "+esc(r.x)+"</small>";
     var f = pageOf(r.b,r.k + ":" + r.x);
     var optionalOnline = d && /no PDF upload is required/i.test(d.depth) && firstHref(d.depth);
     var status = !bookMeta[r.b] ? (optionalOnline ? "PDF copy optional · add in Books to annotate" : "Add PDF in Books") : !f ? "Set chapter page in Books" :
@@ -250,6 +288,7 @@
         if (!response.ok) { var error=Error("Quiz unavailable.");error.status=response.status;throw error; }
         return response.json();
       }
+      if(driveCourse){const {privateQuizTransport}=await import("/c++/private-course-progress.mjs");const transport=privateQuizTransport(driveCourse.manifest,driveCourse.binding);quizUI=mod.createQuizUI({courseId:courseId,days:PLAN.days,owner:scope,current:ownerCurrent,signedIn:accountReady,privateCourse:true,...transport,getConcepts:()=>Promise.resolve([])});return quizUI;}
       quizUI = mod.createQuizUI({courseId:courseId,days:PLAN.days,owner:scope,current:ownerCurrent,
         signedIn:accountReady,privateCourse:!!privateOwner||courseId.startsWith("private-"),getPack:getPack,
         getAttempts:after=>accountJson(attemptsPath+(after?"?after="+encodeURIComponent(after):"")),
@@ -270,9 +309,8 @@
 
   // ---------- notebook copies ----------
   // Courses whose exercises link Colab notebooks on GitHub can copy them into the
-  // learner's Google Drive. Setup needs Google sign-in, so it runs on the Learn
-  // website only. Signed-in learners' copies are also saved to their Learn
-  // account, which lets the Android app open them.
+  // learner's Google Drive. Native Android supports the same least-scope
+  // session as the web viewer. Saved starter mappings stay in Learn progress.
   var notebookTools = null, notebookAccount = null, resumeNext = null;
   function notebookModule() {
     if (previewMode || !(canonicalWeb || tabletMode) || !PLAN.days.some(function (d) {
@@ -282,6 +320,7 @@
     return notebookTools;
   }
   function notebookOwner() { return ownerFor(parseLocal(AKEY, {})); }
+  function canSetUpNotebooks() { return !tabletMode || !!window.studyDriveAuthBridge; }
   function notebookPath() { return "/courses/" + encodeURIComponent(courseId) + "/notebooks"; }
   // Learn-account copies, merged into this device's list. Failures leave the local list as it is.
   function accountCopies(nb) {
@@ -297,13 +336,18 @@
       return notebookAccount;
     });
   }
-  function runNotebookSetup(nb, button, status, done) {
+  async function runNotebookSetup(nb, button, status, done) {
     var notebooks = nb.courseNotebooks(PLAN.days), owner = notebookOwner();
+    if(owner==="guest"||!signedIn()){status.textContent=signInLabel()+" to connect Google Drive and keep your notebook copies with this Learn account.";return;}
+    const grant=await membershipSession();
+    if(notebookOwner()!==owner||!signedIn()||grant.stillCurrent&&!grant.stillCurrent())return;
     button.disabled = true;
-    nb.setUpNotebooks({ courseId: courseId, courseTitle: course.title, owner: owner, notebooks: notebooks,
-      progress: function (message) { status.textContent = message; } })
+    import("/c++/drive-session.mjs").then(function(drive){
+      drive.bindStudyDriveHost({owner:()=>signedIn()&&notebookOwner()===ownerFor(acct)?notebookOwner():"guest",googleSub:()=>googleSubject(acct)});
+      return nb.setUpNotebooks({ courseId: courseId, courseTitle: course.title, owner: owner, notebooks: notebooks, allowCreate:grant.writable,
+      progress: function (message) { status.textContent = message; } });})
       .then(function (result) {
-        status.textContent = result.created ? "Copied " + result.created + " notebook" + (result.created === 1 ? "" : "s") + " to your Google Drive." :
+        status.textContent = result.missing ? "Found " + (notebooks.length-result.missing) + " existing notebooks. " + result.missing + " new copies require membership." : result.created ? "Copied " + result.created + " notebook" + (result.created === 1 ? "" : "s") + " to your Google Drive." :
           "All " + notebooks.length + " notebooks are already in your Google Drive.";
         notebookAccount = null;
         var saved = signedIn() && owner !== "guest" && notebookOwner() === owner && courseId !== "cpp" ?
@@ -311,7 +355,7 @@
             body: JSON.stringify({ copies: result.copies }) }).catch(function () {
             status.textContent += " They could not be saved to your Learn account, so the Android app may not show them yet.";
           }) : Promise.resolve();
-        return saved.then(function () { if (done) done(); });
+        return saved.then(function () { if (done) done(result); if(result.missing&&signedIn()&&notebookOwner()===owner)membershipModule().then(m=>m.showLearnMembership(membershipSignIn)).catch(()=>{}); });
       }, function (error) { status.textContent = (error && error.message) || "Notebook setup failed. Try again."; })
       .finally(function () { button.disabled = false; });
   }
@@ -325,7 +369,7 @@
       var panel = el("section", { "class": "card notebook-setup" },
         '<div class="sec-h"><h2>Your notebooks</h2><small>Copies of the starter notebooks in your Google Drive</small></div>');
       var status = el("p", { "class": "muted", role: "status" });
-      if (tabletMode) {
+      if (!canSetUpNotebooks()) {
         status.textContent = have === notebooks.length ? "All " + notebooks.length + " notebooks are set up. Open them from each exercise." :
           (have ? have + " of " + notebooks.length + " notebooks are set up. " : "") +
           "To copy the starter notebooks into your Google Drive, open this course on the Learn website, signed in with this account, and choose Set up my notebooks. Your copies then open here too.";
@@ -335,7 +379,7 @@
           have ? have + " of " + notebooks.length + " notebooks are set up." :
           "Copy all " + notebooks.length + " starter notebooks into your Google Drive once. Each exercise then opens your own copy in Colab.";
         var button = el("button", { type: "button", "class": "btn primary" }, have === notebooks.length ? "Check my notebooks" : "Set up my notebooks");
-        button.onclick = function () { runNotebookSetup(nb, button, status, function () { button.textContent = "Check my notebooks"; }); };
+        button.onclick = function () { runNotebookSetup(nb, button, status, function (result) { button.textContent = result?.missing?"Set up my notebooks":"Check my notebooks"; }); };
         panel.append(status, button);
         nb.loadGoogle().catch(function () {});
       }
@@ -355,7 +399,7 @@
           slot.node.appendChild(el("a", { "class": "btn", href: nb.colabUrl(copies[item.key]), target: "_blank", rel: "noopener noreferrer" },
             "Open my notebook in Colab ↗"));
         });
-        else if (linked.length && !tabletMode) {
+        else if (linked.length && canSetUpNotebooks()) {
           var status = el("small", { "class": "muted", role: "status" });
           var button = el("button", { type: "button", "class": "btn" }, "Set up my notebooks");
           button.onclick = function () { runNotebookSetup(nb, button, status, function () { notebookButtons(slots); }); };
@@ -430,7 +474,7 @@
   // MRP build briefs use a plain opening paragraph as their title. The
   // remaining paragraphs are the task, including any reference links.
   function buildBrief(day, section, html) {
-    if (!/^(private-)?multi-robot-planning$/.test(courseId) || section !== "build") return null;
+    if ((!driveCourse&&!/^(private-)?multi-robot-planning$/.test(courseId)) || !["build",...(driveCourse?["problems"]:[])].includes(section)) return null;
     var match = /^<p>([^<>]{1,80})<\/p>(?=<p>)/.exec(html);
     // Older cached catalogues start directly with instructions.
     return match ? { title: plain(match[1]), body: html.slice(match[0].length) }
@@ -455,7 +499,7 @@
   function plain(html) { var d = document.createElement("div"); d.innerHTML = html; return d.textContent; }
 
   // What to show in the side pane for a link.
-  function resource(href, clip) {
+  function resource(href, clip, noteTime) {
     var u;
     try { u = new URL(href); } catch (e) { return null; }
     var host = u.hostname.replace(/^www\./, "");
@@ -463,11 +507,13 @@
       var id = host === "youtu.be" ? u.pathname.slice(1) : u.searchParams.get("v");
       var t = parseInt((u.searchParams.get("t") || "0").replace(/s$/, ""), 10) || 0;
       var bounded = clip && Number.isInteger(clip.start) && Number.isInteger(clip.end) && clip.start >= 0 && clip.end > clip.start;
+      var start=bounded?clip.start:t;
+      if(Number.isSafeInteger(noteTime)&&noteTime>=0&&noteTime<=3599999&&(!bounded||noteTime>=clip.start&&noteTime<clip.end))start=noteTime;
       if (/^[A-Za-z0-9_-]{11}$/.test(id || "")) return { kind: "video", url: href, src: "https://www.youtube.com/embed/" + id + "?rel=0&autoplay=1" +
-        (bounded ? "&start=" + clip.start + "&end=" + clip.end : t ? "&start=" + t : "") };
+        (bounded ? "&start=" + start + "&end=" + clip.end : start ? "&start=" + start : "") };
     }
     if (host === "vimeo.com" && /^\/\d+/.test(u.pathname)) {
-      return { kind: "video", url: href, src: "https://player.vimeo.com/video/" + u.pathname.split("/")[1] + "?autoplay=1" };
+      return { kind: "video", url: href, src: "https://player.vimeo.com/video/" + u.pathname.split("/")[1] + "?autoplay=1" + (Number.isSafeInteger(noteTime)&&noteTime>=0&&noteTime<=3599999?"#t="+noteTime+"s":"") };
     }
     var blocked = u.protocol !== "https:" || NOFRAME.some(function (h) { return host === h || host.slice(-h.length - 1) === "." + h; });
     return { kind: blocked ? "external" : "page", url: href, src: href };
@@ -505,7 +551,7 @@
     var dark=window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches;
     var css="*,*::before,*::after{box-sizing:border-box}"+
       "body{margin:0;padding:clamp(1rem,4vw,24px);max-width:76ch;margin-inline:auto;background:"+
-      (dark?"#1C1E26":"#FFF2E4")+";color:"+(dark?"#EDD7C3":"#1C1E2A")+";font:16px/1.65 system-ui;overflow-wrap:anywhere}"+
+      (dark?"#1C1E26":"#FFF2E4")+";color:"+(dark?"#E4D9CF":"#1C1E2A")+";font:16px/1.65 system-ui;overflow-wrap:anywhere}"+
       "pre,table{max-inline-size:100%;overflow-x:auto}"+
       "pre{background:"+(dark?"#262833":"#EAD0B8")+";padding:12px;white-space:pre-wrap}"+
       "code{font-family:monospace}table{display:block;width:100%;border-collapse:collapse}"+
@@ -522,6 +568,7 @@
     var current = dayRoute && byNum(dayRoute[1]);
     var links = [["#/", "Full plan"], ["#/bank", "Concept Quiz"], ["#/books", "Books"], ["#/settings", "Progress"]];
     links.forEach(function (l) {
+      if(!quizAvailable&&l[0]==="#/bank")return;
       var a = el("a", { href: l[0] }, l[1]);
       if (l[0] === route) { a.className = "on"; a.setAttribute("aria-current", "page"); }
       tabs.appendChild(a);
@@ -588,7 +635,7 @@
       '<span class="day-theme">' + d.theme + (date ? '<small>' + date + '</small>' : '') + '</span>' +
       '<span class="day-kind">' + badgeText(d) + '</span>' +
       '<span class="completion"><span class="bar"><i style="width:' + pct + '%"></i></span>' + pct + '%</span></summary>' +
-      '<div class="resources">' + sections.join("") + '<section><h4>Daily Quiz</h4><ul class="cell"><li><a href="' + quizHref(d) + '">Timed self-assessment</a></li></ul></section></div>';
+      '<div class="resources">' + sections.join("") + (quizAvailable?'<section><h4>Daily Quiz</h4><ul class="cell"><li><a href="' + quizHref(d) + '">Timed self-assessment</a></li></ul></section>':"") + "</div>";
     var row = el("div", { "class": "plan-row" });
     row.appendChild(details);
     row.appendChild(el("a", { href: dayHref(d), "aria-label": "Open " + d.label }, "Open →"));
@@ -612,9 +659,9 @@
     var showcaseButton=hero.querySelector("button");
     if(showcaseButton)showcaseButton.onclick = function () { document.getElementById("showcase").scrollIntoView(); };
     v.appendChild(hero);
-    notebookPanel(v);
+    if(!driveCourse)notebookPanel(v);
 
-    window.learnStudy?.downloads(v,course,PLAN.days,privateDocument,readBook,
+    if(!driveCourse) window.learnStudy?.downloads(v,course,PLAN.days,privateDocument,readBook,
       tabletMode ? async id=>window.tabletOffline.info(await tabletSession(),id) : webDownloadInfo,
       id=>cloudBooks[id]?.size||bookMeta[id]?.size,tabletMode ? null : removeWebDownload,
       ()=>quizForScope().then(q=>q?.download()||false),
@@ -835,12 +882,13 @@
       outline.querySelector(".bar i").style.width = pct + "%";
       outline.querySelector("small").textContent = total + " of " + steps.length + " items complete";
       var k = nextOpen(0);
-      startBtn.textContent = k < 0 ? "Daily quiz: assess your learning" : (k === 0 ? "Start the day" : "Continue: " + steps[k].label + " item " + (steps[k].i + 1));
+      startBtn.textContent = k < 0 ? (quizAvailable?"Daily quiz: assess your learning":"Day complete") : (k === 0 ? "Start the day" : "Continue: " + steps[k].label + " item " + (steps[k].i + 1));
       overall();
       var selected = document.querySelector(".day-switch option:checked");
       if (selected) selected.textContent = selected.textContent.replace(/ ✓$/, "") + (pct === 100 ? " ✓" : "");
     }
     function setCheck(step, on) {
+      if(updateRequired()){toast("Update required before recording new progress.");const cb=lis[step.id]?.querySelector("input");if(cb)cb.checked=!!state.checks[step.id];return;}
       if (step.ref) setDepthCheck(d,step.ref,on);
       else if (step.concept || step.sec==="problems") state.checks[step.id] = on?1:0;
       else if (on) state.checks[step.id] = 1; else delete state.checks[step.id];
@@ -927,9 +975,10 @@
       if(s[0]==="depth"&&!depthRefs(d).length)card.appendChild(el("div",{"class":"muted depth-note"},d.depth));
       left.appendChild(card);
     });
-    notebookButtons(notebookSlots);
+    if(!driveCourse)notebookButtons(notebookSlots);
 
-    var quizCard = el("section", { "class": "card sec sec-quiz" },
+    var quizDetails;
+    if(quizAvailable){var quizCard = el("section", { "class": "card sec sec-quiz" },
       '<div class="sec-h"><h2>Daily Quiz</h2><small>Test your understanding</small></div>');
     var quizDetails = el("div", {"class":"quiz-card-details"});
     var quizFallback=el("button",{"class":"btn primary",type:"button"},"Open quiz");
@@ -944,10 +993,12 @@
       }
     });
 
+    }
     var notes = el("section", { "class": "card notes" }, '<div class="sec-h"><h2>Notes and gaps</h2><small>Saved as you type</small></div>');
     addShortcut(notes, "Notes and gaps");
     var ta = el("textarea", { "aria-label": "Notes and gaps", placeholder: "One-line notes per topic, or gaps to revisit..." });
     ta.value = state.notes[d.n] || "";
+    if(driveCourse)ta.maxLength=16000;
     ta.addEventListener("input", function () { state.notes[d.n] = ta.value; save(); });
     notes.appendChild(ta);
     var older=(d.oldNoteKeys||[]).filter(function(k){return !!state.notes[k];});
@@ -968,6 +1019,49 @@
     var pFoot = el("div", { "class": "p-foot" });
     pane.appendChild(pHead); pane.appendChild(pBody); pane.appendChild(pFoot);
 
+    var studyHost = null, studyModule = null, studyRestoreList = false, studyHref=null;
+    function studyReference(context,page,time) {
+      if(cur<0||!studyModule)return context;
+      var step=steps[cur], source=step.sourceButtons?.findIndex(x=>x.url===studyHref);
+      var label=step.sourceButtons?.[source]?.button.textContent || step.concept?.title || step.guide?.title || step.brief?.title || context.topicTitle || context.dayTitle || step.label;
+      var clip=(step.concept?.watchSteps||step.guide?.watchSteps||[]).find(x=>x.url===studyHref);
+      return studyModule.sourceReference(context,d.num,{index:source,label:label,page:page,time:time,video:resource(studyHref)?.kind==="video",minTime:clip?.start,maxTime:clip?.end});
+    }
+    function studyContext(step) {
+      return studyModule?.sectionContext(course,PLAN,d,step);
+    }
+    async function bindStudyViewer() {
+      if (cur < 0 || previewMode) return;
+      var step = steps[cur], marker = openEpoch;
+      try {
+        var [mod, drive] = await Promise.all([import("/c++/study-mode.mjs"), import("/c++/drive-session.mjs")]);
+        if (!layout.isConnected || marker!==openEpoch || cur<0) return;
+        studyModule=mod;
+        if (!studyHost) studyHost=mod.createStudyHost(pane,{
+          sourceProvider:context=>studyReference(context),loginHref:loginHref,
+          onOpen:function(){
+            drive.bindStudyDriveHost({owner:()=>tabletScope===ownerFor(acct)&&tabletScope===ownerFor(parseLocal(AKEY,{}))?tabletScope:"guest",googleSub:()=>googleSubject(acct)});
+            studyRestoreList=!layout.classList.contains("collapsed");
+            if(studyRestoreList){layout.classList.add("collapsed");describeDrawer();updateSplit();}
+            // Bring both working surfaces below the sticky site navigation.
+            // This changes only the outer page scroll, never the lesson iframe.
+            if(innerWidth>900&&!document.body.classList.contains("reading-fullscreen"))requestAnimationFrame(function(){
+              if(!studyHost?.active||!layout.isConnected)return;
+              var top=document.querySelector(".top")?.offsetHeight||0;
+              var delta=layout.getBoundingClientRect().top-top-12;
+              if(delta>16)window.scrollBy({top:delta,behavior:"instant"});
+            });
+          },
+          onClose:function(){
+            if(studyRestoreList){layout.classList.remove("collapsed");describeDrawer();updateSplit();}
+            studyRestoreList=false;
+          }
+        });
+        studyHost.setContext(studyContext(step));
+        var tools=pHead.querySelector(".p-tools");
+        if(tools)studyHost.attachButton(tools,tools.querySelector('[aria-label="Close viewer"]'));
+      } catch(e) { console.warn("Study notebook not available",e); }
+    }
     var readSplit = true;
     function setFullscreenRead(enabled) {
       document.body.classList.toggle("reading-fullscreen", enabled);
@@ -1028,18 +1122,20 @@
       tools.insertBefore(group, tools.firstChild);
       set(z, false);
     }
-    function show(href) {
+    function show(href,notePosition) {
       var step=steps[cur], concept=step.concept;
       if (step.guide && step.sourceButtons.some(function (entry) { return entry.url === href; })) concept = step.guide;
       if(concept && !href)href=concept.read || concept.readOptions?.[0]?.url || concept.watchSteps?.[0]?.url || concept.watch;
+      studyHref=href;
       var managed = privateDocument(href);
       if (managed) {
+        if(notePosition?.page)managed={...managed,page:notePosition.page};
         showManagedPdf(managed, href, step);
         return;
       }
       var parts=concept?(concept.watchSteps||[]):[];
       var clip=parts.find(function(part){return part.url===href;});
-      var r = href ? resource(href,clip) : null;
+      var r = href ? resource(href,clip,notePosition?.time) : null;
       var isRead = !!(concept && href && !clip && !(r && r.kind === "video"));
       setFullscreenRead(isRead && !readSplit);
       steps.forEach(function (item) {
@@ -1078,10 +1174,20 @@
       if (r && (r.kind === "video" || r.kind === "page")) {
         var attrs = { src: r.src, title: title, referrerpolicy: "strict-origin-when-cross-origin", loading: "eager" };
         if (r.kind === "video") {
-          attrs.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+          // A trusted, scriptless wrapper permits real provider storage but
+          // forbids navigation of its child to the privileged Learn origin.
+          // All Learn HTML (web and Android) also denies foreign ancestors.
+          var provider = new URL(r.src), providerOrigin = provider.origin;
+          if (providerOrigin !== "https://www.youtube.com" && providerOrigin !== "https://player.vimeo.com") throw new Error("Unsupported video provider");
+          delete attrs.src;
+          attrs["data-video-src"] = r.src;
+          attrs.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen; microphone 'none'; camera 'none'";
           attrs.allowfullscreen = "";
+          attrs.sandbox = "allow-scripts allow-same-origin allow-presentation";
+          attrs.srcdoc = `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'none'; frame-src ${providerOrigin}; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; object-src 'none'"><style>html,body,iframe{width:100%;height:100%;margin:0;border:0;background:#000;display:block;overflow:hidden}</style></head><body><iframe title="Video player" src="${esc(r.src).replace(/"/g,"&quot;")}" sandbox="allow-scripts allow-same-origin allow-presentation" allow="autoplay; encrypted-media; picture-in-picture; fullscreen; microphone 'none'; camera 'none'" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></body></html>`;
         } else {
-          attrs.sandbox = concept || (tabletMode && window.hostedCourse) ? "allow-scripts allow-popups allow-popups-to-escape-sandbox" : "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-forms";
+          attrs.sandbox = "allow-scripts allow-forms";
+          attrs.allow = "microphone 'none'; camera 'none'";
         }
         var pageFrame = el("iframe", attrs);
         pBody.appendChild(pageFrame);
@@ -1134,9 +1240,16 @@
         var source = (step.sourceButtons || []).find(function (entry) { return entry.url === href; });
         (source?.button || lis[step.id].querySelector(".open, .concept-routes button"))?.focus({preventScroll:true});
       };
+      studyHref=href;
+      var noteWasOpen=!!studyHost?.active;studyHost?.close();
+      var noteContext = previewMode ? Promise.resolve(null) : Promise.all([import("/c++/study-mode.mjs"),import("/c++/drive-session.mjs")]).then(function(mod){
+        var context=mod[0].sectionContext(course,PLAN,d,step),index=step.sourceButtons?.findIndex(x=>x.url===href);
+        return {context:context,loginHref:loginHref,sourceProvider:(ctx,page)=>mod[0].sourceReference(ctx,d.num,{index,label:step.sourceButtons?.[index]?.button.textContent||step.concept?.title||step.ref?.l||step.label,page}),open:noteWasOpen,
+          bind:()=>mod[1].bindStudyDriveHost({owner:()=>tabletScope===ownerFor(acct)&&tabletScope===ownerFor(parseLocal(AKEY,{}))?tabletScope:"guest",googleSub:()=>googleSubject(acct)})};
+      }).catch(()=>null);
       openAnnotatedPdf(managed.id, managed.page, null, active, function (message) {
         if (active()) status.textContent = message;
-      }).then(function () {
+      },noteContext).then(function () {
         if (!active()) return;
         // The reader is already open. Closing it returns to the lesson's card,
         // not to a second "open PDF" screen.
@@ -1249,16 +1362,17 @@
       pFoot.appendChild(prev); pFoot.appendChild(tick); pFoot.appendChild(nxt);
     }
     function finished() {
+      studyHost?.close();
       setFullscreenRead(false);
       pHead.innerHTML = '<div class="p-title">' + d.label + " complete</div>";
       var tools = el("div", { "class": "p-tools" }), x = el("button", { "class": "btn", "aria-label": "Close viewer" }, "✕");
       x.addEventListener("click", close); tools.appendChild(x); pHead.appendChild(tools);
       pBody.className = "p-body text";
-      pBody.innerHTML = '<div class="p-card"><p>All learning activities for today are complete. Check your understanding with the daily quiz.</p><p class="quiz-finish-link"></p>' +
+      pBody.innerHTML = '<div class="p-card"><p>All learning activities for today are complete.' + (quizAvailable?' Check your understanding with the daily quiz.':'') + '</p><p class="quiz-finish-link"></p>' +
         (nextD ? '<p><a class="btn primary" href="' + dayHref(nextD) + '">Go to ' + nextD.label + " →</a></p>" : '<p><a class="btn primary" href="#/">Full plan</a></p>') + "</div>";
       pFoot.innerHTML = "";
       var assess=el("button",{"class":"btn primary",type:"button"},"Open daily quiz");assess.onclick=openQuiz;
-      pBody.querySelector(".quiz-finish-link").appendChild(assess);
+      if(quizAvailable)pBody.querySelector(".quiz-finish-link").appendChild(assess);
       focusViewer();
       Object.keys(lis).forEach(function (k) { lis[k].classList.remove("current"); });
     }
@@ -1281,6 +1395,7 @@
     function focusViewer() {
       describeDrawer();
       pHead.prepend(drawer);
+      void bindStudyViewer();
       syncViewerFocus();
       pHead.querySelector('.p-tools [aria-label="Close viewer"]').focus({ preventScroll: true });
     }
@@ -1297,6 +1412,9 @@
       }
     }
     function openQuiz() {
+      if(updateRequired()){toast("Update required before starting another quiz.");return;}
+      if(!quizAvailable){finished();return;}
+      studyHost?.close();
       releaseQuizView();
       if(location.hash!==quizHref(d)) {history.replaceState(null,"",quizHref(d));v.dataset.route=quizHref(d);}
       var epoch=++openEpoch;
@@ -1346,7 +1464,7 @@
         closeQuizView=q.open(d.num,pBody,pFoot,{reviewMaterials:reviewMaterials,sourceControl:sourceControl});
       });
     }
-    function open(k, href, resume) {
+    function open(k, href, resume,notePosition) {
       if (k < 0 || k >= steps.length) return;
       releaseQuizView(); pFoot.classList.remove("quiz-foot");
       if(location.hash===quizHref(d)){history.replaceState(null,"",dayHref(d));v.dataset.route=dayHref(d);}
@@ -1354,31 +1472,31 @@
       var chapter = ref && pageOf(ref.b, ref.k + ":" + ref.x);
       if (ref && !hostedPrivate(ref.b) && !chapter) { location.hash = "#/books"; return; }
       window.learnStudy?.remember(tabletScope,courseId,d,step,href||step.concept?.read,steps[nextOpen(k+1)]||steps[nextOpen(0)]);
-      cur = k;
+      cur = k;studyHref=href||step.concept?.read||step.href;
       Object.keys(lis).forEach(function (id) { lis[id].classList.remove("current"); });
       var li = lis[steps[k].id];
       li.classList.add("current");
       revealViewer();
       var explicitPdf=href&&privateDocument(href);
       if(ref&&explicitPdf?.id===ref.b){
-        showManagedPdf({id:ref.b,page:resume?0:explicitPdf.page},href,step);
+        showManagedPdf({id:ref.b,page:notePosition?.page|| (resume?0:explicitPdf.page)},href,step);
         focusViewer();
         return;
       }
       if (ref && window.learnStudy && !hostedPrivate(ref.b) && !window.tabletReader) {
-        showManagedPdf({id:ref.b,page:resume ? 0 : chapter.p},null,step);
+        showManagedPdf({id:ref.b,page:notePosition?.page || (resume ? 0 : chapter.p)},null,step);
         focusViewer();
         return;
       }
       if (ref && (hostedPrivate(ref.b) || window.tabletReader)) {
-        showManagedPdf({id:ref.b, page:resume ? 0 : chapter?.p || 1}, null, step);
+        showManagedPdf({id:ref.b, page:notePosition?.page || (driveCourse ? Number(ref.x) : resume ? 0 : chapter?.p || 1)}, null, step);
         focusViewer();
         return;
       }
       var resourceUrl=href || (step.concept?step.concept.read:step.href);
       var savedPdf=resume && privateDocument(resourceUrl);
-      if(savedPdf)showManagedPdf({id:savedPdf.id,page:0},resourceUrl,step);
-      else show(resourceUrl);
+      if(savedPdf)showManagedPdf({id:savedPdf.id,page:notePosition?.page||0},resourceUrl,step);
+      else show(resourceUrl,notePosition);
       focusViewer();
       if (ref) {
         var active = function () { return epoch === openEpoch && layout.isConnected; };
@@ -1410,7 +1528,7 @@
       revealViewer();
       pHead.innerHTML = '<div class="p-crumb">Depth · your copy</div><div class="p-title">' + esc(label) + "</div>";
       var tools = el("div", { "class": "p-tools" });
-      tools.appendChild(el("a", { "class": "btn", href: href, target: "_blank", rel: "noopener" }, "Open in new tab ↗"));
+      tools.appendChild(el("a", { "class": "btn", href: href, target: "_blank", rel: "noopener noreferrer" }, "Open in new tab ↗"));
       var x = el("button", { "class": "btn", "aria-label": "Close viewer" }, "✕");
       x.addEventListener("click", close); tools.appendChild(x);
       tools.appendChild(inkButton(id, page, function (url, number) {
@@ -1421,11 +1539,12 @@
       }));
       pHead.appendChild(tools);
       pBody.innerHTML = ""; pBody.style.removeProperty("position"); pBody.style.removeProperty("overflow"); pBody.className = "p-body page";
-      pBody.appendChild(el("iframe", { src: href, title: label }));
+      pBody.appendChild(el("iframe", { src: href, title: label, sandbox:"allow-downloads",allow:"microphone 'none'; camera 'none'" }));
       if (cur >= 0) paneFoot(); else pFoot.innerHTML = "";
       focusViewer();
     }
     function close(restore) {
+      studyHost?.close();
       var quizWasOpen=pBody.classList.contains("quiz-pane");
       releaseQuizView();pFoot.classList.remove("quiz-foot");
       if(location.hash===quizHref(d)){history.replaceState(null,"",dayHref(d));v.dataset.route=dayHref(d);}
@@ -1490,7 +1609,7 @@
     document.addEventListener("keydown", escClose);
     function escClose(e) {
       if (!document.body.contains(layout)) { document.removeEventListener("keydown", escClose); return; }
-      if (e.key === "Escape" && !document.querySelector(".ink-reader") && layout.classList.contains("open")) close();
+      if (!e.defaultPrevented && e.key === "Escape" && !document.querySelector(".ink-reader") && layout.classList.contains("open")) { if(studyHost?.active)studyHost.close();else close(); }
     }
     refresh();
     if(autoQuiz){openQuiz();return;}
@@ -1515,7 +1634,7 @@
           return;
         }
       }
-      if(target) open(target.k,target.href,target.resume);
+      if(target) open(target.k,target.href,target.resume,target.notePosition);
     });
   }
 
@@ -1528,6 +1647,7 @@
   }
 
   function bank(v) {
+    if(!quizAvailable){v.appendChild(el("p",null,"This private course does not include timed quizzes."));return;}
     var legacyIndex = new URLSearchParams(location.search).get("question");
     var row = legacyIndex !== null && /^\d+$/.test(legacyIndex) ? PLAN.bank.rows[Number(legacyIndex)] : null;
     if (row) {
@@ -1583,11 +1703,12 @@
   function switchTabletScope(account) {
     var next = ownerFor(account);
     if (next === tabletScope) return;
+    if(driveCourse&&driveProgress)try{driveProgress.flush();}catch(e){}
     releaseQuizView();if(quizUI)quizUI.dispose();quizUI=null;quizPromise=null;quizOwner=null;
     writeLocal();
     warmPdf = null;
     Object.keys(urls).forEach(dropURL);
-    tabletScope=next; baseScope=null; adoptHostedProgress(next);
+    tabletScope=next; window.dispatchEvent(new Event("learn-study-owner-change")); baseScope=null; adoptHostedProgress(next);
     KEY=KEY_BASE+":"+next; BKEY=BKEY_BASE+":"+next;
     state=load(); bookMeta=parseLocal(BKEY,{}); dbP=null;
   }
@@ -1857,6 +1978,7 @@
 
   function privateDocument(href) {
     if (!href) return null;
+    if(driveCourse){const m=/^https:\/\/private-course\.invalid\/document\/([a-z][a-z0-9-]{0,39})#page=([1-9]\d{0,4})$/.exec(href);const a=m&&driveCourse.manifest.assets.find(x=>x.id===m[1]);return a&&Number(m[2])<=a.pageCount?{id:a.id,page:Number(m[2])}:null;}
     if (!privateOwner) {
       var paper = PLAN.booklist.find(function (book) { return book.unit === "personal-pdf:" + href; });
       return paper ? {id:paper.id,page:1} : null;
@@ -1883,7 +2005,7 @@
   async function authorizePrivateBook(id) {
     if (!hostedPrivate(id)) return;
     var owner = ownerFor(acct);
-    if (!signedIn()) throw Error("Sign in with GitHub to download and annotate your copy.");
+    if (!signedIn()) throw Error(signInLabel()+" to download and annotate your copy.");
     if (privateOwner && owner !== privateOwner) throw Error("Sign in to the account that opened this course.");
     var remote = await checkBook(id);
     if (!remote || ownerFor(acct) !== owner) throw Error("This PDF is unavailable for your account.");
@@ -1891,7 +2013,8 @@
     return remote;
   }
 
-  async function openAnnotatedPdf(id, page, refresh, active, progress) {
+  async function openAnnotatedPdf(id, page, refresh, active, progress,noteContext) {
+    if(driveCourse){if(active&&!active())return;const mod=await import("/c++/private-course-pdf.mjs");if(active&&!active())return;return mod.openPrivatePdf({manifest:driveCourse.manifest,binding:driveCourse.binding,assetId:id,page:page||1,current:()=>(!active||active())&&ownerFor(acct)===privateOwner});}
     var session = acct;
     function current() {
       if (active && !active()) return false;
@@ -1899,10 +2022,11 @@
       return true;
     }
     if (uploading[id]) throw new Error("Wait for the upload to finish first.");
-    var [source, editor, lib] = await Promise.all([
+    var [source, editor, lib, membershipAccess] = await Promise.all([
       readBook(id, !window.tabletReader, tabletMode && !!window.tabletReader, progress),
-      import("./annotate.mjs?v=42"),
-      window.tabletReader ? null : pdfjs()
+      import("./annotate.mjs?v=43"),
+      window.tabletReader ? null : pdfjs(),
+      membershipSession()
     ]);
     if (!current()) return;
     if (!source.blob && !source.native) throw new Error("Add the PDF again from Books.");
@@ -1914,8 +2038,10 @@
     } : null;
     const openInk=(doc,options)=>ink.openLayer(scope,doc,request,options);
     var name = source.name || bookMeta[id].name;
+    var study=noteContext?await noteContext:null;
+    if (!current()) return;
     if (window.tabletReader) {
-      await window.tabletReader({id: id, blob: source.blob, page: page, name: name, openInk, pdfjs: pdfjs, editor: editor, stored:source.native, loadBlob:source.loadBlob});
+      await window.tabletReader({id: id, blob: source.blob, page: page, name: name, openInk, pdfjs: pdfjs, editor: editor, stored:source.native, loadBlob:source.loadBlob,study,readOnly:!membershipAccess.writable,authorize:current});
     } else {
       const doc=await ink.digest(source.blob);
       const key=JSON.stringify(scope);
@@ -1923,7 +2049,7 @@
       if(!initialPage)try{initialPage=JSON.parse(localStorage.getItem("learn-position:"+key))?.page;}catch{}
       initialPage=Number.isSafeInteger(Number(initialPage))&&Number(initialPage)>0&&Number(initialPage)<=1000000?Number(initialPage):1;
       const layer=await openInk(doc,{page:initialPage});
-      if (current()) await editor.openReader(lib,source.blob,page,name,{key,layer,initialPage});
+      if (current()) await editor.openReader(lib,source.blob,page,name,{key,layer,initialPage,study,readOnly:!membershipAccess.writable,authorize:current});
     }
     if (session === acct) prefetchNext(id).catch(function () {});
   }
@@ -1980,7 +2106,7 @@
   // Open a book reference in a new tab (or hand it to the day pane through show).
   function openRef(b, key, show, active, progress, failure) {
     var f = pageOf(b, key);
-    if (hostedPrivate(b)) { inkButton(b, f?.p || 1).click(); return; }
+    if (hostedPrivate(b)) { inkButton(b, driveCourse?Number(String(key).split(":").at(-1)):f?.p || 1).click(); return; }
     if (!bookMeta[b] || !f) { location.hash = "#/books"; return; }
     if (window.tabletReader) { inkButton(b, f.p).click(); return; }
     bookURL(b, progress).then(function (u) {
@@ -2026,9 +2152,10 @@
         shelfOpen.setAttribute("aria-label", "Read and annotate " + doc.title);
         shelfRow.appendChild(shelfOpen);
         var shelfWhere = el("span", {"class":"where muted"}, personalPaper(doc.id) ? "Original-source download · private annotations" : "Opens online the first time");
-        if (!personalPaper(doc.id)) shelfWhere.setAttribute("data-place",doc.id);
+        if(driveCourse)shelfWhere.textContent="Your Google Drive · private annotations";
+        if (!driveCourse&&!personalPaper(doc.id)) shelfWhere.setAttribute("data-place",doc.id);
         shelfRow.appendChild(shelfWhere);
-        if (!personalPaper(doc.id) && (cloudBooks[doc.id] || bookMeta[doc.id])) bookPlace(doc.id,shelfWhere,shelfRow);
+        if (!driveCourse&&!personalPaper(doc.id) && (cloudBooks[doc.id] || bookMeta[doc.id])) bookPlace(doc.id,shelfWhere,shelfRow);
         shelfCard.append(shelfHead,shelfRow);
         v.appendChild(shelfCard);
       }
@@ -2041,7 +2168,7 @@
     v.appendChild(el("details", { "class": "guide book-guide" },
       '<summary>How PDF matching and storage work</summary>' +
       '<p>We check bookmarks first, then headings. If a title does not match, check the entry marked “?” and edit its PDF page number. Scans without text need bookmarks or manual page numbers.</p>' +
-      '<p>Open a PDF here or from a day’s Depth section to write with a stylus. Save marks keeps your annotations separate from the original PDF and syncs them privately when you are signed in. Export PDF downloads a separate copy with your marks included.</p>' +
+      '<p>Open a PDF here or from a day’s Depth section to write with a stylus. Save marks keeps your annotations separate from the original PDF and syncs them privately when you are signed in. Export PDF lets you save or share a separate complete or selected-page copy with your marks included.</p>' +
       '<p>PDFs stay in this browser. When you sign in, copies up to 100 MB can sync privately to your account for use on other devices.</p>'));
     available.forEach(function (b) {
       var refs = bookRefs(b.id);
@@ -2058,9 +2185,10 @@
       var file = el("input", { type: "file", accept: "application/pdf,.pdf", hidden: "" });
       var add = el("button", { "class": "btn" + (m ? "" : " primary"), "aria-label": (m ? "Replace PDF for " : "Add your PDF for ") + b.title }, m ? "Replace PDF" : "Add your PDF");
       var status = el("span", { "class": "muted", role: "status" });
-      add.addEventListener("click", function () { file.click(); });
-      file.addEventListener("change", function () {
+      add.addEventListener("click", async function () { if(await membershipWrite())file.click(); });
+      file.addEventListener("change", async function () {
         var f = file.files[0]; if (!f) return;
+        if(!await membershipWrite()){file.value="";return;}
         var importAccount=acct,scope=tabletScope;
         add.disabled = true; status.textContent = "Reading " + f.name + "...";
         cacheBook(b.id, f, "local").then(function () {
@@ -2196,6 +2324,8 @@
     var panels = el("div", { "class": "settings-grid" });
     v.appendChild(panels);
     panels.appendChild(accountCard());
+    const help=el("section",{"class":"card"});help.appendChild(el("div",{"class":"sec-h"},"<h3>Help</h3><small>Explore the learning tools at your own pace.</small>"));
+    help.appendChild(el("button",{"class":"btn","type":"button","data-som-tour-replay":""},"Quick tour"));panels.appendChild(help);
     if (window.tabletUpdates) panels.appendChild(window.tabletUpdates.card());
     var c1 = el("section", { "class": "card schedule" }, '<div class="sec-h"><h3>Your dates</h3><small>Set a start date for Day 1. The plan skips any days off you add.</small></div>');
     var r1 = el("div", { "class": "row" });
@@ -2273,7 +2403,13 @@
     clear.appendChild(reset); panels.appendChild(clear);
   }
 
-  // ---------- account: GitHub sign-in, synced progress, books kept in your account ----------
+  // ---------- Society of Mind membership ----------
+  const membershipModule=()=>import("/c++/membership-learn.mjs");
+  const membershipSignIn=()=>{location.href=loginHref(false);};
+  const membershipWrite=async()=>{if(updateRequired())return false;try{return previewMode||await (await membershipModule()).checkLearnWorkspace(membershipSignIn);}catch{toast("Membership status unavailable. Try again later.");return false;}};
+  const membershipSession=async()=>{if(updateRequired())return {writable:false};try{return previewMode?{writable:true}:await (await membershipModule()).beginLearnWorkspace();}catch{return {writable:false};}};
+  function appendMembership(card){if(previewMode)return;membershipModule().then(m=>{if(card.isConnected)card.append(m.learnMembershipPanel(membershipSignIn));}).catch(()=>{});}
+  // ---------- account: sign-in, synced progress, books kept in your account ----------
   var API = "https://api.societyofmind.co";
   var MAX_UPLOAD = 100 * 1024 * 1024;
   // One shared identity; new courses keep revision and pending-edit metadata
@@ -2293,7 +2429,7 @@
   }
   var acct=hydrateCourseAccount(parseLocal(AKEY,{})||{});
   var cloudBooks = {}, syncing = false, syncAccount = null, pushTimer = null, pushInFlight = null, pushAccount = null, dirtyVersion = 0, lastPull = 0, acctMsg = "", uploading = {};
-  function signedIn() { return !!(webSessionReady&&acct&&ownerFor(acct)!=="guest"); }
+  function signedIn() { return !!((webSessionReady||driveCourse?.offlineIdentity&&navigator.onLine===false)&&acct&&ownerFor(acct)!=="guest"); }
   function saveAcct(replaceIdentity) {
     try {
       // A stale sync from a different tab cannot replace a newer identity.
@@ -2320,7 +2456,9 @@
       "/courses/"+encodeURIComponent(courseId)+path : path;
   }
   function api(path, opts) {
+    if(driveCourse&&/^\/(?:courses|state|books|quiz-packs)(?:[?\/]|$)/.test(path))return Promise.reject(Error("Private course data stays in Google Drive."));
     opts = opts || {};
+    if(updateRequired()&&!["GET","HEAD"].includes(String(opts.method||"GET").toUpperCase()))return Promise.reject(Error("Update required before synchronizing new changes."));
     var h = opts.headers || {}, requestAccount=acct;
     if (canonicalWeb && !webSessionReady) return Promise.reject(new Error("Waiting for browser sign-in."));
     if (canonicalWeb && webSession.hasCookie(acct)) {
@@ -2340,6 +2478,7 @@
   // every document uses its own course endpoint, not the current route.
   var inkResumeTimer=null, inkResumeJob=null, inkResumeAccount=null;
   function resumeInkPending(){
+    if(updateRequired()||driveCourse)return;
     clearTimeout(inkResumeTimer);
     const session=acct,owner=ownerFor(session);
     if(previewMode||!signedIn()||navigator.onLine===false||owner==="guest")return;
@@ -2382,6 +2521,8 @@
     try { localStorage.setItem(KEY, JSON.stringify(state)); localStorage.setItem(BKEY, JSON.stringify(bookMeta)); } catch (e) {}
   }
   function cloudDirty() {
+    if(updateRequired()){clearTimeout(pushTimer);if(signedIn()){acct.dirty=true;saveAcct();}return;}
+    if(driveCourse){try{driveProgress?.capture(state);}catch(e){toast(e.message,6500);}clearTimeout(pushTimer);pushTimer=setTimeout(push,1000);return;}
     if (!signedIn()) {
       if (canonicalWeb && !webSessionReady && ownerFor(acct)!=="guest") { acct.dirty = true; saveAcct(); }
       return;
@@ -2420,7 +2561,7 @@
   }
   function rememberBase(revision,data){baseScope=tabletScope;baseCache={revision:revision,data:data};try{localStorage.setItem(baseKey(),JSON.stringify({revision:revision,data:data}));}catch(e){}}
   function stageTabletProgress(){
-    if(!tabletMode||!signedIn()||acct.guestImport)return Promise.resolve();
+    if(driveCourse||!tabletMode||!signedIn()||acct.guestImport)return Promise.resolve();
     var session=acct,payload=snapshot(),known=baseline(),base=known?known.revision:(Number(acct.synced)||0);
     var task=tabletProgressTail.catch(function(){}).then(async function(){
       if(acct!==session)return;
@@ -2432,6 +2573,10 @@
     return task.catch(function(e){if(acct===session){acctMsg="Background queue: "+e.message;syncNote();}});
   }
   function progressSync(){
+    if(updateRequired())return Promise.resolve();
+    if(driveCourse){if(!signedIn()||driveSyncJob)return driveSyncJob||Promise.resolve();
+      driveSyncJob=(async()=>{const {createPrivateProgress}=await import("/c++/private-course-progress.mjs");if(ownerFor(acct)!==privateOwner)return;driveProgress ||= createPrivateProgress({manifest:driveCourse.manifest,binding:driveCourse.binding,readCurrent:()=>state,apply:next=>{if(ownerFor(acct)!==privateOwner)return;state=fix(next);writeLocal();redraw();}});if(navigator.onLine===false){driveProgress.capture(state);acctMsg="Private progress saved on this device. Sync when online.";return;}await driveProgress.sync();acctMsg="Private progress synced to Drive.";} )().catch(e=>{if(e.status===404){toast("This private course was removed from Learn.");location.replace("/");return;}acctMsg="Private progress saved on this device. "+e.message;syncNote();}).finally(()=>driveSyncJob=null);return driveSyncJob;
+    }
     if(!signedIn())return Promise.resolve();
     if(pushInFlight&&pushAccount===acct)return pushInFlight;
     clearTimeout(pushTimer);
@@ -2507,6 +2652,7 @@
     render();
   }
   async function putBook(id, blob, base) {
+    if(updateRequired())throw Error("Update required before syncing PDF copies.");
     var scope=tabletScope;
     var path = "/books/" + id + (base == null ? "" : "?base=" + base);
     var response = await api(path, { method: "PUT", headers: {
@@ -2623,6 +2769,7 @@
   function syncNote(){
     var n=document.getElementById("syncnote");
     if(!n)return;
+    if(driveCourse){n.textContent=acctMsg||"Private progress syncs to your Google Drive. Connect Drive to synchronize.";return;}
     var session=acct;
     function show(info){
       if(acct!==session||!n.isConnected)return;
@@ -2636,10 +2783,11 @@
     show(null);
     if(tabletMode&&signedIn()&&window.tabletOffline.progressInfo)window.tabletOffline.progressInfo(tabletScope).then(show).catch(function(){});
   }
-  function loginHref() {
-    return API+"/login?return="+encodeURIComponent(location.origin+location.pathname+(tabletMode?location.search:""));
+  function loginHref(drive=false) {
+    const target=location.origin+location.pathname+(tabletMode?location.search:"");
+    return API+"/login?"+(drive===false?"drive=0&":"")+"return="+encodeURIComponent(target);
   }
-  // The header button: Sign in when signed out, your GitHub name and picture when signed in.
+  // The header button: Sign in when signed out, your account name and picture when signed in.
   function paintAcct() {
     var b = document.getElementById("acct-btn");
     if (!b) return;
@@ -2649,14 +2797,23 @@
       if (u.avatar && /^https:\/\//.test(u.avatar)) b.appendChild(el("img", { src: u.avatar, alt: "", width: "22", height: "22" }));
       b.appendChild(el("span", null, esc(u.login || "Account")));
       b.setAttribute("href", "#/settings");
-      b.setAttribute("title", "Signed in with GitHub. Open your progress and account.");
+      b.removeAttribute("aria-label");
+      b.setAttribute("title", "Signed in. Open your progress and account.");
       b.classList.add("in");
     } else {
       b.appendChild(el("span", null, "Sign in"));
-      b.setAttribute("href", loginHref());
-      b.setAttribute("title", "Sign in with GitHub to keep your progress and books in your account");
+      b.setAttribute("href", (window.__somIOSNative===true||storeAuthConfig.appleWebEnabled)?"#/settings":loginHref());
+      b.setAttribute("aria-label",signInLabel());
+      b.setAttribute("title", signInLabel()+" to keep your progress and books in your account");
       b.classList.remove("in");
     }
+  }
+  function providerSignInButton(provider,href){
+    const name=provider==="apple"?"Apple":"Google",ios=provider==="google"&&window.__somIOSNative===true,base=provider==="apple"?"apple-signin":ios?"google-signin-ios":"google-signin";
+    const b=el(href?"a":"button",{"class":"btn provider-signin","aria-label":"Sign in with "+name,...(href?{href}:{type:"button"})});
+    const picture=document.createElement("picture"),source=document.createElement("source"),img=document.createElement("img");
+    source.media="(prefers-color-scheme: dark)";source.srcset="/c++/vendor/"+base+(provider==="apple"?"-white":"-dark")+".png";
+    img.src="/c++/vendor/"+base+".png";img.alt="Sign in with "+name;img.width=ios?188:198;img.height=44;picture.append(source,img);b.append(picture);return b;
   }
   function accountCard() {
     var c = el("section", { "class": "card account" });
@@ -2665,12 +2822,20 @@
       return c;
     }
     if (!signedIn()) {
-      c.innerHTML = '<div class="sec-h"><h3>Your account</h3><small>Sign in with GitHub to sync checkmarks, notes, dates and private book PDFs across devices.</small></div>';
+      c.innerHTML = '<div class="sec-h"><h3>Your account</h3><small>'+signInLabel()+' to sync checkmarks, notes, dates and private book PDFs across devices.'+(authProvider==="google"&&!legacyAndroidClient()?" You can also grant limited Google Drive access for private notebooks.":"")+'</small></div>';
       var row = el("div", { "class": "row" });
-      var go = el("a", { "class": "btn primary gh", href: loginHref() }, "Sign in with GitHub");
+      var go = authProvider==="google"&&!legacyAndroidClient()?providerSignInButton("google",loginHref(false)):el("a", { "class": "btn primary gh", href: loginHref(false) }, signInLabel());
       row.appendChild(go);
+      if(authProvider==="google"&&!legacyAndroidClient())row.appendChild(el("a",{"class":"btn",href:loginHref(true)},"Sign in and connect Drive (optional)"));
+      if(storeAuthConfig.appleEnabled&&window.__somIOSNative===true&&window.__somIOSAppleAuth){
+        const apple=providerSignInButton("apple");apple.onclick=()=>window.__somIOSAppleAuth.signIn().catch(e=>toast(e.message,5000));row.appendChild(apple);
+      }else if(storeAuthConfig.appleWebEnabled&&!legacyAndroidClient()){
+        const apple=providerSignInButton("apple");
+        apple.onclick=()=>{if(tabletMode)return window.Capacitor.Plugins.Tablet.login({course:courseId,google:true,apple:true,requestDrive:false}).catch(e=>toast(e.message,5000));location.href=API+"/apple-login?return="+encodeURIComponent(location.origin+"/c++/");};row.appendChild(apple);
+      }
       if (acctMsg) row.appendChild(el("span", { "class": "muted" }, esc(acctMsg)));
       c.appendChild(row);
+      appendMembership(c);
       return c;
     }
     var u = acct.user || {};
@@ -2682,7 +2847,7 @@
     c.appendChild(who);
     var row2 = el("div", { "class": "row" });
     var sync = el("button", { "class": "btn" }, "Sync now");
-    sync.addEventListener("click", function () { acctMsg = ""; pull(); resumeInkPending(); if(tabletMode) window.tabletOffline.retry().catch(function(){}); });
+    sync.addEventListener("click", async function () { if(driveCourse){try{const m=await import("/c++/private-course-store.mjs");await m.connectCourseDrive();await pull();syncNote();}catch(e){toast(e.message,6500);}return;}acctMsg = ""; pull(); resumeInkPending(); if(tabletMode) window.tabletOffline.retry().catch(function(){}); });
     var out = el("button", { "class": "btn" }, "Sign out");
     out.addEventListener("click", function () {
       var tok = acct.token,session=acct;
@@ -2693,26 +2858,65 @@
         .catch(function (e) { if(acct===session) toast("Couldn't sign out: " + e.message, 5000); });
     });
     row2.appendChild(sync); row2.appendChild(out);
+    if(storeAuthConfig.appleEnabled&&window.__somIOSNative===true&&window.__somIOSAppleAuth&&!u.appleLinked){
+      const link=el("button",{"class":"btn",type:"button"},"Link Apple sign-in");
+      link.onclick=()=>{if(confirm("Link your verified Apple identity to this account? No other account will be merged."))window.__somIOSAppleAuth.signIn({link:true}).catch(e=>toast(e.message,5000));};row2.appendChild(link);
+    }
+    if(storeAuthConfig.appleWebEnabled&&window.__somIOSNative!==true&&!u.appleLinked){
+      const link=el("button",{"class":"btn",type:"button"},"Link Apple sign-in");
+      link.onclick=async()=>{if(!confirm("Link Apple identity to this same Society of Mind account?"))return;try{
+        const value=await(await api("/account/link/apple",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirm:"LINK APPLE"})})).json();
+        if(tabletMode)await window.Capacitor.Plugins.Tablet.login({course:courseId,google:true,apple:true,requestDrive:false,linkProof:value.code});
+        else location.href=API+"/apple-login?return="+encodeURIComponent(location.origin+"/c++/")+"&link="+encodeURIComponent(value.code);
+      }catch(e){toast(e.message,5000)}};row2.appendChild(link);
+    }
+    if(authProvider==="google"&&!u.googleSub&&u.appleLinked){
+      const link=el("button",{"class":"btn",type:"button"},"Link Google sign-in");
+      link.onclick=async()=>{if(!confirm("Link Google identity to this same Society of Mind account? Drive access remains optional."))return;try{
+        const proof=await (await api("/account/link/google",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirm:"LINK GOOGLE"})})).json();
+        if(window.__somIOSAppleAuth)return window.__somIOSAppleAuth.linkGoogle({proof:proof.code});
+        if(tabletMode)return window.Capacitor.Plugins.Tablet.login({course:courseId,google:true,requestDrive:false,linkProof:proof.code});
+        location.href=loginHref(false)+"&link="+encodeURIComponent(proof.code);
+      }catch(e){toast(e.message,5000)}};row2.appendChild(link);
+    }
+    if(storeAuthConfig.accountDeletion){
+      const details=el("details",{"class":"account-delete"});details.appendChild(el("summary",null,"Delete account"));
+      details.appendChild(el("p",{"class":"muted"},"Permanently delete the shared Society of Mind account and Learn-hosted synced progress, quizzes, annotations and PDF copies. Your own Drive, OneDrive and iCloud files, and device-local exports, stay yours. Export first. Store subscriptions must be cancelled in your store settings."));
+      const label=el("label",{for:"account-delete-confirm"},"Type DELETE MY ACCOUNT");const input=el("input",{id:"account-delete-confirm",type:"text",autocomplete:"off"});label.appendChild(input);details.appendChild(label);
+      const del=el("button",{"class":"btn",type:"button"},"Request permanent deletion");del.disabled=true;input.oninput=()=>del.disabled=input.value!=="DELETE MY ACCOUNT";
+      const status=el("p",{role:"status"});del.onclick=async()=>{if(input.value!=="DELETE MY ACCOUNT")return;del.disabled=true;try{
+        const result=await(await api("/account/delete",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirm:input.value})})).json();
+        if(window.__somIOSNativeLogout)await window.__somIOSNativeLogout().catch(()=>{});
+        dropAccount("Deletion requested. Keep this private receipt: "+result.ticket+" · Check status on the public deletion page.");
+      }catch(e){status.textContent=e.message;del.disabled=false;}};
+      details.appendChild(del);details.appendChild(status);details.appendChild(el("a",{href:"https://learn.societyofmind.co/account/delete/",target:"_blank",rel:"noopener noreferrer"},"Public deletion and receipt page"));c.appendChild(details);
+    }
     if (acctMsg) row2.appendChild(el("span", { "class": "muted" }, esc(acctMsg)));
     c.appendChild(row2);
+    appendMembership(c);
     setTimeout(syncNote, 0);
     return c;
   }
   function cloudStart() {
+    loadAuthProvider();
     if(tabletMode) setInterval(function(){ if(document.visibilityState==="visible"){if(location.hash==="#/books")bookPlaceAll();if(location.hash==="#/settings")syncNote();} },4000);
-    var h = location.hash, m = h.match(/^#login=([A-Za-z0-9_-]+)$/), e = h.match(/^#login-error=(\w+)$/);
-    if (m || e) history.replaceState(null, "", location.pathname + location.search + "#/settings");
-    if (e) acctMsg = { cancelled: "Sign-in was cancelled.", expired: "That sign-in took too long. Try again." }[e[1]] || "GitHub sign-in didn't finish. Try again.";
+    var h = location.hash, m = h.match(/^#login=([A-Za-z0-9_-]+)$/), appleLogin=h.match(/^#apple-login=([A-Za-z0-9_-]{32})$/), e = h.match(/^#login-error=(\w+)$/), nativeGoogle=tabletMode&&h==="#native-google-login";
+    if (m || appleLogin || e || nativeGoogle) history.replaceState(null, "", location.pathname + location.search + "#/settings");
+    if (e) acctMsg = { cancelled: "Sign-in was cancelled.", expired: "That sign-in took too long. Try again." }[e[1]] || "Sign-in didn't finish. Try again.";
     function legacyStart() {
-    if (m) {
-      fetch(API + "/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: m[1] }) })
-        .then(function (r) { return r.json().then(function (b) { if (!r.ok) throw new Error(b.error || "sign-in failed"); return b; }); })
-        .then(function (b) {
+    if (m || nativeGoogle) {
+      const before=acct;
+      const consume=nativeGoogle
+        ? Promise.resolve().then(()=>{if(typeof window.learnNativeSession?.consumeGoogle!=="function")throw Error("Native sign-in is unavailable. Try again.");return window.learnNativeSession.consumeGoogle();})
+        : fetch(API + "/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: m[1] }) }).then(function (r) { return r.json().then(function (b) { if (!r.ok) throw new Error(b.error || "sign-in failed"); return b; }); });
+      return consume.then(async function (b) {
+          if(acct!==before)return;
+          if(ownerFor(b)==="guest"||typeof b.token!=="string"||!b.token||nativeGoogle&&!["google","apple"].includes(b.user?.provider))throw Error("Account sign-in was not completed.");
           var guest=tabletScope==="guest"?snapshot().progress:null;
           switchTabletScope(b);
           var known=baseline(),imported=false;
           if(guest&&(Object.keys(guest.checks).filter(function(k){return k!=="course-schema-v2";}).length||Object.keys(guest.notes).length||guest.start||guest.off.length)&&!Object.keys(state.checks).filter(function(k){return k!=="course-schema-v2";}).length&&!Object.keys(state.notes).length&&!state.start&&!state.off.length&&confirm("Copy guest study progress into this account? Existing account values keep precedence. The guest copy stays here.")){state=fix(guest);writeLocal();imported=true;}
-          acct = { token: b.token, user: b.user, dirty: imported||!!known||Object.keys(state.checks).filter(function(k){return k!=="course-schema-v2";}).length>0||Object.keys(state.notes).length>0||!!state.start||state.off.length>0, first: true, guestImport: imported, synced: known?known.revision:0 }; saveAcct(true); acctMsg = ""; paintAcct();
+          acct = { token: b.token, user: b.user, dirty: imported||!!known||Object.keys(state.checks).filter(function(k){return k!=="course-schema-v2";}).length>0||Object.keys(state.notes).length>0||!!state.start||state.off.length>0, first: true, guestImport: imported, synced: known?known.revision:0 }; saveAcct(true); const accepted=acct; showAuthProvider(b.authProvider||b.user?.provider); await adoptDriveGrant(b); if(acct!==accepted)return; acctMsg = ""; paintAcct();
           if (tabletMode) tabletSession().catch(function(e){ toast("Offline sync setup: "+e.message,4500); });
           render(); resumeInkPending(); return pull();
         })
@@ -2722,7 +2926,7 @@
       if(tabletMode) tabletSession().then(pull).catch(function(e){toast(e.message,4500);}); else pull();
     } else if(tabletMode) tabletSession().catch(function(){});
     }
-    function finalizeBrowser(result, before) {
+    async function finalizeBrowser(result, before) {
       if (acct !== before) return;
       webSessionReady = true;
       if (!result.user) {
@@ -2740,13 +2944,14 @@
       }
       if (!Object.hasOwn(fresh,"synced")) fresh.synced = known ? known.revision : 0;
       if (m || !Object.hasOwn(fresh,"first")) fresh.first = true;
-      acct = fresh; saveAcct(true); acctMsg = ""; paintAcct(); render();
+      acct = fresh; saveAcct(true); showAuthProvider(result.authProvider||fresh.user?.provider); await adoptDriveGrant(result); if(acct!==fresh)return; acctMsg = ""; paintAcct(); render();
       resumeInkPending(); return pull();
     }
     function startBrowser() {
       if (webSessionReady) return;
       const before = acct;
       return webSession.probe().then(async function (result) {
+        showAuthProvider(result.authProvider);
         if (result.enabled === false) {
           // A previously migrated browser cannot obtain new bearer credentials after rollback.
           if (webSession.hasCookie(before)) {
@@ -2757,6 +2962,7 @@
           webSessionReady = true; return legacyStart();
         }
         if (m) result = await webSession.signIn(m[1]);
+        else if(appleLogin){const response=await fetch(API+"/apple-web-session",{method:"POST",credentials:"include",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:appleLogin[1]})});result=await response.json();if(!response.ok)throw Error(result.error||"Apple sign-in failed.");}
         else if (!result.user && before.token) {
           try { result = await webSession.signIn(null, before.token); }
           catch (error) { if (error.status !== 401) throw error; }
@@ -2798,6 +3004,19 @@
   // Remember the overview while navigating within this tab, including browser Back.
   var planPosition = null, pageTitle = document.title;
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  function renderCompatibilityRecovery(v) {
+    v.replaceChildren();
+    v.dataset.route="recovery";
+    var title=el("h1",null,"Recovery · existing work");
+    var description=el("p",{"class":"muted"},"Update Learn before starting lessons, taking quizzes or editing. Your existing progress and annotations remain available to export.");
+    var exportProgress=el("button",{"class":"btn primary",type:"button","data-release-recovery":""},"Export progress");
+    exportProgress.onclick=async()=>{try{const blob=new Blob([JSON.stringify(state,null,1)],{type:"application/json"});if(window.tabletDownload){await window.tabletDownload(blob,true);return;}const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=courseId+"-progress.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);}catch(e){toast(e.message);}};
+    v.append(title,description,exportProgress);
+    const docs=PLAN.booklist.filter(b=>hostedPrivate(b.id)||bookMeta[b.id]||cloudBooks[b.id]);
+    if(docs.length)v.append(el("h2",null,"Existing PDF copies"));
+    for(const doc of docs){const row=el("section",{"class":"card book"}),button=inkButton(doc.id,1);button.textContent="Read or export PDF";button.setAttribute("data-release-recovery","");row.append(el("h3",null,esc(doc.title)),button);v.append(row);}
+    const tabs=document.getElementById("tabs");tabs?.replaceChildren();overall();paintAcct();setTopH();
+  }
   function render() {
     releaseQuizView();
     if (privateOwner && ownerFor(acct) !== privateOwner) {
@@ -2807,6 +3026,7 @@
     }
     var route = location.hash || "#/";
     var v = document.getElementById("view");
+    if(updateRequired()&&!document.querySelector(".ink-reader, .quiz-flow")){renderCompatibilityRecovery(v);return;}
     if (v.querySelector(".phase")) {
       planPosition = {
         y: window.scrollY,
@@ -2842,8 +3062,10 @@
     }
   }
   window.addEventListener("hashchange", render);
+  if(driveCourse){const seal=()=>{try{driveProgress?.capture(state);driveProgress?.flush();}catch(e){/* local checklist and mutable journal remain durable */}};window.addEventListener("pagehide",seal);document.addEventListener("visibilitychange",()=>{if(document.hidden)seal();});}
   window.addEventListener("storage", function(event){
     if(event.key!==AKEY || ownerFor(parseLocal(AKEY,{}))===tabletScope)return;
+    if(driveCourse&&driveProgress)try{driveProgress.flush();}catch(e){}
     releaseQuizView();if(quizUI)quizUI.dispose();
     document.getElementById("view").replaceChildren();
     if(privateOwner)location.replace("/");
@@ -2853,7 +3075,11 @@
     }
   });
   window.addEventListener("resize", function () { setTopH(); updateSplit(); syncViewerFocus(); });
+  window.learnReleaseWorkDrained=()=>!pushInFlight&&!driveSyncJob&&!inkResumeJob&&!syncing;
+  window.addEventListener("learn-release-required",()=>{clearTimeout(pushTimer);clearTimeout(inkResumeTimer);if(!document.querySelector(".ink-reader,.quiz-flow")&&!document.activeElement?.matches("textarea,input[type=text],input[type=number],input[type=date]"))render();});
+  window.addEventListener("learn-recovery-ready",()=>{if(updateRequired()&&!document.querySelector(".ink-reader,.quiz-flow"))render();});
   cloudStart();
+  if(!previewMode)Promise.resolve(firstSession).catch(()=>{}).then(()=>membershipModule()).then(m=>m.startLearnMembership()).catch(()=>{});
   render();
 
   // ---------- pomodoro: a silent timer in the header ----------

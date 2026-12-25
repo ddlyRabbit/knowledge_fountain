@@ -40,7 +40,7 @@ test("guest preview renders a website and cannot reach sign-in, DB or upload han
 
 test("compressed preview modules are returned as JavaScript", async () => {
   const code="export const test = true;";
-  for(const file of ["vendor/pdf-lib.mjs","handwriting-cleanup.mjs","handwriting-recognition.mjs","vendor/handwriting/caveat-outline.mjs","ink-codec.mjs","ink-codec-worker.mjs","ink-wire.mjs","private-course-client.mjs","course-web.mjs","course-catalog.mjs","notebook-copies.mjs"]) {
+  for(const file of ["vendor/pdf-lib.mjs","handwriting-cleanup.mjs","handwriting-recognition.mjs","page-cleanup.mjs","local-ocr.mjs","local-ocr-assets.mjs","local-ocr-worker.mjs","local-ocr-ctc.mjs","vendor/ocr/ort.wasm.bundle.min.mjs","vendor/ocr/ort-wasm-simd-threaded.mjs","vendor/ocr/latin-vocab.mjs","vendor/handwriting/caveat-outline.mjs","ink-codec.mjs","ink-codec-worker.mjs","ink-wire.mjs","private-course-client.mjs","course-web.mjs","course-catalog.mjs","notebook-copies.mjs"]) {
     const response=previewAsset(file,{}, { [file]:"gzip:"+gzipSync(code).toString("base64") },revision);
     assert.equal(response.headers.get("Content-Type"),"application/javascript; charset=utf-8");
     assert.equal(await response.text(),code);
@@ -57,5 +57,18 @@ test("guest course entry has every static module dependency in preview assets",(
     assert.ok(isPublicPreviewFile(file),file);
     const source=readFileSync(new URL("../../"+file,import.meta.url),"utf8");
     for(const m of source.matchAll(/from\s+["']\.\/([^"']+)["']/g)) assert.ok(isPublicPreviewFile(m[1]),file+" imports "+m[1]);
+  }
+});
+
+test("compressed page and stylesheet bytes retain type, content and preview safety",async()=>{
+  const pairs = [["index.html","text/html; charset=utf-8","<!doctype html><title>Learn preview</title>"],
+    ["notebooks/src/tracker-section.css","text/css; charset=utf-8",".som-tracker { display: grid }"]];
+  for(const [file,mime,source] of pairs){
+    const r=previewAsset(file,{}, {[file]:"gzip:"+gzipSync(source).toString("base64")},revision);
+    assert.equal(r.headers.get("Content-Type"),mime);
+    assert.equal(r.headers.get("Cache-Control"),"no-store");
+    assert.equal(r.headers.get("X-Robots-Tag"),"noindex, nofollow");
+    assert.equal(r.headers.get("Content-Encoding"),null);
+    assert.equal(await r.text(),source);
   }
 });

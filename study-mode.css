@@ -1,0 +1,79 @@
+.study-notebook-button{display:inline-flex!important;justify-content:center;align-items:center;min-width:42px!important;min-height:42px!important;padding:6px!important}
+.study-notes-panel[hidden],.study-notes-grip[hidden],.study-notes-status[hidden]{display:none!important}
+.study-notes-panel{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;background:var(--card,#fff);color:var(--ink,#222);border:1px solid var(--line,#bbb);border-radius:12px}
+.study-notes-panel>iframe{border:0;width:100%;height:0;min-height:0;flex:1 1 0;background:var(--card,#fff)}
+.study-notes-bar{display:flex;align-items:center;gap:4px;padding:6px 8px;border-bottom:1px solid var(--line,#bbb);flex-wrap:wrap;flex:none}
+.study-notes-bar strong{margin-right:auto;min-width:0}
+.study-notes-bar button{font-size:12px;padding:4px 7px;min-height:36px;height:auto!important;white-space:nowrap}
+.study-notes-status{padding:4px 8px;margin:0;font-size:13px}
+.study-mode-open.study-mode-host{display:grid!important;grid-template-columns:minmax(0,1fr) 14px minmax(0,var(--study-width,40%));grid-template-rows:auto minmax(0,1fr) auto;gap:0}
+.study-mode-open>.p-head,.study-mode-open>header{grid-column:1;grid-row:1}
+.study-mode-open>.p-body,.study-mode-open>.ink-scroll,.study-mode-open>.reading-area{grid-column:1;grid-row:2;min-height:0;min-width:0}
+.study-mode-open>.p-foot,.study-mode-open>[role=status]{grid-column:1;grid-row:3}
+.study-mode-open.ink-reader{grid-template-rows:auto auto minmax(0,1fr) auto}
+.study-mode-open.ink-reader>.ink-tools{grid-column:1;grid-row:2;min-width:0}
+.study-mode-open.ink-reader>:is(.ink-scroll,.reading-area){grid-row:3}
+.study-mode-open.ink-reader>[role=status]{grid-row:4}
+.study-mode-open>.study-notes-panel{grid-column:3;grid-row:1/-1}
+.study-mode-open>.study-notes-grip{grid-column:2;grid-row:1/-1;background:var(--line,#aaa);cursor:col-resize;touch-action:none;position:relative}
+.study-notes-grip::before{content:"";position:absolute;inset:calc(50% - 18px) 4px;border:1px solid var(--line2,#aaa);border-radius:8px;background:var(--card,#fff)}
+.study-resizing iframe{pointer-events:none}
+.study-mode-open.study-swapped{grid-template-columns:minmax(0,var(--study-width,40%)) 14px minmax(0,1fr)}
+.study-mode-open.study-swapped>:not(.study-notes-panel,.study-notes-grip){grid-column:3}
+.study-mode-open.study-swapped>.study-notes-panel{grid-column:1}
+.study-mode-open.study-focus>.study-notes-panel{grid-column:1/-1;grid-row:1/-1;z-index:2}
+.study-mode-open.study-focus>:not(.study-notes-panel){visibility:hidden;pointer-events:none}
+.study-mode-open.study-focus>.study-notes-grip{display:none}
+.study-notes-bar button[aria-label="Expand notebook"]{display:none}
+.study-mode-open .p-head{display:flex;flex-wrap:wrap;gap:6px}
+.study-mode-open .p-tools{flex-wrap:wrap;max-width:100%}
+.study-mode-open.ink-reader>header{display:flex;flex-wrap:wrap}
+.study-mode-open.ink-reader>header strong{flex:1}
+.study-notebook-dialog[open]{padding:0;border:0;border-radius:12px;background:var(--card,#fff);width:min(960px,96vw);height:min(90dvh,100%);max-width:none;max-height:none}
+.study-mode-only.study-mode-open{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+.study-mode-only.study-mode-open>.study-notes-panel{grid-column:1;grid-row:1}
+.study-mode-only .study-notes-bar button:is([aria-label="Swap lesson and notebook"],[aria-label="Maximize notebook"],[aria-label="Expand notebook"]){display:none}
+.cm-notes-list{display:grid;gap:6px;margin:10px 0}
+.cm-notes-list button{text-align:left;white-space:normal}
+@media(max-width:760px),(orientation:portrait) and (max-width:1024px){
+  .study-mode-open.study-mode-host{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto 12px minmax(0,var(--study-height,48%))}
+  .study-mode-open.study-mode-host.ink-reader{grid-template-rows:auto auto minmax(0,1fr) auto 12px minmax(0,var(--study-height,48%))}
+  .study-mode-open.study-mode-host>:not(.study-notes-panel,.study-notes-grip){grid-column:1}
+  .study-mode-open.study-mode-host>.study-notes-panel{grid-column:1;grid-row:5}
+  .study-mode-open.study-mode-host.ink-reader>.study-notes-panel{grid-row:6}
+  .study-mode-open.study-mode-host>.study-notes-grip{grid-column:1;grid-row:4;cursor:row-resize}
+  .study-mode-open.study-mode-host.ink-reader>.study-notes-grip{grid-row:5}
+  .study-notes-grip::before{inset:3px calc(50% - 18px)}
+  .study-mode-open.study-mode-host.study-expanded:not(.study-mode-only)>.study-notes-panel,
+  .study-mode-open.study-mode-host.study-focus>.study-notes-panel{grid-row:1/-1;grid-column:1/-1;z-index:2}
+  .study-mode-open.study-expanded>:not(.study-notes-panel){visibility:hidden;pointer-events:none}
+  .study-notes-bar button[aria-label="Expand notebook"]{display:inline-block}
+  .study-notes-bar button:is([aria-label="Swap lesson and notebook"],[aria-label="Maximize notebook"]){display:none}
+  .study-mode-open.study-mode-host.study-mode-only{grid-template-rows:minmax(0,1fr)}
+  .study-mode-open.study-mode-host.study-mode-only>.study-notes-panel{grid-row:1}
+}
+
+.study-notes-status input{max-width:110px;min-height:36px;border:1px solid var(--line2,#aaa);background:var(--card,#fff);color:var(--ink,#222);border-radius:8px;padding:5px 8px}
+.study-notes-status button{min-height:36px;padding:5px 8px;margin:3px}
+/* One added reader icon must not displace the close button into another row. */
+.ink-reader[open]:not(.study-mode-open)>header:has(.study-notebook-button){
+  grid-template-columns:minmax(0,1fr) repeat(4,max-content)
+}
+.tablet-reader[open]:not(.study-mode-open)>header:has(.study-notebook-button){
+  grid-template-columns:minmax(0,1fr) repeat(3,max-content)
+}
+@media(min-width:681px){
+  .tablet-reader[open]:not(.study-mode-open)>header:has(.study-notebook-button):has(#list:not([hidden])){
+    grid-template-columns:max-content minmax(0,1fr) repeat(3,max-content)
+  }
+}
+
+/* Access and source feedback must not resize an already-ready ink surface.
+   Overlay status in the same fixed grid track as the trusted editor. Keep
+   actionable prompts focusable and scrollable; passive feedback never takes
+   pointer events from the lesson or the notebook. */
+.study-notes-panel{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+.study-notes-bar{grid-column:1;grid-row:1}
+.study-notes-panel>iframe{grid-column:1;grid-row:2;width:100%;height:100%;min-height:0;align-self:stretch}
+.study-notes-status{grid-column:1;grid-row:2;align-self:start;justify-self:center;z-index:2;margin:8px;max-width:calc(100% - 16px);max-height:calc(100% - 16px);overflow:auto;border:1px solid var(--line,#bbb);border-radius:9px;background:var(--card,#fff);box-shadow:var(--control,0 3px 12px #0002);pointer-events:none}
+.study-notes-status:has(button,input,a){justify-self:stretch;pointer-events:auto}

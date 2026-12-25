@@ -9,7 +9,7 @@
 body{background:#F1E7DE;color:#1C1E2A;font:16px/1.6 system-ui;margin:0;min-height:100dvh;display:grid;place-items:center}
 main{background:#FFF2E4;border:1px solid #DFCBB9;box-shadow:0 12px 32px #1c1e2a18;border-radius:20px;padding:32px;margin:16px;max-width:27rem}
 h1{margin:0;font-size:1.5rem}a{display:inline-block;padding:12px 20px;background:#4E418E;border-radius:10px;color:var(--return-label,#FFF2E4);text-decoration:none;font-weight:600}
-[hidden]{display:none}@media(prefers-color-scheme:dark){:root{--return-label:white}body{background:#131419;color:#EDD7C3}main{background:#1C1E26;border-color:#34353F}}
+[hidden]{display:none}@media(prefers-color-scheme:dark){:root{--return-label:#F4E7D8}body{background:#131419;color:#E4D9CF}main{background:#1C1E26;border-color:#34353F}a{background:#514491}}
 </style>
 <main>
 <h1>Society of Mind</h1>
@@ -20,7 +20,7 @@ h1{margin:0;font-size:1.5rem}a{display:inline-block;padding:12px 20px;background
 const nonce = new URLSearchParams(location.search).get("state");
 const login = /^#login=([A-Za-z0-9_-]{32})$/.exec(location.hash);
 history.replaceState(null, "", location.pathname);
-if (window === top && /^[a-f0-9]{32}$/.test(nonce) && login) {
+if (window === top && /^(?:[a-f0-9]{32}|[A-Za-z0-9_-]{43})$/.test(nonce) && login) {
   const link = document.querySelector("a");
   link.href = "intent://signin/" + nonce + "/" + login[1] +
     "#Intent;scheme=co.societyofmind.learn.preview;package=co.societyofmind.learn.preview;end";

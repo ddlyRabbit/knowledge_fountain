@@ -72,7 +72,8 @@ export function libraryHead(catalog, summaries) {
   });
 }
 
-export function summaryPage(c) {
+export function summaryPage(c, {provider="github",authProvider=provider}={}) {
+  const providerName=authProvider==="google"?"Google":"GitHub";
   const id="private-"+c.path.split("/")[2];
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -85,8 +86,8 @@ ${head(c.path,c.title,c.description,courseInfo(c))}
 .library .access a.plan-action{color:var(--on-color);display:inline-flex}.library main a:not(.plan-action){color:var(--accent);text-decoration:underline}</style>${legalFooterCSS}</head>
 <body class="library"><header><div class="wrap"><a class="brand" href="/">Society of Mind <span>Learn</span></a></div></header><main class="wrap"><a href="/">← All courses</a>
 <h1>${escape(c.title)}</h1><p>${escape(c.description)}</p>
-<section class="access"><p>Sign in with GitHub to see your courses. If you have access, this course will appear in your library.</p>
-<a class="plan-action" rel="nofollow" href="https://api.societyofmind.co/login?return=https%3A%2F%2Flearn.societyofmind.co%2F">Sign in with GitHub</a>
+<section class="access"><p>Sign in with ${providerName} to see your courses. If you have access, this course will appear in your library.</p>
+<a class="plan-action" rel="nofollow" href="https://api.societyofmind.co/login?return=https%3A%2F%2Flearn.societyofmind.co%2F">Sign in with ${providerName}</a>
 <a rel="nofollow" href="/c++/?course=${id}">Open with existing access →</a></section>
 </main><footer class="wrap">${legalFooterLinks()}</footer></body></html>`;
 }

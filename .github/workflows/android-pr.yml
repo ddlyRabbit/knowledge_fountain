@@ -2,6 +2,7 @@ name: Android development checks
 on:
   pull_request:
     branches: [main, codex/android-app]
+    paths: ["android/**"]
 permissions:
   contents: read
 concurrency:
