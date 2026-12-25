@@ -823,7 +823,7 @@ export async function openReader(lib, blob, start, name, resume) {
       const {automaticPageCleanup}=await import("./handwriting-cleanup.mjs");
       const result=await automaticPageCleanup({page:target,aspect:slot.view.height/slot.view.width,marks:[...entry.marks.values()],signal,check,status:say});
       if(!check()||result.cancelled){say("Cleanup cancelled. Original ink is unchanged.");return;}
-      if(!result.add.length){say("No confidently recognized text. Original ink is unchanged.");return;}
+      if(!result.add.length){say("No readable text found. Original ink is unchanged.");return;}
       cleanupController=null;controls();
       await commitCleanup(result.add,result.remove);
       ownUndo.push({kind:"cleanup",page:target,ids:result.add.map(m=>m.inkId),originals:result.originals});

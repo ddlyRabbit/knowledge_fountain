@@ -1,9 +1,41 @@
+// Main-frame-only native workspace channel. No legacy bridge fallback for
+// device verification, private scans or a launcher proof.
+(()=>{
+  const channel=window.learnWorkspaceBridge;if(!channel?.postMessage)return;
+  const pending=new Map();
+  channel.onmessage=event=>{
+    try{const response=JSON.parse(event.data),request=pending.get(response.id);if(!request)return;
+      pending.delete(response.id);clearTimeout(request.timer);
+      response.result?.error?request.reject(Error(response.result.error)):request.resolve(response.result||{});
+    }catch{}
+  };
+  function request(method,data={}){
+    return new Promise((resolve,reject)=>{
+      const id=crypto.randomUUID(),timer=setTimeout(()=>{pending.delete(id);reject(Error("Device action expired"));},method==="authenticate"?300000:30000);
+      pending.set(id,{resolve,reject,timer});channel.postMessage(JSON.stringify({id,method,...data}));
+    });
+  }
+  window.tabletAuthenticateNotebook=({challenge,docId,owner})=>request("authenticate",{challenge,docId,owner});
+  window.tabletTakeQuickNote=()=>request("quickNote");
+  const check=()=>import("/c++/study-mode.mjs").then(m=>m.showNativeQuickNoteEntry()).catch(()=>{});
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",check,{once:true});else check();
+  window.addEventListener("som-quick-note-requested",check);
+})();
+window.learnNativeSession=Object.freeze({consumeGoogle:()=>new Promise((resolve,reject)=>{
+  const channel=window.studyDriveAuthBridge;if(!channel?.postMessage){reject(Error("Secure Android sign-in unavailable."));return;}
+  const id=crypto.randomUUID(),timer=setTimeout(()=>{channel.onmessage=null;reject(Error("Sign-in expired."));},5000);
+  channel.onmessage=e=>{try{const response=JSON.parse(e.data);if(response.id!==id)return;clearTimeout(timer);channel.onmessage=null;response.result?resolve(response.result):reject(Error(response.error||"Sign-in failed."));}catch{clearTimeout(timer);channel.onmessage=null;reject(Error("Sign-in failed."));}};
+  channel.postMessage(JSON.stringify({method:"consumeGoogle",id}));
+})});
 document.addEventListener("click", event => {
   const link = event.target.closest("a[href]");
   if (!link || !link.href.startsWith("https://api.societyofmind.co/login?")) return;
   event.preventDefault();
   event.stopImmediatePropagation();
-  window.Capacitor.Plugins.Tablet.login({course:activeCourse()}).catch(error => alert(error.message));
+  fetch("https://api.societyofmind.co/auth-config",{cache:"no-store",credentials:"omit"}).then(r=>{if(!r.ok)throw Error("Sign-in unavailable");return r.json();}).then(config=>{
+    if(!config.enabled)throw Error("Sign-in is not available yet.");
+    return window.Capacitor.Plugins.Tablet.login({course:activeCourse(),google:config.authProvider==="google",requestDrive:new URL(link.href).searchParams.get("drive")!=="0"});
+  }).catch(error => alert(error.message));
 }, true);
 
 // The course owns navigation and PDF serialization. The tablet stores PDFs privately
@@ -36,26 +68,28 @@ function binaryRequest(payload) {
   binaryTail=task.catch(()=>{});
   return task;
 }
-async function transfer(blob) {
+async function transfer(blob,authorize=null) {
+  if(authorize)await authorize();
   if(binaryAvailable()){
     for(let offset=0;offset<blob.size;offset+=BINARY_CHUNK){
-      const data=await blob.slice(offset,offset+BINARY_CHUNK).arrayBuffer();
+      if(authorize)await authorize();const data=await blob.slice(offset,offset+BINARY_CHUNK).arrayBuffer();if(authorize)await authorize();
       const packet=new Uint8Array(data.byteLength+4);
       new DataView(packet.buffer).setInt32(0,offset);
       packet.set(new Uint8Array(data),4);
       if(await binaryRequest(packet.buffer)!=="ok")throw new Error("Incomplete local file transfer");
+      if(authorize)await authorize();
     }
     return;
   }
   const chunkSize = 384 * 1024;
   for (let offset = 0; offset < blob.size; offset += chunkSize) {
-    const data = await new Promise((resolve,reject) => {
+    if(authorize)await authorize();const data = await new Promise((resolve,reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(reader.result.split(",")[1]);
       reader.onerror = () => reject(reader.error);
       reader.readAsDataURL(blob.slice(offset,offset+chunkSize));
     });
-    await tablet().chunk({offset,data});
+    if(authorize)await authorize();await tablet().chunk({offset,data});if(authorize)await authorize();
   }
 }
 
@@ -71,6 +105,42 @@ function transferThen(blob, action) {
 }
 window.tabletDownload = (blob,json=false) =>
   transferThen(blob, () => tablet().download({json,name:blob.name || "",course:activeCourse()}));
+// Only the two bounded, app-generated private-course template exports.
+window.tabletCourseTemplateDownload=(blob,templateKind)=>{if(!["zip","schema"].includes(templateKind)||blob.size<1||blob.size>1024*1024)throw Error("Invalid course template");return transferThen(blob,()=>tablet().download({templateKind,course:activeCourse()}));};
+// User-selected native Share/Save. Revalidate the exact child lock/owner
+// scope at every async boundary. Native preparation is separate from
+// presentation, so a long private copy cannot open a stale chooser.
+let exportOwnerEpoch=0;
+window.addEventListener("learn-study-owner-change",()=>exportOwnerEpoch++);
+window.addEventListener("storage",event=>{if(event.key==="cpp-refresh-account-v1")exportOwnerEpoch++;});
+function exportOwner(){
+  try{const a=JSON.parse(localStorage.getItem("cpp-refresh-account-v1")||"{}")||{};return (a.token||a.cookie===true)&&a.user?.id!=null?String(a.user.id)+":"+String(a.user.googleSub||""):"guest";}catch{return "guest";}
+}
+window.tabletExportFile = (file,{share=true,signal=null,authorize=null}={}) => {
+  if(!file||typeof file.slice!=="function"||!Number.isSafeInteger(file.size)||file.size<1||!["application/pdf","application/zip"].includes(file.type)||authorize!=null&&typeof authorize!=="function")return Promise.reject(Error("Unsupported export file"));
+  const owner=exportOwner(),epoch=exportOwnerEpoch;
+  const current=()=>{if(signal?.aborted||owner!==exportOwner()||epoch!==exportOwnerEpoch)throw new DOMException("Export cancelled; notebook access changed.","AbortError");};
+  const check=async()=>{current();if(authorize&&await authorize()===false)throw new DOMException("Export cancelled; notebook access changed.","AbortError");current();};
+  const task=transferTail.catch(()=>{}).then(async()=>{
+    let token=null,staged=false;
+    try{
+      await check();staged=true;await transfer(file,check);await check();
+      const prepared=await tablet().prepareExport({name:file.name||"document",mimeType:file.type});
+      token=prepared?.token;
+      if(typeof token!=="string"||!token)throw Error("Export preparation failed");
+      await check();current();
+      // Native call has NO file copy or blocking work before opening chooser.
+      return await tablet().presentPreparedExport({token,mode:share?"share":"save"});
+    }finally{
+      // Always release a stale/unpresented native copy; once picker was
+      // presented, native owns its separate grant-scoped lifetime.
+      if(token)await tablet().discardPreparedExport({token}).catch(()=>{});
+      else if(staged)await tablet().discardIncomingExport().catch(()=>{});
+    }
+  });
+  transferTail=task.catch(()=>{});return task;
+};
+
 
 let lastOfflineSession = null;
 let sessionTail=Promise.resolve();
@@ -132,24 +202,38 @@ window.tabletOffline = {
 };
 
 window.tabletBack = () => {
+  const cleanup=document.querySelector(".ink-reader #cancel-cleanup:not([hidden]):enabled");
+  if(cleanup){cleanup.click();return true;}
   const review=document.querySelector(".handwriting-review[open] #cancel");
   if(review){review.click();return true;}
+  const notes = document.querySelector(".study-mode-open [aria-label='Close notebook']");
+  if(notes){
+    // Back dismisses the trusted embedded editor's active dialog before
+    // closing its workspace. Never inspect an untrusted resource iframe.
+    try{
+      const frame=notes.closest(".study-notes-panel")?.querySelector("iframe");
+      const active=frame?.contentDocument?.querySelector("dialog[open]");
+      if(active){const cancel=new Event("cancel",{cancelable:true});if(active.dispatchEvent(cancel)&&active.open)active.close();return true;}
+    }catch{}
+    notes.click();return true;
+  }
   const mind = document.querySelector("#concept-mind[open]");
   if (mind) { mind.mapBack(); return true; }
   if (new URLSearchParams(location.search).get("mind")==="1" &&
       !document.querySelector(".ink-reader") && document.querySelector(".day.open")) return false;
-  const close = document.querySelector(".ink-reader #close, .day.open [aria-label='Close viewer']");
+  const close = document.querySelector(".ink-reader.study-mode-open [aria-label='Close notebook'], .day.open .pane.study-mode-open [aria-label='Close notebook']") || document.querySelector(".ink-reader #close, .day.open [aria-label='Close viewer']");
   if (!close) return false;
   close.click();
   return true;
 };
 
-window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,loadBlob}) => {
+window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,loadBlob,study,readOnly=false,authorize=null}) => {
   if (document.querySelector(".ink-reader")) return;
   const plugin = tablet();
   const dialog = document.createElement("dialog");
   dialog.className = "ink-reader tablet-reader";
-  dialog.setAttribute("aria-label","PDF reader");
+  dialog.setAttribute("aria-label",readOnly?"Read-only PDF reader":"PDF reader");
+  if(readOnly)dialog.dataset.membershipReadOnly="true";
   dialog.innerHTML = `
     <header>
       <button id="list" aria-pressed="false">Checklist</button>
@@ -165,7 +249,7 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
         <button data-mode="highlight" aria-pressed="false">Highlight</button>
         <button data-mode="erase" aria-pressed="false">Eraser</button>
       </div>
-      <div><button id="undo">Undo</button><button id="redo">Redo</button><button id="clean-ink">Clean handwriting</button></div>
+      <div><button id="undo">Undo</button><button id="redo">Redo</button><button id="clean-ink">Clean handwriting</button><button id="cancel-cleanup" hidden>Cancel cleanup</button></div>
       <div>
         <button id="prev" aria-label="Previous page">‹</button>
         <input aria-label="Page number" type="number" min="1">
@@ -251,18 +335,65 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
   const listeners = [];
   const bounds = () => {
     const {x,y,width,height} = paper.getBoundingClientRect();
-    return {x,y,width,height,viewport:innerWidth};
+    return {x,y,width,height,viewport:innerWidth,...(studyResize?{studyHidden:dialog.classList.contains("study-focus")||dialog.classList.contains("study-expanded")}:{})};
   };
-  const resize = () => { if (opened) control("resize",bounds()).catch(showError); };
+  // Course Study Mode changes the native view's visibility and geometry at
+  // once. Send the measured current bounds immediately, not one animation
+  // frame later, and keep only the latest pending layout while the prior
+  // Capacitor call settles. A ResizeObserver still corrects later reflows.
+  // Ordinary readers without Study Mode retain their existing resize path.
+  let studyResize=false, resizeJob=null, queuedResize=null, appliedResizeKey=null;
+  const directResizeTasks=new Set();
+  function drainStudyResize(){
+    if(resizeJob||directResizeTasks.size||!opened||closing)return;
+    const task=(async()=>{
+      while(opened&&!closing&&queuedResize){
+        const {next,key}=queuedResize;queuedResize=null;
+        if(key===appliedResizeKey)continue;
+        try{await control("resize",next);appliedResizeKey=key;}
+        catch(error){appliedResizeKey=null;if(opened&&!closing)showError(error);}
+      }
+    })();
+    resizeJob=task;
+    void task.finally(()=>{if(resizeJob===task)resizeJob=null;if(opened&&!closing&&queuedResize)drainStudyResize();});
+  }
+  const resize = () => {
+    if(!opened||closing)return;
+    const next=bounds();
+    if(!studyResize){
+      // Exactly the historical ordinary-reader payload and immediate call.
+      // Track completion only to ensure dismissal cannot race native layout.
+      const task=control("resize",next).catch(error=>{if(opened&&!closing)showError(error);});
+      directResizeTasks.add(task);
+      void task.finally(()=>{directResizeTasks.delete(task);if(studyResize&&queuedResize&&opened&&!closing)drainStudyResize();});
+      return;
+    }
+    queuedResize={next,key:JSON.stringify(next)};
+    drainStudyResize();
+  };
+  async function quiesceResize(timeoutMs=2000){
+    // Called after closing=true. New observer work is blocked; any pending
+    // latest geometry is discarded and in-flight native work must settle
+    // before we detach the singleton Reader (or attach another one).
+    queuedResize=null;
+    const pending=[...directResizeTasks,...(resizeJob?[resizeJob]:[])];
+    if(!pending.length)return;
+    let timer;
+    try{await Promise.race([Promise.allSettled(pending),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("Reader layout is still updating. Wait a moment and try Close again.")),timeoutMs);})]);}
+    finally{clearTimeout(timer);}
+  }
   const observer = new ResizeObserver(resize);
+  let cleanupController=null;
   function controls() {
-    dialog.querySelectorAll("button,input").forEach(b => b.disabled = busy);
+    dialog.querySelectorAll("button,input").forEach(b => {if(!b.closest(".study-notes-panel"))b.disabled=busy;});
     $("#prev").disabled = busy || current <= 1;
     $("#next").disabled = busy || current >= Number(input.max);
-    $("#clean-ink").disabled=busy||drawing||closing||exporting||cleaning||!baseReady||!loadedPages.has(current);
+    $("#clean-ink").disabled=readOnly||busy||drawing||closing||exporting||cleaning||!baseReady||!loadedPages.has(current);
+    if(readOnly)dialog.querySelectorAll("[data-mode],#undo,#redo,input[type=color],input[type=range]").forEach(b=>b.disabled=true);
+    $("#cancel-cleanup").hidden=!cleanupController;$("#cancel-cleanup").disabled=!cleanupController;
   }
   function cleanup() {
-    opened = false;
+    opened = false;queuedResize=null;
     unwatch?.();
     window.removeEventListener("online",reconnect);
     clearTimeout(saveTimer);
@@ -272,6 +403,7 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
     document.removeEventListener('visibilitychange',pause);
     observer.disconnect();
     listeners.forEach(l => { l.remove().catch(()=>{}); });
+    studyHost?.dispose();
     dialog.close();
     dialog.remove();
   }
@@ -280,13 +412,14 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
     closing=true;
     clearTimeout(pageTimer);
     try {
+      await quiesceResize();
       if(pageJob)await pageJob.catch(()=>{});
       await flush();
       await control("close");
       cleanup();
       return true;
     }catch(error){showError(error);return false;}
-    finally{closing=false;if(opened)schedulePages();}
+    finally{closing=false;if(opened){if(!resizeJob&&!directResizeTasks.size)resize();schedulePages();}}
   }
   const checklist = document.querySelector(".day .checklist");
   $("#list").hidden = !checklist;
@@ -316,9 +449,24 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
     };
     if (innerWidth >= 1100) $("#list").click();
   }
-  $("strong").textContent = name;
+  let studyHost;
+  if(study?.context){
+    try {
+      const {createStudyHost}=await import("/c++/study-mode.mjs");
+      let wasListHidden=list.hidden;
+      studyHost=createStudyHost(dialog,{
+        loginHref:study.loginHref,onOpen:()=>{if(!studyResize){studyResize=true;appliedResizeKey=null;}study.bind?.();wasListHidden=list.hidden;list.hidden=true;$("#list").setAttribute("aria-pressed","false");},
+        onClose:()=>{list.hidden=wasListHidden;$("#list").setAttribute("aria-pressed",String(!list.hidden));},
+        onResize:resize,sourceProvider:context=>study.sourceProvider?.(context,current)||context
+      });
+      studyHost.setContext(study.context);
+      studyHost.attachButton(dialog.querySelector("header"),$("#close"));
+
+    }catch(error){console.warn("Study notebook not available",error);}
+  }
+  $("strong").textContent = readOnly?"Read-only · "+name:name;
   $("#close").onclick = close;
-  dialog.oncancel = event => { event.preventDefault(); close(); };
+  dialog.oncancel = event => { event.preventDefault(); if(studyHost?.active)studyHost.close();else close(); };
   function configure() {
     control("pen",{tool:mode,color:$("input[type=color]").value,size:+$("input[type=range]").value}).catch(showError);
   }
@@ -380,34 +528,38 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
   }
   function pause(){ if(document.visibilityState==="hidden")flush().catch(showError); }
   document.addEventListener('visibilitychange',pause);
+  $("#cancel-cleanup").onclick=()=>cleanupController?.abort();
   $("#clean-ink").onclick=async()=>{
     if(!baseReady||cleaning||exporting||closing||drawing||!loadedPages.has(current))return;
-    cleaning=true;busy=true;clearTimeout(pageTimer);controls();
-    const target=current;let hidden=false;
+    cleaning=true;busy=true;cleanupController=new AbortController();clearTimeout(pageTimer);controls();
+    const signal=cleanupController.signal,target=current;let locked=false;
     try{
       if(pageJob)await pageJob.catch(()=>{});
       await flush();
       const marks=await layer.loadPage(target);
       const {automaticPageCleanup}=await import("/c++/handwriting-cleanup.mjs");
-      const {aspect}=await control("beginCleanup",{page:target});hidden=true;
-      // One click: every confidently recognized handwriting group on this page
-      // becomes its own text box in place. Uncertain ink stays as it is.
-      const result=await automaticPageCleanup({page:target,aspect,marks,check:()=>opened&&!closing,status:text=>{status.textContent=text;}});
-      if(result.cancelled)status.textContent="Cleanup cancelled. Original ink is unchanged.";
-      else if(!result.add.length)status.textContent="No confidently recognized text. Original ink is unchanged.";
-      else{
-        await control("insertCleanup",{page:target,marks:result.add,removed:result.remove.map(m=>m.id)});
-        status.textContent="Cleaned "+result.accepted+" text group"+(result.accepted===1?"":"s")+" into text boxes. Other ink retained. Undo restores the handwriting.";
-      }
+      const {aspect}=await control("beginCleanup",{page:target});locked=true;
+      const check=()=>opened&&!closing&&!signal.aborted&&current===target;
+      const plan=await automaticPageCleanup({page:target,aspect,marks,signal,check,status:text=>status.textContent=text});
+      if(!check()||plan.cancelled){status.textContent="Cleanup cancelled. Original ink is unchanged.";return;}
+      if(!plan.add.length){status.textContent="No readable text found. Original ink is unchanged.";return;}
+      // A peer edit could have reached the durable cache during a long OCR
+      // pass. Refuse known stale plans; the native locked view also checks IDs.
+      if(!await layer.hasMarks(plan.remove)||!check())throw Error("Original ink changed. Cleanup left it unchanged; retry after sync.");
+      cleanupController=null;controls();
+      await control("insertCleanup",{page:target,marks:plan.add,remove:plan.remove.map(x=>x.id)});
       await flush();
+      status.textContent="Cleaned "+plan.accepted+" text group"+(plan.accepted===1?"":"s")+" into text boxes. Other ink retained. Undo restores the handwriting.";
     }catch(error){showError(error);}
     finally{
-      if(hidden)await control("endCleanup").catch(showError);
-      cleaning=false;busy=false;controls();schedulePages();
+      if(locked)await control("endCleanup").catch(showError);
+      cleanupController=null;cleaning=false;busy=false;controls();schedulePages();
     }
   };
   $("#download").onclick=async()=>{
-    if(!baseReady||exporting||closing||cleaning)return;
+    if(!baseReady||exporting||closing||cleaning||drawing)return;
+    const selection=await editor.choosePdfExport(dialog,pageCount,current);
+    if(!selection||!baseReady||exporting||closing||cleaning||drawing)return;
     exporting=true;
     busy=true;
     clearTimeout(pageTimer);
@@ -417,10 +569,10 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
       await flush();
       await control("freeze");
       status.textContent="Collecting annotations for all pages…";
-      const marks=await layer.allMarks();
-      const file=await editor.writeTabletInk(await pdfjs(),await source(),marks,name);
-      await window.tabletDownload(file);
-      status.textContent="PDF saved to Downloads.";
+      const marks=await layer.allMarks({pages:selection.pages});
+      const file=await editor.preparePdfExport(await pdfjs(),await source(),marks,name,selection.pages);
+      const delivered=await editor.deliverPdfExport(file,selection.mode,{authorize:async()=>{if(closing||!dialog.open||authorize&&await authorize()===false)throw new DOMException('Reader access changed. Export cancelled.','AbortError');return true;}});
+      status.textContent=delivered?.cancelled?"Export cancelled. Original unchanged.":delivered?.saved?"PDF saved. Original unchanged.":"Export picker opened. Choose where to share or save.";
     }catch(error){showError(error);}
     finally{
       await control("resume").catch(()=>{});
@@ -430,6 +582,7 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
   controls();
   document.body.append(dialog);
   dialog.showModal();
+
   try {
     listeners.push(await plugin.addListener("position", ({page,percent,pages}) => {
       const changed=current!==page || JSON.stringify(visiblePages)!==JSON.stringify(pages||[page]);
@@ -456,8 +609,8 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
     listeners.push(await plugin.addListener("inkPause",()=>flush().catch(showError)));
     const digest=stored ? (await plugin.inkDigest({owner:stored.owner,book:id,course:stored.course||activeCourse(),generation:stored.generation})).digest :
       await (await import(new URL("/c++/ink-layer.mjs?v=2",location.href).href)).digest(blob);
-    const {count} = stored ? await plugin.openStored({...bounds(),owner:stored.owner,book:stored.book,course:stored.course||activeCourse(),generation:stored.generation,doc:digest,key:(activeCourse()==="cpp"?"":activeCourse()+"-")+stored.owner+"-"+id+"-"+name,page}) :
-      await transferThen(blob, () => plugin.open({...bounds(),book:id,course:activeCourse(),doc:digest,key:(activeCourse()==="cpp"?"":activeCourse()+"-")+id+"-"+name,page}));
+    const {count} = stored ? await plugin.openStored({...bounds(),owner:stored.owner,book:stored.book,course:stored.course||activeCourse(),generation:stored.generation,doc:digest,readOnly,key:(activeCourse()==="cpp"?"":activeCourse()+"-")+stored.owner+"-"+id+"-"+name,page}) :
+      await transferThen(blob, () => plugin.open({...bounds(),book:id,course:activeCourse(),doc:digest,readOnly,key:(activeCourse()==="cpp"?"":activeCourse()+"-")+id+"-"+name,page}));
     opened=true;
     pageCount=count;
     input.max=count;
@@ -478,11 +631,22 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
     if(!desiredPages().includes(initialPage))layer.releasePage(initialPage);
     busy=false;
     controls();
+    if(study?.open)studyHost?.open();
     // A resumed page or early scroll may have changed the initial target.
     schedulePages();
-    status.textContent=layer.message;
+    status.textContent=readOnly?"Read-only · Export and your existing annotations remain available.":layer.message;
   } catch (e) {
-    if (opened) await control("close").catch(()=>{});
+    if(opened){
+      closing=true;
+      try{await quiesceResize();await control("close");}
+      catch(closeError){
+        // Do not detach the web shell or allow a replacement native reader
+        // while the current native surface still owns an in-flight layout.
+        closing=false;busy=false;controls();
+        showError(Error("Cannot open editable PDF. Existing ink is retained. "+closeError.message));
+        return;
+      }
+    }
     cleanup();
     throw new Error("Cannot open editable PDF. Existing ink is retained. "+e.message);
   }
@@ -522,6 +686,13 @@ window.tabletUpdates={
       const state=await release("state");
       if(last===JSON.stringify(state))return;
       last=JSON.stringify(state);
+      if(state.channel==="play"){
+        card.querySelector(".sec-h small").textContent="Google Play manages updates";
+        for(const label of card.querySelectorAll("label"))label.hidden=true;
+        const b=card.querySelector("button");b.textContent="Open Google Play";
+        b.onclick=()=>release("install").catch(showError);
+        status.textContent=state.status;links.replaceChildren();return;
+      }
       boxes.forEach(b=>{b.checked=state[b.name]});
       status.textContent=(state.version?"Learn 0.1."+state.version+" · ":"")+state.status;
       links.replaceChildren();

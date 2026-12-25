@@ -6,7 +6,7 @@ const root = assets + 'public/';
 const course = root + 'c++/';
 rmSync(assets,{recursive:true,force:true});
 mkdirSync(course, { recursive: true });
-for (const file of ['app.js','daily-quiz.mjs','quiz.mjs','notebook-copies.mjs','learn-web-session.js','progress-sync.mjs','books.js','annotate.mjs','ink-layer.mjs','ink-codec.mjs','ink-codec-worker.mjs','ink-wire.mjs','handwriting-recognition.mjs','handwriting-cleanup.mjs','page-cleanup.mjs','trocr.mjs','trocr-assets.mjs','trocr-worker.mjs','style.css','learn.css','vendor','observatory.webp','alpine.webp','layers.svg']) {
+for (const file of ['app.js','learn-release-policy.mjs','tour.mjs','tour.css','membership-client.mjs','membership-key.mjs','membership-learn.mjs','study-mode.mjs','study-mode.css','drive-session.mjs','private-course-validate-worker.mjs','private-course-zip.mjs','private-course-format.mjs','private-course-store.mjs','private-course-picker.mjs','private-course-template.mjs','private-course-ui.mjs','private-course-progress.mjs','private-course-pdf.mjs','private-course.css','course-catalog.mjs','notebooks','daily-quiz.mjs','quiz.mjs','notebook-copies.mjs','learn-web-session.js','progress-sync.mjs','books.js','annotate.mjs','ink-layer.mjs','ink-codec.mjs','ink-codec-worker.mjs','ink-wire.mjs','handwriting-recognition.mjs','handwriting-cleanup.mjs','style.css','learn.css','vendor','observatory.webp','alpine.webp','layers.svg','page-cleanup.mjs','trocr.mjs','trocr-assets.mjs','trocr-worker.mjs','local-ocr.mjs','local-ocr-assets.mjs','local-ocr-worker.mjs','local-ocr-ctc.mjs']) {
   cpSync('../' + file, course + file, { recursive: true });
 }
 writeFileSync(assets+'capacitor.plugins.json','[]');
@@ -31,7 +31,7 @@ function bundle(html) {
   return html.replaceAll('/c++/#','/c++/index.html#').replaceAll('href="/c++/"','href="/c++/index.html"')
     .replace('</head>','<meta name="color-scheme" content="light dark"><link rel="stylesheet" href="/tablet.css"><script src="/tablet.js"></script></head>');
 }
-writeFileSync(root+'index.html',bundle(homePage([])).replace('</head>','<link rel="stylesheet" href="/concept-mind.css"><script type="module" src="/course-library.mjs"></script></head>'));
+writeFileSync(root+'index.html',bundle(homePage([],{authProvider:'pending'})).replace('</head>','<link rel="stylesheet" href="/concept-mind.css"><script type="module" src="/course-library.mjs"></script></head>'));
 writeFileSync(course+'index.html',bundle(readFileSync('../index.html','utf8'))
   .replace(/<script src="data\.js[^"]*"><\/script>\n?/,'')
   .replace(/<title>[^<]*<\/title>/,'<title>Course · Learn</title>')

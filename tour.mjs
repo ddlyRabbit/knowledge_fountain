@@ -34,16 +34,7 @@ export function startTour({app,steps,version=1}){
   // viewport interception; user can continue using the app at any time.
   const rect=target?.getBoundingClientRect();
   const preferred=rect&&rect.top+rect.height/2>innerHeight/2?"top":"bottom";
-  // A held catalog can make the search target appear and move the card to
-  // the top while a learner is already aiming at the stable import actions.
-  // Measure the real card geometry (including wrapped text / safe areas)
-  // against the highlighted target and those primary actions before choosing.
-  const heroControls=[...document.querySelectorAll(".private-drive-tools button,.private-drive-tools a")].filter(visible);
-  if(!heroControls.length){if(card.dataset.place!==preferred)card.dataset.place=preferred;return;}
-  const controls=[candidate,...heroControls].filter(n=>n&&visible(n)).map(n=>n.getBoundingClientRect());
-  const intersects=(a,b)=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
-  const fits=place=>{if(card.dataset.place!==place)card.dataset.place=place;const r=card.getBoundingClientRect();return !controls.some(c=>intersects(r,c));};
-  if(!fits(preferred)&&!fits(preferred==="top"?"bottom":"top"))finish("paused",false);
+  if(card.dataset.place!==preferred)card.dataset.place=preferred;
  }
  function schedule(){if(!frame)frame=requestAnimationFrame(update);}
  function show({focus=false}={}){
@@ -89,6 +80,6 @@ const learnSteps=[
  {title:"Work through a day",text:"Open any day in Full plan. Read and Watch cover the concepts; Build, Exercises or Practice give you hands-on work. Tick items as you finish.",targets:["#day-checklist",".plan-action",".plan-row","#tabs a[href='#/']"]},
  {title:"Keep notes alongside lessons",text:"Open My notebook while studying. Connect your own Google Drive when you want private synced notes. Split the workspace or focus on the notebook; connecting is optional.",targets:[".study-notebook-button",".study-notes-panel","#day-checklist"]},
  {title:"Make PDFs your own",text:"Open a course PDF or add one in Books. Annotate with the reader’s pen and highlighter, move through pages, and keep your private notes synced when signed in.",targets:[".ink-reader button","#tabs a[href='#/books']"]},
- {title:"Check what you understand",text:"Take the timed daily quiz, then review answers and explanations in Concept Quiz. Concept Mind connects topics across your courses.",targets:["#tabs a[href='#/bank']",".concept-directory"]}
+ {title:"Check what you understand",text:"Take the timed daily quiz, then review answers and explanations in Concept Quiz. Concept Mind connects topics across your courses.",targets:["#tabs a[href='#/bank']"]}
 ];
 if(document.body&&!document.documentElement.dataset.somTourDisabled)startTour({app:"learn",steps:learnSteps});

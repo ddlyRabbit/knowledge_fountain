@@ -22,7 +22,7 @@ import kotlin.math.*
 
 internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: Int,
                       report: (Int, Int, List<Int>) -> Unit, private val changed: (JSONObject?) -> Unit,
-                      private val gestureState:(Boolean)->Unit = {}) : FrameLayout(context) {
+                      private val gestureState:(Boolean)->Unit = {}, val readOnly:Boolean=false) : FrameLayout(context) {
     val paper = Paper(context, pdf, key, start, report)
     private val live = InProgressStrokesView(context)
     private val predictor by lazy { MotionEventPredictor.newInstance(live) }
@@ -196,21 +196,9 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         cleanupPage=null
         paper.invalidate()
     }
-    // Replace recognized handwriting with its text boxes as one undo step.
-    fun insertCleanup(page:Int, copied:JSONArray, removedIds:JSONArray?=null) {
+    fun insertCleanup(page:Int, copied:JSONArray, erased:JSONArray) {
         check(cleanupPage==page && pageLoaded(page) && !busy)
         require(copied.length() in 1..64)
-        val existing=marksOn(page).associateBy{it.id}
-        val removals=ArrayList<Mark>()
-        if(removedIds!=null){
-            require(removedIds.length() in 0..1600)
-            val seen=HashSet<String>()
-            for(i in 0 until removedIds.length()){
-                val id=removedIds.getString(i)
-                require(seen.add(id)){"Duplicate handwriting id"}
-                removals.add(existing[id] ?: error("Handwriting changed during cleanup"))
-            }
-        }
         val additions=ArrayList<Mark>()
         val ids=HashSet<String>()
         for(i in 0 until copied.length()){
@@ -236,7 +224,16 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
             require(coordinates+pts.length()+samples.length()<150000)
             additions.add(Mark(d))
         }
-        localEdit(PageEdit(page,additions,removals))
+        require(erased.length() in 1..1600)
+        val removed=ArrayList<Mark>()
+        for(i in 0 until erased.length()){
+            val id=erased.getString(i)
+            require(ids.add(id))
+            val mark=marksOn(page).firstOrNull{it.id==id} ?: error("Original ink changed")
+            require(mark.data.getString("brush")=="pen" && mark.data.optString("tool")!="handwriting-cleanup")
+            removed.add(mark)
+        }
+        localEdit(PageEdit(page,additions,removed))
     }
 
     fun configure(mode: String, rgb: String, size: Float) {
@@ -400,6 +397,7 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
     }
 
     private fun localEdit(edit:PageEdit, group:Boolean=false) {
+        check(!readOnly){"This reader opened in read-only mode"}
         if(edit.added.isEmpty() && edit.removed.isEmpty())return
         if(group && eraseGrouped) {
             val last=history.last().pages
@@ -446,12 +444,14 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
     }
 
     fun undo() {
+        check(!readOnly){"This reader opened in read-only mode"}
         val previous=history.removeLastOrNull()?:return
         val reversed=inverse(previous)
         future.addLast(reversed)
         commit(reversed.pages)
     }
     fun redo() {
+        check(!readOnly){"This reader opened in read-only mode"}
         val next=future.removeLastOrNull()?:return
         val repeated=inverse(next)
         history.addLast(repeated)
@@ -615,7 +615,7 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         val type = e.getToolType(0)
         if (type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER) {
             lastPen = e.eventTime
-            if (e.actionMasked == MotionEvent.ACTION_HOVER_EXIT || frozen || !ready) hideHover() else {
+            if (e.actionMasked == MotionEvent.ACTION_HOVER_EXIT || frozen || !ready || readOnly) hideHover() else {
                 hoverX = e.x; hoverY = e.y
                 hoverKind = when {
                     e.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY != 0 -> "partial"
@@ -661,21 +661,30 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         fastRefresh = on
     }
 
+    private var fingerNavigation=false
+    private fun cancelFingerNavigation(e:MotionEvent){
+        if(!fingerNavigation)return
+        fingerNavigation=false
+        val cancel=MotionEvent.obtain(e)
+        try{cancel.action=MotionEvent.ACTION_CANCEL;pinch.onTouchEvent(cancel);gestures.onTouchEvent(cancel)}
+        finally{cancel.recycle()}
+    }
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
-        if (frozen) return true
+        if (frozen || cleaning) return true
         boostRefreshRate()
         val index = e.actionIndex
         val action = e.actionMasked
         if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
             scroller.forceFinished(true)
             val type = e.getToolType(index)
-            if (ready && !cleaning && pen < 0 && (type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER)) {
+            if (!readOnly && ready && pen < 0 && (type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER)) {
                 val x = e.getX(index)
                 val y = e.getY(index)
                 val (page,bounds) = paper.pageAt(x,y) ?: return true
                 // Navigation remains enabled while a newly visible page is
                 // loaded, but do not draw over unknown cached ink.
                 if(!pageLoaded(page+1))return true
+                cancelFingerNavigation(e)
                 pen = e.getPointerId(index)
                 gestureState(true)
                 lastPen = e.eventTime
@@ -718,7 +727,10 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
                     // Batched samples matter here: fast strokes would otherwise skip ink.
                     for (h in 0 until e.historySize) erasePart(e.getHistoricalX(i,h),e.getHistoricalY(i,h))
                     erasePart(e.getX(i),e.getY(i))
-                } else if (erasing) erase(e.getX(i),e.getY(i)) else {
+                } else if (erasing) {
+                    for(h in 0 until e.historySize)erase(e.getHistoricalX(i,h),e.getHistoricalY(i,h))
+                    erase(e.getX(i),e.getY(i))
+                } else {
                     val prediction = if (e.pointerCount == 1) {
                         predictor.record(e)
                         predictor.predict()
@@ -738,9 +750,13 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
             return true
         }
         // Fingers navigate. Suppress palm motion while the tip is hovering or just lifted.
-        if (e.eventTime-lastPen > 180 && pending.isEmpty()) {
-            pinch.onTouchEvent(e)
-            gestures.onTouchEvent(e)
+        if(action==MotionEvent.ACTION_DOWN)fingerNavigation=e.eventTime-lastPen>180&&pending.isEmpty()&&e.getToolType(index)!=MotionEvent.TOOL_TYPE_STYLUS&&e.getToolType(index)!=MotionEvent.TOOL_TYPE_ERASER
+        if(fingerNavigation){
+            if(e.eventTime-lastPen<=180||pending.isNotEmpty())cancelFingerNavigation(e)
+            else{
+                pinch.onTouchEvent(e);gestures.onTouchEvent(e)
+                if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)fingerNavigation=false
+            }
         }
         return true
     }

@@ -1,7 +1,7 @@
 // Only the public shell is handled here. Course data is validated by the
 // renderer. Auth, user PDFs, API requests and third-party content bypass us.
 const prefix="learn-public-shell-";
-const version=prefix+"39";
+const version=prefix+"40";
 const root="/c++/";
 const lazyAssets=new Set(["vendor/ocr/ort.wasm.bundle.min.mjs","vendor/ocr/ort-wasm-simd-threaded.mjs","vendor/ocr/latin-vocab.mjs"].map(x=>root+x));
 const assets=new Set([

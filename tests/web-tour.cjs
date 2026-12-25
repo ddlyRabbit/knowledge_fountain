@@ -32,7 +32,9 @@ const ROOT=path.resolve(__dirname,".."),origin="https://learn.societyofmind.co",
   await page.goto(origin+"/c++/#/day/1");await panel.getByText("Quick tour · 2 of 5").waitFor();
   await panel.getByRole("button",{name:"Later"}).click();await panel.waitFor({state:"hidden"});
   await page.goto(origin+"/c++/#/settings");const replay=page.locator("#view [data-som-tour-replay]");await replay.waitFor();assert.equal(await replay.textContent(),"Resume tour");
-  await replay.click();await panel.getByText("Quick tour · 2 of 5").waitFor();await panel.getByRole("button",{name:"Skip tour"}).click();
+  // Create a course loads beside Your account; it must not close the tour.
+  await page.getByRole("button",{name:"Create a course",exact:true}).waitFor();
+  await replay.click();await panel.getByText("Quick tour · 2 of 5").waitFor();await page.getByRole("button",{name:"Create a course",exact:true}).evaluate(n=>n.scrollIntoView({block:"center"}));await page.waitForTimeout(150);assert.equal(await panel.isVisible(),true,"Tour stays open next to Create a course");await panel.getByRole("button",{name:"Skip tour"}).click();
   await page.reload();await panel.waitFor({state:"hidden"});assert.deepEqual(errors,[]);
   await ctx.close();
  }
