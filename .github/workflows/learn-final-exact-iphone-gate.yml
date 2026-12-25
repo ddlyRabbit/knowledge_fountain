@@ -1,0 +1,258 @@
+# Test-only, exact candidate native gates, no production credentials or release.
+name: Learn exact iPhone native retry
+on:
+  push:
+    branches: [dot/learn-exact-iphone-retry-20261225]
+    paths: ['.github/workflows/learn-final-exact-iphone-gate.yml']
+permissions:
+  contents: read
+env:
+  CANDIDATE_SHA: fec8d5e8b9738319e944eeadb4d7366ce7880c01
+  CANDIDATE_TREE: 0d53643efcc6692c41d2ee79a5083643c5cf9404
+  EXPECTED_IOS_TESTS: '19'
+concurrency:
+  group: learn-final-exact-iphone-gate
+  cancel-in-progress: false
+jobs:
+  simulator:
+    name: iOS 26 / iPhone on fresh host
+    runs-on: macos-15
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify exact frozen product and test-only changes
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "$CANDIDATE_SHA"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "$CANDIDATE_TREE"
+          printf '%s\n' '.github/workflows/learn-final-exact-iphone-gate.yml' 'ios/UITests/LearnUITests.swift' | sort > "$RUNNER_TEMP/expected-diff.txt"
+          git diff --name-only "$CANDIDATE_SHA" HEAD | sort | diff - "$RUNNER_TEMP/expected-diff.txt"
+          git rev-parse HEAD HEAD^{tree} "$CANDIDATE_SHA" "$CANDIDATE_SHA^{tree}"
+          test -f "$GITHUB_WORKSPACE/android/app/src/main/java/co/societyofmind/learn/ReleaseCompatibility.kt"
+          test -f "$GITHUB_WORKSPACE/android/app/src/androidTest/java/co/societyofmind/learn/ReleaseCompatibilityDeviceTest.kt"
+          git diff --exit-code "$CANDIDATE_SHA" HEAD -- android/app/src/main/java/co/societyofmind/learn/ReleaseCompatibility.kt android/app/src/androidTest/java/co/societyofmind/learn/ReleaseCompatibilityDeviceTest.kt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Select verified Xcode 26.3
+        run: |
+          test -d /Applications/Xcode_26.3.app/Contents/Developer
+          echo 'DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer' >> "$GITHUB_ENV"
+      - run: |
+          xcodebuild -version | tee "$RUNNER_TEMP/xcode-version.txt"
+          grep -E '^Xcode 26\.' "$RUNNER_TEMP/xcode-version.txt"
+          xcrun --sdk iphonesimulator --show-sdk-version | grep -E '^26\.'
+          brew install xcodegen
+          cd ios && xcodegen generate
+      - name: Validate auth and native candidate assets
+        run: |
+          node scripts/vendor-notebooks.mjs
+          node worker/tests/ios-auth.mjs
+          node worker/tests/google-auth.mjs
+          node tests/shared-drive-session.mjs
+          node tests/ios-web-session-bridge.mjs
+          node tests/ios-native-export.mjs
+          node --check ios/scripts/fixture-server.mjs
+          node --check ios/Resources/native-pencil.js
+          python3 - <<'PYPLIST'
+          import plistlib
+          a=plistlib.load(open('ios/App/Info.plist','rb'));b=plistlib.load(open('ios/App/DebugInfo.plist','rb'))
+          assert a['WKAppBoundDomains']==['learn.societyofmind.co','api.societyofmind.co']
+          assert b['WKAppBoundDomains']==a['WKAppBoundDomains']+['localhost']
+          assert 'NSAppTransportSecurity' not in a
+          PYPLIST
+      - name: Select real iPhone iOS 26 simulator
+        run: |
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/sim.json"
+          python3 - <<'PYSIM' >> "$GITHUB_ENV"
+          import json,os
+          data=json.load(open(os.environ['RUNNER_TEMP']+'/sim.json'))['devices']
+          for prefix,key in [('iPhone','IPHONE')]:
+              matches=[(k,x) for k,items in data.items() if 'iOS-26' in k for x in items if x.get('isAvailable') and x['name'].startswith(prefix)]
+              assert matches, prefix
+              runtime, device=matches[0]
+              assert device.get('deviceTypeIdentifier'), device
+              print(key+"_UDID="+device['udid'])
+              print(key+"_NAME="+device['name'])
+              print(key+"_TYPE="+device['deviceTypeIdentifier'])
+              print(key+"_RUNTIME="+runtime)
+          assert os.path.isfile(os.environ['RUNNER_TEMP']+'/sim.json')
+          PYSIM
+      - name: Compile exact common simulator targets once
+        run: |
+          # Build-only actions need no simulator boot; defer CoreSimulator
+          # startup until the exact signed test targets exist.
+          xcodebuild -quiet -project ios/Learn.xcodeproj -scheme Learn -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -derivedDataPath "$RUNNER_TEMP/release" build
+          xcodebuild -quiet -project ios/Learn.xcodeproj -scheme Learn -configuration Debug -destination "platform=iOS Simulator,id=$IPHONE_UDID" CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=- ENABLE_DEBUG_DYLIB=NO -derivedDataPath "$RUNNER_TEMP/learn" build-for-testing
+          app="$RUNNER_TEMP/learn/Build/Products/Debug-iphonesimulator/Learn.app"
+          runner="$RUNNER_TEMP/learn/Build/Products/Debug-iphonesimulator/LearnUITests-Runner.app"
+          codesign --verify --deep --strict "$app"
+          codesign --verify --deep --strict "$runner"
+          codesign -d --entitlements :- "$app"
+          shasum -a 256 "$app/Learn"
+      - name: Prepare bounded simulator startup with clean recovery
+        run: |
+          cat > "$RUNNER_TEMP/ci-simulator-boot.py" <<'PYBOOT'
+          import argparse
+          import datetime
+          import json
+          import os
+          import pathlib
+          import subprocess
+          import sys
+          import uuid
+
+          p = argparse.ArgumentParser()
+          p.add_argument("mode", choices=["boot", "shutdown"])
+          p.add_argument("device")
+          p.add_argument("original")
+          p.add_argument("device_type")
+          p.add_argument("runtime")
+          args = p.parse_args()
+          root = pathlib.Path(os.environ["RUNNER_TEMP"])
+          diag = root / "simulator-diagnostics"
+          diag.mkdir(exist_ok=True)
+          note = diag / (args.device + ".log")
+          state = diag / (args.device + ".udid")
+
+          def log(message):
+              t = datetime.datetime.now(datetime.timezone.utc).isoformat()
+              line = f"{t} {message}"
+              with note.open("a", encoding="utf-8") as handle:
+                  handle.write(line + "\n")
+              print(line, file=sys.stderr, flush=True)
+
+          def sim(argv, timeout, required=True):
+              command = ["xcrun", "simctl", *argv]
+              log("$ " + " ".join(command))
+              try:
+                  result = subprocess.run(command, timeout=timeout, check=False, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+              except subprocess.TimeoutExpired as exc:
+                  output = exc.stdout or b""
+                  if isinstance(output, bytes):
+                      output = output.decode("utf-8", "replace")
+                  log("Simulator command timed out after %ss: %s" % (timeout, output))
+                  if required:
+                      raise
+                  return ""
+              log("exit=%s %s" % (result.returncode, result.stdout.rstrip()))
+              if required:
+                  result.check_returncode()
+              return result.stdout
+
+          def confirm_identity(udid):
+              devices = json.loads(sim(["list", "devices", "available", "-j"], 75))["devices"]
+              matches = [d for d in devices.get(args.runtime, []) if d["udid"] == udid and d.get("isAvailable")]
+              assert len(matches) == 1, "Selected simulator unavailable in exact iOS 26 runtime"
+              d = matches[0]
+              assert d.get("deviceTypeIdentifier") == args.device_type, "Wrong hardware profile"
+              return d
+
+          current = state.read_text().strip() if state.exists() else args.original
+          if args.mode == "shutdown":
+              sim(["shutdown", current], 75, required=False)
+              sys.exit(0)
+
+          assert "iOS-26" in args.runtime
+          try:
+              confirm_identity(current)
+              sim(["boot", current], 120, required=False)
+              sim(["bootstatus", current, "-b"], 360)
+              assert confirm_identity(current)["state"] == "Booted"
+          except (subprocess.SubprocessError, AssertionError, ValueError) as exc:
+              log("First boot failed; retry with a new simulator of the same runtime and device type: " + str(exc))
+              sim(["shutdown", current], 75, required=False)
+              if current != args.original:
+                  sim(["delete", current], 75, required=False)
+              name = "Learn CI " + args.device + " " + uuid.uuid4().hex[:8]
+              current = sim(["create", name, args.device_type, args.runtime], 180).strip()
+              assert uuid.UUID(current)
+              try:
+                  confirm_identity(current)
+                  sim(["boot", current], 120, required=False)
+                  sim(["bootstatus", current, "-b"], 600)
+                  assert confirm_identity(current)["state"] == "Booted"
+              except BaseException:
+                  sim(["shutdown", current], 75, required=False)
+                  sim(["delete", current], 75, required=False)
+                  raise
+
+          state.write_text(current + "\n")
+          log("Verified booted simulator: " + current)
+          print(current)
+          PYBOOT
+      - name: Test actual iPhone with cold state
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/native"
+          node ios/scripts/fixture-server.mjs > "$RUNNER_TEMP/native/fixture.log" 2>&1 &
+          fixture=$!
+          trap 'code=$?; kill "$fixture" 2>/dev/null || true; exit "$code"' EXIT
+          for i in {1..30}; do curl -fsS http://localhost:18765/__test/reset >/dev/null && break; sleep 1; done
+          curl -fsS http://localhost:18765/__test/reset >/dev/null
+          app="$RUNNER_TEMP/learn/Build/Products/Debug-iphonesimulator/Learn.app"
+          expected=$(grep -hE "^ *(@MainActor +)?func test[A-Z]" ios/Tests/*.swift ios/UITests/*.swift | wc -l | xargs)
+          test "$expected" -eq "$EXPECTED_IOS_TESTS"
+          test "$expected" -ge 19
+          failures=0
+          for device in IPHONE; do
+            original="$IPHONE_UDID"; name="$IPHONE_NAME"; type="$IPHONE_TYPE"; runtime="$IPHONE_RUNTIME"
+            echo "::group::$name ($original)"
+            if ! udid=$(python3 "$RUNNER_TEMP/ci-simulator-boot.py" boot "$device" "$original" "$type" "$runtime"); then
+              echo "$device simulator startup failed" | tee -a "$RUNNER_TEMP/native/report.log"
+              failures=$((failures+1))
+              echo "::endgroup::"
+              continue
+            fi
+            echo "$device simulator=$udid runtime=$runtime type=$type" | tee -a "$RUNNER_TEMP/native/report.log"
+            xcrun simctl uninstall "$udid" co.societyofmind.learn.ios || true
+            curl -fsS http://localhost:18765/__test/reset >/dev/null
+            xcrun simctl install "$udid" "$app"
+            if ! xcrun simctl launch "$udid" co.societyofmind.learn.ios --learn-fixture-origin=http://localhost:18765; then
+              echo "$device direct launch failed" | tee -a "$RUNNER_TEMP/native/report.log"
+              failures=$((failures+1))
+              xcrun simctl spawn "$udid" log show --last 2m --style compact --predicate 'process == "amfid" OR process == "Learn" OR process == "SpringBoard"' > "$RUNNER_TEMP/native/$device-launch.log" || true
+            else
+              xcrun simctl terminate "$udid" co.societyofmind.learn.ios || true
+              result="$RUNNER_TEMP/native/$device.xcresult"
+              log="$RUNNER_TEMP/native/$device-tests.log"
+              set +e
+              xcodebuild -project ios/Learn.xcodeproj -scheme Learn -configuration Debug -destination "platform=iOS Simulator,id=$udid" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=- ENABLE_DEBUG_DYLIB=NO -derivedDataPath "$RUNNER_TEMP/learn" -resultBundlePath "$result" test-without-building 2>&1 | tee "$log"
+              code=${PIPESTATUS[0]}
+              set -e
+              passed=$(grep -cE 'Test Case .* passed' "$log" || true)
+              if [ "$code" -ne 0 ] || [ "$passed" -ne "$expected" ] || grep -Eq 'Test Case .* (failed|skipped)' "$log"; then
+                failures=$((failures+1))
+              fi
+              echo "$device tests=$passed/$expected exit=$code utc=$(date -u +%FT%TZ)" | tee -a "$RUNNER_TEMP/native/report.log"
+              if test -d "$result"; then
+                if ! xcrun xcresulttool get test-results summary --path "$result" | tee "$RUNNER_TEMP/native/$device-summary.json"; then
+                  failures=$((failures+1))
+                elif ! python3 - "$RUNNER_TEMP/native/$device-summary.json" "$expected" <<'PYRESULT'
+          import json,sys
+          j=json.load(open(sys.argv[1])); n=int(sys.argv[2])
+          assert j["passedTests"]==n and j["failedTests"]==0 and j["skippedTests"]==0 and j["totalTestCount"]==n and j.get("expectedFailures",0)==0, j
+          PYRESULT
+                then failures=$((failures+1)); fi
+              else
+                failures=$((failures+1))
+              fi
+            fi
+            python3 "$RUNNER_TEMP/ci-simulator-boot.py" shutdown "$device" "$original" "$type" "$runtime"
+            echo "::endgroup::"
+          done
+          test "$failures" -eq 0
+          test -s "$RUNNER_TEMP/native/IPHONE-summary.json"
+          printf 'PASS exact_parent=%s exact_tree=%s iPhone=%s utc=%s\n' "$CANDIDATE_SHA" "$CANDIDATE_TREE" "$expected" "$(date -u +%FT%TZ)" | tee -a "$RUNNER_TEMP/native/report.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: learn-iphone-exact-xcresults
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/native
+            ${{ runner.temp }}/simulator-diagnostics
+          retention-days: 7
