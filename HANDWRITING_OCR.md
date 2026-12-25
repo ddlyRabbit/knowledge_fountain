@@ -38,22 +38,21 @@ Each group is rendered three times (pen width ×1, ×1.12 and ×0.88). The text 
 
 These are heuristics, not calibrated probabilities. The page planner then applies its prose, geometry, punctuation and fit checks.
 
-## How the thresholds were chosen
+## How the thresholds were chosen and checked
 
-The thresholds were chosen on synthetic pen handwriting:
-- 240 short English lines, drawn in five public-domain Hershey stroke fonts;
-- random slant, baseline wobble, jitter and pen width;
-- split into alternate halves for tuning and holding out.
+The thresholds were tuned on 240 synthetic pen-written lines: short word sequences in five Hershey stroke fonts with random slant, wobble, jitter and pen width. At these thresholds fp32 accepted 111 of the 240, all exact. All 240 lines informed the choice, so that is a tuning result, not an independent one.
 
-They were set with headroom above every misread that agreed across the three readings.
+They were then checked on 100 new lines (new words, new random seed) that played no part in tuning. These ran in Chromium through the shipped rendering and acceptance code:
 
-| fp32, Python reference pipeline | Lines | Accepted | Exact among accepted |
-|---|---|---|---|
-| All | 240 | 111 | 111 |
-| Tuning half | 120 | 60 | 60 |
-| Held-out half | 120 | 51 | 51 |
+| 100 new lines | fp32 (shipped) | int8 (comparison only) |
+|---|---|---|
+| First reading exact | 89 | 83 |
+| Accepted by the rule | 59 | 41 |
+| Wrong among accepted | 0 | 0 |
+| Median time per reading | 1.5 s | 1.2 s |
+| Encoder + decoder download | 246.5 MB | 63.6 MB |
 
-The strongest rejected misread ("compute" read as "compete") fails all three thresholds. This is synthetic data, not real handwriting, so it is not an accuracy guarantee. Difficult handwriting will mostly stay untouched.
+Both use the thresholds tuned for fp32; int8 was not re-tuned. The page planner's extra checks were not part of this comparison. This is font-based synthetic writing, not real handwriting, so it is not an accuracy guarantee.
 
 ## Tests
 
