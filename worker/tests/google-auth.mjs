@@ -38,6 +38,21 @@ subject='223456789012345678901';drive=true;wrongSub=true;const other=await start
 // Native proof cannot cross platform or be redeemed without correct verifier.
 const verifier='A'.repeat(43),nativeNonce='B'.repeat(43),challenge=await iosS256(verifier);
 for(const platform of ['ios','android']){const n=await start('/'+platform+'-login?state='+nativeNonce+'&challenge='+challenge);const cb=await callback(n);const location=cb.headers.get('Location');const c=platform==='ios'?location.split('/').at(-1):new URL(location).hash.split('=')[1];assert.match(c,/^[A-Za-z0-9_-]{32}$/);const endpoint=platform==='ios'?'/ios-web-session':'/android-session';const otherEndpoint=platform==='ios'?'/android-session':'/ios-web-session';const data={code:c,nonce:nativeNonce,verifier};assert.equal((await call(otherEndpoint,'POST',{data})).status,401);assert.equal((await call(endpoint,'POST',{data:{...data,verifier:'C'.repeat(43)}})).status,401);const results=await Promise.all(Array.from({length:8},()=>call(endpoint,'POST',{data})));assert.equal(results.filter(r=>r.ok).length,1);const native=await results.find(r=>r.ok).json();assert.equal(native.user.googleSub,subject);assert.equal(native.driveGrant.accessToken,'fixture-secret-drive-token');assert.equal(Boolean(native.token),platform==='android');}
+// Mac platform starts disabled, uses identity-only scope, exact scheme and one-time proof.
+const macPath='/notebooks-macos-login?state='+nativeNonce+'&challenge='+challenge;
+assert.equal((await call(macPath)).status,503);
+assert.equal((await call('/notebooks-macos-session','POST',{data:{code:'A'.repeat(32),nonce:nativeNonce,verifier}})).status,503);
+env.SOM_MAC_ACCOUNT_AUTH='1';
+const ma=await start(macPath);assert(!ma.url.searchParams.get('scope').includes(scope));
+const mc=await callback(ma);const ml=mc.headers.get('Location');
+assert.match(ml,/^co\.societyofmind\.notebooks\.mac:\/\/account\/[A-Za-z0-9_-]{43}\/[A-Za-z0-9_-]{32}$/);
+const md={code:ml.split('/').at(-1),nonce:nativeNonce,verifier};
+assert.equal((await call('/notebooks-ios-session','POST',{data:md})).status,401);
+assert.equal((await call('/notebooks-macos-session','POST',{data:{...md,verifier:'C'.repeat(43)}})).status,401);
+const mres=await Promise.all(Array.from({length:6},()=>call('/notebooks-macos-session','POST',{data:md})));
+assert.equal(mres.filter(r=>r.ok).length,1);
+const mr=await mres.find(r=>r.ok).json();assert.equal(mr.user.id,otherResult.user.id);assert(mr.token&&mr.user.canonicalId&&!mr.driveGrant);
+const ma2=await start(macPath);delete env.SOM_MAC_ACCOUNT_AUTH;const beforeMac=issued;assert.equal((await callback(ma2)).status,503);assert.equal(issued,beforeMac);
 for(const claim of [{nonce:'wrong'},{aud:'wrong'},{iss:'https://evil.invalid'},{exp:1},{iat:9999999999}]){wrongClaim=claim;const bad=await start(),r=await callback(bad);assert.match(r.headers.get('Location'),/#login-error=expired$/);}
 assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM google_identities').get().n,2);assert.equal(sqlite.prepare('SELECT login FROM users WHERE id=42').get().login,'legacy');assert(!JSON.stringify(sqlite.prepare('SELECT * FROM users').all()).includes('never-store'));
 console.log('PASS Google OIDC signed JWT, issuer/audience/expiry/nonce, PKCE, browser state/cookie, encrypted one-time grants, 28 concurrent claims, decline, two-account isolation, native proof, legacy protected.');

@@ -18,7 +18,12 @@ The shared browser editor is a reproducibly pinned build of SoM Notebooks
 public browser source and fonts are included. PDF.js/pdf-lib reuse identical
 Learn assets. The Learn-only transforms are paths, theme/chrome, trusted
 native handwriting recognition, and a transparent limitation on native
-voice recording. The editor is generic; neither the course plans nor user
+voice recording. Shared notebook folders, mixed sections, task/time trackers
+and existing meeting metadata/transcripts remain accessible in the embedded
+editor. For new meeting capture, local speech recognition and audio deletion
+open standalone Notebooks; Learn adds no new native microphone/background
+permissions or speech model/runtime downloads. Existing same-account audio
+can be read through the authorized Drive adapter. The editor is generic; neither the course plans nor user
 notes are bundled in Android.
 
 Learn uses the same Google Drive private workspace adapter as Notebooks,

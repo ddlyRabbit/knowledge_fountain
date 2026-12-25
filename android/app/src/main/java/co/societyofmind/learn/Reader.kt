@@ -183,7 +183,9 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         super.onDetachedFromWindow()
     }
 
+    fun editAdmissionBlocked():Boolean=readOnly || ReleaseCompatibility.readerRequired(context)
     fun beginCleanup(page:Int):Float {
+        check(!editAdmissionBlocked()){"Update Learn to edit this reader"}
         check(!busy && !dirty && !frozen && !cleaning && pageLoaded(page))
         val aspect=paper.measuredAspect(page)
         scroller.forceFinished(true)
@@ -195,6 +197,7 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         paper.invalidate()
     }
     fun insertCleanup(page:Int, copied:JSONArray, erased:JSONArray) {
+        check(!editAdmissionBlocked()){"Update Learn to edit this reader"}
         check(cleanupPage==page && pageLoaded(page) && !busy)
         require(copied.length() in 1..64)
         val additions=ArrayList<Mark>()
@@ -442,14 +445,14 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
     }
 
     fun undo() {
-        check(!readOnly){"This reader opened in read-only mode"}
+        check(!editAdmissionBlocked()){"Update Learn or open an editable reader"}
         val previous=history.removeLastOrNull()?:return
         val reversed=inverse(previous)
         future.addLast(reversed)
         commit(reversed.pages)
     }
     fun redo() {
-        check(!readOnly){"This reader opened in read-only mode"}
+        check(!editAdmissionBlocked()){"Update Learn or open an editable reader"}
         val next=future.removeLastOrNull()?:return
         val repeated=inverse(next)
         history.addLast(repeated)
@@ -613,7 +616,7 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         val type = e.getToolType(0)
         if (type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER) {
             lastPen = e.eventTime
-            if (e.actionMasked == MotionEvent.ACTION_HOVER_EXIT || frozen || !ready || readOnly) hideHover() else {
+            if (e.actionMasked == MotionEvent.ACTION_HOVER_EXIT || frozen || !ready || editAdmissionBlocked()) hideHover() else {
                 hoverX = e.x; hoverY = e.y
                 hoverKind = when {
                     e.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY != 0 -> "partial"
@@ -675,7 +678,7 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
             scroller.forceFinished(true)
             val type = e.getToolType(index)
-            if (!readOnly && ready && pen < 0 && (type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER)) {
+            if (ready && pen < 0 && !editAdmissionBlocked() && (type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER)) {
                 val x = e.getX(index)
                 val y = e.getY(index)
                 val (page,bounds) = paper.pageAt(x,y) ?: return true

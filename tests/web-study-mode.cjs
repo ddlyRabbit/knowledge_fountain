@@ -37,8 +37,14 @@ Object.assign(day1.concepts[0],{watch:"https://www.youtube.com/watch?v=DD8APgTEi
   const browser = await chromium.launch({ ...(process.env.CHROMIUM_PATH && { executablePath: process.env.CHROMIUM_PATH }), args: ["--no-sandbox"] });
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+    const speechRequests=[];
+    await context.addInitScript(()=>{
+      window.__meetingMicRequests=0;
+      if(navigator.mediaDevices?.getUserMedia)navigator.mediaDevices.getUserMedia=async()=>{window.__meetingMicRequests++;throw Error("Microphone must not be invoked inside Learn");};
+    });
     await context.route("**/*", async route => {
       const req = route.request(), url = new URL(req.url());
+      if(url.pathname.includes("/vendor/meeting-asr/")||url.hostname.includes("huggingface")||url.hostname.endsWith(".hf.co"))speechRequests.push(req.url());
       if (url.origin === origin) {
         if (url.pathname === "/") return route.fulfill({ contentType: "text/html", body: homePage(published.courses,{website:true}) });
         if (url.pathname === "/c++/") return route.fulfill({ contentType: "text/html", body: shell });
@@ -138,6 +144,45 @@ Object.assign(day1.concepts[0],{watch:"https://www.youtube.com/watch?v=DD8APgTEi
     await frame.locator(".study-card").first().waitFor();
     assert.equal(await frame.locator(".study-card").count(),1);
     await frame.locator("#dialogClose").click();
+    // Shared mixed notebook templates must not grant the embedded Learn
+    // context microphone or speech-model capability. Existing authorized
+    // private meeting audio and user-created transcript remain accessible.
+    await frame.locator("#addSection").click();
+    await frame.getByRole("button",{name:"Meeting",exact:true}).click();
+    await frame.getByLabel("Section name").fill("Client follow-up");
+    await frame.getByRole("button",{name:"Use template",exact:true}).click();
+    await frame.getByText("Record or transcribe in Notebooks.",{exact:false}).waitFor();
+    assert.equal(await frame.getByRole("button",{name:"Start recording",exact:true}).count(),0);
+    const fixtureSection=await frame.locator("#editor").evaluate(async()=>{
+      const {Library}=await import("./src/library.js"),{sectionsFor}=await import("./src/section-model.js"),model=await import("./src/meeting-model.js"),{audioPath}=await import("./src/meeting-storage.js");
+      const lib=await new Library().open(),doc=(await lib.list()).find(d=>d.title==="Practice scratchpad"),section=sectionsFor(doc).find(s=>s.type==="meeting");
+      const binding=await lib.cacheState("binding:"+doc.id),auth={binding,lockTokens:doc.lockTokens||[]},recordingId="fixture-meeting";
+      if(binding?.accountId!=="test-drive")throw Error("Fixture notebook has wrong owner");
+      const wave=new Uint8Array(44+16000),v=new DataView(wave.buffer);
+      const str=(off,x)=>wave.set(new TextEncoder().encode(x),off);
+      str(0,"RIFF");v.setUint32(4,wave.length-8,true);str(8,"WAVE");str(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);v.setUint32(28,16000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,"data");v.setUint32(40,16000,true);
+      const scope=await model.scopeHash({docId:doc.id,sectionId:section.id,binding}),chunk=model.chunkRecord({recordingId,index:0,startMs:0,durationMs:1000,mime:"audio/wav",size:wave.length,sha256:await model.sha256(wave)});
+      await window.parent.__somStudyDriveHost.adapter.uploadPrivate("google",audioPath(scope,recordingId,0),wave);
+      await lib.putSectionRecord(doc.id,section.id,model.RECORDINGS,recordingId,{recordingId,state:"stopped",startedAt:Date.now()-1000,elapsedMs:1000,syncAudio:true,engine:"fixture",consent:true},auth);
+      await lib.putSectionRecord(doc.id,section.id,model.CHUNKS,model.chunkId(recordingId,0),chunk,auth);
+      await lib.putSectionRecord(doc.id,section.id,model.TRANSCRIPT,"fixture-transcript",model.transcriptSegment({recordingId,chunkIndex:0,startMs:0,endMs:1000,speaker:"Fixture speaker",text:"The client approved the review.",engine:"manual"}),auth);
+      return section.id;
+    });
+    await frame.locator("#libraryToggle").click();
+    await frame.locator("#documents").getByText("Practice scratchpad",{exact:true}).click();
+    await frame.locator("#sectionPicker").selectOption(fixtureSection);
+    await frame.locator("#sectionSupplement").getByText("Recording",{exact:true}).waitFor();
+    assert.equal(await frame.getByRole("button",{name:"Start recording",exact:true}).count(),0);
+    await frame.getByRole("button",{name:"Play from time",exact:true}).click();
+    await frame.locator("audio[aria-label='Recording playback']").evaluate(a=>new Promise((resolve,reject)=>{if(a.readyState>=1&&a.duration>0)resolve();else{a.addEventListener("loadedmetadata",resolve,{once:true});setTimeout(()=>reject(Error("Authorized audio playback unavailable")),10000);}}));
+    await frame.getByText("Transcript",{exact:true}).click();
+    await frame.locator("textarea[aria-label^='Transcript text']").waitFor();
+    assert.equal(await frame.locator("textarea[aria-label^='Transcript text']").inputValue(),"The client approved the review.");
+    for(const title of ["Start recording","Download local speech model","Transcribe on this device","Delete recording audio"]){
+      assert.equal(await frame.getByRole("button",{name:title,exact:true}).count(),0,title+" must be unavailable inside Learn");
+    }
+    assert.equal(await frame.locator("#editor").evaluate(()=>window.__meetingMicRequests),0);
+    assert.deepEqual(speechRequests,[]);
     await frame.locator("#libraryToggle").click();
     await frame.locator("#documents").getByText(canonicalTitle,{exact:true}).click();
     await frame.locator("#courseContext").getByText("4.6 Bunny ICP",{exact:false}).waitFor();
@@ -262,7 +307,7 @@ Object.assign(day1.concepts[0],{watch:"https://www.youtube.com/watch?v=DD8APgTEi
     await pdfPanel.getByRole("button",{name:"Close notebook"}).click();
     assert.equal(await pdfDialog.getByLabel("Page number").inputValue(),"2");
     await pdfDialog.getByRole("button",{name:"Close PDF editor"}).click();
-    assert.deepEqual(errors,[]);
-    console.log("PASS: real Learn viewer + shared editor, contextual section and source dedupe, ordinary notebook, offline reuse, desktop split/swap/resize/focus, portrait slide-up, video timestamp and deep link, account-clear, PDF page and source, no resource remount.");
+    assert.deepEqual(errors,[]);assert.deepEqual(speechRequests,[]);
+    console.log("PASS: embedded authorized meeting audio/transcript and no microphone/speech download/deletion; real Learn viewer + shared editor, contextual section and source dedupe, ordinary notebook, offline reuse, desktop split/swap/resize/focus, portrait slide-up, video timestamp and deep link, account-clear, PDF page and source, no resource remount.");
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

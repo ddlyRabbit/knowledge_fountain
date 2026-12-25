@@ -136,6 +136,20 @@ class Tablet : Plugin() {
     }
 
     @PluginMethod
+    fun releasePolicyInfo(call: PluginCall) {
+        try { call.resolve(JSObject(ReleaseCompatibility.info(context).toString())) }
+        catch(e:Exception){call.reject("Installed release metadata unavailable",e)}
+    }
+    @PluginMethod
+    fun setReleaseCompatibility(call:PluginCall) {
+        try {
+            val required=ReleaseCompatibility.confirmed(context,call.data)
+            if(!required)shelf.schedule()
+            call.resolve(JSObject().put("required",required))
+        }catch(e:Exception){call.reject("Release policy metadata rejected",e)}
+    }
+
+    @PluginMethod
     fun versionInfo(call: PluginCall) {
         try {
             val info = context.packageManager.getPackageInfo(context.packageName,0)
@@ -576,7 +590,7 @@ class Tablet : Plugin() {
             if (view == null || outbox == null) { call.reject("Reader closed"); return@runOnUiThread }
             try {
                 val action = call.getString("action")
-                if(view.readOnly && action in setOf("beginCleanup","insertCleanup","pen","undo","redo"))error("This reader opened in read-only mode")
+                if(action in setOf("beginCleanup","insertCleanup","pen","undo","redo") && view.editAdmissionBlocked())error("Update Learn or open an editable reader")
                 if (view.busy && action !in setOf("resize","pendingInk","ackInk")) error("Finish the stroke first")
                 if (view.frozen && action !in setOf("resume", "resize","pendingInk","ackInk")) error("PDF save is in progress")
                 if(view.cleaning && action !in setOf("resize","pendingInk","ackInk","insertCleanup","endCleanup"))error("Finish handwriting cleanup first")

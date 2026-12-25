@@ -29,6 +29,22 @@ assert.equal((await req('/status','GET',null,account1,{Origin:'https://evil.test
 assert.equal((await req('/status','GET',null,account1,{Origin:'https://learn.societyofmind.co'})).headers.get('Access-Control-Allow-Origin'),'https://learn.societyofmind.co');
 const begin=(app,store,kind,token=account1)=>req('/begin','POST',{app,store,kind},token);
 const verify=(app,store,kind,reference,token=account1)=>req('/verify','POST',{app,store,kind,reference},token);
+// Mac StoreKit is gated separately and cannot be verified through a mobile bundle.
+assert.equal((await begin('notebooks-macos','apple','monthly')).status,400);
+assert.equal((await verify('notebooks-macos','apple','monthly','9999')).status,400);
+assert.equal((await req('/notifications/apple/notebooks-macos','POST',{signedPayload:'signed-fixture-notice'},null)).status,404);
+env.SOM_MAC_ACCOUNT_AUTH='1';env.MEMBERSHIP_MAC_STORE_ENABLED='1';
+assert.equal((await begin('notebooks-macos','apple','monthly')).status,400); // no registered app ID
+env.MEMBERSHIP_APPLE_NOTEBOOKS_MACOS_APP_ID='123456789';
+assert.equal((await begin('notebooks-macos','google','monthly')).status,400);
+const macBegin=await read(await begin('notebooks-macos','apple','monthly'),200);assert.equal(macBegin.app,'notebooks-macos');assert.equal(macBegin.accountToken,one.accountToken);
+await read(await req('/cancel','POST',{lockId:macBegin.lockId}),200);
+const nativeMacTx={productId:PRODUCTS.apple.lifetime,bundleId:APPS['notebooks-macos'].apple,environment:'Production',transactionId:'9999',originalTransactionId:'9999',inAppOwnershipType:'PURCHASED',type:'Non-Consumable',appAccountToken:two.accountToken};
+assert.equal(normalizeApple(nativeMacTx,{app:'notebooks-macos',environment:'Production'}).kind,'lifetime');
+assert.throws(()=>normalizeApple(nativeMacTx,{app:'notebooks',environment:'Production'}),StoreFault);
+assert.throws(()=>normalizeApple({...nativeMacTx,bundleId:APPS.notebooks.apple},{app:'notebooks-macos',environment:'Production'}),StoreFault);
+delete env.MEMBERSHIP_MAC_STORE_ENABLED;
+assert.equal((await begin('notebooks-macos','apple','monthly')).status,400);
 const first=await Promise.all([begin('learn','apple','monthly'),begin('notebooks','google','monthly')]);assert.deepEqual(first.map(x=>x.status).sort(),[200,409]);
 const win=await first.find(x=>x.status===200).json();
 assert(win.trialEligible&&win.accountToken===one.accountToken);

@@ -171,6 +171,7 @@ export async function deliverPdfExport(file,mode,{signal=new AbortController().s
 const ZOOMS = [0.5, 0.67, 0.8, 1, 1.5, 2, 2.5, 3];
 export async function openReader(lib, blob, start, name, resume) {
   const nativeReaderKey=crypto.randomUUID(),readOnly=resume?.readOnly===true;
+  const cannotStart=()=>readOnly||window.learnReleasePolicy?.required===true;
   const dialog = document.createElement("dialog");
   dialog.className = "ink-reader";
   dialog.setAttribute("aria-label",readOnly?"Read-only PDF":"Annotate PDF");
@@ -346,19 +347,21 @@ export async function openReader(lib, blob, start, name, resume) {
     dialog.querySelectorAll("button,input").forEach(b=>{if(!b.closest(".study-notes-panel"))b.disabled=disabled;});
     $("#close").disabled=busy||closing;
     $("#save").disabled=disabled||!layer||(!layer.account&&!journalFailed);
-    $("#undo").disabled=readOnly||disabled||undoIndex()<0;
-    $("#clean-ink").disabled=readOnly||disabled||active||journalFailed||!currentSlot()?.view||!pages.get(page)?.loaded;
+    $("#undo").disabled=cannotStart()||disabled||undoIndex()<0;
+    $("#clean-ink").disabled=cannotStart()||disabled||active||journalFailed||!currentSlot()?.view||!pages.get(page)?.loaded;
     $("#cancel-cleanup").hidden=!cleanupController;$("#cancel-cleanup").disabled=!cleanupController;
     $("#prev").disabled=disabled||page===1;
     $("#next").disabled=disabled||page===pdf?.numPages;
     $("#less").disabled=disabled||scale<=ZOOMS[0];
     $("#more").disabled=disabled||scale>=ZOOMS[ZOOMS.length-1];
-    if(readOnly)dialog.querySelectorAll(".ink-tools [data-tool]:not([data-tool=move]),.ink-tools input[type=color],.ink-tools input[type=checkbox]").forEach(b=>b.disabled=true);
+    if(cannotStart())dialog.querySelectorAll(".ink-tools [data-tool]:not([data-tool=move]),.ink-tools input[type=color],.ink-tools input[type=checkbox]").forEach(b=>b.disabled=true);
     $("#continuous").setAttribute("aria-pressed",String(continuous));
     $("#spread").setAttribute("aria-pressed",String(spread));
     if(document.activeElement!==input)input.value=page;
     window.learnPencilHost?.refresh();
   }
+  const compatibilityChanged=()=>{if(!active&&!busy&&!closing){chooseTool("move");controls();say("Update required · Read and export existing PDF marks.");}};
+  window.addEventListener("learn-release-required",compatibilityChanged);
   function clear(ctx){ctx.resetTransform();ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);}
   function paintFinished(slot){
     if(!slot?.view)return;
@@ -577,7 +580,7 @@ export async function openReader(lib, blob, start, name, resume) {
   scroll.addEventListener("scroll",queueFrame,{passive:true});
   if(readOnly){dialog.querySelectorAll("[data-tool]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.tool==="move")));}
   function chooseTool(next){
-    if(readOnly&&next!=="move"||active||busy||closing||!["pen","highlight","erase","move"].includes(next))return false;
+    if(cannotStart()&&next!=="move"||active||busy||closing||!["pen","highlight","erase","move"].includes(next))return false;
     if(next!==tool){previousTool=tool;if(tool!=="erase"&&tool!=="move")previousInkTool=tool;tool=next;}
     dialog.querySelectorAll("[data-tool]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.tool===tool)));
     for(const slot of live)if(slot.ink){
@@ -587,7 +590,7 @@ export async function openReader(lib, blob, start, name, resume) {
   }
   dialog.querySelectorAll("[data-tool]").forEach(button=>button.onclick=()=>chooseTool(button.dataset.tool));
   function nativeToolAction(action){
-    if(readOnly||active||busy||closing||journalFailed||!dialog.open||document.querySelector(".handwriting-review[open],.ink-pencil-palette[open]"))return false;
+    if(cannotStart()||active||busy||closing||journalFailed||!dialog.open||document.querySelector(".handwriting-review[open],.ink-pencil-palette[open]"))return false;
     if(action==="switchEraser")return chooseTool(tool==="erase"?previousInkTool:"erase");
     if(action==="switchPrevious")return chooseTool(previousTool);
     if(!["showColorPalette","showInkAttributes","showContextualPalette"].includes(action))return false;
@@ -617,7 +620,7 @@ export async function openReader(lib, blob, start, name, resume) {
     function begin(e,native=false){
       if(e.pointerType==="pen")lastPenAt=performance.now();
       const penErase=e.pointerType==="pen"&&(e.button===2||e.button===5||Boolean(e.buttons&34));
-      if(readOnly||busy||closing||journalFailed||active||!pages.get(slot.n)?.loaded||(!penErase&&e.button!==0)||tool==="move"||
+      if(cannotStart()||busy||closing||journalFailed||active||!pages.get(slot.n)?.loaded||(!penErase&&e.button!==0)||tool==="move"||
         (e.pointerType==="touch"&&(!$("input[type=checkbox]").checked||performance.now()-lastPenAt<180)))return;
       pointer=e.pointerId;
       if(!native)ink.setPointerCapture(pointer);
@@ -718,11 +721,11 @@ export async function openReader(lib, blob, start, name, resume) {
     },{
       key:()=>nativeReaderKey+":"+slot.n+":"+epoch,
       action:nativeToolAction,
-      active:()=>!readOnly&&dialog.open&&!document.querySelector(".handwriting-review[open],.ink-pencil-palette[open]")&&!busy&&!closing&&!journalFailed&&tool!=="move"&&!!slot.view&&!!pages.get(slot.n)?.loaded
+      active:()=>!cannotStart()&&dialog.open&&!document.querySelector(".handwriting-review[open],.ink-pencil-palette[open]")&&!busy&&!closing&&!journalFailed&&tool!=="move"&&!!slot.view&&!!pages.get(slot.n)?.loaded
     });
   }
   $("#undo").onclick=async()=>{
-    if(readOnly)return;
+    if(cannotStart())return;
     const i=undoIndex();if(i<0)return;
     const operation=ownUndo[i];
     if(operation.kind==="cleanup"&&operation.originals){
@@ -773,7 +776,7 @@ export async function openReader(lib, blob, start, name, resume) {
   }
   $("#cancel-cleanup").onclick=()=>cleanupController?.abort();
   $("#clean-ink").onclick=async()=>{
-    if(readOnly||busy||active||closing||journalFailed)return;
+    if(cannotStart()||busy||active||closing||journalFailed)return;
     const slot=currentSlot(),entry=pages.get(page),target=page;
     if(!entry?.loaded||!slot?.view)return;
     busy=true;cleanupController=new AbortController();controls();
@@ -871,7 +874,7 @@ export async function openReader(lib, blob, start, name, resume) {
     window.removeEventListener("online",reconnect);
     document.removeEventListener("visibilitychange",hidden);
     observer?.disconnect();
-    window.removeEventListener("keydown",keys);
+    window.removeEventListener("keydown",keys);window.removeEventListener("learn-release-required",compatibilityChanged);setTimeout(()=>window.dispatchEvent(new Event("learn-recovery-ready")),0);
     dispose();
     studyHost?.dispose();
     dialog.close();dialog.remove();

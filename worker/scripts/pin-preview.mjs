@@ -20,8 +20,13 @@ if (branch && branch !== "main") {
   for (const file of git("ls-files", "-z").split("\0").filter(isPublicPreviewFile)) {
     const url = new URL(file, root);
     if (!lstatSync(url).isFile()) throw Error("Preview asset must be a regular file: " + file);
-    const compress = (file.startsWith("vendor/") && file.endsWith(".mjs")) || file.startsWith("notebooks/");
-    const bytes = compress ? gzipSync(readFileSync(url)) : readFileSync(url);
+    // The preview response already decodes gzip before returning the asset.
+    // Use that format for all compressible public files, but don't inflate
+    // compressed pictures/fonts or change the free Worker size budget.
+    const raw = readFileSync(url);
+    const zipped = gzipSync(raw);
+    const compress = zipped.length < raw.length;
+    const bytes = compress ? zipped : raw;
     size += bytes.length;
     if (size > 3 * 1024 * 1024) throw Error("Preview assets exceed the 3 MiB raw budget");
     files[file] = (compress ? "gzip:" : "") + bytes.toString("base64");

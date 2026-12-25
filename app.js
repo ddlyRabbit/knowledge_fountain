@@ -4,6 +4,8 @@
   var KEY_BASE = "cpp-refresh-progress-v1", BKEY_BASE = "cpp-refresh-books-v1";
   var AKEY = "cpp-refresh-account-v1";
   var previewMode = document.body.hasAttribute("data-learn-preview");
+  const updateRequired=()=>window.learnReleasePolicy?.required===true;
+  if(!previewMode)void import("/c++/learn-release-policy.mjs").then(m=>m.startLearnReleasePolicy()).catch(()=>{});
   var webSession = window.learnWebSession, canonicalWeb = location.origin === "https://learn.societyofmind.co" && !window.tabletOffline;
   var webSessionReady = !canonicalWeb, firstSession;
   var authProvider = ["google","github"].includes(document.body.dataset.authProvider)?document.body.dataset.authProvider:null;
@@ -884,6 +886,7 @@
       if (selected) selected.textContent = selected.textContent.replace(/ ✓$/, "") + (pct === 100 ? " ✓" : "");
     }
     function setCheck(step, on) {
+      if(updateRequired()){toast("Update required before recording new progress.");const cb=lis[step.id]?.querySelector("input");if(cb)cb.checked=!!state.checks[step.id];return;}
       if (step.ref) setDepthCheck(d,step.ref,on);
       else if (step.concept || step.sec==="problems") state.checks[step.id] = on?1:0;
       else if (on) state.checks[step.id] = 1; else delete state.checks[step.id];
@@ -1407,6 +1410,7 @@
       }
     }
     function openQuiz() {
+      if(updateRequired()){toast("Update required before starting another quiz.");return;}
       if(!quizAvailable){finished();return;}
       studyHost?.close();
       releaseQuizView();
@@ -2400,8 +2404,8 @@
   // ---------- Society of Mind membership ----------
   const membershipModule=()=>import("/c++/membership-learn.mjs");
   const membershipSignIn=()=>{location.href=loginHref(false);};
-  const membershipWrite=async()=>{try{return previewMode||await (await membershipModule()).checkLearnWorkspace(membershipSignIn);}catch{toast("Membership status unavailable. Try again later.");return false;}};
-  const membershipSession=async()=>{try{return previewMode?{writable:true}:await (await membershipModule()).beginLearnWorkspace();}catch{return {writable:false};}};
+  const membershipWrite=async()=>{if(updateRequired())return false;try{return previewMode||await (await membershipModule()).checkLearnWorkspace(membershipSignIn);}catch{toast("Membership status unavailable. Try again later.");return false;}};
+  const membershipSession=async()=>{if(updateRequired())return {writable:false};try{return previewMode?{writable:true}:await (await membershipModule()).beginLearnWorkspace();}catch{return {writable:false};}};
   function appendMembership(card){if(previewMode)return;membershipModule().then(m=>{if(card.isConnected)card.append(m.learnMembershipPanel(membershipSignIn));}).catch(()=>{});}
   // ---------- account: sign-in, synced progress, books kept in your account ----------
   var API = "https://api.societyofmind.co";
@@ -2452,6 +2456,7 @@
   function api(path, opts) {
     if(driveCourse&&/^\/(?:courses|state|books|quiz-packs)(?:[?\/]|$)/.test(path))return Promise.reject(Error("Private course data stays in Google Drive."));
     opts = opts || {};
+    if(updateRequired()&&!["GET","HEAD"].includes(String(opts.method||"GET").toUpperCase()))return Promise.reject(Error("Update required before synchronizing new changes."));
     var h = opts.headers || {}, requestAccount=acct;
     if (canonicalWeb && !webSessionReady) return Promise.reject(new Error("Waiting for browser sign-in."));
     if (canonicalWeb && webSession.hasCookie(acct)) {
@@ -2471,7 +2476,7 @@
   // every document uses its own course endpoint, not the current route.
   var inkResumeTimer=null, inkResumeJob=null, inkResumeAccount=null;
   function resumeInkPending(){
-    if(driveCourse)return;
+    if(updateRequired()||driveCourse)return;
     clearTimeout(inkResumeTimer);
     const session=acct,owner=ownerFor(session);
     if(previewMode||!signedIn()||navigator.onLine===false||owner==="guest")return;
@@ -2514,6 +2519,7 @@
     try { localStorage.setItem(KEY, JSON.stringify(state)); localStorage.setItem(BKEY, JSON.stringify(bookMeta)); } catch (e) {}
   }
   function cloudDirty() {
+    if(updateRequired()){clearTimeout(pushTimer);if(signedIn()){acct.dirty=true;saveAcct();}return;}
     if(driveCourse){try{driveProgress?.capture(state);}catch(e){toast(e.message,6500);}clearTimeout(pushTimer);pushTimer=setTimeout(push,1000);return;}
     if (!signedIn()) {
       if (canonicalWeb && !webSessionReady && ownerFor(acct)!=="guest") { acct.dirty = true; saveAcct(); }
@@ -2565,6 +2571,7 @@
     return task.catch(function(e){if(acct===session){acctMsg="Background queue: "+e.message;syncNote();}});
   }
   function progressSync(){
+    if(updateRequired())return Promise.resolve();
     if(driveCourse){if(!signedIn()||driveSyncJob)return driveSyncJob||Promise.resolve();
       driveSyncJob=(async()=>{const {createPrivateProgress}=await import("/c++/private-course-progress.mjs");if(ownerFor(acct)!==privateOwner)return;driveProgress ||= createPrivateProgress({manifest:driveCourse.manifest,binding:driveCourse.binding,readCurrent:()=>state,apply:next=>{if(ownerFor(acct)!==privateOwner)return;state=fix(next);writeLocal();redraw();}});if(navigator.onLine===false){driveProgress.capture(state);acctMsg="Private progress saved on this device. Sync when online.";return;}await driveProgress.sync();acctMsg="Private progress synced to Drive.";} )().catch(e=>{if(e.status===404){toast("This private course was removed from Learn.");location.replace("/");return;}acctMsg="Private progress saved on this device. "+e.message;syncNote();}).finally(()=>driveSyncJob=null);return driveSyncJob;
     }
@@ -2643,6 +2650,7 @@
     render();
   }
   async function putBook(id, blob, base) {
+    if(updateRequired())throw Error("Update required before syncing PDF copies.");
     var scope=tabletScope;
     var path = "/books/" + id + (base == null ? "" : "?base=" + base);
     var response = await api(path, { method: "PUT", headers: {
@@ -2994,6 +3002,19 @@
   // Remember the overview while navigating within this tab, including browser Back.
   var planPosition = null, pageTitle = document.title;
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  function renderCompatibilityRecovery(v) {
+    v.replaceChildren();
+    v.dataset.route="recovery";
+    var title=el("h1",null,"Recovery · existing work");
+    var description=el("p",{"class":"muted"},"Update Learn before starting lessons, taking quizzes or editing. Your existing progress and annotations remain available to export.");
+    var exportProgress=el("button",{"class":"btn primary",type:"button","data-release-recovery":""},"Export progress");
+    exportProgress.onclick=async()=>{try{const blob=new Blob([JSON.stringify(state,null,1)],{type:"application/json"});if(window.tabletDownload){await window.tabletDownload(blob,true);return;}const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=courseId+"-progress.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);}catch(e){toast(e.message);}};
+    v.append(title,description,exportProgress);
+    const docs=PLAN.booklist.filter(b=>hostedPrivate(b.id)||bookMeta[b.id]||cloudBooks[b.id]);
+    if(docs.length)v.append(el("h2",null,"Existing PDF copies"));
+    for(const doc of docs){const row=el("section",{"class":"card book"}),button=inkButton(doc.id,1);button.textContent="Read or export PDF";button.setAttribute("data-release-recovery","");row.append(el("h3",null,esc(doc.title)),button);v.append(row);}
+    const tabs=document.getElementById("tabs");tabs?.replaceChildren();overall();paintAcct();setTopH();
+  }
   function render() {
     releaseQuizView();
     if (privateOwner && ownerFor(acct) !== privateOwner) {
@@ -3003,6 +3024,7 @@
     }
     var route = location.hash || "#/";
     var v = document.getElementById("view");
+    if(updateRequired()&&!document.querySelector(".ink-reader, .quiz-flow")){renderCompatibilityRecovery(v);return;}
     if (v.querySelector(".phase")) {
       planPosition = {
         y: window.scrollY,
@@ -3051,6 +3073,9 @@
     }
   });
   window.addEventListener("resize", function () { setTopH(); updateSplit(); syncViewerFocus(); });
+  window.learnReleaseWorkDrained=()=>!pushInFlight&&!driveSyncJob&&!inkResumeJob&&!syncing;
+  window.addEventListener("learn-release-required",()=>{clearTimeout(pushTimer);clearTimeout(inkResumeTimer);if(!document.querySelector(".ink-reader,.quiz-flow")&&!document.activeElement?.matches("textarea,input[type=text],input[type=number],input[type=date]"))render();});
+  window.addEventListener("learn-recovery-ready",()=>{if(updateRequired()&&!document.querySelector(".ink-reader,.quiz-flow"))render();});
   cloudStart();
   if(!previewMode)Promise.resolve(firstSession).catch(()=>{}).then(()=>membershipModule()).then(m=>m.startLearnMembership()).catch(()=>{});
   render();

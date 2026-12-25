@@ -372,7 +372,7 @@ async function serveSite(req, env, url, courses, handleQuiz) {
       const summary = summaries.find(c=>c.path===p);
       return summary ? publicText(summaryPage(summary,{authProvider:authProvider(env)}),"text/html") : new Response("Not found",{status:404});
     }
-    return publicText(homePage(courses,{summaries,website:true,authProvider:authProvider(env),appleAvailable:appleWebEnabled(env)}),"text/html");
+    return publicText(homePage(courses,{summaries,website:true,authProvider:authProvider(env),appleAvailable:appleWebEnabled(env),notebooksWebUrl:env.SOM_NOTEBOOKS_WEB_URL}),"text/html");
   }
   if (p === "/support") return redirect("/support/");
   if (p === "/support/") {
@@ -490,6 +490,12 @@ async function handle(req, env, courses, ctx, handleQuiz, membership) {
     }
     return googleStart(env,req,url,ret,proof,uid);
   }
+  if(p==="/notebooks-macos-login"){
+    if(env.SOM_MAC_ACCOUNT_AUTH!=="1")return err(env,req,503,"Mac sign-in unavailable.");
+    const proof=req.method==="GET"&&nativeGoogleProof(url,"notebooks-macos");
+    return primaryGoogle&&proof?startGoogle(null,proof):err(env,req,400,"Mac sign-in unavailable or invalid proof.");
+  }
+  if(p==="/notebooks-macos-session")return redeemGoogle(env,req,{json,err,randomToken},"notebooks-macos");
   if(p==="/notebooks-android-login"||p==="/notebooks-ios-login"){
     const platform=p.includes("android")?"notebooks-android":"notebooks-ios",proof=nativeGoogleProof(url,platform);
     return primaryGoogle&&proof?startGoogle(null,proof):err(env,req,400,"Notebooks sign-in unavailable.");

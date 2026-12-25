@@ -178,6 +178,20 @@ aside footer #updatesOpen{min-height:36px;padding:4px 0}.form-actions{flex-wrap:
  aside footer button{min-height:44px}
 }
 
+/* Private library folders and ordinary notebook section navigation. */
+.folder-actions{display:flex;gap:5px;margin:0 0 8px;flex-wrap:wrap}.folder-actions button{padding:5px 8px;min-height:36px;font-size:12px;flex:1}.folder-select-row{display:flex;align-items:center;gap:10px;padding:6px 2px;border-bottom:1px solid var(--border);overflow-wrap:anywhere;white-space:normal}
+.section-bar{display:flex;gap:6px;align-items:center;background:var(--panel);border-bottom:1px solid var(--border);padding:4px 10px;flex-shrink:0;overflow:auto}.section-bar select{min-width:90px;max-width:45%;flex:1;background:var(--soft);border:1px solid var(--border);border-radius:8px;padding:8px;color:var(--ink)}.section-bar button{font-size:13px;min-height:36px;padding:5px 9px}.section-supplement{max-height:38dvh;overflow:auto;flex-shrink:0;background:var(--panel);border-top:1px solid var(--border);padding:8px 14px}.section-supplement:empty{display:none}.template-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}.template-options button{text-align:left;white-space:normal;min-height:54px}.template-options button[aria-pressed=true]{background:var(--soft);border-color:var(--accent)}
+@media(max-width:720px){.section-bar{padding:3px 6px;gap:4px}.section-bar button{min-height:32px;padding:4px 6px;font-size:12px}.section-bar select{min-width:68px;max-width:50%;padding:6px}.section-supplement{padding:7px 8px;max-height:32dvh}.folder-actions button{min-height:40px}}
+
+/* Announce pending storage actions without taking screen space on phones. */
+.storage-action-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+.release-policy-banner{position:relative;z-index:3;display:flex;align-items:center;gap:.65rem;padding:.65rem 1rem;border-block-end:1px solid var(--border,#888);background:var(--panel);color:var(--ink);flex-wrap:wrap}
+.release-policy-banner[hidden]{display:none}.release-policy-banner p{margin:0;font-size:.85rem;flex:1 1 240px}.release-policy-banner p:empty{display:none}
+
+.recording-indicator{position:fixed;right:max(8px,env(safe-area-inset-right));bottom:calc(70px + env(safe-area-inset-bottom));z-index:90;display:flex;align-items:center;gap:4px;padding:4px 5px 4px 8px;max-width:calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right));border:1px solid var(--border);border-radius:20px;background:var(--panel);color:var(--ink);box-shadow:var(--shadow);font-size:12px}.recording-indicator button{padding:3px 6px;min-height:32px;font-size:12px;border-radius:15px}.recording-indicator [data-state=recording]{color:#b94242;font-weight:700}.recording-indicator [data-state=paused]{color:var(--muted);font-weight:700}@media(prefers-color-scheme:dark){.recording-indicator [data-state=recording]{color:#ff9696}}
+
+body[data-release-required=true] .shell{height:calc(100dvh - 66px - env(safe-area-inset-top) - var(--release-banner-height,0px))}@media(max-width:720px){body[data-release-required=true] .shell{height:calc(100dvh - 56px - env(safe-area-inset-top) - var(--release-banner-height,0px))}}
+
 /* Learn's embedded chrome uses the exact Learn palette. The paper itself
    stays white so original pen/highlighter colors remain legible. */
 body.embedded-notebooks{

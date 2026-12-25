@@ -59,3 +59,16 @@ test("guest course entry has every static module dependency in preview assets",(
     for(const m of source.matchAll(/from\s+["']\.\/([^"']+)["']/g)) assert.ok(isPublicPreviewFile(m[1]),file+" imports "+m[1]);
   }
 });
+
+test("compressed page and stylesheet bytes retain type, content and preview safety",async()=>{
+  const pairs = [["index.html","text/html; charset=utf-8","<!doctype html><title>Learn preview</title>"],
+    ["notebooks/src/tracker-section.css","text/css; charset=utf-8",".som-tracker { display: grid }"]];
+  for(const [file,mime,source] of pairs){
+    const r=previewAsset(file,{}, {[file]:"gzip:"+gzipSync(source).toString("base64")},revision);
+    assert.equal(r.headers.get("Content-Type"),mime);
+    assert.equal(r.headers.get("Cache-Control"),"no-store");
+    assert.equal(r.headers.get("X-Robots-Tag"),"noindex, nofollow");
+    assert.equal(r.headers.get("Content-Encoding"),null);
+    assert.equal(await r.text(),source);
+  }
+});

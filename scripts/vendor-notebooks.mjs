@@ -14,6 +14,9 @@ const sync=args.includes("--sync"),revision=args.includes("--revision")?args[arg
 const hash=b=>createHash("sha256").update(b).digest("hex");
 function listing(dir){return readdirSync(dir,{recursive:true}).filter(p=>statSync(join(dir,p)).isFile()).sort();}
 function transform(p,bytes){
+  if(p==="index.html")return Buffer.from(bytes.toString()
+    .replace(/<!-- standalone-pwa-nav -->[\s\S]*?<!-- \/standalone-pwa-nav -->\r?\n?/g,"")
+    .replace(/<!-- standalone-pwa-(head|script) -->[\s\S]*?<!-- \/standalone-pwa-\1 -->/g,""));
   if(p==="src/app.js"){
     const old="if(embedded){\n document.body.classList.add('embedded-notebooks');";
     const replacement=`if(embedded){
@@ -38,7 +41,7 @@ function transform(p,bytes){
       .replace("const scale=Math.min(aw/w,ah/h)*zoom;return {w:w*scale,h:h*scale};","const scale=(embedded&&area.clientHeight<260?aw/w:Math.min(aw/w,ah/h))*zoom;return {w:w*scale,h:h*scale};")
       .replace("import('../local-ocr.mjs')","import('../../local-ocr.mjs')"));
   }
-  if(["src/reader.js","src/document-scan.js","src/pdf-export-core.js"].includes(p))return Buffer.from(bytes.toString().replaceAll("../vendor/pdf","../../vendor/pdf"));
+  if(["src/reader.js","src/document-scan.js","src/pdf-export-core.js","src/link-import.js","src/section-export.js"].includes(p))return Buffer.from(bytes.toString().replaceAll("../vendor/pdf","../../vendor/pdf"));
   if(p==="src/search-content.js")return Buffer.from(bytes.toString().replaceAll("../local-ocr.mjs","../../local-ocr.mjs"));
   if(p==="src/handwriting.js"){
     const old="const bridgeDefault=()=>globalThis.Capacitor?.Plugins?.HandwritingNative;";
@@ -69,8 +72,10 @@ const reused=["vendor/pdf-lib.mjs","vendor/pdf-lib-LICENSE.md","vendor/pdfjs/pdf
   "vendor/ocr/LICENSE.txt","vendor/ocr/NOTICE.txt","vendor/ocr/ONNX-LICENSE.txt","vendor/ocr/latin-vocab.mjs","vendor/ocr/ort-wasm-simd-threaded.mjs","vendor/ocr/ort.wasm.bundle.min.mjs"];
 // Standalone owns its Capacitor native host; Learn iOS uses a separate
 // origin-gated UIKit/WKWebView host with the same shared adapter contract.
-const standaloneOnly=["native-pencil-host.js","vendor/apple-signin.png","vendor/apple-signin-white.png","vendor/google-signin.png","vendor/google-signin-dark.png","vendor/google-signin-ios.png","vendor/google-signin-ios-dark.png"];
-const embeddedFiles=dir=>listing(dir).filter(p=>!reused.includes(p)&&!standaloneOnly.includes(p)&&!hostFiles.includes(p));
+// The meeting runtime is large and unused by the embedded recording/ASR gate;
+// only shared section metadata, user-authorized playback and text UI are pinned.
+const standaloneOnly=["notebooks.webmanifest","notebooks-192.png","notebooks-512.png","notebooks-sw.js","notebooks-sw-assets.js","pwa.css","src/notebooks-home.js","src/pwa-install.js","src/macos-download.js","src/macos-release-config.js","native-pencil-host.js","vendor/apple-signin.png","vendor/apple-signin-white.png","vendor/google-signin.png","vendor/google-signin-dark.png","vendor/google-signin-ios.png","vendor/google-signin-ios-dark.png"];
+const embeddedFiles=dir=>listing(dir).filter(p=>!reused.includes(p)&&!standaloneOnly.includes(p)&&!p.startsWith("vendor/meeting-asr/")&&!p.startsWith("vendor/meeting-qwen/")&&!p.startsWith("src/vendor/noble-hashes/")&&p!=="src/meeting-web-qwen.js"&&!p.startsWith("meeting-runtime-notices/")&&!hostFiles.includes(p));
 const hostFiles=["src/host-cloud.js"];
 if(sync){
   assert.ok(source,"--sync needs an explicit reviewed source snapshot");

@@ -29,6 +29,22 @@ final class LearnWebController: UIViewController, WKNavigationDelegate, WKUIDele
         configuration.allowsInlineMediaPlayback = true
         configuration.mediaTypesRequiringUserActionForPlayback = []
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = false
+        // The trusted main Learn document receives the actual installed
+        // monotonic build number; no policy decision or network request here.
+        if let raw=Bundle.main.object(forInfoDictionaryKey:"CFBundleVersion") as? String,
+           raw.range(of:"^[1-9][0-9]{0,14}$",options:.regularExpression) != nil,
+           let build=Int64(raw),build>0 {
+            #if DEBUG
+            let channel="development"
+            #else
+            let channel="appstore"
+            #endif
+            let info:[String:Any]=["app":"learn","platform":"ios","build":build,"channel":channel]
+            if let data=try? JSONSerialization.data(withJSONObject:info,options:.sortedKeys),let json=String(data:data,encoding:.utf8){
+                let script="if(window.top===window&&location.origin==='https://learn.societyofmind.co'){Object.defineProperty(window,'somReleasePolicyInfo',{value:Object.freeze("+json+"),writable:false,configurable:false});}"
+                configuration.userContentController.addUserScript(WKUserScript(source:script,injectionTime:.atDocumentStart,forMainFrameOnly:true))
+            }
+        }
         auth = LearnAuthCoordinator(policy: policy, anchor: { [weak self] in
             self?.view.window ?? UIWindow()
         }, presentingViewController: { [weak self] in self }, reloadTrusted: { [weak self] url in

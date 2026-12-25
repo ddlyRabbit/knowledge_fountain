@@ -7,7 +7,8 @@ export const PRODUCTS=Object.freeze({
 });
 export const APPS=Object.freeze({
   learn:Object.freeze({apple:'co.societyofmind.learn.ios',google:'co.societyofmind.learn.preview'}),
-  notebooks:Object.freeze({apple:'co.societyofmind.notebooks',google:'co.societyofmind.notebooks'})
+  notebooks:Object.freeze({apple:'co.societyofmind.notebooks',google:'co.societyofmind.notebooks'}),
+ 'notebooks-macos':Object.freeze({apple:'co.societyofmind.notebooks.mac'})
 });
 export const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const appleId=/^[0-9]{1,40}$/;
@@ -20,7 +21,8 @@ const stateActive=new Set(['SUBSCRIPTION_STATE_ACTIVE','SUBSCRIPTION_STATE_IN_GR
 const NOT_FOUND=new Set([404,410]);
 export class StoreFault extends Error{constructor(message,status=502){super(message);this.status=status;}}
 const invalid=()=>{throw new StoreFault('Store receipt could not be verified.',422)};
-export function appPlatform(app,store){return Object.hasOwn(APPS,app)&&['apple','google'].includes(store)?APPS[app][store]:null;}
+export function appPlatform(app,store){return Object.hasOwn(APPS,app)&&['apple','google'].includes(store)?(APPS[app][store]||null):null;}
+export function appStoreEnabled(env,app,store){return !!appPlatform(app,store)&&(app!=='notebooks-macos'||(store==='apple'&&env.SOM_MAC_ACCOUNT_AUTH==='1'&&env.MEMBERSHIP_MAC_STORE_ENABLED==='1'&&/^[1-9][0-9]{0,14}$/.test(env.MEMBERSHIP_APPLE_NOTEBOOKS_MACOS_APP_ID||'')&&positive(Number(env.MEMBERSHIP_APPLE_NOTEBOOKS_MACOS_APP_ID))));}
 function account(value){if(value==null||value==='')return null;if(typeof value!=='string'||!uuid.test(value))invalid();return value.toLowerCase();}
 function appleProduct(id){return id===PRODUCTS.apple.lifetime?'lifetime':[PRODUCTS.apple.monthly,PRODUCTS.apple.intro].includes(id)?'monthly':null;}
 function googleProduct(id){return id===PRODUCTS.google.lifetime?'lifetime':id===PRODUCTS.google.monthly?'monthly':null;}
@@ -116,8 +118,8 @@ export async function verifyPubSub(req,env,fetcher=fetch){
 }
 async function appleConfig(env,app){
  const {AppStoreServerAPIClient,SignedDataVerifier,Environment}=await import('@apple/app-store-server-library');
- const bundle=APPS[app]?.apple, appId=Number(env['MEMBERSHIP_APPLE_'+app.toUpperCase()+'_APP_ID']);
- if(!bundle||env.MEMBERSHIP_STORE_ENV==='production'&&!positive(appId)||!env.MEMBERSHIP_APPLE_KEY_ID||!env.MEMBERSHIP_APPLE_ISSUER_ID||!env.MEMBERSHIP_APPLE_PRIVATE_KEY||!env.MEMBERSHIP_APPLE_ROOTS_BASE64)throw new StoreFault('App Store verification unavailable.',503);
+ const bundle=APPS[app]?.apple, appId=Number(env['MEMBERSHIP_APPLE_'+app.toUpperCase().replace(/-/g,'_')+'_APP_ID']);
+ if(!appStoreEnabled(env,app,'apple')||!bundle||env.MEMBERSHIP_STORE_ENV==='production'&&!positive(appId)||!env.MEMBERSHIP_APPLE_KEY_ID||!env.MEMBERSHIP_APPLE_ISSUER_ID||!env.MEMBERSHIP_APPLE_PRIVATE_KEY||!env.MEMBERSHIP_APPLE_ROOTS_BASE64)throw new StoreFault('App Store verification unavailable.',503);
  const roots=String(env.MEMBERSHIP_APPLE_ROOTS_BASE64).split(',').map(v=>Buffer.from(v.trim(),'base64'));
  if(!roots.length||roots.some(r=>r.length<128)||roots.length>6)throw new StoreFault('App Store verification unavailable.',503);
  // Production only. Test purchases belong in a separate test deployment
@@ -131,7 +133,7 @@ async function appleConfig(env,app){
 export function createStoreVerifier({fetcher=fetch,apple=appleConfig,now=()=>Date.now()}={}){
  const verify=async(env,input)=>{
   const {store,app,kind,reference}=input;
-  if(!appPlatform(app,store)||!['monthly','lifetime'].includes(kind))invalid();
+  if(!appStoreEnabled(env,app,store)||!['monthly','lifetime'].includes(kind))invalid();
   if(store==='google'){
    if(!playToken.test(reference))invalid();
    return kind==='monthly'?normalizeGoogleSubscription(await googleCall(env,fetcher,app,'/purchases/subscriptionsv2/tokens/'+encodeURIComponent(reference)),{app,token:reference,testMode:env.MEMBERSHIP_STORE_ENV==='sandbox'}):normalizeGoogleLifetime(await googleCall(env,fetcher,app,'/purchases/productsv2/tokens/'+encodeURIComponent(reference)),{app,token:reference,testMode:env.MEMBERSHIP_STORE_ENV==='sandbox'});
@@ -169,6 +171,7 @@ export function createStoreVerifier({fetcher=fetch,apple=appleConfig,now=()=>Dat
    await googleCall(env,fetcher,result.app,path+encodeURIComponent(result.product)+'/tokens/'+encodeURIComponent(result.reference)+':acknowledge','POST');
   },
   async appleNotification(env,app,signedPayload){
+   if(!appStoreEnabled(env,app,'apple'))invalid();
    const {verifier,environment}=await apple(env,app);
    if(typeof signedPayload!=='string'||signedPayload.length>128000)invalid();
    let body;try{body=await verifier.verifyAndDecodeNotification(signedPayload);}catch{invalid();}
@@ -187,7 +190,7 @@ export function createStoreVerifier({fetcher=fetch,apple=appleConfig,now=()=>Dat
    const msg=body?.message,id=msg?.messageId;
    if(typeof id!=='string'||!/^\d{1,64}$/.test(id)||typeof msg.data!=='string'||msg.data.length>32000)invalid();
    let data;try{data=JSON.parse(dec.decode(Buffer.from(msg.data,'base64')));}catch{invalid();}
-   const app=Object.keys(APPS).find(a=>APPS[a].google===data.packageName);
+   const app=typeof data.packageName==='string'?Object.keys(APPS).find(a=>APPS[a].google===data.packageName):null;
    if(!app)invalid();
    if(data.testNotification)return {id};
    const n=data.subscriptionNotification||data.oneTimeProductNotification||data.voidedPurchaseNotification;

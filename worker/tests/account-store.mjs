@@ -27,6 +27,19 @@ const complete=async(challenge,token=null,override={})=>call('/account/apple/com
 const c=await challenge();const wrong=await complete(c,null,{nonce:'bad'});assert.equal(wrong.status,401);assert.equal(exchanges,0);
 const cc=await challenge(),r=await complete(cc);assert.equal(r.status,200);const result=await r.json(),u=result.user,token=result.token;assert.match(u.canonicalId,/^[a-f0-9-]{36}$/);assert.equal(u.provider,'apple');assert.equal((await complete(cc)).status,401);
 assert.equal((await (await call('/account/me','GET',null,token)).json()).user.canonicalId,u.canonicalId);
+// Separate Apple audience, same account only when provider verifies same subject.
+const macPlatform='notebooks-macos',macAud='co.societyofmind.notebooks.mac';
+assert.equal((await call('/account/apple/challenge','POST',{platform:macPlatform,purpose:'sign-in'})).status,503);
+env.SOM_MAC_ACCOUNT_AUTH='1';
+const macComplete=async(c,aud)=>call('/account/apple/complete','POST',{platform:macPlatform,challenge:c,authorizationCode:'fixture-code',identityToken:await jwt(aud)});
+const badMac=await challenge('sign-in',null,macPlatform),before=exchanges;
+assert.equal((await macComplete(badMac,'co.societyofmind.notebooks')).status,401);assert.equal(exchanges,before);
+const mac=await challenge('sign-in',null,macPlatform),macRes=await macComplete(mac,macAud);assert.equal(macRes.status,200);
+const macUser=await macRes.json();assert.equal(macUser.user.canonicalId,u.canonicalId);assert(macUser.token);
+assert.equal((await macComplete(mac,macAud)).status,401);
+const disabledMac=await challenge('sign-in',null,macPlatform);delete env.SOM_MAC_ACCOUNT_AUTH;
+assert.equal((await macComplete(disabledMac,macAud)).status,503);
+
 assert(!JSON.stringify(db.prepare('SELECT * FROM apple_tokens').all()).includes('fixture-refresh-secret'));
 sub='fixture.apple.2';const other=await(await complete(await challenge())).json();assert.notEqual(other.user.id,u.id);
 sub='fixture.apple.1';const linked=await challenge('link',other.token);assert.equal((await complete(linked,other.token)).status,409);
@@ -50,7 +63,7 @@ assert.equal(db.prepare('SELECT COUNT(*) n FROM ink WHERE uid=?').get(u.id).n,0)
 assert.equal(db.prepare('SELECT COUNT(*) n FROM ink WHERE uid=?').get(other.user.id).n,1);
 db.prepare('DELETE FROM book_cleanup WHERE object_key=?').run('users/'+u.id+'/fixture.pdf'); // durable outbox confirmed by existing storage worker
 await processAccountDeletions(env,{revokeApple:revokeAppleTokens,now:Date.now()+32*60000});
-assert.equal((await (await call('/account/deletion/status','POST',{ticket:receipt.ticket})).json()).status,'completed');assert.equal(revoked,1);
+assert.equal((await (await call('/account/deletion/status','POST',{ticket:receipt.ticket})).json()).status,'completed');assert.equal(revoked,2); // both verified native app grants
 assert(!db.prepare('SELECT * FROM users WHERE id=?').get(u.id));
 assert(db.prepare('SELECT * FROM users WHERE id=?').get(other.user.id));assert.equal(db.prepare('SELECT COUNT(*) n FROM membership_inflight').get().n,0);assert.equal(db.prepare('SELECT COUNT(*) n FROM membership_purchases').get().n,1);
 const again=await(await complete(await challenge())).json();assert.notEqual(again.user.id,u.id);assert.notEqual(again.user.canonicalId,u.canonicalId);

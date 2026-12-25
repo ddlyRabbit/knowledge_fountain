@@ -32,7 +32,7 @@ export function nativeGoogleProof(url,platform){
  return {platform,challenge,nonce};
 }
 export async function googleStart(env,req,url,ret,proof=null,linkUID=null){
- if(!googleEnabled(env)||url.origin!==API)return failure(503);
+ if(!googleEnabled(env)||url.origin!==API||proof?.platform==='notebooks-macos'&&env.SOM_MAC_ACCOUNT_AUTH!=='1')return failure(503);
  if(!proof){try{const u=new URL(ret);if(u.origin!=='https://learn.societyofmind.co'||u.username||u.password)return failure();}catch{return failure();}}
  const state=random(24),browser=random(24),pkce=random(32),oidcNonce=random(32),now=Date.now(),key=await attemptKey(state,browser),platform=(proof?.platform||'web')+(linkUID?'-link':'');
  await env.DB.batch([
@@ -63,13 +63,14 @@ export async function verifyGoogleID(token,{clientId,nonce,fetcher=fetch,now=Dat
 const cipherKey=async env=>crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',encoder.encode('learn-google-drive-handoff-v1\0'+env.LEARN_GOOGLE_CLIENT_SECRET)),{name:'AES-GCM'},false,['encrypt','decrypt']);
 async function encryptGrant(env,grant,aad){if(!grant)return null;const iv=crypto.getRandomValues(new Uint8Array(12));const data=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encoder.encode(aad)},await cipherKey(env),encoder.encode(JSON.stringify(grant)));return b64(iv)+'.'+b64(new Uint8Array(data));}
 async function decryptGrant(env,cipher,aad){if(!cipher)return null;const [iv,data]=cipher.split('.');const grant=JSON.parse(decoder.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(iv),additionalData:encoder.encode(aad)},await cipherKey(env),unb64(data))));const expiresIn=Math.floor((grant.expiresAt-Date.now())/1000);if(expiresIn<=0)return null;delete grant.expiresAt;return {...grant,expiresIn};}
-function callbackLocation(a,fragment){if(a.platform.startsWith('notebooks-')){const code=/^login=([A-Za-z0-9_-]{32})$/.exec(fragment);return 'co.societyofmind.notebooks://account/'+a.native_nonce+'/'+(code?code[1]:'cancelled');}if(a.platform==='ios')return iosCallbackLocation(a,fragment);if(a.platform==='android')return 'https://learn.societyofmind.co/c++/android-return.html?state='+a.native_nonce+'#'+fragment;return a.return_to+'#'+fragment;}
+function callbackLocation(a,fragment){if(a.platform.startsWith('notebooks-')){const code=/^login=([A-Za-z0-9_-]{32})$/.exec(fragment);return (a.platform==='notebooks-macos'?'co.societyofmind.notebooks.mac':'co.societyofmind.notebooks')+'://account/'+a.native_nonce+'/'+(code?code[1]:'cancelled');}if(a.platform==='ios')return iosCallbackLocation(a,fragment);if(a.platform==='android')return 'https://learn.societyofmind.co/c++/android-return.html?state='+a.native_nonce+'#'+fragment;return a.return_to+'#'+fragment;}
 function finish(a,fragment,state,redeem){const h=new Headers({...headers,Location:callbackLocation(a,fragment)});h.append('Set-Cookie',clearAttemptCookie(state));if(redeem)h.append('Set-Cookie',grantCookie(redeem,TTL/1000));return new Response(null,{status:302,headers:h});}
 export async function googleCallback(env,req,url,ctx,notice,fetcher=fetch){
  if(!googleEnabled(env)||url.origin!==API)return failure(503);
  const state=url.searchParams.get('state')||'',browser=browserNonce(req,state);if(!browser||url.searchParams.getAll('state').length!==1)return failure();
  const now=Date.now(),db=env.DB,key=await attemptKey(state,browser);const a=await db.prepare('DELETE FROM google_attempts WHERE attempt_key=? RETURNING *').bind(key).first();
  if(!a||a.created>now||a.created<=now-OAUTH_ATTEMPT_MS)return failure();
+ if(['notebooks-macos','notebooks-macos-link'].includes(a.platform)&&env.SOM_MAC_ACCOUNT_AUTH!=='1')return failure(503);
  let link=null;if(a.platform.endsWith('-link')){a.platform=a.platform.slice(0,-5);link=await db.prepare('DELETE FROM google_link_attempts WHERE attempt_key=? RETURNING uid,created').bind(key).first();if(!link||link.created<=now-OAUTH_ATTEMPT_MS||await deleting(env,link.uid))return finish(a,'login-error=expired',state);}
  const code=url.searchParams.get('code');if(url.searchParams.has('error')||!code||code.length>4096||url.searchParams.getAll('code').length!==1)return finish(a,'login-error=cancelled',state);
  try{
@@ -95,7 +96,7 @@ export async function googleCallback(env,req,url,ctx,notice,fetcher=fetch){
  }catch{return finish(a,'login-error=expired',state);}
 }
 export async function redeemGoogle(env,req,helpers,platform,input=null){
- const {json,err,randomToken}=helpers;if(!googleEnabled(env))return err(env,req,503,'Google sign-in unavailable.');
+ const {json,err,randomToken}=helpers;if(!googleEnabled(env)||platform==='notebooks-macos'&&env.SOM_MAC_ACCOUNT_AUTH!=='1')return err(env,req,503,'Google sign-in unavailable.');
  if(req.method!=='POST'||new URL(req.url).origin!==API||!/^application\/json(?:\s*;|$)/i.test(req.headers.get('Content-Type')||'')|| (platform==='web'?!webOrigin(req):req.headers.has('Origin')||req.headers.has('Cookie')||req.headers.has('Authorization')))return err(env,req,403,'Invalid sign-in request.');
  if(!input){const reader=req.body?.getReader();if(!reader)return err(env,req,400,'Missing proof.');let bytes=[];try{while(true){const {value,done}=await reader.read();if(done)break;if(bytes.length+value.byteLength>4096){await reader.cancel();return err(env,req,400,'Invalid proof.');}bytes.push(...value);}input=JSON.parse(decoder.decode(new Uint8Array(bytes)));}catch{return err(env,req,400,'Invalid proof.');}}
  const native=platform!=='web';if(!input||!CODE.test(input.code||'')||(native&&(!PROOF.test(input.verifier||'')||!PROOF.test(input.nonce||'')||Object.keys(input).sort().join(',')!=='code,nonce,verifier')))return err(env,req,400,'Invalid proof.');

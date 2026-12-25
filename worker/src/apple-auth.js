@@ -4,7 +4,7 @@ import {sha256Hex} from "./s3.js";
 import {AGE,cookie,cookieToken} from "./web-session.js";
 import {boundedBody,canonicalAccount,deleting,nextUidSql,markUid,withCanonical} from "./account-core.js";
 const API="https://api.societyofmind.co",APPLE="https://appleid.apple.com";
-const PLATFORMS={"learn-ios":"co.societyofmind.learn.ios","notebooks-ios":"co.societyofmind.notebooks"};
+const PLATFORMS={"learn-ios":"co.societyofmind.learn.ios","notebooks-ios":"co.societyofmind.notebooks","notebooks-macos":"co.societyofmind.notebooks.mac"};
 const enc=new TextEncoder(),dec=new TextDecoder(),TTL=10*60000;
 const b64=bytes=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 const unb64=s=>Uint8Array.from(atob(s.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
@@ -29,6 +29,7 @@ export async function appleChallenge(env,req,{json,err}){
  if(req.method!=="POST"||!nativeOnly(req))return err(env,req,403,"Native Apple sign-in only.");
  const input=await boundedBody(req,1024);
  if(!input||Object.keys(input).sort().join(",")!=="platform,purpose"||!Object.hasOwn(PLATFORMS,input.platform)||!["sign-in","link"].includes(input.purpose))return err(env,req,400,"Invalid Apple sign-in request.");
+ if(input.platform==="notebooks-macos"&&env.SOM_MAC_ACCOUNT_AUTH!=="1")return err(env,req,503,"Mac sign-in unavailable.");
  const linked=input.purpose==="link"?await nativeAccount(env,req):null;
  if(input.purpose==="link"&&!linked)return err(env,req,401,"Sign in before linking Apple.");
  if(input.purpose==="sign-in"&&(req.headers.has("Cookie")||req.headers.has("Authorization")))return err(env,req,400,"Use explicit linking while signed in.");
@@ -81,6 +82,7 @@ export async function appleComplete(env,req,{json,err,randomToken,notice=()=>{}}
  if(req.method!=="POST"||!nativeOnly(req))return err(env,req,403,"Native Apple sign-in only.");
  const input=await boundedBody(req);
  if(!input||Object.keys(input).sort().join(",")!=="authorizationCode,challenge,identityToken,platform"||!proof.test(input.challenge||"")||!Object.hasOwn(PLATFORMS,input.platform)||!token.test(input.authorizationCode||"")||typeof input.identityToken!=="string")return err(env,req,400,"Invalid Apple proof.");
+ if(input.platform==="notebooks-macos"&&env.SOM_MAC_ACCOUNT_AUTH!=="1")return err(env,req,503,"Mac sign-in unavailable.");
  const db=env.DB,now=Date.now(),hash=await sha256Hex(input.challenge),link=await nativeAccount(env,req);
  if((req.headers.has("Cookie")||req.headers.has("Authorization"))&&!link)return err(env,req,401,"Invalid linked account session.");
  // Claim only a correctly bound native attempt. Replay/expired proof cannot

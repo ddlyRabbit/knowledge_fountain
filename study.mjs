@@ -141,6 +141,7 @@ async function requestMapOpen(context){
 }
 export function libraryTools(anchor,courses,owner){
   const prev=document.getElementById("study-tools");
+  if(globalThis.window?.learnReleasePolicy?.required===true){prev?.remove();return;}
   const panel=node("section",null,"study-tools");
   panel.id="study-tools";
   const saved=read(owner), c=courses.find(x=>x.id===saved?.course&&x.status==="available");

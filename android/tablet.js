@@ -230,6 +230,7 @@ window.tabletBack = () => {
 window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,loadBlob,study,readOnly=false,authorize=null}) => {
   if (document.querySelector(".ink-reader")) return;
   const plugin = tablet();
+  const cannotStart=()=>readOnly||window.learnReleasePolicy?.required===true;
   const dialog = document.createElement("dialog");
   dialog.className = "ink-reader tablet-reader";
   dialog.setAttribute("aria-label",readOnly?"Read-only PDF reader":"PDF reader");
@@ -388,11 +389,14 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
     dialog.querySelectorAll("button,input").forEach(b => {if(!b.closest(".study-notes-panel"))b.disabled=busy;});
     $("#prev").disabled = busy || current <= 1;
     $("#next").disabled = busy || current >= Number(input.max);
-    $("#clean-ink").disabled=readOnly||busy||drawing||closing||exporting||cleaning||!baseReady||!loadedPages.has(current);
-    if(readOnly)dialog.querySelectorAll("[data-mode],#undo,#redo,input[type=color],input[type=range]").forEach(b=>b.disabled=true);
+    $("#clean-ink").disabled=cannotStart()||busy||drawing||closing||exporting||cleaning||!baseReady||!loadedPages.has(current);
+    if(cannotStart())dialog.querySelectorAll("[data-mode],#undo,#redo,input[type=color],input[type=range]").forEach(b=>b.disabled=true);
     $("#cancel-cleanup").hidden=!cleanupController;$("#cancel-cleanup").disabled=!cleanupController;
   }
+  const compatibilityChanged=()=>{if(!drawing&&!busy&&!closing){controls();status.textContent="Update required · Read and export existing PDF marks.";}};
+  window.addEventListener("learn-release-required",compatibilityChanged);
   function cleanup() {
+    window.removeEventListener("learn-release-required",compatibilityChanged);setTimeout(()=>window.dispatchEvent(new Event("learn-recovery-ready")),0);
     opened = false;queuedResize=null;
     unwatch?.();
     window.removeEventListener("online",reconnect);
@@ -471,6 +475,7 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
     control("pen",{tool:mode,color:$("input[type=color]").value,size:+$("input[type=range]").value}).catch(showError);
   }
   dialog.querySelectorAll("[data-mode]").forEach(b => b.onclick = () => {
+    if(cannotStart())return;
     mode = b.dataset.mode;
     dialog.querySelectorAll("[data-mode]").forEach(other => other.setAttribute("aria-pressed",other === b));
     configure();

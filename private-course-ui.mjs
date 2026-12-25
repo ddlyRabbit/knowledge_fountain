@@ -6,6 +6,7 @@ import {chooseDriveZip,pickerConfig} from "./private-course-picker.mjs";
 function el(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
 function button(text,fn){const b=el("button",text,"btn");b.type="button";b.onclick=fn;return b;}
 const AKEY="cpp-refresh-account-v1";
+const updateRequired=()=>window.learnReleasePolicy?.required===true;
 let sequence=0,verifiedOwner=null,verificationPending=false,activeDialog=null,refreshDialog=null,picker=null,lastCards=[];
 function announce(){window.dispatchEvent(new CustomEvent("learn-imported-course-catalog",{detail:{owner:isReady()?owner():null,courses:isReady()?lastCards.map(m=>m.course):[]}}));}
 // The import action belongs in the static hero, not below an asynchronously
@@ -15,7 +16,7 @@ const tools=el("section",undefined,"private-drive-tools");
 tools.setAttribute("aria-label","Create and manage your courses");
 const actions=el("div",undefined,"private-drive-actions"),status=el("p","","private-drive-status");
 const createAction=button("Create a course",showImport);
-const connectAction=button("Connect Google Drive",async()=>{
+const connectAction=button("Connect Google Drive",async()=>{if(updateRequired())return;
   connectAction.disabled=true;
   try{if(!courseBinding()||bindCourseDrive().needsAuthorization)await connectCourseDrive();await refresh();}
   catch(e){notice(e.message);}finally{connectAction.disabled=false;}
@@ -50,7 +51,7 @@ function card(m){
 }
 function paint(courses=[]){
   lastCards=isReady()?courses:[];courses=lastCards;announce();
-  grid.replaceChildren(...courses.map(m=>{const wrapper=el("article",undefined,"private-drive-course");wrapper.append(card(m));const remove=button("Remove from Learn",async()=>{if(!confirm("Remove this course from Learn on all connected devices? Your original PDF and private notes stay in Drive. This exact course cannot be reimported unless its manifest changes."))return;try{await privateCourses.remove(m.courseHash);await refresh();}catch(e){notice(e.message);}});remove.classList.add("private-drive-remove");wrapper.append(remove);return wrapper;}));
+  grid.replaceChildren(...courses.map(m=>{const wrapper=el("article",undefined,"private-drive-course");wrapper.append(card(m));const remove=button("Remove from Learn",async()=>{if(updateRequired())return;if(!confirm("Remove this course from Learn on all connected devices? Your original PDF and private notes stay in Drive. This exact course cannot be reimported unless its manifest changes."))return;try{await privateCourses.remove(m.courseHash);await refresh();}catch(e){notice(e.message);}});remove.classList.add("private-drive-remove");wrapper.append(remove);return wrapper;}));
   section.hidden=courses.length===0;
   connectAction.hidden=!isReady();
   connectAction.textContent=courseBinding()?"Refresh my courses":"Connect Google Drive";
@@ -76,9 +77,10 @@ function validateInWorker(bytes){
   });
 }
 function showImport(){
+ if(updateRequired()){notice("Update required before creating a private course.");return;}
  if(activeDialog)return;
  const dialog=el("dialog",undefined,"private-course-dialog");activeDialog=dialog;
- const o=owner(),allowed=()=>current(o),head=el("h2","Create a private course"),desc=el("p","Use the prompt with your preferred AI. Import the generated ZIP here. The ZIP is checked on this device before anything is sent to your Drive."),close=button("Close",()=>dialog.close());
+ const o=owner(),allowed=()=>!updateRequired()&&current(o),head=el("h2","Create a private course"),desc=el("p","Use the prompt with your preferred AI. Import the generated ZIP here. The ZIP is checked on this device before anything is sent to your Drive."),close=button("Close",()=>dialog.close());
  const prompt=el("textarea");prompt.readOnly=true;prompt.value=AI_PROMPT;prompt.rows=8;prompt.setAttribute("aria-label","Copyable AI course prompt");
  const localStatus=el("p");localStatus.setAttribute("role","status");
  const buttons=el("div",undefined,"private-drive-actions");
@@ -115,5 +117,6 @@ window.addEventListener("storage",e=>{if(e.key===AKEY||e.key===null)changed();})
 window.addEventListener("learn-study-owner-change",changed);
 window.addEventListener("learn-drive-courses-request",announce);
 window.addEventListener("learn-drive-courses-change",()=>{/* explicit import/refresh controls repaint */});
+window.addEventListener("learn-release-required",()=>{createAction.disabled=true;connectAction.disabled=true;refreshDialog?.();});
 window.addEventListener("online",()=>void refresh());window.addEventListener("pageshow",()=>void refresh());
 paint();void refresh();

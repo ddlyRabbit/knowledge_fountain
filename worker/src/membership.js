@@ -3,7 +3,7 @@
 import { Buffer } from 'node:buffer';
 import { sha256Hex } from './s3.js';
 import {canonicalAccount} from './account-core.js';
-import { APPS,PRODUCTS,uuid,appleId,playToken,appPlatform,StoreFault,createStoreVerifier } from './membership-store.js';
+import { APPS,PRODUCTS,uuid,appleId,playToken,appPlatform,appStoreEnabled,StoreFault,createStoreVerifier } from './membership-store.js';
 const PREFIX='/membership/v1',API='https://api.societyofmind.co',HOUR=3600000;
 const FRESH=30*60*1000, RETRY=2*60*1000, MAX_STALE=6*HOUR, OFFLINE=HOUR, LOCK=15*60*1000, PENDING=72*HOUR;
 const enc=new TextEncoder(),dec=new TextDecoder(),b64=x=>Buffer.from(x).toString('base64url'),unb64=x=>Buffer.from(x,'base64url');
@@ -104,10 +104,10 @@ async function body(req,limit=140000){
  }catch(e){if(e instanceof StoreFault)throw e;problem(400,'Invalid JSON.');}
 }
 function shape(obj,keys){if(Object.keys(obj).sort().join(',')!==keys.slice().sort().join(','))problem(400,'Invalid request fields.');}
-function receiptInput(data){
+function receiptInput(env,data){
  shape(data,['app','store','kind','reference']);
  const {app,store,kind,reference}=data;
- if(!appPlatform(app,store)||!['monthly','lifetime'].includes(kind)||typeof reference!=='string'||!(store==='apple'?appleId:playToken).test(reference))problem(400,'Invalid purchase receipt.');
+ if(!appStoreEnabled(env,app,store)||!['monthly','lifetime'].includes(kind)||typeof reference!=='string'||!(store==='apple'?appleId:playToken).test(reference))problem(400,'Invalid purchase receipt.');
  return {app,store,kind,reference};
 }
 async function receiptKey(env){
@@ -218,7 +218,8 @@ export function membershipHandlers({authenticate,store=null,now=()=>Date.now(),c
    if(endpoint.startsWith('/notifications/')){
     if(req.method!=='POST')problem(405,'Use POST.');
     if(req.headers.has('Origin')||req.headers.has('Cookie'))problem(403,'Server notification required.');
-    const data=await body(req),match=/^\/notifications\/apple\/(learn|notebooks)$/.exec(endpoint);
+    const data=await body(req),match=/^\/notifications\/apple\/(learn|notebooks|notebooks-macos)$/.exec(endpoint);
+    if(match&&!appStoreEnabled(env,match[1],'apple'))problem(404,'Unknown notification.');
     const clue=match?await store.appleNotification(env,match[1],data.signedPayload):endpoint==='/notifications/google'?await store.googleNotification(env,req,data):null;
     if(!clue?.id)problem(404,'Unknown notification.');
     const eventKey=await sha256Hex(endpoint+'\0'+clue.id);
@@ -246,7 +247,7 @@ export function membershipHandlers({authenticate,store=null,now=()=>Date.now(),c
    const data=await body(req,16000);
    if(endpoint==='/begin'){
     shape(data,['app','store','kind']);const {app,store:provider,kind}=data;
-    if(!appPlatform(app,provider)||!['monthly','lifetime'].includes(kind))problem(400,'Invalid product.');
+    if(!appStoreEnabled(env,app,provider)||!['monthly','lifetime'].includes(kind))problem(400,'Invalid product.');
     // Require a fresh status check before launching any purchase UI.
     const current=await getStatus(env,id,t);
     if(!current.purchaseAvailable)problem(409,'A membership or purchase is already active. Check or restore it instead.');
@@ -271,7 +272,7 @@ export function membershipHandlers({authenticate,store=null,now=()=>Date.now(),c
     return response(env,req,await status(env,id,t));
    }
    if(endpoint==='/verify'){
-    const receipt=receiptInput(data),verified=await store.verify(env,receipt);
+    const receipt=receiptInput(env,data),verified=await store.verify(env,receipt);
     await persist(env,store,verified,{accountId:id,verifiedAt:t});
     return response(env,req,{...await status(env,id,t),verifiedReceipt:{state:verified.state,finish:verified.state!=='pending'}});
    }

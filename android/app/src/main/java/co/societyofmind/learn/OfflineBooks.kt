@@ -439,7 +439,7 @@ internal class OfflineBooks(context: Context) {
     }
 
     fun schedule() {
-        if (CourseCatalogFixture.suppressSync(app) || session().token==null) return
+        if (CourseCatalogFixture.suppressSync(app) || ReleaseCompatibility.required(app) || session().token==null) return
         val request=OneTimeWorkRequestBuilder<BookSyncWorker>()
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL,30,TimeUnit.SECONDS).build()
@@ -457,14 +457,17 @@ class BookSyncWorker(context: Context, params: WorkerParameters): Worker(context
             setRequestProperty("Authorization","Bearer $token")
         }
     override fun doWork(): Result {
-        if (CourseCatalogFixture.suppressSync(applicationContext)) return Result.success()
+        if (CourseCatalogFixture.suppressSync(applicationContext) || ReleaseCompatibility.required(applicationContext)) return Result.success()
         val session=shelf.session()
         val token=session.token ?: return Result.success()
         if (shelf.pending(session.owner).isEmpty() && shelf.pendingProgress(session.owner).isEmpty()) return Result.success()
         // Ensure the credential belongs to the owner recorded in the queue.
+        if (ReleaseCompatibility.required(applicationContext)) return Result.success()
         val me=connection("/me",token,"GET")
         try {
-            when(me.responseCode) {
+            val response=me.responseCode
+            if(ReleaseCompatibility.required(applicationContext))return Result.success()
+            when(response) {
                 401,403 -> {
                     shelf.pending(session.owner).forEach { shelf.finish(it,errorState="auth") }
                     shelf.pendingProgress(session.owner).forEach { shelf.finishProgress(it,null,"auth") }
@@ -476,11 +479,12 @@ class BookSyncWorker(context: Context, params: WorkerParameters): Worker(context
                 }
                 else -> return Result.retry()
             }
-        } catch(e:Exception){return Result.retry()} finally{me.disconnect()}
+        } catch(e:Exception){return if(ReleaseCompatibility.required(applicationContext))Result.success() else Result.retry()} finally{me.disconnect()}
         var retry=false
         for (entry in shelf.pending(session.owner)) {
-            if(isStopped || shelf.session()!=session) break
+            if(isStopped || shelf.session()!=session || ReleaseCompatibility.required(applicationContext)) break
             val lease=shelf.begin(entry) ?: continue
+            if(ReleaseCompatibility.required(applicationContext)){runCatching{lease.input.close()};shelf.finish(entry);break}
             var revision:Long?=null
             var errorState:String?=null
             val conn=connection(OfflineBooks.courseEndpoint(entry.course,"/books/${entry.book}?base=${entry.base}"),token,"PUT")
@@ -504,7 +508,7 @@ class BookSyncWorker(context: Context, params: WorkerParameters): Worker(context
             }
         }
         for (pending in shelf.pendingProgress(session.owner)) {
-            if(isStopped || shelf.session()!=session)break
+            if(isStopped || shelf.session()!=session || ReleaseCompatibility.required(applicationContext))break
             val p=shelf.beginProgress(session.owner,pending.course)?:continue
             val path=OfflineBooks.courseEndpoint(p.course,"/state")
             try{
@@ -512,11 +516,13 @@ class BookSyncWorker(context: Context, params: WorkerParameters): Worker(context
                 // A legacy queue lacking that snapshot can submit only its exact revision.
                 var completed=false
                 for(attempt in 0 until 3){
-                    if(isStopped || shelf.session()!=session)break
+                    if(isStopped || shelf.session()!=session || ReleaseCompatibility.required(applicationContext))break
                     val get=connection(path,token,"GET")
                     val head:JSONObject
                     try{
-                        when(get.responseCode){
+                        val response=get.responseCode
+                        if(ReleaseCompatibility.required(applicationContext))break
+                        when(response){
                             200 -> head=JSONObject(get.inputStream.bufferedReader().use{it.readText()})
                             401,403 -> {shelf.finishProgress(p,null,"auth");completed=true;break}
                             404 -> if(p.course!=OfflineBooks.LEGACY_COURSE) {
@@ -533,7 +539,7 @@ class BookSyncWorker(context: Context, params: WorkerParameters): Worker(context
                     if(ProgressMerge.equal(merged,remote)){
                         shelf.finishProgress(p,revision,null,merged);completed=true;break
                     }
-                    if(isStopped || shelf.session()!=session)break
+                    if(isStopped || shelf.session()!=session || ReleaseCompatibility.required(applicationContext))break
                     val conn=connection("$path?base=$revision",token,"PUT")
                     try{
                         val bytes=JSONObject().put("data",merged).toString().toByteArray(Charsets.UTF_8)
@@ -555,9 +561,9 @@ class BookSyncWorker(context: Context, params: WorkerParameters): Worker(context
                         }
                     }finally{conn.disconnect()}
                 }
-                if(!completed && !isStopped && shelf.session()==session)retry=true
+                if(!completed && !isStopped && shelf.session()==session && !ReleaseCompatibility.required(applicationContext))retry=true
             }catch(e:Exception){retry=true}finally{shelf.endProgress(p.owner,p.course)}
         }
-        return if(retry) Result.retry() else Result.success()
+        return if(retry && !ReleaseCompatibility.required(applicationContext)) Result.retry() else Result.success()
     }
 }

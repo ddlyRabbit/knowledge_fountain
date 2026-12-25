@@ -623,3 +623,5 @@ body:has(.ink-reader[open]){overflow:hidden}
 .membership-dialog::backdrop{background:#0008}
 
 .provider-signin{display:inline-flex;align-items:center;justify-content:center;min-width:198px;min-height:44px;padding:0;background:transparent;border:0;box-shadow:none}.provider-signin img{display:block;width:auto;height:44px;max-width:100%;object-fit:contain}.provider-signin:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+
+.release-policy-banner{position:relative;z-index:3;display:flex;align-items:center;gap:.7rem;padding:.65rem 1rem;border-block-end:1px solid var(--border,#888);background:var(--card);color:var(--ink);flex-wrap:wrap}.release-policy-banner[hidden]{display:none}.release-policy-banner p{margin:0;font-size:.85rem;flex:1 1 240px}.release-policy-banner p:empty{display:none}
