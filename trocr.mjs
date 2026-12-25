@@ -1,18 +1,17 @@
-// Private on-device TrOCR recognizer for PDF handwriting cleanup. Each line is
-// read three times (pen width x1, x1.12, x0.88); text is accepted only when all
-// readings agree and every reading clears the confidence thresholds below.
+// Private on-device TrOCR recognizer for PDF handwriting cleanup. A clear first
+// reading is used as is; otherwise the line is read twice more with a slightly
+// thicker and thinner pen and the most confident reading wins.
 import {modelReady,loadAssets,ASSETS,DOWNLOAD_SIZE} from "./trocr-assets.mjs";
 export {modelReady,DOWNLOAD_SIZE};
 export const ENGINE="trocr-local";
-// Mean and minimum token probability and the minimum top-1/top-2 margin,
-// tuned on synthetic pen handwriting (see HANDWRITING_OCR.md).
-export const THRESHOLDS=Object.freeze({mean:.95,min:.85,margin:.70});
+// Mean token probability: "sure" skips the extra readings, "floor" is the least
+// accepted. Favors converting text over leaving ink (see HANDWRITING_OCR.md).
+export const THRESHOLDS=Object.freeze({sure:.93,floor:.6});
 export const VARIANTS=Object.freeze([1,1.12,.88]);
 export function canLocalOCR(){return !!(globalThis.Worker&&globalThis.OffscreenCanvas&&globalThis.caches&&crypto.subtle);}
-export function agreed(readings,limits=THRESHOLDS){
- const [a]=readings;
- if(!a?.text||readings.some(r=>r.text!==a.text||!(r.confidence>=limits.mean)||!(r.min>=limits.min)||!(r.margin>=limits.margin)))return {text:"",confidence:0};
- return {text:a.text,confidence:Math.min(...readings.map(r=>r.confidence)),engine:ENGINE,agreed:true};
+export function choose(readings,limits=THRESHOLDS){
+ const best=readings.reduce((a,b)=>b.confidence>a.confidence?b:a,{text:"",confidence:0});
+ return best.text&&best.confidence>=limits.floor?{text:best.text,confidence:best.confidence,engine:ENGINE,accepted:true}:{text:"",confidence:0};
 }
 export function renderVariant(prepared,variant){
  const canvas=new OffscreenCanvas(prepared.width,prepared.height),ctx=canvas.getContext("2d");
@@ -42,7 +41,10 @@ export async function startLocalOCR({allowDownload=false,signal,progress,assets=
  try{await call("initialize",{assets:files},Object.values(files),180000);}
  catch(error){stop();throw error;}
  async function read(prepared,variant){const image=renderVariant(prepared,variant);return call("recognize",{image},[image.pixels]);}
- async function readings(prepared){const out=[];for(const v of VARIANTS){const r=await read(prepared,v);out.push(r);if(!r.text||r.text!==out[0].text)break;}return out;}
- async function recognize(prepared){const r=await readings(prepared);return r.length===VARIANTS.length?agreed(r,limits):{text:"",confidence:0};}
- return {recognize,readings,stop};
+ async function recognize(prepared){
+  const readings=[];
+  for(const v of VARIANTS){readings.push(await read(prepared,v));if(!readings[0].text||readings[0].confidence>=limits.sure)break;}
+  return choose(readings,limits);
+ }
+ return {recognize,read,stop};
 }

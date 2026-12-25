@@ -1,9 +1,9 @@
 # Automatic handwriting cleanup
 
-**Clean handwriting** in the PDF reader is one click. There is no review window, selection or manual transcription. It reads the current page once on this device. Each confidently recognized group of handwriting becomes its own **text box**, placed where that handwriting was and in the same colour. The original strokes are removed.
+**Clean handwriting** in the PDF reader is one click. There is no review window, selection or manual transcription. It reads the current page once on this device. Each group of handwriting it can read becomes its own **text box**, placed where that handwriting was and in the same colour. The original strokes are removed.
 
-- **What changes:** line-shaped English prose that the model reads confidently.
-- **What stays:** isolated words, mixed-colour or overlapping groups, straight or large shapes (diagrams, underlines), highlights, equations, text the lettering cannot render, text that does not fit its space, and anything read with low confidence.
+- **What changes:** sentences, phrases, single words, joined-up writing and words with numbers ("Day 12"). Highlights and underlines stay in place and the text over them still converts.
+- **What stays:** equations, bare numbers and symbols, sketches and arrows, writing crossed by a drawn shape, mixed-colour groups, text the lettering cannot render or fit, and anything below the confidence floor.
 - **Undo** restores the exact original strokes, with new immutable IDs, as one step. Undo history is per reader session and bounded, like erasing.
 - **Edit a text box (web):** choose **Move**, tap the text box, change the text and **Save**. It keeps its position and letter size, and shrinks only if the new wording would not fit on one line. Undo brings back the previous text.
 - OCR is imperfect. Check the result before closing the reader. Cleanup never converts the whole document.
@@ -30,29 +30,33 @@ The embedded Notebooks editor still uses its pinned Pleias recogniser (`local-oc
 
 ## Acceptance rule
 
-Each group is rendered three times (pen width ×1, ×1.12 and ×0.88). The text is accepted only if all three readings agree and every reading has:
+The rule favours converting: the owner's target is about 99% of the writing converted with about 1% of it wrong.
 
-- mean token probability ≥ 0.95,
-- lowest token probability ≥ 0.85,
-- lowest top-1 minus top-2 probability margin ≥ 0.70.
+1. Read the group once. If the mean token probability is at least 0.93, use it.
+2. Otherwise read it twice more with a slightly thicker and thinner pen (×1.12, ×0.88) and take the most confident reading.
+3. Leave the ink if that reading is below 0.60 (0.75 for one- or two-letter text), or if it does not look like plain writing: lone letters, "#", "=", unbalanced brackets, no real word.
+4. Correct the text against the pen marks: drop a full stop nobody wrote, restore one the model missed, and rejoin digits of one number.
 
-These are heuristics, not calibrated probabilities. The page planner then applies its prose, geometry, punctuation and fit checks.
+The probabilities are heuristics, not calibrated. Some wrong words will be converted; fix them by editing the text box, or use Undo.
 
-## How the thresholds were chosen and checked
+## Measured results
 
-The thresholds were tuned on 240 synthetic pen-written lines: short word sequences in five Hershey stroke fonts with random slant, wobble, jitter and pen width. At these thresholds fp32 accepted 111 of the 240, all exact. All 240 lines informed the choice, so that is a tuning result, not an independent one.
+Synthetic pen-written notes: full sentences, short phrases, single words, capitals and numbers in five Hershey stroke fonts, about 40% of the script lines joined up. Readings come from the shipped fp32 model in Chromium, replayed through the shipped page planner.
 
-They were then checked on 100 new lines (new words, new random seed) that played no part in tuning. These ran in Chromium through the shipped rendering and acceptance code:
-
-| 100 new lines | fp32 (shipped) | int8 (comparison only) |
+| | Tuning pages | New pages (different sentences and seed) |
 |---|---|---|
-| First reading exact | 89 | 83 |
-| Accepted by the rule | 59 | 41 |
-| Wrong among accepted | 0 | 0 |
-| Median time per reading | 1.5 s | 1.2 s |
-| Encoder + decoder download | 246.5 MB | 63.6 MB |
+| Lines | 120 | 120 |
+| Lines fully converted | 117 | 118 |
+| Characters converted | 99.0% | 98.6% |
+| Characters wrong | 1.6% | 0.7% |
+| Lines with at least one error | 15 | 13 |
+| Readings per group | 1.65 | 1.49 |
 
-Both use the thresholds tuned for fp32; int8 was not re-tuned. The page planner's extra checks were not part of this comparison. This is font-based synthetic writing, not real handwriting, so it is not an accuracy guarantee.
+In a separate set, none of 30 equations and 36 small sketches was converted; that set was used while writing rule 3, so it is not independent. In the two new-page lines that did not fully convert, the text converted but two small strokes in each were left behind.
+
+This is font-based writing, not real handwriting. Expect more errors on untidy writing.
+
+**fp32 or int8.** On 100 other synthetic lines, with an earlier stricter rule, fp32 read 89 exactly on the first reading and int8 83 (1.5 s against 1.2 s per reading; 246.5 MB against 63.6 MB). fp32 ships.
 
 ## Tests
 
@@ -64,9 +68,9 @@ Both use the thresholds tuned for fp32; int8 was not re-tuned. The page planner'
 
   CI downloads and verifies the files (`local-ocr-checks.yml`, job `trocr-model`).
 - `tests/web-handwriting.cjs` drives the real reader and sync with a mocked recogniser. It covers one click with no dialog, text boxes, editing, two-device sync, the older-client reply without `text`, undo, export, uncertainty, cancellation and failure.
-- `tests/handwriting-cleanup.mjs` unit-tests the wire format, text validation, editing and the acceptance rule.
+- `tests/handwriting-cleanup.mjs` unit-tests the wire format, text validation, editing, grouping, punctuation and the acceptance rule.
 - The Android `ReaderTest` draws handwriting-like strokes natively and checks one-click replacement and undo with a mocked recogniser.
-- First-use download time and inference speed on real phones still need measuring. In headless Chromium on a 4-core machine, one reading takes about 1.4 s, so three readings take about 4.3 s per group.
+- First-use download time and inference speed on real phones still need measuring. In headless Chromium on a 4-core machine, one reading takes about 1.5 s and a group needs about 1.5 readings, so a page with 14 groups takes roughly half a minute.
 
 ## Sync format
 

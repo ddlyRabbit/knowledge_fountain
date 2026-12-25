@@ -2,7 +2,7 @@
 // Page replacement happens only after a conservative local OCR plan succeeds.
 import glyphs from "./vendor/handwriting/caveat-outline.mjs";
 import {recognitionStatus,recognizeHandwriting,prepareRecognition} from "./handwriting-recognition.mjs";
-import {planTextRegions,acceptedText,terminalMarkPreserved} from "./page-cleanup.mjs";
+import {planTextRegions,acceptedText,reconcileText,plainText} from "./page-cleanup.mjs";
 import {canLocalOCR,modelReady,startLocalOCR,DOWNLOAD_SIZE} from "./trocr.mjs";
 
 export const CLEANUP_TOOL="handwriting-cleanup";
@@ -79,14 +79,13 @@ const pointBounds=marks=>{
   return {l,t,r,b};
 };
 const sameColor=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const prose=text=>/^[A-Za-z][A-Za-z'’ .,!?;:-]*[A-Za-z.!?,]$/.test(text)&&text.split(/ +/).filter(w=>/^[A-Za-z]{2,}[A-Za-z'’]*[.!?,]?$/.test(w)).length>=2&&text.replace(/[^A-Za-z]/g,'').length>=8&&text.length<=100;
 export function pageRegions(marks){
   if(marks.length>5000||marks.reduce((n,m)=>n+(m.points?.length||0),0)>2000000)return [];
   const source=marks.map(m=>({id:m.inkId,tool:m.brush==="pen"&&m.tool!==CLEANUP_TOOL?"pen":"excluded",width:m.width,
     points:Array.from({length:(m.points||[]).length/2},(_,i)=>({x:m.points[2*i],y:m.points[2*i+1]})),
     nonHandwriting:m.tool===CLEANUP_TOOL||m.opacity!==1}));
   const byId=new Map(marks.map(m=>[m.inkId,m]));
-  return planTextRegions(source).map(g=>({...g,marks:g.ids.map(id=>byId.get(id))})).filter(g=>g.marks.length>=3&&g.marks.every(m=>m&&Array.isArray(m.color)&&sameColor(m.color,g.marks[0].color)));
+  return planTextRegions(source).map(g=>({...g,marks:g.ids.map(id=>byId.get(id))})).filter(g=>g.marks.length>=1&&g.marks.every(m=>m&&Array.isArray(m.color)&&sameColor(m.color,g.marks[0].color)));
 }
 function fitCopy(text,group,page,aspect){
   const {x,y,w,h}=group.geometry,color=group.marks[0].color;
@@ -106,7 +105,7 @@ export async function planPageCleanup({page,aspect,marks,recognize,check=()=>tru
     if(group.marks.length>1600||group.marks.reduce((n,m)=>n+(m.points?.length||0),0)>200000||remove.length+group.marks.length>1600)continue;
     const result=await recognize(recognitionStrokes(group.marks),{pageWidth:600,pageHeight:600*aspect});
     if(!check())return {cancelled:true,add:[],remove:[],originals:[],accepted:0,attempted:groups.length};
-    const text=acceptedText(result);if(!text||!prose(text)||!terminalMarkPreserved(group,text))continue;
+    const read=acceptedText(result),text=read&&reconcileText(group,read);if(!text||!plainText(text,result.confidence))continue;
     const copies=fitCopy(text,group,page,aspect);if(!copies.length)continue;
     add.push(...copies);remove.push(...group.ids.map(id=>({id,page})));originals.push(...group.marks);accepted++;
   }return {add,remove,originals,accepted,attempted:groups.length};

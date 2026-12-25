@@ -73,7 +73,7 @@ if(require.main===module)(async()=>{
   const missingBefore=!(await modelReady());
   let refused=false;try{await startLocalOCR({allowDownload:false})}catch(e){refused=e.message.includes('Download');}
   const start=performance.now(),ocr=await startLocalOCR({allowDownload:true}),initMs=performance.now()-start;
-  const t=performance.now(),readings=await ocr.readings(prepareRecognition(fixtureStroke('robot notes'),dims)),recognizeMs=performance.now()-t;
+  const t=performance.now(),readings=[await ocr.read(prepareRecognition(fixtureStroke('robot notes'),dims),1)],recognizeMs=performance.now()-t;
   const positive=await ocr.recognize(prepareRecognition(fixtureStroke('robot notes'),dims));
   const diagram=await ocr.recognize(prepareRecognition([{width:.003,points:[{x:.1,y:.1},{x:.1,y:.4},{x:.6,y:.4}]},{width:.003,points:[{x:.1,y:.4},{x:.3,y:.25},{x:.5,y:.15}]}],dims));
   const scribble=await ocr.recognize(prepareRecognition([{width:.004,points:Array.from({length:40},(_,i)=>({x:.1+i*.01,y:.3+((i*7)%5)*.01}))}],dims));
