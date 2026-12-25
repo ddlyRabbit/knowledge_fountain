@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "revision": "583e19e9283a705b983d712635c6bbe0dddfa582",
+  "revision": "3e37544eab375ac4a80cd7d26736b50444032f3c",
   "files": {
     "fonts/Caveat-Bold.ttf": {
       "upstream": "b42cc772f3528d9150c29d6051e2ed3fd472ad4e584c73fe1500ee628d6b1ac0",
@@ -23,8 +23,8 @@
       "learn": "d72bfa0389da64d48c710a676a22624e2fed914d01e2e4ccee6ca7ebde5c14a9"
     },
     "src/app.js": {
-      "upstream": "031f89539e676a8271db9c30937d40fb6ac4e4c108b711c34a9f03ae6ba82772",
-      "learn": "f3e5c0942a5502f7f85b4f1081cc85f8988b0582bde7239bb05e5a0e5d96aa29"
+      "upstream": "0757fb77b0887c923daf466895d30bf06a22e6c4740ccb869afaa03e5b7ca39b",
+      "learn": "f98702afc0844ff0766b386bc0b1225b8488ab5d68b7ef0ffda422ccca5165f3"
     },
     "src/audio.js": {
       "upstream": "03fa9d99c685494f8a822aafb63a0dff095a14a6937d359879c3823ba7af3e63",
