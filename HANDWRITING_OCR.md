@@ -6,6 +6,7 @@
 - **What stays:** equations, bare numbers and symbols, sketches and arrows, writing crossed by a drawn shape, mixed-colour groups, text the lettering cannot render or fit, and anything below the confidence floor.
 - **Undo** restores the exact original strokes, with new immutable IDs, as one step. Undo history is per reader session and bounded, like erasing.
 - **Edit a text box (web):** choose **Move**, tap the text box, change the text and **Save**. It keeps its position and letter size, and shrinks only if the new wording would not fit on one line. Undo brings back the previous text.
+- **Edit a text box (Android):** tap it with a finger, change the text and tap **Save**. The pen still draws over it. The same shared code makes the lettering, so both platforms produce identical text boxes.
 - OCR is imperfect. Check the result before closing the reader. Cleanup never converts the whole document.
 
 ## Platforms
@@ -69,7 +70,7 @@ This is font-based writing, not real handwriting. Expect more errors on untidy w
   CI downloads and verifies the files (`local-ocr-checks.yml`, job `trocr-model`).
 - `tests/web-handwriting.cjs` drives the real reader and sync with a mocked recogniser. It covers one click with no dialog, text boxes, editing, two-device sync, the older-client reply without `text`, undo, export, uncertainty, cancellation and failure.
 - `tests/handwriting-cleanup.mjs` unit-tests the wire format, text validation, editing, grouping, punctuation and the acceptance rule.
-- The Android `ReaderTest` replaces a native stroke with a text box and undoes it exactly; `TrOCRWebViewTest` downloads, caches and runs the real fp32 model in the emulator's WebView.
+- The Android `ReaderTest` replaces a native stroke with a text box, edits it by finger tap and undoes both exactly; `TrOCRWebViewTest` downloads, caches and runs the real fp32 model in the emulator's WebView.
 - First-use download time and inference speed on real phones still need measuring. In headless Chromium on a 4-core machine, one reading takes about 1.5 s and a group needs about 1.5 readings, so a page with 14 groups takes roughly half a minute.
 
 ## Sync format

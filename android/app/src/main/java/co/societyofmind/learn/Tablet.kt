@@ -533,7 +533,8 @@ class Tablet : Plugin() {
                             }
                         }
                     },
-                    { drawing -> notifyListeners("inkGesture",JSObject().put("drawing",drawing)) },call.getBoolean("readOnly",false)==true)
+                    { drawing -> notifyListeners("inkGesture",JSObject().put("drawing",drawing)) },call.getBoolean("readOnly",false)==true,
+                    { page,mark,aspect -> editText(page,mark,aspect.toDouble()) })
                 view = created
                 place(created,call)
                 val parent = activity.findViewById<FrameLayout>(android.R.id.content)
@@ -576,7 +577,7 @@ class Tablet : Plugin() {
             if (view == null || outbox == null) { call.reject("Reader closed"); return@runOnUiThread }
             try {
                 val action = call.getString("action")
-                if(view.readOnly && action in setOf("beginCleanup","insertCleanup","pen","undo","redo"))error("This reader opened in read-only mode")
+                if(view.readOnly && action in setOf("beginCleanup","insertCleanup","editText","replaceText","pen","undo","redo"))error("This reader opened in read-only mode")
                 if (view.busy && action !in setOf("resize","pendingInk","ackInk")) error("Finish the stroke first")
                 if (view.frozen && action !in setOf("resume", "resize","pendingInk","ackInk")) error("PDF save is in progress")
                 if(view.cleaning && action !in setOf("resize","pendingInk","ackInk","insertCleanup","endCleanup"))error("Finish handwriting cleanup first")
@@ -587,6 +588,13 @@ class Tablet : Plugin() {
                     }
                     "insertCleanup" -> view.insertCleanup(call.getInt("page")!!,call.getArray("marks")!!,call.getArray("remove")!!)
                     "endCleanup" -> view.finishCleanup()
+                    "replaceText" -> view.replaceText(call.getInt("page")!!,call.getObject("mark")!!,call.getString("remove")!!)
+                    // Reopen the editor with the learner's wording when it could not be used.
+                    "editText" -> {
+                        val page=call.getInt("page")!!
+                        val mark=view.textBox(page,call.getString("id")!!) ?: error("This text box changed on another device")
+                        editText(page,mark,view.paper.measuredAspect(page).toDouble(),call.getString("text"),call.getString("error"))
+                    }
                     "resize" -> place(view,call)
                     "jump" -> view.paper.jump(call.getInt("page")!!)
                     "fit" -> view.paper.scaleBy(.1f,0f,0f)
@@ -640,7 +648,39 @@ class Tablet : Plugin() {
         }
     }
 
+    // Native dialog: the PDF surface sits above the web page, so a web dialog
+    // would be hidden. The web layer turns the new wording into lettering.
+    internal var textDialog:android.app.AlertDialog?=null
+        private set
+    internal var textField:android.widget.EditText?=null
+        private set
+    private fun editText(page:Int,mark:JSONObject,aspect:Double,draft:String?=null,problem:String?=null) {
+        if(textDialog?.isShowing==true)return
+        val field=android.widget.EditText(activity).apply {
+            setSingleLine()
+            inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            filters=arrayOf(android.text.InputFilter.LengthFilter(400))
+            contentDescription="Text"
+            setText(draft ?: mark.getString("text"));setSelection(text.length);error=problem
+        }
+        val space=(20*activity.resources.displayMetrics.density).roundToInt()
+        val box=FrameLayout(activity).apply { setPadding(space,space/2,space,0);addView(field) }
+        textField=field
+        textDialog=android.app.AlertDialog.Builder(activity).setTitle("Edit text box").setView(box)
+            .setNegativeButton("Cancel",null)
+            .setPositiveButton("Save") { _,_ ->
+                val text=field.text.toString()
+                if(text.trim()!=mark.getString("text"))
+                    notifyListeners("textEdit",JSObject().put("page",page).put("aspect",aspect).put("text",text).put("mark",mark))
+            }
+            .setOnDismissListener { if(textDialog===it){textDialog=null;textField=null} }
+            .show()
+        textDialog?.window?.setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        field.requestFocus()
+    }
+
     private fun dismiss() {
+        textDialog?.dismiss()
         reader?.let {
             (it.parent as? ViewGroup)?.removeView(it)
             it.paper.close()

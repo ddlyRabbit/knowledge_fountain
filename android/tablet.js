@@ -549,7 +549,7 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
       cleanupController=null;controls();
       await control("insertCleanup",{page:target,marks:plan.add,remove:plan.remove.map(x=>x.id)});
       await flush();
-      status.textContent="Cleaned "+plan.accepted+" text group"+(plan.accepted===1?"":"s")+" into text boxes. Other ink retained. Undo restores the handwriting.";
+      status.textContent="Cleaned "+plan.accepted+" text group"+(plan.accepted===1?"":"s")+" into text boxes. Other ink retained. Tap a text box with your finger to edit it; Undo restores the handwriting.";
     }catch(error){showError(error);}
     finally{
       if(locked)await control("endCleanup").catch(showError);
@@ -605,6 +605,17 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
       controls();
       if(drawing){clearTimeout(pageTimer);clearTimeout(saveTimer);}
       else{schedulePages();if(dirty)schedule();}
+    }));
+    // A finger tap on a text box opens a native editor; its wording arrives here.
+    listeners.push(await plugin.addListener("textEdit",async({page:target,mark,aspect,text})=>{
+      try{
+        if(readOnly||!baseReady||closing||exporting||cleaning)throw Error("Try again in a moment.");
+        const {editedTextBox}=await import("/c++/handwriting-cleanup.mjs");
+        await control("replaceText",{page:target,mark:editedTextBox(mark,text,{aspect}),remove:mark.inkId});
+        status.textContent="Text box updated · Undo restores the previous text.";
+      }catch(error){
+        await control("editText",{page:target,id:mark.inkId,text,error:error.message}).catch(()=>showError(error));
+      }
     }));
     listeners.push(await plugin.addListener("inkPause",()=>flush().catch(showError)));
     const digest=stored ? (await plugin.inkDigest({owner:stored.owner,book:id,course:stored.course||activeCourse(),generation:stored.generation})).digest :

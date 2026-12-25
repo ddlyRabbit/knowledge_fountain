@@ -434,6 +434,47 @@ class ReaderTest {
                 finally { reader.finishCleanup() }
             }
             waitFor("window.savedMarks?.some(m=>m.tool==='handwriting-cleanup' && m.text==='Robot notes') && window.verified===2 && !window.savedMarks.some(m=>m.inkId===window.cleanupSource) && document.querySelector('#undo:enabled')")
+            // A finger tap on the text box opens the native editor. Unusable
+            // wording reopens it with the reason; Save is one undo step.
+            fun tablet(activity:MainActivity)=activity.bridge.getPlugin("Tablet").instance as Tablet
+            fun editor(expected:String,replacement:String,rejected:Boolean=false) {
+                var shown=""
+                repeat(80) {
+                    if(shown.isEmpty()){
+                        scenario.onActivity { shown=tablet(it).textField?.takeIf{f->!rejected||f.error!=null}?.text?.toString() ?: "" }
+                        if(shown.isEmpty())SystemClock.sleep(100)
+                    }
+                }
+                assertEquals("Text box editor",expected,shown)
+                scenario.onActivity {
+                    tablet(it).textField!!.setText(replacement)
+                    tablet(it).textDialog!!.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick()
+                }
+            }
+            SystemClock.sleep(250)
+            scenario.onActivity { activity ->
+                val parent=activity.findViewById<ViewGroup>(android.R.id.content)
+                val reader=parent.getChildAt(parent.childCount-1) as Reader
+                val (index,bounds)=reader.paper.pageAt(reader.width/2f,120f)!!
+                assertEquals(1,index)
+                var l=1.0;var r=0.0;var t=1.0;var b=0.0
+                val rings=cleanup.getJSONObject(0).getJSONArray("outlines")
+                for(i in 0 until rings.length()){val ring=rings.getJSONArray(i);for(j in 0 until ring.length() step 2){
+                    l=minOf(l,ring.getDouble(j));r=maxOf(r,ring.getDouble(j));t=minOf(t,ring.getDouble(j+1));b=maxOf(b,ring.getDouble(j+1))}}
+                val px=(bounds.left+(l+r)/2*bounds.width()).toFloat();val py=(bounds.top+(t+b)/2*bounds.height()).toFloat()
+                val start=SystemClock.uptimeMillis()
+                for((action,at) in listOf(MotionEvent.ACTION_DOWN to 0L,MotionEvent.ACTION_UP to 40L)){
+                    val properties=MotionEvent.PointerProperties().apply { id=0; toolType=MotionEvent.TOOL_TYPE_FINGER }
+                    val coords=MotionEvent.PointerCoords().apply { x=px; y=py; pressure=1f }
+                    val event=MotionEvent.obtain(start,start+at,action,1,arrayOf(properties),arrayOf(coords),0,0,1f,1f,0,0,InputDevice.SOURCE_TOUCHSCREEN,0)
+                    reader.dispatchTouchEvent(event);event.recycle()
+                }
+            }
+            editor("Robot notes","\u03c0")
+            editor("\u03c0","Robot nodes",rejected=true)
+            waitFor("window.verified===2 && window.savedMarks.filter(m=>m.tool==='handwriting-cleanup').map(m=>m.text).join()==='Robot nodes' && document.querySelector('#undo:enabled')")
+            js("document.querySelector('#undo').click()")
+            waitFor("window.verified===2 && window.savedMarks.filter(m=>m.tool==='handwriting-cleanup').map(m=>m.text).join()==='Robot notes' && document.querySelector('#undo:enabled')")
             js("document.querySelector('#undo').click()")
             waitFor("window.verified===2 && !window.savedMarks.some(m=>m.tool==='handwriting-cleanup') && document.querySelector('#close:enabled')")
             val afterCleanup=raster()
