@@ -1,0 +1,411 @@
+# Test-only, exact candidate native gates, no production credentials or release.
+name: Learn exact final native short gate
+on:
+  push:
+    branches: [dot/learn-final-exact-native-gate-20261225]
+    paths: ['.github/workflows/learn-final-exact-native-gate.yml']
+permissions:
+  contents: read
+env:
+  CANDIDATE_SHA: b9112eac2c5d9a23c3f75e4a7a98e542c1713629
+  CANDIDATE_TREE: 4d9b3c7ab6e228ff0fd15e3739600e1d32d2c60e
+  EXPECTED_IOS_TESTS: '19'
+concurrency:
+  group: learn-final-exact-native-gate
+  cancel-in-progress: false
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    name: Integrated Learn native features / ${{ matrix.profile.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        profile:
+          - {name: s8-ultra-landscape-240, size: 2960x1848, density: 240, gpu: swiftshader}
+          - {name: s8-ultra-portrait-240, size: 1848x2960, density: 240, gpu: swiftshader}
+          - {name: s8-ultra-landscape-320, size: 2960x1848, density: 320, gpu: swiftshader}
+          - {name: phone-portrait, size: 1080x2400, density: 420, gpu: swiftshader}
+          - {name: phone-landscape, size: 2400x1080, density: 420, gpu: swiftshader}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      - name: Build debug test from exact integrated candidate source
+        working-directory: android
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "$CANDIDATE_SHA"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "$CANDIDATE_TREE"
+          printf '%s\n' '.github/workflows/learn-final-exact-native-gate.yml' 'android/app/src/androidTest/java/co/societyofmind/learn/PrivateDriveCoursePickerTest.kt' 'android/app/src/androidTest/java/co/societyofmind/learn/SharedWorkspaceNativeFeatureTest.kt' 'ios/UITests/LearnUITests.swift' | sort > "$RUNNER_TEMP/expected-diff.txt"
+          git diff --name-only "$CANDIDATE_SHA" HEAD | sort | diff - "$RUNNER_TEMP/expected-diff.txt"
+          git rev-parse HEAD HEAD^{tree} "$CANDIDATE_SHA" "$CANDIDATE_SHA^{tree}"
+          test -f "$GITHUB_WORKSPACE/android/app/src/main/java/co/societyofmind/learn/ReleaseCompatibility.kt"
+          test -f "$GITHUB_WORKSPACE/android/app/src/androidTest/java/co/societyofmind/learn/ReleaseCompatibilityDeviceTest.kt"
+          git diff --exit-code "$CANDIDATE_SHA" HEAD -- "app/src/main/java/co/societyofmind/learn/ReleaseCompatibility.kt" "app/src/androidTest/java/co/societyofmind/learn/ReleaseCompatibilityDeviceTest.kt"
+          node ../scripts/vendor-notebooks.mjs
+          npm ci --ignore-scripts
+          gradle --console=plain :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest
+      - name: Actual API36 private ZIP picker, shared editor and durable minimum build gate
+        timeout-minutes: 32
+        working-directory: android
+        env:
+          PROFILE: ${{ matrix.profile.name }}
+          SCREEN_SIZE: ${{ matrix.profile.size }}
+          SCREEN_DENSITY: ${{ matrix.profile.density }}
+          GPU_MODE: ${{ matrix.profile.gpu }}
+        run: |
+          set -euo pipefail
+          sudo chmod 666 /dev/kvm
+          ulimit -c 0
+          export ANDROID_USER_HOME="$RUNNER_TEMP/android-user"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME" "$RUNNER_TEMP/baseline-diagnostic"
+          sdk_bin="$ANDROID_HOME/cmdline-tools/latest/bin"
+          if [ ! -x "$sdk_bin/sdkmanager" ]; then
+            sdk_bin=$(dirname "$(find -L "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort -V | tail -1)")
+          fi
+          export PATH="$sdk_bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          timeout -k 5s 5m "$sdk_bin/sdkmanager" --sdk_root="$ANDROID_HOME" "platform-tools" "emulator" "system-images;android-36;google_apis;x86_64"
+          printf 'no\n' | timeout -k 5s 30s "$sdk_bin/avdmanager" create avd -f -n device -p "$ANDROID_AVD_HOME/device.avd" -k "system-images;android-36;google_apis;x86_64"
+          config="$ANDROID_AVD_HOME/device.avd/config.ini"
+          sed -i -E '/^hw\.lcd\.(width|height|density)[[:space:]]*=/d' "$config"
+          printf '\nhw.lcd.width=%s\nhw.lcd.height=%s\nhw.lcd.density=%s\n' "${SCREEN_SIZE%x*}" "${SCREEN_SIZE#*x}" "$SCREEN_DENSITY" >> "$config"
+          export ANDROID_SERIAL=emulator-5554
+          out="$RUNNER_TEMP/baseline-diagnostic"
+          device(){ timeout -k 3s 10s adb -s "$ANDROID_SERIAL" "$@"; }
+          online(){ [ "$(timeout -k 2s 4s adb -s "$ANDROID_SERIAL" get-state 2>/dev/null)" = device ]; }
+          cleanup(){
+            result=$?;trap - EXIT;set +e
+            if online; then
+              device logcat -d -b crash > "$out/last-crash.log"
+              device logcat -d -s LayoutRegression:I AndroidRuntime:E TestRunner:E chromium:E > "$out/device.log"
+              adb exec-out screencap -p > "$out/final-screen.png" || true
+              device shell dumpsys window > "$out/window.txt" || true
+              device emu kill
+            fi
+            kill -TERM "$emulator_pid" 2>/dev/null
+            exit "$result"
+          }
+          grep -E '^Pkg\.Revision[[:space:]]*=' "$ANDROID_HOME/emulator/source.properties" || true
+          echo "Exact candidate source $(git rev-parse HEAD); API36 x86_64; $PROFILE; $SCREEN_SIZE @ $SCREEN_DENSITY; GPU=$GPU_MODE"
+          "$ANDROID_HOME/emulator/emulator" -avd device -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu "$GPU_MODE" -memory 4096 -skin "$SCREEN_SIZE" > "$out/emulator.log" 2>&1 &
+          emulator_pid=$!;trap cleanup EXIT
+          for _ in $(seq 1 60); do
+            kill -0 "$emulator_pid"
+            if online && device shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' | grep -qx 1; then break; fi
+            sleep 3
+          done
+          online
+          device shell getprop sys.boot_completed | tr -d '\r' | grep -qx 1
+          device shell wm size | tr -d '\r' | grep -Fx "Physical size: $SCREEN_SIZE"
+          device shell wm density | tr -d '\r' | grep -Fx "Physical density: $SCREEN_DENSITY"
+          device shell getprop ro.build.fingerprint | tee "$out/system-image.txt"
+          device shell input keyevent 82
+          device shell wm dismiss-keyguard || true
+          device shell input keyevent KEYCODE_HOME
+          # Strict preflight: don't treat SystemUI ANR or a lockscreen as valid product UI.
+          home=$(device shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tr -d '\r' | tail -1 | cut -d/ -f1)
+          test -n "$home"
+          ready=0
+          for _ in $(seq 1 30); do
+            device shell dumpsys window > "$out/boot-window.txt"
+            focus=$(grep -m1 'mCurrentFocus=' "$out/boot-window.txt" || true)
+            if printf '%s\n' "$focus" | grep -Fq "$home" && ! printf '%s\n' "$focus" | grep -Eiq 'Application Not Responding|ANR|has stopped|system error'; then ready=1; break; fi
+            sleep 2
+          done
+          device logcat -d -b crash > "$out/boot-crash.log"
+          test "$ready" -eq 1
+          test ! -s "$out/boot-crash.log"
+          timeout -k 5s 90s adb install -r app/build/outputs/apk/debug/app-debug.apk
+          timeout -k 5s 90s adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          package=co.societyofmind.learn.preview
+          runner="$package.test/androidx.test.runner.AndroidJUnitRunner"
+          device logcat -c -b crash || true
+          timeout -k 10s 8m adb shell am instrument -w -e class co.societyofmind.learn.PrivateDriveCoursePickerTest "$runner" | tee "$out/picker.txt"
+          grep -Eq '^OK \(1 tests?\)' "$out/picker.txt"
+          if grep -Eqi 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed|No tests found' "$out/picker.txt"; then echo "Instrumentation failure in picker.txt"; exit 1; fi
+          device logcat -d -b crash > "$out/picker-crash.log"
+          test ! -s "$out/picker-crash.log"
+          device shell am force-stop "$package"
+          device shell am force-stop "$package.test"
+          device shell pm clear "$package" | grep -q Success
+          device logcat -c -b crash || true
+          timeout -k 10s 10m adb shell am instrument -w -e class co.societyofmind.learn.SharedWorkspaceNativeFeatureTest "$runner" | tee "$out/shared-features.txt"
+          grep -Eq '^OK \(1 tests?\)' "$out/shared-features.txt"
+          if grep -Eqi 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed|No tests found' "$out/shared-features.txt"; then echo "Instrumentation failure in shared-features.txt"; exit 1; fi
+          device logcat -d -b crash > "$out/shared-crash.log"
+          test ! -s "$out/shared-crash.log"
+          device shell am force-stop "$package"
+          device shell am force-stop "$package.test"
+          device shell pm clear "$package" | grep -q Success
+          device logcat -c -b crash || true
+          timeout -k 10s 5m adb shell am instrument -w -e class co.societyofmind.learn.ReleaseCompatibilityDeviceTest "$runner" | tee "$out/minimum-build-device.txt"
+          grep -Eq '^OK \(1 tests?\)' "$out/minimum-build-device.txt"
+          if grep -Eqi 'FAILURES!!!|INSTRUMENTATION_FAILED|Process crashed|No tests found' "$out/minimum-build-device.txt"; then echo "Instrumentation failure in minimum-build-device.txt"; exit 1; fi
+          device logcat -d -b crash > "$out/minimum-build-crash.log"
+          test ! -s "$out/minimum-build-crash.log"
+          printf 'PASS exact_parent=%s exact_tree=%s profile=%s private_picker=1 shared_editor=1 minimum_build=1 utc=%s\n' "$CANDIDATE_SHA" "$CANDIDATE_TREE" "$PROFILE" "$(date -u +%FT%TZ)" | tee "$out/gate.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: learn-final-native-features-${{ matrix.profile.name }}
+          if-no-files-found: error
+          path: ${{ runner.temp }}/baseline-diagnostic
+          retention-days: 7
+
+  simulator:
+    name: iOS 26 / iPad and iPhone sequential
+    runs-on: macos-15
+    timeout-minutes: 65
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify exact frozen product and test-only changes
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "$CANDIDATE_SHA"
+          test "$(git rev-parse 'HEAD^^{tree}')" = "$CANDIDATE_TREE"
+          printf '%s\n' '.github/workflows/learn-final-exact-native-gate.yml' 'android/app/src/androidTest/java/co/societyofmind/learn/PrivateDriveCoursePickerTest.kt' 'android/app/src/androidTest/java/co/societyofmind/learn/SharedWorkspaceNativeFeatureTest.kt' 'ios/UITests/LearnUITests.swift' | sort > "$RUNNER_TEMP/expected-diff.txt"
+          git diff --name-only "$CANDIDATE_SHA" HEAD | sort | diff - "$RUNNER_TEMP/expected-diff.txt"
+          git rev-parse HEAD HEAD^{tree} "$CANDIDATE_SHA" "$CANDIDATE_SHA^{tree}"
+          test -f "$GITHUB_WORKSPACE/android/app/src/main/java/co/societyofmind/learn/ReleaseCompatibility.kt"
+          test -f "$GITHUB_WORKSPACE/android/app/src/androidTest/java/co/societyofmind/learn/ReleaseCompatibilityDeviceTest.kt"
+          git diff --exit-code "$CANDIDATE_SHA" HEAD -- android/app/src/main/java/co/societyofmind/learn/ReleaseCompatibility.kt android/app/src/androidTest/java/co/societyofmind/learn/ReleaseCompatibilityDeviceTest.kt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Select verified Xcode 26.3
+        run: |
+          test -d /Applications/Xcode_26.3.app/Contents/Developer
+          echo 'DEVELOPER_DIR=/Applications/Xcode_26.3.app/Contents/Developer' >> "$GITHUB_ENV"
+      - run: |
+          xcodebuild -version | tee "$RUNNER_TEMP/xcode-version.txt"
+          grep -E '^Xcode 26\.' "$RUNNER_TEMP/xcode-version.txt"
+          xcrun --sdk iphonesimulator --show-sdk-version | grep -E '^26\.'
+          brew install xcodegen
+          cd ios && xcodegen generate
+      - name: Validate auth and native candidate assets
+        run: |
+          node scripts/vendor-notebooks.mjs
+          node worker/tests/ios-auth.mjs
+          node worker/tests/google-auth.mjs
+          node tests/shared-drive-session.mjs
+          node tests/ios-web-session-bridge.mjs
+          node tests/ios-native-export.mjs
+          node --check ios/scripts/fixture-server.mjs
+          node --check ios/Resources/native-pencil.js
+          python3 - <<'PYPLIST'
+          import plistlib
+          a=plistlib.load(open('ios/App/Info.plist','rb'));b=plistlib.load(open('ios/App/DebugInfo.plist','rb'))
+          assert a['WKAppBoundDomains']==['learn.societyofmind.co','api.societyofmind.co']
+          assert b['WKAppBoundDomains']==a['WKAppBoundDomains']+['localhost']
+          assert 'NSAppTransportSecurity' not in a
+          PYPLIST
+      - name: Select both real iOS 26 simulator devices
+        run: |
+          xcrun simctl list devices available -j > "$RUNNER_TEMP/sim.json"
+          python3 - <<'PYSIM' >> "$GITHUB_ENV"
+          import json,os
+          data=json.load(open(os.environ['RUNNER_TEMP']+'/sim.json'))['devices']
+          for prefix,key in [('iPad','IPAD'),('iPhone','IPHONE')]:
+              matches=[(k,x) for k,items in data.items() if 'iOS-26' in k for x in items if x.get('isAvailable') and x['name'].startswith(prefix)]
+              assert matches, prefix
+              runtime, device=matches[0]
+              assert device.get('deviceTypeIdentifier'), device
+              print(key+"_UDID="+device['udid'])
+              print(key+"_NAME="+device['name'])
+              print(key+"_TYPE="+device['deviceTypeIdentifier'])
+              print(key+"_RUNTIME="+runtime)
+          assert os.path.isfile(os.environ['RUNNER_TEMP']+'/sim.json')
+          PYSIM
+      - name: Compile exact common simulator targets once
+        run: |
+          # Build-only actions need no simulator boot; defer CoreSimulator
+          # startup until the exact signed test targets exist.
+          xcodebuild -quiet -project ios/Learn.xcodeproj -scheme Learn -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO -derivedDataPath "$RUNNER_TEMP/release" build
+          xcodebuild -quiet -project ios/Learn.xcodeproj -scheme Learn -configuration Debug -destination "platform=iOS Simulator,id=$IPAD_UDID" CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=- ENABLE_DEBUG_DYLIB=NO -derivedDataPath "$RUNNER_TEMP/learn" build-for-testing
+          app="$RUNNER_TEMP/learn/Build/Products/Debug-iphonesimulator/Learn.app"
+          runner="$RUNNER_TEMP/learn/Build/Products/Debug-iphonesimulator/LearnUITests-Runner.app"
+          codesign --verify --deep --strict "$app"
+          codesign --verify --deep --strict "$runner"
+          codesign -d --entitlements :- "$app"
+          shasum -a 256 "$app/Learn"
+      - name: Prepare bounded simulator startup with clean recovery
+        run: |
+          cat > "$RUNNER_TEMP/ci-simulator-boot.py" <<'PYBOOT'
+          import argparse
+          import datetime
+          import json
+          import os
+          import pathlib
+          import subprocess
+          import sys
+          import uuid
+
+          p = argparse.ArgumentParser()
+          p.add_argument("mode", choices=["boot", "shutdown"])
+          p.add_argument("device")
+          p.add_argument("original")
+          p.add_argument("device_type")
+          p.add_argument("runtime")
+          args = p.parse_args()
+          root = pathlib.Path(os.environ["RUNNER_TEMP"])
+          diag = root / "simulator-diagnostics"
+          diag.mkdir(exist_ok=True)
+          note = diag / (args.device + ".log")
+          state = diag / (args.device + ".udid")
+
+          def log(message):
+              t = datetime.datetime.now(datetime.timezone.utc).isoformat()
+              line = f"{t} {message}"
+              with note.open("a", encoding="utf-8") as handle:
+                  handle.write(line + "\n")
+              print(line, file=sys.stderr, flush=True)
+
+          def sim(argv, timeout, required=True):
+              command = ["xcrun", "simctl", *argv]
+              log("$ " + " ".join(command))
+              try:
+                  result = subprocess.run(command, timeout=timeout, check=False, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+              except subprocess.TimeoutExpired as exc:
+                  output = exc.stdout or b""
+                  if isinstance(output, bytes):
+                      output = output.decode("utf-8", "replace")
+                  log("Simulator command timed out after %ss: %s" % (timeout, output))
+                  if required:
+                      raise
+                  return ""
+              log("exit=%s %s" % (result.returncode, result.stdout.rstrip()))
+              if required:
+                  result.check_returncode()
+              return result.stdout
+
+          def confirm_identity(udid):
+              devices = json.loads(sim(["list", "devices", "available", "-j"], 75))["devices"]
+              matches = [d for d in devices.get(args.runtime, []) if d["udid"] == udid and d.get("isAvailable")]
+              assert len(matches) == 1, "Selected simulator unavailable in exact iOS 26 runtime"
+              d = matches[0]
+              assert d.get("deviceTypeIdentifier") == args.device_type, "Wrong hardware profile"
+              return d
+
+          current = state.read_text().strip() if state.exists() else args.original
+          if args.mode == "shutdown":
+              sim(["shutdown", current], 75, required=False)
+              sys.exit(0)
+
+          assert "iOS-26" in args.runtime
+          try:
+              confirm_identity(current)
+              sim(["boot", current], 120, required=False)
+              sim(["bootstatus", current, "-b"], 360)
+              assert confirm_identity(current)["state"] == "Booted"
+          except (subprocess.SubprocessError, AssertionError, ValueError) as exc:
+              log("First boot failed; retry with a new simulator of the same runtime and device type: " + str(exc))
+              sim(["shutdown", current], 75, required=False)
+              if current != args.original:
+                  sim(["delete", current], 75, required=False)
+              name = "Learn CI " + args.device + " " + uuid.uuid4().hex[:8]
+              current = sim(["create", name, args.device_type, args.runtime], 180).strip()
+              assert uuid.UUID(current)
+              try:
+                  confirm_identity(current)
+                  sim(["boot", current], 120, required=False)
+                  sim(["bootstatus", current, "-b"], 600)
+                  assert confirm_identity(current)["state"] == "Booted"
+              except BaseException:
+                  sim(["shutdown", current], 75, required=False)
+                  sim(["delete", current], 75, required=False)
+                  raise
+
+          state.write_text(current + "\n")
+          log("Verified booted simulator: " + current)
+          print(current)
+          PYBOOT
+      - name: Test both actual devices with separate cold state
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/native"
+          node ios/scripts/fixture-server.mjs > "$RUNNER_TEMP/native/fixture.log" 2>&1 &
+          fixture=$!
+          trap 'code=$?; kill "$fixture" 2>/dev/null || true; exit "$code"' EXIT
+          for i in {1..30}; do curl -fsS http://localhost:18765/__test/reset >/dev/null && break; sleep 1; done
+          curl -fsS http://localhost:18765/__test/reset >/dev/null
+          app="$RUNNER_TEMP/learn/Build/Products/Debug-iphonesimulator/Learn.app"
+          expected=$(grep -hE "^ *(@MainActor +)?func test[A-Z]" ios/Tests/*.swift ios/UITests/*.swift | wc -l | xargs)
+          test "$expected" -eq "$EXPECTED_IOS_TESTS"
+          test "$expected" -ge 19
+          failures=0
+          for device in IPAD IPHONE; do
+            if [ "$device" = IPAD ]; then original="$IPAD_UDID"; name="$IPAD_NAME"; type="$IPAD_TYPE"; runtime="$IPAD_RUNTIME"; else original="$IPHONE_UDID"; name="$IPHONE_NAME"; type="$IPHONE_TYPE"; runtime="$IPHONE_RUNTIME"; fi
+            echo "::group::$name ($original)"
+            if ! udid=$(python3 "$RUNNER_TEMP/ci-simulator-boot.py" boot "$device" "$original" "$type" "$runtime"); then
+              echo "$device simulator startup failed" | tee -a "$RUNNER_TEMP/native/report.log"
+              failures=$((failures+1))
+              echo "::endgroup::"
+              continue
+            fi
+            echo "$device simulator=$udid runtime=$runtime type=$type" | tee -a "$RUNNER_TEMP/native/report.log"
+            xcrun simctl uninstall "$udid" co.societyofmind.learn.ios || true
+            curl -fsS http://localhost:18765/__test/reset >/dev/null
+            xcrun simctl install "$udid" "$app"
+            if ! xcrun simctl launch "$udid" co.societyofmind.learn.ios --learn-fixture-origin=http://localhost:18765; then
+              echo "$device direct launch failed" | tee -a "$RUNNER_TEMP/native/report.log"
+              failures=$((failures+1))
+              xcrun simctl spawn "$udid" log show --last 2m --style compact --predicate 'process == "amfid" OR process == "Learn" OR process == "SpringBoard"' > "$RUNNER_TEMP/native/$device-launch.log" || true
+            else
+              xcrun simctl terminate "$udid" co.societyofmind.learn.ios || true
+              result="$RUNNER_TEMP/native/$device.xcresult"
+              log="$RUNNER_TEMP/native/$device-tests.log"
+              set +e
+              xcodebuild -project ios/Learn.xcodeproj -scheme Learn -configuration Debug -destination "platform=iOS Simulator,id=$udid" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=- ENABLE_DEBUG_DYLIB=NO -derivedDataPath "$RUNNER_TEMP/learn" -resultBundlePath "$result" test-without-building 2>&1 | tee "$log"
+              code=${PIPESTATUS[0]}
+              set -e
+              passed=$(grep -cE 'Test Case .* passed' "$log" || true)
+              if [ "$code" -ne 0 ] || [ "$passed" -ne "$expected" ] || grep -Eq 'Test Case .* (failed|skipped)' "$log"; then
+                failures=$((failures+1))
+              fi
+              echo "$device tests=$passed/$expected exit=$code utc=$(date -u +%FT%TZ)" | tee -a "$RUNNER_TEMP/native/report.log"
+              if test -d "$result"; then
+                if ! xcrun xcresulttool get test-results summary --path "$result" | tee "$RUNNER_TEMP/native/$device-summary.json"; then
+                  failures=$((failures+1))
+                elif ! python3 - "$RUNNER_TEMP/native/$device-summary.json" "$expected" <<'PYRESULT'
+          import json,sys
+          j=json.load(open(sys.argv[1])); n=int(sys.argv[2])
+          assert j["passedTests"]==n and j["failedTests"]==0 and j["skippedTests"]==0 and j["totalTestCount"]==n and j.get("expectedFailures",0)==0, j
+          PYRESULT
+                then failures=$((failures+1)); fi
+              else
+                failures=$((failures+1))
+              fi
+            fi
+            python3 "$RUNNER_TEMP/ci-simulator-boot.py" shutdown "$device" "$original" "$type" "$runtime"
+            echo "::endgroup::"
+          done
+          test "$failures" -eq 0
+          test -s "$RUNNER_TEMP/native/IPAD-summary.json"
+          test -s "$RUNNER_TEMP/native/IPHONE-summary.json"
+          printf 'PASS exact_parent=%s exact_tree=%s iPad=%s iPhone=%s utc=%s\n' "$CANDIDATE_SHA" "$CANDIDATE_TREE" "$expected" "$expected" "$(date -u +%FT%TZ)" | tee -a "$RUNNER_TEMP/native/report.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: learn-ios-sequential-xcresults
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/native
+            ${{ runner.temp }}/simulator-diagnostics
+          retention-days: 7
