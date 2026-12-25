@@ -74,8 +74,8 @@ const reused=["vendor/pdf-lib.mjs","vendor/pdf-lib-LICENSE.md","vendor/pdfjs/pdf
 // origin-gated UIKit/WKWebView host with the same shared adapter contract.
 // The meeting runtime is large and unused by the embedded recording/ASR gate;
 // only shared section metadata, user-authorized playback and text UI are pinned.
-const standaloneOnly=["notebooks.webmanifest","notebooks-192.png","notebooks-512.png","notebooks-sw.js","notebooks-sw-assets.js","pwa.css","src/notebooks-home.js","src/pwa-install.js","src/macos-download.js","src/macos-release-config.js","native-pencil-host.js","vendor/apple-signin.png","vendor/apple-signin-white.png","vendor/google-signin.png","vendor/google-signin-dark.png","vendor/google-signin-ios.png","vendor/google-signin-ios-dark.png"];
-const embeddedFiles=dir=>listing(dir).filter(p=>!reused.includes(p)&&!standaloneOnly.includes(p)&&!p.startsWith("vendor/meeting-asr/")&&!p.startsWith("vendor/meeting-qwen/")&&!p.startsWith("src/vendor/noble-hashes/")&&p!=="src/meeting-web-qwen.js"&&!p.startsWith("meeting-runtime-notices/")&&!hostFiles.includes(p));
+const standaloneOnly=["notebooks.webmanifest","notebooks-192.png","notebooks-512.png","notebooks-sw.js","notebooks-sw-assets.js","pwa.css","src/notebooks-home.js","src/pwa-install.js","src/macos-download.js","src/macos-release-config.js","native-pencil-host.js","microsoft-auth-redirect.html","src/microsoft-auth-redirect.js","vendor/apple-signin.png","vendor/apple-signin-white.png","vendor/google-signin.png","vendor/google-signin-dark.png","vendor/google-signin-ios.png","vendor/google-signin-ios-dark.png"];
+const embeddedFiles=dir=>listing(dir).filter(p=>!reused.includes(p)&&!standaloneOnly.includes(p)&&!p.startsWith("vendor/meeting-asr/")&&!p.startsWith("vendor/meeting-qwen/")&&!p.startsWith("vendor/meeting-ggml/")&&!p.startsWith("vendor/msal-")&&!p.startsWith("src/vendor/noble-hashes/")&&p!=="src/meeting-web-qwen.js"&&!p.startsWith("meeting-runtime-notices/")&&!hostFiles.includes(p));
 const hostFiles=["src/host-cloud.js"];
 if(sync){
   assert.ok(source,"--sync needs an explicit reviewed source snapshot");
