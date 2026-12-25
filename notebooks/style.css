@@ -178,6 +178,9 @@ aside footer #updatesOpen{min-height:36px;padding:4px 0}.form-actions{flex-wrap:
  aside footer button{min-height:44px}
 }
 
+/* Announce pending storage actions without taking screen space on phones. */
+.storage-action-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+
 /* Learn's embedded chrome uses the exact Learn palette. The paper itself
    stays white so original pen/highlighter colors remain legible. */
 body.embedded-notebooks{

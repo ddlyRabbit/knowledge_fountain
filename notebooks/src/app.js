@@ -18,6 +18,7 @@ import * as standaloneCloud from './cloud.js';
 import {CourseNotebooks,pagesFor} from './course-notebooks.js';
 import {CoursePdfs,isCoursePdf} from './course-pdfs.js';
 import {SearchUI} from './search-ui.js';
+import {StorageActionUI,StorageSyncQueueUI} from './storage-action-ui.js';
 const embedded=window.parent!==window&&new URLSearchParams(location.search).get('embed')==='1';
 const cloud=embedded?(await import('./host-cloud.js')).studyDriveAdapter:standaloneCloud;
 const hostSend=message=>{if(embedded)window.parent.postMessage(message,location.origin);};
@@ -96,12 +97,13 @@ function button(text,fn,klass=''){const b=el('button',text,{class:klass,type:'bu
 function field(label,input){const l=el('label',undefined,{class:'field'});l.append(el('span',label),input);return l;}
 function input(value='',type='text'){const i=el('input',undefined,{type});i.value=value;return i;}
 function select(values){const s=el('select');for(const [v,t]of values)s.add(new Option(t,v));return s;}
-let thumbnailSession=null;
+let thumbnailSession=null,dialogRevision=0;
+const ownsDialog=revision=>$("dialog").open&&dialogRevision===revision;
 function disposeThumbnails(){thumbnailSession?.();thumbnailSession=null;}
-function modal(title,...nodes){disposeThumbnails();pencilAdapter?.cancel();$('dialogTitle').textContent=title;$('dialogBody').replaceChildren(...nodes);if(!$('dialog').open)$('dialog').showModal();pencilAdapter?.refresh();return $('dialogBody');}
+function modal(title,...nodes){++dialogRevision;disposeThumbnails();pencilAdapter?.cancel();$('dialogTitle').textContent=title;$('dialogBody').replaceChildren(...nodes);if(!$('dialog').open)$('dialog').showModal();pencilAdapter?.refresh();return $('dialogBody');}
 let pdfDialogOperation=null,preparedPdfExport=null;
-function close(){notebookLock?.cancelPending();disposeThumbnails();if(pdfDialogOperation)pdfDialogOperation.abort();preparedPdfExport=null;if($('dialog').open)$('dialog').close();pencilAdapter?.refresh();}
-$('dialog').addEventListener('cancel',()=>{notebookLock?.cancelPending();pdfDialogOperation?.abort();preparedPdfExport=null;});
+function close(){++dialogRevision;notebookLock?.cancelPending();disposeThumbnails();if(pdfDialogOperation)pdfDialogOperation.abort();preparedPdfExport=null;if($('dialog').open)$('dialog').close();pencilAdapter?.refresh();}
+$('dialog').addEventListener('cancel',()=>{++dialogRevision;notebookLock?.cancelPending();pdfDialogOperation?.abort();preparedPdfExport=null;});
 function closePdfProgress(controller){if(pdfDialogOperation===controller){pdfDialogOperation=null;close();}}
 function pdfProgressDialog(title,controller,message){
  const status=el('p',message,{role:'status','aria-live':'polite'}),bar=el('progress',undefined,{max:'100','aria-label':title});bar.style.width='100%';pdfDialogOperation=controller;
@@ -574,19 +576,32 @@ async function importBytes(name,bytes,options={}){
  const updated=await library.update(d.id,{pages:Array.from({length:count},(_,i)=>({id:'pdf-'+(i+1),template:null}))});abortIfNeeded(signal);
  await openDoc(updated.id);return updated;
 }
+async function selectedCloudAccount(provider,accountId){
+ return Boolean(accountId&&(await cloud.listConnections()).some(c=>c.provider===provider&&c.accountId===accountId));
+}
+async function bindImportedCloud(doc,provider,accountId){
+ // A completed public download remains an independent local copy if the
+ // selected storage connection disappeared or changed while importing.
+ if(!await selectedCloudAccount(provider,accountId))throw Error('Storage account changed or disconnected. PDF remains on this device; no cloud copy was sent.');
+ try{return await sync.bindDoc(doc.id,provider,accountId);}
+ catch(error){if(!await selectedCloudAccount(provider,accountId))throw Error('Storage account changed or disconnected. PDF remains on this device; no cloud copy was sent.');throw error;}
+}
 async function importLink(){
- if(!await checkNewWorkspace())return;
+ const initialRevision=dialogRevision;if(!await checkNewWorkspace())return;
  const url=input('','url');url.placeholder='https://example.com/paper.pdf';
- const connections=await cloud.listConnections(),targets=[['local','On this device']];
+ const connections=await cloud.listConnections(),targets=[['local','On this device']];if(initialRevision!==dialogRevision)return;
  for(const c of connections)targets.push([c.provider,providerName(c.provider)+' · private app folder']);
  if(native?.pickFolder)targets.push(['native','A private Files folder…']);
  const target=select(targets);if(connections.length===1)target.value=connections[0].provider;
  modal('Import a PDF link',el('p','Download a private copy of a public HTTPS PDF. Only use links you trust. No account cookies are sent to the source. '+(native?'Native transfers support PDFs up to 200 MiB; available device memory and storage can affect large document rendering.':'The browser requires the source to permit cross-origin requests.')+'',{class:'muted'}),field('Web PDF address',url),field('Save to',target),
  actions(button('Cancel',close),button('Download',async()=>{if(busy)return;busy=true;const controller=new AbortController();try{
-  let folder=null;if(target.value==='native'){const ok=window.confirm('Choose a folder that only you can access. System folders may be shared. Continue?');if(!ok)return;folder=await native.pickFolder();}
-  const destination=target.value,webUrl=url.value,progress=pdfProgressDialog('Importing PDF',controller,'Downloading the private copy…'),onProgress=p=>progress(phaseLabel(p),p.loaded,p.total);const {name,bytes}=await fetchPdfUrl(webUrl,{signal:controller.signal,onProgress});abortIfNeeded(controller.signal);const doc=await importBytes(name,bytes,{webUrl,signal:controller.signal,onProgress});abortIfNeeded(controller.signal);
+  const destination=target.value,webUrl=url.value,expectedAccountId=connections.find(c=>c.provider===destination)?.accountId,selectionRevision=dialogRevision;
+  if(!['local','native'].includes(destination)&&!await selectedCloudAccount(destination,expectedAccountId))throw Error('Storage account changed or disconnected. Reopen the PDF link import to select storage.');
+  let folder=null;if(destination==='native'){const ok=window.confirm('Choose a folder that only you can access. System folders may be shared. Continue?');if(!ok)return;folder=await native.pickFolder();}
+  if(!ownsDialog(selectionRevision))return;
+  const progress=pdfProgressDialog('Importing PDF',controller,'Downloading the private copy…'),onProgress=p=>progress(phaseLabel(p),p.loaded,p.total);const {name,bytes}=await fetchPdfUrl(webUrl,{signal:controller.signal,onProgress});abortIfNeeded(controller.signal);const doc=await importBytes(name,bytes,{webUrl,signal:controller.signal,onProgress});abortIfNeeded(controller.signal);
   if(destination==='native'){await sync.bindNativeFolder(doc.id,folder,true);current=await library.get(doc.id);await sync.syncNativeFolder(folder,true);toast('Private folder copy synced.');}
-  else if(destination!=='local'){await sync.bindDoc(doc.id,destination);current=await library.get(doc.id);await runSync(destination);toast('Private cloud copy synced.');}
+  else if(destination!=='local'){await bindImportedCloud(doc,destination,expectedAccountId);current=await library.get(doc.id);if(await runSync(destination,expectedAccountId))toast('Private cloud copy synced.');else toast('Private PDF saved; cloud sync is pending.');}
   else toast('Private local copy imported. Choose storage to sync it.');
  }catch(e){if(controller.signal.aborted)toast('Import cancelled. Any committed private copy is retained.');else throw e;}finally{busy=false;closePdfProgress(controller);}},'primary')));
 }
@@ -597,7 +612,7 @@ async function scanDocument(){
  let nativeScan=typeof window.notebooksDevice?.scanDocument==='function'?()=>window.notebooksDevice.scanDocument():null;
  const pages=[],name=input('Scanned document'),connections=await cloud.listConnections(),targets=[['local','On this device']];for(const c of connections)targets.push([c.provider,providerName(c.provider)+' · private app folder']);if(native?.pickFolder)targets.push(['native','A private Files folder…']);const target=select(targets);let token=0,controller=new AbortController(),scanBytes=null,previewUrl=null;
  const revoke=()=>{if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;};controller.signal.addEventListener('abort',()=>{++token;revoke();scanBytes=null;pages.length=0;},{once:true});const discard=()=>{controller.abort();revoke();scanBytes=null;pages.length=0;close();};
- const save=async bytes=>{if(!await checkNewWorkspace())return;if(!bytes?.length)throw Error('No scan pages to save.');const selected=target.value,title=name.value.trim()||'Scanned document',expected=connections.find(c=>c.provider===selected)?.accountId;let folder=null;if(selected==='native'){if(!window.confirm('Choose a private folder that only you can access. Continue?')){if(pages.length)await show(0);else showNativePrepared();return;}folder=await native.pickFolder();if(!folder?.token){if(pages.length)await show(0);else showNativePrepared();return;}}pdfDialogOperation=null;const progress=pdfProgressDialog('Saving private scan',controller,'Creating annotatable PDF…');busy=true;try{const doc=await importBytes(title+'.pdf',bytes,{signal:controller.signal,onProgress:p=>progress(phaseLabel(p),p.loaded,p.total)});if(selected!=='local'){abortIfNeeded(controller.signal);if(selected==='native'){await sync.bindNativeFolder(doc.id,folder,true);current=await library.get(doc.id);await sync.syncNativeFolder(folder,true);}else{if(!expected)throw Error('Storage account changed. Scan was saved on this device.');await sync.bindDoc(doc.id,selected,expected);current=await library.get(doc.id);await runSync(selected);}}toast('Private scan saved.');revoke();pages.length=0;scanBytes=null;}catch(e){if(controller.signal.aborted)toast('Scan cancelled. Any committed private copy is retained.');else throw e;}finally{busy=false;closePdfProgress(controller);}};
+ const save=async bytes=>{if(!await checkNewWorkspace())return;if(!bytes?.length)throw Error('No scan pages to save.');const selected=target.value,title=name.value.trim()||'Scanned document',expected=connections.find(c=>c.provider===selected)?.accountId;let folder=null;if(selected==='native'){if(!window.confirm('Choose a private folder that only you can access. Continue?')){if(pages.length)await show(0);else showNativePrepared();return;}folder=await native.pickFolder();if(!folder?.token){if(pages.length)await show(0);else showNativePrepared();return;}}pdfDialogOperation=null;const progress=pdfProgressDialog('Saving private scan',controller,'Creating annotatable PDF…');busy=true;try{const doc=await importBytes(title+'.pdf',bytes,{signal:controller.signal,onProgress:p=>progress(phaseLabel(p),p.loaded,p.total)});if(selected!=='local'){abortIfNeeded(controller.signal);if(selected==='native'){await sync.bindNativeFolder(doc.id,folder,true);current=await library.get(doc.id);await sync.syncNativeFolder(folder,true);}else{if(!expected)throw Error('Storage account changed. Scan was saved on this device.');await sync.bindDoc(doc.id,selected,expected);current=await library.get(doc.id);await runSync(selected,expected);}}toast('Private scan saved.');revoke();pages.length=0;scanBytes=null;}catch(e){if(controller.signal.aborted)toast('Scan cancelled. Any committed private copy is retained.');else throw e;}finally{busy=false;closePdfProgress(controller);}};
  const nativeBridge=()=>native;let nativePageCount=0;const showNativePrepared=()=>{modal('Save scanned document',el('p',nativePageCount+' pages captured. Your scan stays local until you choose private storage.'),field('Document name',name),field('Save to',target),actions(button('Discard',discard),button('Save scan',()=>save(scanBytes),'primary')));pdfDialogOperation=controller;};
  const nativeCapture=async()=>{const mine=++token;let result;try{result=await nativeScan();if(result?.cancelled||result?.unavailable){if(result?.unavailable)toast('Native scanner unavailable. Use the camera or image picker instead.');return;}if(!result?.token||result.mimeType!=='application/pdf'||!Number.isSafeInteger(result.pageCount)||result.pageCount<1||result.pageCount>SCAN_LIMITS.pages){if(result?.token)await nativeBridge().releaseTransfer({token:result.token});throw Error('Invalid scanner result.');}const bytes=await readTransfer(nativeBridge(),result,SCAN_LIMITS.outputBytes,{signal:controller.signal});if(mine!==token||controller.signal.aborted)return;scanBytes=bytes;nativePageCount=result.pageCount;revoke();pages.length=0;showNativePrepared();}catch(e){if(!controller.signal.aborted)throw e;}};
  const picker=(camera=false)=>{const i=el('input',undefined,{type:'file',accept:'image/jpeg,image/png,.jpg,.jpeg,.png'});if(camera)i.setAttribute('capture','environment');else i.multiple=true;i.onchange=safe(async()=>{const files=[...i.files];if(pages.length+files.length>SCAN_LIMITS.pages)throw Error('Scan supports at most 40 pages.');i.disabled=true;try{for(const file of files){const next=await scanImage(file,{signal:controller.signal});if(pages.reduce((n,p)=>n+p.blob.size,0)+next.blob.size>SCAN_LIMITS.outputBytes)throw Error('Scan exceeds the 100 MiB local preview budget. Save the current pages first.');pages.push(next);}await show(Math.max(0,pages.length-1));}finally{i.disabled=false;}});return i;};
@@ -726,13 +741,16 @@ async function docActions(){
  if(pendingOpen||!current)return;
  const body=el('div');body.append(button(continuous.enabled?'Single page view':'Continuous pages',()=>{close();return toggleContinuous();}),button(writingMode?'Exit writing window':'Writing window',()=>{close();return toggleWritingWindow();}),button('Study sources',study.showSources));if(canEditWorkspace())body.append(button('Organize · folder, tags and pin',study.showOrganize),button('Restore original handwriting',()=>{close();return restoreCleanup();}),button('Handwriting language…',()=>{close();cleanupLanguageDialog();}),button('Selected handwriting / manual text…',()=>{close();manualCleanup();}));else body.append(button('Membership',openMembership));body.append(el('p','Choose where this document is kept. The local copy remains available offline.',{class:'muted'}));
  if(isCoursePdf(current)){body.append(el('p','This PDF belongs to your private Learn course. It is already shared through your own Google Drive. Removing a course in Learn hides its materials; it does not delete notes used by another course.',{class:'muted'}));body.append(button('Make available offline',()=>reliability.offline(current)),button('Export editable archive…',()=>reliability.showExport(current)),button('Remove this device’s cached PDF',async()=>{const id=current.id;await privatePdfs.assertAccess(current,null,currentPrivatePdf);await clearCourseView();await library.evictPdfBytes(id);await refreshLibrary();$('library').classList.add('open');toast('Local PDF cache removed. Your annotations and Drive original are unchanged.');}));modal('Document options',body);return;}
- const connections=await cloud.listConnections();
- for(const c of connections.filter(c=>!current.course||c.provider==='google'))body.append(button('Sync with '+providerName(c.provider),async()=>{current=await sync.bindDoc(current.id,c.provider);close();await refreshLibrary();scheduleSync(true);}));
+ const snapshot=current,optionsRevision=dialogRevision,connections=await cloud.listConnections();
+ if(current?.id!==snapshot.id||optionsRevision!==dialogRevision)return;
+ for(const c of connections.filter(c=>!snapshot.course||c.provider==='google'))body.append(button('Sync with '+providerName(c.provider),async()=>{
+  if(current?.id!==snapshot.id||!await selectedCloudAccount(c.provider,c.accountId))throw Error('Storage account or document changed. Reopen document options.');
+  const bound=await sync.bindDoc(snapshot.id,c.provider,c.accountId);if(current?.id===snapshot.id)current=bound;close();await refreshLibrary();scheduleSync(true);
+ }));
  if(native?.pickFolder&&!current.course&&!embedded)body.append(button('Sync in a private Files folder…',()=>{
   modal('Private storage folder',el('p','Choose a folder that only you can access. Notebooks cannot verify sharing permissions of system folders. Never choose a shared folder for private annotations.'),
-    actions(button('Cancel',docActions),button('Choose private folder',async()=>{const f=await native.pickFolder();await sync.bindNativeFolder(current.id,f,true);current=await library.get(current.id);close();await refreshLibrary();scheduleSync(true);},'primary')));
+    actions(button('Cancel',docActions),button('Choose private folder',async()=>{const owner=dialogRevision,f=await native.pickFolder();if(!ownsDialog(owner)||current?.id!==snapshot.id)throw Error('Document or folder selection changed. Reopen document options.');await sync.bindNativeFolder(snapshot.id,f,true);if(current?.id===snapshot.id)current=await library.get(snapshot.id);close();await refreshLibrary();scheduleSync(true);},'primary')));
  }));
- const snapshot=current;
  if(snapshot.locked){body.append(button('Lock now',async()=>{close();notebookLock.relock(snapshot.id);await clearCourseView();await refreshLibrary();}),button('Disable notebook lock…',()=>modal('Disable notebook lock?',el('p','Authenticate with your device. This removes the in-app lock across compatible synced devices.'),actions(button('Cancel',docActions),button('Authenticate and disable',async()=>{await notebookLock.disable(snapshot.id);close();await refreshLibrary();scheduleSync();},'primary')))));}
  else if(notebookLock.supported())body.append(button('Lock notebook with device authentication…',()=>modal('Lock notebook?',el('p','This is an in-app privacy lock on compatible devices. It does not encrypt your Drive/Files copy, and older apps or external Drive tools may still read it. Browsers without device authentication cannot unlock it: use a compatible mobile app to disable the lock and sync before opening it on the web. Unlock on a supported device to disable the lock; device PIN/passcode is available if biometrics are unavailable.'),actions(button('Cancel',docActions),button('Authenticate and lock',async()=>{current=await notebookLock.enable(snapshot.id);close();notebookLock.relock(snapshot.id);await clearCourseView();await refreshLibrary();scheduleSync();toast('Notebook lock enabled.');},'primary')))));
  body.append(button('Make available offline',()=>reliability.offline(snapshot)),button('Export editable archive…',()=>reliability.showExport(snapshot)),button('Move to Trash…',()=>reliability.moveDocument(snapshot)));
@@ -740,20 +758,90 @@ async function docActions(){
 }
 $('docActions').onclick=safe(docActions);
 function providerName(p){return p==='google'?'Google Drive':p==='onedrive'||p==='microsoft'?'OneDrive':p==='native'?'Selected folder':p;}
-async function connectStorage(provider,mode){
- const finish=async()=>{await refreshLibrary();scheduleSync(true);await cloudDialog();};
- if(provider!=='google'){await cloud.connect(provider,mode);await finish();return;}
- try{await cloud.connect('google',mode,{allowCreate:false});await finish();}
- catch(e){if(!String(e?.message).startsWith('No private workspace is visible.'))throw e;
+const syncQueueUI=new StorageSyncQueueUI(()=>{clearTimeout(syncTimer);++syncEpoch;syncStatus('Sync paused');});
+function storagePendingText(pending){
+ if(!pending)return 'Storage action finished. Refresh connections to continue.';
+ if(syncQueueUI.waiting)return pending.label+' — finishing active app sync before disconnect. New sync requests are paused. Choose Keep connection to cancel the wait.';
+ return pending.label+' in progress. Closing this dialog does not cancel it.'+(pending.label.startsWith('Disconnecting ')?' New sync requests are paused. Already-dispatched provider requests cannot be reversed.':'');
+}
+function updateStorageActionStatus(pending,{insert=false}={}){
+ const entry=$('cloudOpen');entry.setAttribute('aria-busy',String(Boolean(pending)));entry.title=pending?storagePendingText(pending):'Storage connections';
+ $('storageActionBadge').hidden=!pending;$('storageActionStatus').textContent=storagePendingText(pending);
+ if(pending){for(const item of document.querySelectorAll('[data-storage-action]'))item.disabled=true;if(insert&&$('dialog').open&&!$('dialogBody').querySelector('[data-storage-pending-status]'))$('dialogBody').prepend(el('p','',{role:'status','data-storage-pending-status':'true'}));}
+ for(const status of document.querySelectorAll('[data-storage-pending-status]'))status.textContent=storagePendingText(pending);
+ for(const refresh of document.querySelectorAll('[data-storage-refresh]'))refresh.disabled=Boolean(pending);
+ // A wait can be cancelled, but an already-started provider disconnect cannot.
+ for(const cancel of document.querySelectorAll('[data-storage-cancel-wait]'))cancel.remove();
+ const status=$('dialogBody').querySelector('[data-storage-pending-status]');
+ if(status&&syncQueueUI.waiting){const cancel=button('Keep connection',()=>{if(syncQueueUI.cancelWait())cancel.disabled=true;});cancel.dataset.storageCancelWait='true';status.after(cancel);}
+}
+const storageActionUI=new StorageActionUI(pending=>updateStorageActionStatus(pending,{insert:Boolean(pending)}));
+function storageButton(text,fn,klass=''){const b=button(text,async()=>{if(storageActionUI.pending){toast('A storage action is already in progress.');return;}return fn();},klass);b.dataset.storageAction='true';b.disabled=Boolean(storageActionUI.pending);return b;}
+function pendingStorageDialog(){const status=el('p',storagePendingText(storageActionUI.pending),{role:'status','data-storage-pending-status':'true'}),refresh=button('Refresh connections',cloudDialog,'primary');refresh.dataset.storageRefresh='true';refresh.disabled=true;modal('Storage connections',status,actions(button('Close',close),refresh));updateStorageActionStatus(storageActionUI.pending);}
+async function storageAction(label,operation,after,{onError}={}){
+ const owner=dialogRevision;if(!ownsDialog(owner))return;
+ let outcome;
+ try{outcome=await storageActionUI.run(label,()=>operation(owner));}
+ catch(error){if(ownsDialog(owner)&&!storageActionUI.pending){if(onError&&await onError(error))return;await cloudDialog();}throw error;}
+ if(!outcome.started){toast('A storage action is already in progress.');return;}
+ if(ownsDialog(owner)&&!storageActionUI.pending)await after?.(outcome.value,owner);
+}
+async function connectStorage(provider,mode,allowCreate=false){
+ await storageAction('Connecting '+providerName(provider),async()=>{
+  if(provider!=='google')await cloud.connect(provider,mode);else await cloud.connect('google',mode,{allowCreate});
+  await refreshLibrary();scheduleSync(true);
+ },cloudDialog,{onError:error=>{
+  if(provider!=='google'||allowCreate||!String(error?.message).startsWith('No private workspace is visible.'))return false;
   modal('No existing private workspace found',el('p','If you already use Notebooks in Learn or on another device, reconnect using the same Google account and app registration. A second workspace would keep your notes separate.'),
    el('p','Create a private workspace only if this is your first setup. Your notes stay in your Google Drive.'),
-   actions(button('Cancel',cloudDialog),button('Reconnect',()=>connectStorage('google',mode)),button('Create private workspace',async()=>{await cloud.connect('google',mode,{allowCreate:true});await finish();},'primary')));
- }
+   actions(button('Cancel',cloudDialog),storageButton('Reconnect',()=>connectStorage('google',mode)),storageButton('Create private workspace',()=>connectStorage('google',mode,true),'primary')));return true;
+ }});
 }
-async function cloudDialog(){if(embedded){hostSend({type:'som-notebooks:connect'});return;}const panel=el('div');panel.append(el('p','Your work stays on your device and in storage you connect. No Notebooks server stores documents.',{class:'muted'}));const connections=await cloud.listConnections();for(const p of ['google','microsoft']){const row=el('div',undefined,{class:'storage-row'});row.append(el('strong',providerName(p)));const c=connections.find(c=>c.provider===p);if(c){row.append(el('p','Connected · '+(c.mode==='full'?'Whole-drive access':'Limited access'),{class:'muted'}),button('Browse and import',()=>browse(p)),button('Sync now',async()=>{await runSync(p);cloudDialog();}),button('Disconnect',async()=>{searchUI?.close({purge:true});notebookLock.relock();await cloud.disconnect(p);if(current)await reconcileDriveView();await refreshLibrary();await cloudDialog();}));}else{row.append(el('p',p==='google'?'Limited access covers individual files opened or created with this app. It does not grant access to every file in a chosen folder.':'Limited access keeps files within this app’s own folder.',{class:'muted'}),button('Connect with limited access',async()=>{await connectStorage(p,'selected');}),button('Allow whole-drive access…',()=>modal('Whole-drive access',el('p','Allow '+providerName(p)+' to grant Notebooks access to your drive. Your documents never pass through a Notebooks server. You can disconnect any time.'),actions(button('Cancel',cloudDialog),button('Continue',async()=>{await connectStorage(p,'full');},'primary')))));}panel.append(row);}if(native?.pickFolder){const row=el('div',undefined,{class:'storage-row'});row.append(el('strong','Files / iCloud Drive'),el('p','Choose a folder through the system picker. The OS grants access only to the folder you choose.',{class:'muted'}),button('Choose folder',async()=>{const f=await native.pickFolder();await browseNative(f.token,f.name,'');}),button('Open private notebooks folder…',()=>modal('Open existing notebooks folder',el('p','Choose the private folder previously used by Notebooks. Its originals and annotations will sync into this device. Only use a folder you own and have not shared.'),actions(button('Cancel',cloudDialog),button('Choose folder',async()=>{const f=await native.pickFolder();await sync.syncNativeFolder(f,true);await refreshLibrary();close();toast('Private folder synced.');},'primary')))));panel.append(row);}modal('Storage connections',panel);}
+async function disconnectStorage(provider){
+ await storageAction('Disconnecting '+providerName(provider),async()=>{
+  const hold=syncQueueUI.pause();let disconnected=false,kept=false;
+  try{if(!await syncQueueUI.waitForActive(hold,()=>updateStorageActionStatus(storageActionUI.pending))){kept=true;toast('Disconnect cancelled. Existing connection kept.');return;}searchUI?.close({purge:true});notebookLock.relock();await cloud.disconnect(provider);disconnected=true;if(current)await reconcileDriveView();await refreshLibrary();}
+  finally{syncQueueUI.finish(hold,disconnected||kept);if(disconnected||kept)scheduleSync(true);else syncStatus('Sync paused');}
+ },cloudDialog);
+}
+async function cloudDialog(){
+ if(embedded){hostSend({type:'som-notebooks:connect'});return;}
+ if(storageActionUI.pending){pendingStorageDialog();return;}
+ const owner=dialogRevision,revision=storageActionUI.revision,panel=el('div');panel.append(el('p','Your work stays on your device and in storage you connect. No Notebooks server stores documents.',{class:'muted'}));if(syncQueueUI.paused)panel.append(el('p','Automatic sync is paused after a disconnect attempt. Your queued work is retained on this device. Resume sync when ready.',{role:'status'}),storageButton('Resume sync',()=>{if(syncQueueUI.retry()){scheduleSync(true);return cloudDialog();}}));
+ const connections=await cloud.listConnections();if(dialogRevision!==owner)return;
+ if(storageActionUI.pending){pendingStorageDialog();return;}
+ if(revision!==storageActionUI.revision)return cloudDialog();
+ for(const p of ['google','microsoft']){
+  const row=el('div',undefined,{class:'storage-row'});row.append(el('strong',providerName(p)));const c=connections.find(c=>c.provider===p);
+  if(c){row.append(el('p','Connected · '+(c.mode==='full'?'Whole-drive access':'Limited access'),{class:'muted'}),storageButton('Browse and import',()=>browse(p,c.accountId)),storageButton('Sync now',async()=>{const activeDialog=dialogRevision;await runSync(p,c.accountId);if(ownsDialog(activeDialog)&&!storageActionUI.pending)await cloudDialog();}),storageButton('Disconnect',()=>disconnectStorage(p)));}
+  else{row.append(el('p',p==='google'?'Limited access covers individual files opened or created with this app. It does not grant access to every file in a chosen folder.':'Limited access keeps files within this app’s own folder.',{class:'muted'}),storageButton('Connect with limited access',()=>connectStorage(p,'selected')),storageButton('Allow whole-drive access…',()=>modal('Whole-drive access',el('p','Allow '+providerName(p)+' to grant Notebooks access to your drive. Your documents never pass through a Notebooks server. You can disconnect any time.'),actions(button('Cancel',cloudDialog),storageButton('Continue',()=>connectStorage(p,'full'),'primary')))));}
+  panel.append(row);
+ }
+ if(native?.pickFolder){const row=el('div',undefined,{class:'storage-row'});row.append(el('strong','Files / iCloud Drive'),el('p','Choose a folder through the system picker. The OS grants access only to the folder you choose.',{class:'muted'}),storageButton('Choose folder',()=>storageAction('Choosing private folder',()=>native.pickFolder(),async(f,owner)=>{if(f?.token&&ownsDialog(owner))await browseNative(f.token,f.name,'',owner);})),storageButton('Open private notebooks folder…',()=>modal('Open existing notebooks folder',el('p','Choose the private folder previously used by Notebooks. Its originals and annotations will sync into this device. Only use a folder you own and have not shared.'),actions(button('Cancel',cloudDialog),storageButton('Choose folder',()=>storageAction('Opening private notebooks folder',async owner=>{const f=await native.pickFolder();if(!f?.token||!ownsDialog(owner))return false;await sync.syncNativeFolder(f,true);await refreshLibrary();return true;},done=>{if(done){close();toast('Private folder synced.');}else return cloudDialog();}),'primary')))));panel.append(row);}
+ modal('Storage connections',panel);
+}
 $('cloudOpen').onclick=safe(cloudDialog);
-async function browse(provider,folderId){const list=await cloud.listFiles(provider,folderId);const body=el('div',undefined,{class:'page-list'});for(const f of list){if(!f.isFolder&&!f.folder&&f.mimeType!=='application/vnd.google-apps.folder'&&!/\.pdf$/i.test(f.name))continue;const isDir=f.isFolder||f.folder||f.mimeType==='application/vnd.google-apps.folder';body.append(button((isDir?'▱ ':'PDF ')+f.name,async()=>{if(isDir)return browse(provider,f.id);if(!await checkNewWorkspace())return;const bytes=await cloud.download(provider,f.id);close();const d=await importBytes(f.name,bytes,{source:{provider,id:f.id}});current=await sync.bindDoc(d.id,provider);scheduleSync(true);}));}if(!list.length)body.append(el('p','No files in this folder.',{class:'muted'}));body.append(button('Back to storage',cloudDialog));modal(providerName(provider),body);}
-async function browseNative(token,name,path){const {files}=await native.listFolder({token,path});const body=el('div',undefined,{class:'page-list'});for(const f of files){if(!f.isFolder&&!/\.pdf$/i.test(f.name))continue;body.append(button((f.isFolder?'▱ ':'PDF ')+f.name,async()=>{if(f.isFolder)return browseNative(token,name,f.path);if(!await checkNewWorkspace())return;const bytes=native?.openFolderFile?await readTransfer(native,await native.openFolderFile({token,path:f.path}),MAX_PDF_BYTES):await readTransfer(native,await native.readFolder({token,path:f.path}),MAX_PDF_BYTES);close();await importBytes(f.name,bytes); }));}if(!body.childElementCount)body.append(el('p','No PDFs in this folder.'));body.append(button('Back to storage',cloudDialog));modal(name,body);}
+async function browse(provider,accountId,folderId){
+ const owner=dialogRevision;if(!await selectedCloudAccount(provider,accountId))throw Error('Storage account changed. Reopen storage to browse the correct account.');
+ const options={accountId},list=await cloud.listFiles(provider,folderId,options);if(!ownsDialog(owner))return;
+ if(!await selectedCloudAccount(provider,accountId))throw Error('Storage account changed. Reopen storage to browse the correct account.');
+ const body=el('div',undefined,{class:'page-list'});
+ for(const f of list){if(!f.isFolder&&!f.folder&&f.mimeType!=='application/vnd.google-apps.folder'&&!/\.pdf$/i.test(f.name))continue;
+  const isDir=f.isFolder||f.folder||f.mimeType==='application/vnd.google-apps.folder';
+  body.append(button((isDir?'▱ ':'PDF ')+f.name,async()=>{
+   if(isDir)return browse(provider,accountId,f.id);if(busy||!await checkNewWorkspace())return;
+   const selectionRevision=dialogRevision;busy=true;try{
+    if(!await selectedCloudAccount(provider,accountId))throw Error('Storage account changed. Reopen storage to choose the correct PDF.');
+    const bytes=await cloud.download(provider,f.id,options);
+    if(!ownsDialog(selectionRevision))return;
+    if(!await selectedCloudAccount(provider,accountId))throw Error('Storage account changed. PDF was not imported.');
+    close();const d=await importBytes(f.name,bytes,{source:{provider,id:f.id}});current=await bindImportedCloud(d,provider,accountId);scheduleSync(true);
+   }finally{busy=false;}
+  }));
+ }
+ if(!list.length)body.append(el('p','No files in this folder.',{class:'muted'}));body.append(button('Back to storage',cloudDialog));modal(providerName(provider),body);
+}
+async function browseNative(token,name,path,owner=dialogRevision){const {files}=await native.listFolder({token,path});if(!ownsDialog(owner))return;const body=el('div',undefined,{class:'page-list'});for(const f of files){if(!f.isFolder&&!/\.pdf$/i.test(f.name))continue;body.append(button((f.isFolder?'▱ ':'PDF ')+f.name,async()=>{if(f.isFolder)return browseNative(token,name,f.path);if(!await checkNewWorkspace())return;const bytes=native?.openFolderFile?await readTransfer(native,await native.openFolderFile({token,path:f.path}),MAX_PDF_BYTES):await readTransfer(native,await native.readFolder({token,path:f.path}),MAX_PDF_BYTES);close();await importBytes(f.name,bytes); }));}if(!body.childElementCount)body.append(el('p','No PDFs in this folder.'));body.append(button('Back to storage',cloudDialog));modal(name,body);}
 $('privacyOpen').onclick=()=>modal('Privacy & storage',el('p','Notebooks stores your documents and ink locally for offline use. When you connect a storage provider, copies and annotation operations are synced to a private app location in your own account. Imported originals are never edited. Cloud providers handle account authorization and their own privacy terms.'),el('p','Disconnecting stops future access. Export your work before removing local copies. Public PDF addresses are fetched directly from their source. No notebook content is sent to a Notebooks server. Optional Society of Mind account and membership use a separate identity service. Delete your account from Account settings; private provider files remain yours.'),el('p','Scanning requires explicit capture and Save. Notebook locks require device authentication, but do not encrypt external provider files.'),el('a','Full Notebooks privacy notice',{href:'https://learn.societyofmind.co/privacy/#notebooks',target:'_blank',rel:'noopener'}),actions(button('Done',close,'primary')));
 async function reconcileDriveView(){
  const doc=current;if(!doc)return true;
@@ -803,16 +891,17 @@ async function refreshCurrentFromSync({asset=false}={}){
   else{updateHead();continuous.prepare(current,pageIndex,pdf,zoom);}
  }finally{syncViewRefreshing=false;if(syncViewPending&&!viewRefreshBlocked())queueMicrotask(replayDeferredView);}
 }
-let syncEpoch=0;function syncStatus(status){const node=$('networkState');node.textContent=status;node.title=status==='Sync pending'||status==='Offline'?'Local work is saved. Select to retry storage sync.':'Storage synchronization status';}
-$('networkState').onclick=safe(async()=>{if(!navigator.onLine){toast('Offline. Work remains saved locally.');return;}scheduleSync(true);});
-async function runSync(provider){
+let syncEpoch=0;function syncStatus(status){const node=$('networkState');if(syncQueueUI.paused&&status!=='Offline')status='Sync paused';node.textContent=status;node.title=status==='Sync paused'?'New automatic uploads are paused. Local work is saved. Retry after the disconnect finishes.':status==='Sync pending'||status==='Offline'?'Local work is saved. Select to retry storage sync.':'Storage synchronization status';}
+$('networkState').onclick=safe(async()=>{if(!navigator.onLine){toast('Offline. Work remains saved locally.');return;}if(!syncQueueUI.retry()){toast('Disconnect in progress. New sync requests are paused.');return;}scheduleSync(true);});
+async function runSync(provider,expectedAccountId=null){
+ if(syncQueueUI.paused){syncStatus('Sync paused');return false;}
  if(!navigator.onLine){syncStatus('Offline');return;}const epoch=syncEpoch;syncStatus('Syncing…');
- try{const result=await sync.sync(provider);await reconcileDriveView();await refreshLibrary();const impact=syncViewImpact(result);if(impact.refresh)await refreshCurrentFromSync(impact);syncStatus(epoch===syncEpoch?'Synced':'Sync pending');return true;}
+ try{const result=await syncQueueUI.track(()=>sync.sync(provider,expectedAccountId));await reconcileDriveView();await refreshLibrary();const impact=syncViewImpact(result);if(impact.refresh)await refreshCurrentFromSync(impact);syncStatus(epoch===syncEpoch?'Synced':'Sync pending');return true;}
  catch(e){try{await reconcileDriveView();await refreshLibrary();if(current)await refreshCurrentFromSync();}catch(refreshError){report(refreshError);}syncStatus('Sync pending');throw e;}
 }
-function scheduleSync(immediate=false){const epoch=++syncEpoch;clearTimeout(syncTimer);if(!navigator.onLine){syncStatus('Offline');return;}if(!immediate&&current?.provider)syncStatus('Sync pending');syncTimer=setTimeout(async()=>{if(!navigator.onLine||drawing||objectEditor.drag||pinch)return;try{
+function scheduleSync(immediate=false){const epoch=++syncEpoch;clearTimeout(syncTimer);if(syncQueueUI.paused){syncStatus('Sync paused');return;}if(!navigator.onLine){syncStatus('Offline');return;}if(!immediate&&current?.provider)syncStatus('Sync pending');syncTimer=setTimeout(async()=>{if(syncQueueUI.paused||!navigator.onLine||drawing||objectEditor.drag||pinch)return;try{
  syncStatus('Syncing…');
- const results=await sync.syncAll();const access=await reconcileDriveView();if(!results.length){if(!access)await refreshLibrary();syncStatus(current?.provider?'Sync pending':'Local');return;}
+ const results=await syncQueueUI.track(()=>sync.syncAll());const access=await reconcileDriveView();if(!results.length){if(!access)await refreshLibrary();syncStatus(current?.provider?'Sync pending':'Local');return;}
  const failed=results.some(r=>r.status==='rejected');
  if(failed){syncStatus('Sync pending');}
  else syncStatus(epoch===syncEpoch?'Synced':'Sync pending');
