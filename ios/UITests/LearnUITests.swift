@@ -88,15 +88,22 @@ final class LearnUITests: XCTestCase {
     }
     func testGoogleIdentityPresentationAndDeclinePath(){
         let app=launch("/c++/?course=cpp&fixtureAuthMode=guest#/settings")
-        let google=app.webViews.firstMatch.links.matching(NSPredicate(format:"label == %@", "Sign in with Google"))
-        XCTAssertTrue(google.firstMatch.waitForExistence(timeout:30),fixtureStatus(app))
+        let googleLinks=app.webViews.firstMatch.links.matching(NSPredicate(format:"label == %@", "Sign in with Google"))
+        XCTAssertTrue(googleLinks.firstMatch.waitForExistence(timeout:30),fixtureStatus(app))
         // The store-ready account card now makes the branded Google CTA
         // identity-only by default; a separate optional link requests Drive.
         // Assert actual visible controls and both exact activated request modes.
         let connectDrive=app.webViews.firstMatch.links["Sign in and connect Drive (optional)"]
         XCTAssertTrue(connectDrive.waitForExistence(timeout:10),fixtureStatus(app))
         XCTAssertFalse(app.webViews.firstMatch.links["Sign in with GitHub"].exists)
-        google.firstMatch.tap()
+        // On iOS the top-bar link and the branded account CTA intentionally
+        // share a label. The former opens Settings; it is not OAuth. Assert
+        // both exist, then exercise the later account-card link (DOM order).
+        XCTAssertEqual(googleLinks.count,2,app.webViews.firstMatch.debugDescription)
+        let header=googleLinks.element(boundBy:0), google=googleLinks.element(boundBy:1)
+        XCTAssertTrue(header.exists && google.exists)
+        XCTAssertFalse(text(app,"Identity-only Google action verified").exists)
+        google.tap()
         XCTAssertTrue(text(app,"Identity-only Google action verified").waitForExistence(timeout:10),fixtureStatus(app))
         connectDrive.tap()
         XCTAssertTrue(text(app,"Google sign-in and Drive action verified").waitForExistence(timeout:10),fixtureStatus(app))
