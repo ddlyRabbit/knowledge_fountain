@@ -41,6 +41,15 @@ module.exports=async function checkPwa(browser,worker){
     page.on("pageerror",error=>console.error("PWA client error",error));
     await page.goto(origin+"/");
     await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+    // The private notebook content is never a cache request. Its static
+    // editor assets are cached lazily after first use and can restart offline.
+    const noteAssets=["/c++/notebooks/index.html","/c++/notebooks/src/app.js","/c++/notebooks/style.css"];
+    const firstAssets=await page.evaluate(async paths=>Promise.all(paths.map(async path=>{
+      const r=await fetch(path);return [r.status,(await r.text()).length];
+    })),noteAssets);
+    assert.ok(firstAssets.every(([status,length])=>status===200&&length>100));
+    await page.waitForFunction(async paths=>Promise.all(paths.map(p=>caches.match(p))).then(hits=>hits.every(Boolean)),noteAssets);
+
     const manifest=await page.evaluate(async()=>await (await fetch(document.querySelector("link[rel=manifest]").href)).json());
     assert.equal(manifest.display,"standalone");
     assert.equal(manifest.start_url,"/");
@@ -62,6 +71,11 @@ module.exports=async function checkPwa(browser,worker){
     await context.unroute("https://learn.societyofmind.co/c++/read/lessons/**");
     offline=true;
     await context.setOffline(true);
+    const offlineAssets=await page.evaluate(async paths=>Promise.all(paths.map(async path=>{
+      const r=await fetch(path);return [r.status,(await r.text()).length];
+    })),noteAssets);
+    assert.deepEqual(offlineAssets,firstAssets);
+
     await page.goto(origin+"/c++/#/day/1");
     await page.locator(".day .checklist").waitFor();
     await page.getByRole("button",{name:/^Read GDB and ASan( ·|$)/}).click();

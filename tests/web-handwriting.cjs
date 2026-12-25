@@ -63,7 +63,7 @@ const server=http.createServer((req,res)=>{
     }
     async function init(device,bytes,book="emc"){
       await device.goto(origin+"/");
-      await device.exposeFunction("account",account);
+      await device.exposeFunction("account",async(...args)=>{try{return await account(...args);}catch(e){console.error("ACCOUNT ERROR",e);throw e;}});
       await device.evaluate(async({bytes,book})=>{
         const {digest,openLayer}=await import("/ink-layer.mjs?v=2");
         const editor=await import("/annotate.mjs");
@@ -95,109 +95,82 @@ const server=http.createServer((req,res)=>{
     const first=await browser.newPage({viewport:{width:1100,height:900}});
     const second=await browser.newPage({viewport:{width:1100,height:900}});
     const confirms=[];first.on("dialog",d=>{confirms.push(d.message());d.accept()});
-    await init(first,fixture());await init(second,fixture());await first.evaluate(s=>window.pdfFixture=s,fixture());
+    await init(first,fixture(2));await init(second,fixture(2));await first.evaluate(s=>window.pdfFixture=s,fixture(2));
 
 
-    // User's real web reader entry point: original strokes remain unchanged.
-    await open(first);await stroke(first);
-    await status(first).filter({hasText:"Saved on this device"}).waitFor();
-    const original=await first.evaluate(async()=>await layer.loadPage(1));
-    assert.equal(original.length,1);
-    await first.locator("#clean-ink").click();
-    await first.locator(".handwriting-review[open]").waitFor();
-    await first.locator("#recognition-status").filter({hasText:"Automatic recognition is unavailable"}).waitFor();
-    assert.equal(await first.locator("#recognize").isDisabled(),true);
-    assert.equal(await first.locator("#install").isHidden(),true);
-    await first.locator(".handwriting-review textarea").fill("A clear handwritten copy");
-    await first.locator("#left").fill("12");await first.locator("#top").fill("45");
-    assert.ok(await first.locator("#apply").isEnabled());
-    await first.locator("#apply").click();
-    await first.locator(".handwriting-review").waitFor({state:"detached"});
-    await status(first).filter({hasText:"Saved on this device"}).waitFor();
-    const copied=await first.evaluate(async()=>await layer.loadPage(1));
-    assert.equal(copied.length,2);
-    assert.deepEqual(copied.find(m=>m.inkId===original[0].inkId),original[0]);
-    const cleanup=copied.find(m=>m.tool==="handwriting-cleanup");
-    assert.ok(cleanup&&cleanup.outlines.length>1);
-    // A real worker validates and round-trips the new copy as unchanged v2 ink.
-    await first.locator("#save").click();
-    await status(first).filter({hasText:"Synced to your account"}).waitFor();
-    await open(second);
-    // Rendered appearance and PDF export both include the exact copy.
-    for(const device of [first,second])await device.waitForFunction(()=>{
-      const canvas=document.querySelector('canvas[data-ink="finished"]');
-      const c=canvas?.getContext("2d");if(!c)return false;
-      const rgba=c.getImageData(0,Math.floor(canvas.height*.45),canvas.width,Math.floor(canvas.height*.16)).data;
-      return rgba.some((v,i)=>i%4===3&&v>0);
+    // Run the actual PDF reader and annotation storage. OCR response alone
+    // is mocked here; the separate local-model test exercises genuine inference.
+    await first.evaluate(async()=>{
+      const {extendOutline}=await import("/ink-layer.mjs?v=2");
+      const make=(x,y,page,extra={})=>{
+        const m={inkId:crypto.randomUUID(),created:Date.now(),page,brush:"pen",tool:"pen",width:.004,color:[20,30,40],opacity:1,
+          points:[x,y,x+.012,y+.035,x+.023,y+.001],outlines:[],...extra};
+        m.samples=Array.from({length:m.points.length/2},(_,i)=>[i*10,.5,-1,-1]).flat();
+        extendOutline(m,480/364);return m;
+      };
+      const l=await openLayer(1);window.originals=[];
+      for(let i=0;i<10;i++)window.originals.push(make(.1+i*.04,.23,1));
+      window.originals.push(make(.08,.5,1,{brush:"highlight",tool:"highlight",opacity:.36,points:[.08,.5,.6,.51]}));
+      window.originals.push(make(.08,.56,1,{points:[.08,.56,.6,.56]}));
+      window.page2=make(.12,.2,2);
+      await l.edit([...window.originals,window.page2]);
+      window.seedSync=await l.sync();l.releasePage(1);
+      window.mode="good";window.recognitions=0;
+      window.learnIOSHandwritingBridge={
+        status:async()=>({available:true,ready:true,requiresDownload:false,engine:"ios-vision"}),
+        recognizeImage:async args=>{window.recognitions++;
+          if(window.mode==="fail")throw Error("Model failed");
+          if(window.mode==="late")await new Promise(resolve=>window.releaseOCR=resolve);
+          return {candidates:["robot notes","robot votes"],confidence:window.mode==="uncertain"?.4:.99};
+        }};
     });
-    const received=await second.evaluate(async()=>await layer.loadPage(1));
-    assert.deepEqual(received.find(m=>m.tool==="handwriting-cleanup"),cleanup);
+    assert.match(await first.evaluate(()=>seedSync),/Synced to your account/);
+    await open(first);
+    const original=await first.evaluate(async()=>await layer.loadPage(1));
+    assert.equal(original.length,12);
+    assert.equal(await first.evaluate(ms=>layer.hasMarks(ms.map(m=>({id:m.inkId,page:m.page}))),original),true);
+    await first.locator("#clean-ink").click();
+    await status(first).filter({hasText:"Cleaned 1 text group"}).waitFor();
+    assert.equal(await first.locator(".handwriting-review").count(),0);
+    const cleaned=await first.evaluate(async()=>await layer.loadPage(1));
+    assert.equal(cleaned.length,3);
+    assert.equal(await first.evaluate(ms=>layer.hasMarks(ms.map(m=>({id:m.inkId,page:m.page}))),original),false);
+    const copy=cleaned.find(m=>m.tool==="handwriting-cleanup");assert.ok(copy&&copy.outlines.length>1);
+    for(const m of original.filter(m=>m.brush==="highlight"||m.points[0]===.08))assert.deepEqual(cleaned.find(x=>x.inkId===m.inkId),m);
+    assert.deepEqual(await first.evaluate(async()=>await layer.loadPage(2)),[await first.evaluate(()=>window.page2)]);
+    await first.locator("#save").click();await status(first).filter({hasText:"Synced to your account"}).waitFor();
+    await open(second);
+    await second.waitForFunction(async expected=>{await layer.sync();const marks=await layer.loadPage(1);return marks.length===expected.length&&expected.every(m=>marks.some(v=>v.inkId===m.inkId));},cleaned,{timeout:15000});
+    assert.deepEqual(await second.evaluate(async()=>await layer.loadPage(1)),cleaned);
     const exported=await first.evaluate(async()=>{
       const marks=await layer.loadPage(1);
       const blob=await fetch("data:application/pdf;base64,"+btoa(window.pdfFixture)).then(r=>r.blob());
-      const lib=await import("/vendor/pdfjs/pdf.min.mjs");const editor=await import("/annotate.mjs");
+      const lib=await import("/vendor/pdfjs/pdf.min.mjs"),editor=await import("/annotate.mjs");
       const output=await editor.writeTabletInk(lib,blob,marks,"out.pdf");
       const doc=await lib.getDocument({data:new Uint8Array(await output.arrayBuffer())}).promise;
       try{return (await (await doc.getPage(1)).getAnnotations()).length;}finally{await doc.destroy();}
-    });
-    assert.equal(exported,2);
-    // Undo the whole generated copy, never the source.
-    await first.locator("#undo").click();
-    await status(first).filter({hasText:"Saved on this device"}).waitFor();
-    assert.deepEqual(await first.evaluate(async()=>await layer.loadPage(1)),original);
-    await first.locator("#save").click();
-    await status(first).filter({hasText:"Synced to your account"}).waitFor();
+    });assert.equal(exported,3);
+    await first.locator("#undo").click();await status(first).filter({hasText:"Original handwriting restored"}).waitFor();
+    const restored=await first.evaluate(async()=>await layer.loadPage(1));
+    const geometry=ms=>ms.map(({inkId,...m})=>JSON.stringify(m)).sort();
+    assert.deepEqual(geometry(restored),geometry(original));
+    assert.equal(restored.some(m=>m.inkId===copy.inkId),false);
+    assert.equal(restored.filter(m=>original.some(o=>o.inkId===m.inkId)).length,2);
+    await first.locator("#save").click();await status(first).filter({hasText:"Synced to your account"}).waitFor();
     await close(second);await open(second);
-    await second.waitForFunction(()=>{const canvas=document.querySelector('canvas[data-ink="finished"]');const c=canvas?.getContext("2d");if(!c)return false;return !c.getImageData(0,Math.floor(canvas.height*.45),canvas.width,Math.floor(canvas.height*.16)).data.some((v,i)=>i%4===3&&v>0);});
-    assert.deepEqual(await second.evaluate(async()=>await layer.loadPage(1)),original);
-    // Cancel never alters original or emits new ink.
-    await first.locator("#clean-ink").click();
-    await first.locator(".handwriting-review textarea").fill("Do not insert");
-    await first.locator(".handwriting-review #cancel").click();
-    assert.deepEqual(await first.evaluate(async()=>await layer.loadPage(1)),original);
-    await close(first);await open(first);
-    assert.deepEqual(await first.evaluate(async()=>await layer.loadPage(1)),original);
-    // Native bridge fixture: no model download until explicit request, and
-    // recognized text is reviewed rather than automatically inserted.
-    await first.evaluate(()=>{
-      let ready=false;window.downloads=0;window.recognitions=0;
-      window.Capacitor={Plugins:{HandwritingNative:{
-        status:async()=>({available:true,ready,requiresDownload:!ready,engine:"android-digital-ink"}),
-        installModel:async()=>{window.downloads++;ready=true;},
-        recognizeInk:async args=>{window.recognitions++;if(!args.strokes.length)throw Error("Missing ink");return {candidates:["Robot notes"]};}
-      }}};
-    });
-    await first.locator("#clean-ink").click();
-    await first.locator("#install").waitFor({state:"visible"});
-    assert.equal(await first.evaluate(()=>window.downloads),0);
-    await first.locator("#install").click();
-    await first.locator("#recognize").click();
-    await first.locator(".handwriting-review textarea").waitFor();
-    await first.waitForFunction(()=>document.querySelector(".handwriting-review textarea").value==="Robot notes");
-    assert.equal(await first.evaluate(()=>window.downloads),1);
-    assert.equal(await first.evaluate(()=>window.recognitions),1);
-    // The user can correct the string; cancellation adds no ink at all.
-    await first.locator(".handwriting-review textarea").fill("Corrected notes");
-    await first.locator(".handwriting-review #cancel").click();
-    assert.deepEqual(await first.evaluate(async()=>await layer.loadPage(1)),original);
-    // Escape while a confirmed insertion is still persisting must not
-    // dismiss the review and falsely report cancellation.
-    await first.evaluate(async()=>{
-      const {reviewHandwriting}=await import("/handwriting-cleanup.mjs");
-      window.reviewResult=null;
-      void reviewHandwriting({page:1,aspect:1.4,marks:[],color:[0,0,0],bridge:{},
-        commit:()=>new Promise(resolve=>window.releaseReview=resolve)}).then(result=>window.reviewResult=result);
-    });
-    await first.locator(".handwriting-review textarea").fill("Pending copy");
-    await first.locator(".handwriting-review #apply").click();
-    await first.waitForFunction(()=>typeof window.releaseReview==="function");
-    await first.keyboard.press("Escape");
-    assert.ok(await first.locator(".handwriting-review[open]").isVisible());
-    assert.equal(await first.evaluate(()=>window.reviewResult),null);
-    await first.evaluate(()=>window.releaseReview());
-    await first.locator(".handwriting-review").waitFor({state:"detached"});
-    assert.equal(await first.evaluate(()=>window.reviewResult),true);
-    console.log("PASS: handwriting copy review, real v2 worker sync, export, grouped undo, cancellation; original ink preserved.");
+    await second.waitForFunction(async expected=>{await layer.sync();const marks=await layer.loadPage(1);return marks.length===expected.length&&expected.every(m=>marks.some(v=>v.inkId===m.inkId));},restored,{timeout:15000});
+    assert.deepEqual(geometry(await second.evaluate(async()=>await layer.loadPage(1))),geometry(original));
+    // Uncertain native Vision must not trigger a second model download.
+    first.removeAllListeners("dialog");first.on("dialog",d=>{confirms.push(d.message());d.dismiss()});
+    await first.evaluate(()=>window.mode="uncertain");await first.locator("#clean-ink").click();
+    await status(first).filter({hasText:"Original ink is unchanged"}).waitFor();assert.deepEqual(await first.evaluate(async()=>await layer.loadPage(1)),restored);
+    await first.evaluate(()=>window.mode="late");await first.locator("#clean-ink").click();await first.waitForFunction(()=>typeof window.releaseOCR==="function");
+    await first.locator("#cancel-cleanup").click();await first.evaluate(()=>releaseOCR());
+    await status(first).filter({hasText:"Cleanup cancelled"}).waitFor();assert.deepEqual(await first.evaluate(async()=>await layer.loadPage(1)),restored);
+    await first.evaluate(()=>window.mode="fail");await first.locator("#clean-ink").click();
+    await status(first).filter({hasText:"Couldn’t clean handwriting"}).waitFor();assert.deepEqual(await first.evaluate(async()=>await layer.loadPage(1)),restored);
+    await close(first);await open(first);assert.deepEqual(geometry(await first.evaluate(async()=>await layer.loadPage(1))),geometry(original));
+    console.log("PASS: automatic in-place cleanup, current page only, exact original geometry recovery, v2 sync/export, uncertainty, late cancellation, model failure.");
   }finally{
     sqlite?.close();await browser.close();server.close();
   }

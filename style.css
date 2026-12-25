@@ -11,9 +11,9 @@
   --mono:ui-monospace,"SF Mono","Cascadia Code","JetBrains Mono",Menlo,Consolas,monospace;
 }
 @media (prefers-color-scheme:dark){:root{
-  --bg:#131419;--bg2:#18191F;--card:#1C1E26;--on-color:#FFE5C8;--ink:#EDD7C3;--ink2:#CCBDB0;--mute:#ABA39F;--line:#34353F;--line2:#474953;
+  --bg:#131419;--bg2:#18191F;--card:#1C1E26;--on-color:#F4E7D8;--ink:#E4D9CF;--ink2:#C6BEB8;--mute:#A8A4A2;--line:#34353F;--line2:#474953;
   --accent:#B29FC8;--accent-ink:#C6B7D8;--accent-soft:#2C2B3F;--accent-glow:rgba(178,159,200,.22);--btn:#514491;
-  --ok:#4ade80;--ok-soft:#13291c;--warn:#f0a94b;--warn-soft:#2a2013;--code:#262833;--code-ink:#e6c9ad;
+  --ok:#4ade80;--ok-soft:#13291c;--warn:#f0a94b;--warn-soft:#2a2013;--code:#262833;--code-ink:#DACBBD;
   --c-topics:#86a6d8;--c-videos:#dc8f99;--c-depth:#ab98d6;--c-build:#d3ad6b;--c-problems:#7fbcc2;--c-done:#8cc096;
   --shadow:0 1px 2px rgba(0,0,0,.3);--shadow-lg:0 10px 34px rgba(0,0,0,.45);
 }}

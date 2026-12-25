@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Test the report at its boundaries | Python for robotics</title><meta name="description" content="Test a Python telemetry report at its boundaries with unittest and StringIO, without temporary data files."><link rel="canonical" href="https://learn.societyofmind.co/python-robotics/read/lessons/test-the-report.html">
-<style>body{font:1rem/1.55 system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem;color:#1C1E2A;background:#F1E7DE}pre{overflow:auto;padding:1rem;background:#EAD0B8;border-radius:.5rem}a{color:#4D418D}@media(prefers-color-scheme:dark){body{color:#EDD7C3;background:#131419}pre{background:#262833}a{color:#B29FC8}}</style></head>
+<style>body{font:1rem/1.55 system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem;color:#1C1E2A;background:#F1E7DE}pre{overflow:auto;padding:1rem;background:#EAD0B8;border-radius:.5rem}a{color:#4D418D}@media(prefers-color-scheme:dark){body{color:#E4D9CF;background:#131419}pre{background:#262833}a{color:#B29FC8}}</style></head>
 <body><main><article><h1>Test the report at its boundaries</h1><p>A small test names an input and expected result. Compare exact text for the report contract, not for an intermediate value. Supply text streams with <code>StringIO</code> so parsing tests don’t need temporary data files.</p>
 <h2>Make failure a tested behavior</h2><pre><code>from io import StringIO
 import unittest

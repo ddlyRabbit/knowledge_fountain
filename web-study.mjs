@@ -1,3 +1,4 @@
+import {mountWebInstall} from './pwa-install.mjs';
 import {OPTIONAL_READ_CATALOG_PATH as path,validateHostedCourseCatalog} from "./course-catalog.mjs";
 import {study,libraryTools} from "./study.mjs";
 export {study};
@@ -25,17 +26,19 @@ export function refreshPublic(){
   return pending;
 }
 export function offerRefresh(message,apply=()=>location.reload()){
-  if(document.querySelector(".web-refresh"))return;
+  if(window.learnReleasePolicy?.required||document.querySelector(".web-refresh"))return;
   const panel=document.createElement("aside"),button=document.createElement("button");
   panel.className="web-refresh";
   button.textContent="View update";
-  button.onclick=apply;
+  button.onclick=()=>{if(window.learnReleasePolicy?.required){document.querySelector(".release-policy-banner button")?.focus();return;}apply();};
   panel.append(message+" ",button);
   document.querySelector("main")?.before(panel);
 }
 export function homeTools(grid){
-  let courses=[], privateCourses=[], owner="guest";
-  const paint=()=>libraryTools(grid,[...courses,...privateCourses],owner);
+  let courses=[], privateCourses=[], imported=[], importOwner=null, owner="guest";
+  const paint=()=>libraryTools(grid,[...courses,...privateCourses,...(owner===importOwner?imported:[])],owner);
+  addEventListener("learn-imported-course-catalog",e=>{importOwner=e.detail?.owner;imported=Array.isArray(e.detail?.courses)?e.detail.courses.filter(c=>/^drive-[a-f0-9]{32}$/.test(c.id)):[];paint();});
+  dispatchEvent(new Event("learn-drive-courses-request"));
   async function load(){
     if(!courses.length){
       courses=(await savedCatalog())?.courses||[];
@@ -49,6 +52,7 @@ export function homeTools(grid){
   }
   void load();
   addEventListener("online",load);
+  addEventListener("learn-release-required",()=>{document.getElementById("study-tools")?.remove();document.querySelector(".web-refresh")?.remove();});
   addEventListener("pageshow",e=>{if(e.persisted)paint()});
   return (profile,admitted=[])=>{
     owner=profile;
@@ -63,30 +67,19 @@ function startPwa(){
   area.className="web-install";
   const status=document.createElement("span"),install=document.createElement("button");
   status.setAttribute("role","status");
-  install.type="button";install.textContent="Install Learn";install.hidden=true;
+  install.type="button";install.textContent="Install app";install.hidden=true;
   area.append(status,install);
   const home=document.querySelector(".courses");
   if(home)home.before(area);
   else document.querySelector("main")?.before(area);
-  let prompt,ready=false;
+  let ready=false;
   function connectivity(){
     status.textContent=navigator.onLine?"":ready?"Offline · Using saved content":"Offline · Some content may be unavailable";
   }
   addEventListener("online",connectivity);
   addEventListener("offline",connectivity);
   connectivity();
-  if(home){
-    addEventListener("beforeinstallprompt",e=>{
-      e.preventDefault();prompt=e;install.hidden=false;
-    });
-    install.onclick=async()=>{
-      if(!prompt)return;
-      install.hidden=true;
-      await prompt.prompt();
-      prompt=null;
-    };
-    addEventListener("appinstalled",()=>{install.hidden=true;prompt=null});
-  }
+  if(home)mountWebInstall(install,"Learn");
   navigator.serviceWorker.register("/c++/learn-sw.js",{scope:"/",updateViaCache:"none"}).then(reg=>{
     function available(){
       if(!reg.waiting||!navigator.serviceWorker.controller)return;

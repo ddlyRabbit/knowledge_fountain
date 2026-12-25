@@ -13,7 +13,7 @@
   -webkit-font-smoothing:antialiased
 }
 @media(prefers-color-scheme:dark){
-  .library,.plan-page{--shadow:0 4px 16px #0003;--raised:0 3px 6px #0004,0 16px 32px #0005;--edge:inset 0 1px 0 #ffffff15;--bg:#131419;--card:#1C1E26;--on-color:#FFE5C8;--ink:#EDD7C3;--ink2:#CCBDB0;--mute:#ABA39F;--line:#34353F;--line2:#474953;--accent:#B29FC8;--logo-mid:#8179C4;--accent-soft:#2C2B3F;--progress:#83d6be;--action:#514491}
+  .library,.plan-page{--shadow:0 4px 16px #0003;--raised:0 3px 6px #0004,0 16px 32px #0005;--edge:inset 0 1px 0 #ffffff15;--bg:#131419;--card:#1C1E26;--on-color:#F4E7D8;--ink:#E4D9CF;--ink2:#C6BEB8;--mute:#A8A4A2;--line:#34353F;--line2:#474953;--accent:#B29FC8;--logo-mid:#8179C4;--accent-soft:#2C2B3F;--progress:#83d6be;--action:#514491}
 }
 :is(.library,.plan-page) .wrap{width:min(1120px,91%);padding-inline:0;margin-inline:auto}
 .library header,.plan-page .top{background:var(--card);border-bottom:1px solid var(--line);box-shadow:0 2px 7px #21203308}
@@ -611,3 +611,17 @@ body:has(.ink-reader[open]){overflow:hidden}
 .handwriting-review button[aria-pressed=true],.handwriting-review #apply{background:var(--action);color:var(--on-color,#ffe5c8)}.handwriting-review button:disabled{opacity:.5;cursor:default}
 .handwriting-review [hidden]{display:none!important}
 @media(max-width:620px){.cleanup-layout{grid-template-columns:minmax(0,1fr)}.cleanup-preview canvas{max-height:29dvh}.handwriting-review{max-height:92dvh;padding:12px}.cleanup-buttons{justify-content:center}}
+
+/* Membership card is hidden entirely while the feature flag is disabled. */
+.membership-panel{padding:1rem 0;border-top:1px solid var(--line);margin-top:1rem}
+.membership-panel[hidden]{display:none}
+.membership-panel h3{margin-bottom:.5rem}
+.membership-options{display:grid;gap:.65rem}
+.membership-option{padding:.85rem;border:1px solid var(--line);border-radius:.8rem}
+.membership-option p,.membership-options p{margin:.35rem 0}
+.membership-dialog{max-width:min(510px,92vw);padding:1.2rem;border:1px solid var(--line);border-radius:1rem;background:var(--card);color:var(--ink);max-height:90vh;overflow:auto}
+.membership-dialog::backdrop{background:#0008}
+
+.provider-signin{display:inline-flex;align-items:center;justify-content:center;min-width:198px;min-height:44px;padding:0;background:transparent;border:0;box-shadow:none}.provider-signin img{display:block;width:auto;height:44px;max-width:100%;object-fit:contain}.provider-signin:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+
+.release-policy-banner{position:relative;z-index:3;display:flex;align-items:center;gap:.7rem;padding:.65rem 1rem;border-block-end:1px solid var(--border,#888);background:var(--card);color:var(--ink);flex-wrap:wrap}.release-policy-banner[hidden]{display:none}.release-policy-banner p{margin:0;font-size:.85rem;flex:1 1 240px}.release-policy-banner p:empty{display:none}

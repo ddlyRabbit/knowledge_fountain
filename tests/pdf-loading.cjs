@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const vm = require("node:vm");
 const source = fs.readFileSync(require.resolve("../app.js"),"utf8");
-const code = source.slice(source.indexOf("  async function remoteBook("),source.indexOf("  async function openAnnotatedPdf("));
+const code = source.match(/function personalPaper\(id\) \{[^\n]+\}/)[0]+"\n"+source.slice(source.indexOf("  async function remoteBook("),source.indexOf("  async function openAnnotatedPdf("));
 const row = {book:"a",updated:7,size:6,name:"slides.pdf"};
 const other = {...row,book:"b"};
 const pdf = new Blob(["abc123"]);
@@ -13,7 +13,7 @@ function fixture() {
     Blob,AbortController,clearTimeout,setTimeout,MAX_UPLOAD:104857600,
     acct:{}, privateOwner:"42",tabletScope:"42",tabletMode:false,ownerFor:()=>"42",
     signedIn:()=>true,navigator:{onLine:true},cloudBooks:{},bookMeta:{},uploading:{},
-    bookInfo:()=>true,localStorage:{setItem(){}},toast(){},calls:[],rev:7,blob:pdf,own:[],
+    bookInfo:()=>({unit:"fixture-book"}),localStorage:{setItem(){}},toast(){},calls:[],rev:7,blob:pdf,own:[],
     hostedPrivate:id=>!!ctx.privateOwner&&!ctx.own.includes(id),
     PLAN:{days:[{refs:[{b:"a"},{b:"b"}]}]},depthRefs:d=>d.refs,
     api:async path=>{

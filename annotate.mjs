@@ -71,11 +71,111 @@ function erasedBy(mark,a,b,w,h,r=8){
   return false;
 }
 
+// Export choices are explicit, page numbers are one-based, and there is no
+// silent truncation. A selected output is a new PDF, not the complete original.
+export function parsePdfPages(total,value){
+  if(!Number.isSafeInteger(total)||total<1)throw Error("PDF page count unavailable");
+  if(value==null||value==="all")return null;
+  const parts=Array.isArray(value)?value:String(value).trim().split(",");
+  if(!parts.length)throw Error("Enter a page or page range.");
+  const result=new Set();
+  for(const part of parts){
+    const match=String(part).trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);
+    if(!match)throw Error("Use pages such as 1, 3-5.");
+    const first=Number(match[1]),last=Number(match[2]||match[1]);
+    if(!Number.isSafeInteger(first)||!Number.isSafeInteger(last)||first<1||last<first||last>total)throw Error("Page range must be within 1–"+total+".");
+    for(let page=first;page<=last;page++)result.add(page);
+  }
+  return [...result].sort((a,b)=>a-b);
+}
+export function choosePdfExport(host,total,current){
+  if(host.querySelector(".ink-export-options"))return Promise.resolve(null);
+  return new Promise(resolve=>{
+    const panel=document.createElement("section");panel.className="ink-export-options";panel.setAttribute("aria-label","PDF export options");
+    panel.style.cssText="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px;background:var(--surface,Canvas);color:var(--text,CanvasText);border-bottom:1px solid currentColor";
+    const label=document.createElement("label"),select=document.createElement("select");label.textContent="Pages ";
+    for(const [value,title] of [["all","Whole PDF"],["current","Current page ("+current+")"],["range","Selected pages"]]){const option=document.createElement("option");option.value=value;option.textContent=title;select.append(option);}
+    label.append(select);panel.append(label);
+    const range=document.createElement("input");range.type="text";range.setAttribute("aria-label","Page range");range.placeholder="e.g. 1, 3-5";range.hidden=true;range.size=14;panel.append(range);
+    const error=document.createElement("span");error.setAttribute("role","status");panel.append(error);
+    let done=false;
+    const finish=value=>{if(done)return;done=true;host.removeEventListener("close",cancel);panel.remove();resolve(value);};
+    const cancel=()=>finish(null);
+    host.addEventListener("close",cancel,{once:true});
+    panel.addEventListener("keydown",event=>{if(event.key==="Escape"){event.preventDefault();event.stopPropagation();cancel();}});
+    select.onchange=()=>{range.hidden=select.value!=="range";error.textContent="";if(!range.hidden)range.focus();};
+    for(const [mode,title] of [["save","Save PDF"],["share","Share PDF"],["cancel","Cancel"]]){
+      const button=document.createElement("button");button.type="button";button.textContent=title;
+      button.onclick=()=>{if(mode==="cancel"){cancel();return;}try{
+        const pages=parsePdfPages(total,select.value==="all"?null:select.value==="current"?[current]:range.value);
+        finish({mode,pages});
+      }catch(e){error.textContent=e.message;}};
+      panel.append(button);
+    }
+    host.querySelector(".ink-tools")?.before(panel);select.focus();
+  });
+}
+export async function selectPdfPages(file,selection){
+  if(!selection)return file;
+  const {PDFDocument,PDFName,PDFArray,PDFDict}=await import("./vendor/pdf-lib.mjs");
+  const source=await PDFDocument.load(await file.arrayBuffer(),{updateMetadata:false});
+  const pages=parsePdfPages(source.getPageCount(),selection);
+  // Remove actions and link destinations before copyPages: otherwise a link
+  // can keep an unselected page object reachable in the selected export.
+  for(const n of pages){
+    const node=source.getPage(n-1).node;
+    node.delete(PDFName.of("AA"));
+    const annots=node.lookupMaybe(PDFName.of("Annots"),PDFArray);
+    if(!annots)continue;
+    for(let i=annots.size()-1;i>=0;i--){
+      const item=annots.lookupMaybe(i,PDFDict);
+      if(!item)continue;
+      if(item.get(PDFName.of("Subtype"))?.toString()==="/FileAttachment"){annots.remove(i);continue;}
+      item.delete(PDFName.of("Dest"));item.delete(PDFName.of("A"));item.delete(PDFName.of("AA"));item.delete(PDFName.of("P"));
+    }
+  }
+  const output=await PDFDocument.create();
+  for(const page of await output.copyPages(source,pages.map(n=>n-1)))output.addPage(page);
+  const name=(file.name||"Annotated PDF.pdf").replace(/\.pdf$/i,"")+"-selected-pages.pdf";
+  return new File([await output.save()],name,{type:"application/pdf"});
+}
+export async function preparePdfExport(lib,blob,marks,name,selection){
+  if(!selection)return writeTabletInk(lib,blob,marks,name);
+  // Check the ORIGINAL permissions before copying to a new container;
+  // the new PDF must never be a route around extraction/annotation restrictions.
+  const original=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise;
+  let ordered;
+  try{
+    ordered=parsePdfPages(original.numPages,selection);
+    const permissions=await original.getPermissions();
+    if(permissions&&(!permissions.includes(lib.PermissionFlag.COPY)||!permissions.includes(lib.PermissionFlag.ASSEMBLE)||marks.length&&!permissions.includes(lib.PermissionFlag.MODIFY_ANNOTATIONS)))throw Error("This PDF restricts selected-page extraction or annotations.");
+  }finally{await original.destroy();}
+  const selected=await selectPdfPages(new File([blob],name,{type:"application/pdf"}),ordered);
+  const remap=new Map(ordered.map((page,i)=>[page,i+1]));
+  const subset=marks.filter(mark=>remap.has(mark.page)).map(mark=>({...mark,page:remap.get(mark.page)}));
+  return writeTabletInk(lib,selected,subset,selected.name);
+}
+export async function deliverPdfExport(file,mode,{signal=new AbortController().signal,authorize=async()=>true}={}){
+  const check=async()=>{if(signal.aborted||await authorize()===false||signal.aborted)throw new DOMException('Export access changed.','AbortError');return true;};await check();
+  if(window.tabletExportFile)return window.tabletExportFile(file,{share:mode==="share",signal,authorize:check});
+  if(mode==="share"&&navigator.canShare?.({files:[file]})){
+    try{await navigator.share({files:[file],title:file.name});return {presented:true};}
+    catch(error){if(error.name==="AbortError")return {cancelled:true};}
+  }
+  await check();const link=document.createElement("a");const url=URL.createObjectURL(file);link.href=url;link.download=file.name;link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),60000);
+  // On Learn iOS the trusted WKDownload delegate presents the native activity
+  // sheet, including Save to Files. Browsers without Web Share save a file.
+  return /SoMLearnIOS/.test(navigator.userAgent)?{presented:true}:{downloaded:true,shareFallback:mode==="share"};
+}
 const ZOOMS = [0.5, 0.67, 0.8, 1, 1.5, 2, 2.5, 3];
 export async function openReader(lib, blob, start, name, resume) {
+  const nativeReaderKey=crypto.randomUUID(),readOnly=resume?.readOnly===true;
+  const cannotStart=()=>readOnly||window.learnReleasePolicy?.required===true;
   const dialog = document.createElement("dialog");
   dialog.className = "ink-reader";
-  dialog.setAttribute("aria-label", "Annotate PDF");
+  dialog.setAttribute("aria-label",readOnly?"Read-only PDF":"Annotate PDF");
+  if(readOnly)dialog.dataset.membershipReadOnly="true";
   dialog.innerHTML = `
     <header><strong></strong><button id="download">Export PDF</button>
       <button id="save">Save marks</button><button id="close" aria-label="Close PDF editor">✕</button></header>
@@ -85,7 +185,7 @@ export async function openReader(lib, blob, start, name, resume) {
         <button data-tool="highlight" aria-pressed="false">Highlight</button>
         <button data-tool="erase" aria-pressed="false">Eraser</button>
         <button data-tool="move" aria-pressed="false">Move</button></div>
-      <div><button id="undo">Undo</button><button id="clean-ink">Clean handwriting</button><label><input type="checkbox"> Finger drawing</label></div>
+      <div><button id="undo">Undo</button><button id="clean-ink">Clean handwriting</button><button id="cancel-cleanup" hidden>Cancel cleanup</button><label><input type="checkbox"> Finger drawing</label></div>
       <div><button id="prev" aria-label="Previous page">‹</button>
         <input aria-label="Page number" type="number" min="1"><span id="total"></span>
         <button id="next" aria-label="Next page">›</button></div>
@@ -99,8 +199,8 @@ export async function openReader(lib, blob, start, name, resume) {
   const input = $("input[type=number]");
   const layer=resume?.layer;
   const pages=new Map(), ownUndo=[];
-  let tool="pen",scale=1,page=start,pdf,active,observer,eraseFrame;
-  let busy=false,pointer,renderedWidth,closed=false,closing=false;
+  let tool=readOnly?"move":"pen",previousTool="pen",previousInkTool="pen",lastPenAt=-Infinity,scale=1,page=start,pdf,active,observer,eraseFrame;
+  let busy=false,pointer,renderedWidth,closed=false,closing=false,cleanupController=null;
   // Changes reach IndexedDB immediately, not after a network debounce. The
   // small pending queue holds only edits whose transaction has not committed.
   // A failed local write is retained for retry and prevents a silent close.
@@ -228,25 +328,40 @@ export async function openReader(lib, blob, start, name, resume) {
     if(!entry?.loaded)return -1;
     return ownUndo.findLastIndex(m=>m.page===page&&(m.kind==="erase"||(m.kind==="cleanup"?m.ids.some(id=>entry.marks.has(id)):entry.marks.has(m.id))));
   }
-  $("strong").textContent=name;
+  $("strong").textContent=readOnly?"Read-only · "+name:name;
   document.body.append(dialog);
   dialog.showModal();
+  let studyHost;
+  if(resume?.study?.context){
+    try {
+      const {createStudyHost}=await import("/c++/study-mode.mjs");
+      studyHost=createStudyHost(dialog,{loginHref:resume.study.loginHref,onOpen:()=>resume.study.bind?.(),sourceProvider:context=>resume.study.sourceProvider?.(context,page)||context});
+      studyHost.setContext(resume.study.context);
+      studyHost.attachButton(dialog.querySelector("header"),$("#close"));
+
+    }catch(e){console.warn("Study notebook not available",e);}
+  }
 
   function controls() {
     const disabled=busy||closing||!pdf||!slots.length;
-    dialog.querySelectorAll("button,input").forEach(b=>b.disabled=disabled);
+    dialog.querySelectorAll("button,input").forEach(b=>{if(!b.closest(".study-notes-panel"))b.disabled=disabled;});
     $("#close").disabled=busy||closing;
     $("#save").disabled=disabled||!layer||(!layer.account&&!journalFailed);
-    $("#undo").disabled=disabled||undoIndex()<0;
-    $("#clean-ink").disabled=disabled||active||journalFailed||!currentSlot()?.view||!pages.get(page)?.loaded;
+    $("#undo").disabled=cannotStart()||disabled||undoIndex()<0;
+    $("#clean-ink").disabled=cannotStart()||disabled||active||journalFailed||!currentSlot()?.view||!pages.get(page)?.loaded;
+    $("#cancel-cleanup").hidden=!cleanupController;$("#cancel-cleanup").disabled=!cleanupController;
     $("#prev").disabled=disabled||page===1;
     $("#next").disabled=disabled||page===pdf?.numPages;
     $("#less").disabled=disabled||scale<=ZOOMS[0];
     $("#more").disabled=disabled||scale>=ZOOMS[ZOOMS.length-1];
+    if(cannotStart())dialog.querySelectorAll(".ink-tools [data-tool]:not([data-tool=move]),.ink-tools input[type=color],.ink-tools input[type=checkbox]").forEach(b=>b.disabled=true);
     $("#continuous").setAttribute("aria-pressed",String(continuous));
     $("#spread").setAttribute("aria-pressed",String(spread));
     if(document.activeElement!==input)input.value=page;
+    window.learnPencilHost?.refresh();
   }
+  const compatibilityChanged=()=>{if(!active&&!busy&&!closing){chooseTool("move");controls();say("Update required · Read and export existing PDF marks.");}};
+  window.addEventListener("learn-release-required",compatibilityChanged);
   function clear(ctx){ctx.resetTransform();ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);}
   function paintFinished(slot){
     if(!slot?.view)return;
@@ -282,6 +397,7 @@ export async function openReader(lib, blob, start, name, resume) {
     last.style.marginBottom=Math.max(12,scroll.clientHeight-12-parseFloat(last.style.height))+"px";
   }
   function release(slot){
+    slot.nativePencilDispose?.();slot.nativePencilDispose=null;
     slot.task?.cancel();
     slot.token=null;
     slot.view=null;
@@ -462,14 +578,32 @@ export async function openReader(lib, blob, start, name, resume) {
   }
   window.addEventListener("keydown",keys);
   scroll.addEventListener("scroll",queueFrame,{passive:true});
-  dialog.querySelectorAll("[data-tool]").forEach(button=>button.onclick=()=>{
-    tool=button.dataset.tool;
-    dialog.querySelectorAll("[data-tool]").forEach(b=>b.setAttribute("aria-pressed",String(b===button)));
+  if(readOnly){dialog.querySelectorAll("[data-tool]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.tool==="move")));}
+  function chooseTool(next){
+    if(cannotStart()&&next!=="move"||active||busy||closing||!["pen","highlight","erase","move"].includes(next))return false;
+    if(next!==tool){previousTool=tool;if(tool!=="erase"&&tool!=="move")previousInkTool=tool;tool=next;}
+    dialog.querySelectorAll("[data-tool]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.tool===tool)));
     for(const slot of live)if(slot.ink){
-      slot.ink.classList.toggle("move",tool==="move");
-      slot.ink.style.cursor=tool==="erase"?"cell":"";
+      slot.ink.classList.toggle("move",tool==="move");slot.ink.style.cursor=tool==="erase"?"cell":"";
     }
-  });
+    window.learnPencilHost?.refresh();return true;
+  }
+  dialog.querySelectorAll("[data-tool]").forEach(button=>button.onclick=()=>chooseTool(button.dataset.tool));
+  function nativeToolAction(action){
+    if(cannotStart()||active||busy||closing||journalFailed||!dialog.open||document.querySelector(".handwriting-review[open],.ink-pencil-palette[open]"))return false;
+    if(action==="switchEraser")return chooseTool(tool==="erase"?previousInkTool:"erase");
+    if(action==="switchPrevious")return chooseTool(previousTool);
+    if(!["showColorPalette","showInkAttributes","showContextualPalette"].includes(action))return false;
+    const palette=document.createElement("dialog");palette.className="ink-pencil-palette";
+    palette.setAttribute("aria-label","Pencil tools");
+    const title=document.createElement("strong");title.textContent="Pencil tools";palette.append(title);
+    const add=(name,fn)=>{const button=document.createElement("button");button.type="button";button.textContent=name;button.onclick=()=>{palette.close();fn();};palette.append(button);};
+    if(action!=="showColorPalette"){add("Pen",()=>chooseTool("pen"));add("Highlight",()=>chooseTool("highlight"));add("Eraser",()=>chooseTool("erase"));add("Undo",()=>$("#undo").click());}
+    for(const [name,color] of [["Blue","#214bcb"],["Black","#202020"],["Red","#bb2929"],["Green","#287c42"],["Purple","#6941a5"]])add(name,()=>{$("input[type=color]").value=color;chooseTool("pen");});
+    add("Close",()=>{});palette.style.cssText="max-width:min(420px,90vw);padding:16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center";
+    palette.addEventListener("close",()=>{palette.remove();window.learnPencilHost?.refresh();},{once:true});
+    document.body.append(palette);palette.showModal();window.learnPencilHost?.refresh();return true;
+  }
   function bindInk(slot){
     const {ink,view}=slot;
     function append(e){
@@ -483,12 +617,15 @@ export async function openReader(lib, blob, start, name, resume) {
           event.altitudeAngle==null?-1:Math.PI/2-event.altitudeAngle,event.azimuthAngle??-1);
       }
     }
-    ink.onpointerdown=e=>{
-      if(busy||closing||journalFailed||active||!pages.get(slot.n)?.loaded||e.button!==0||tool==="move"||
-        (e.pointerType==="touch"&&!$("input[type=checkbox]").checked))return;
-      ink.setPointerCapture(pointer=e.pointerId);
+    function begin(e,native=false){
+      if(e.pointerType==="pen")lastPenAt=performance.now();
+      const penErase=e.pointerType==="pen"&&(e.button===2||e.button===5||Boolean(e.buttons&34));
+      if(cannotStart()||busy||closing||journalFailed||active||!pages.get(slot.n)?.loaded||(!penErase&&e.button!==0)||tool==="move"||
+        (e.pointerType==="touch"&&(!$("input[type=checkbox]").checked||performance.now()-lastPenAt<180)))return;
+      pointer=e.pointerId;
+      if(!native)ink.setPointerCapture(pointer);
       page=slot.n;
-      if(tool==="erase"){
+      if(tool==="erase"||penErase){
         active={page,erasing:true,erased:[],last:null};erase(e);return;
       }
       const marker=tool==="highlight";
@@ -497,7 +634,7 @@ export async function openReader(lib, blob, start, name, resume) {
         width:(marker?14:1.8)*view.scale/view.width,opacity:marker?0.36:1,
         color:marker?[255,203,0]:$("input[type=color]").value.slice(1).match(/../g).map(v=>parseInt(v,16))};
       append(e);preview();
-    };
+    }
     function erase(e){
       const entry=pages.get(slot.n),rect=ink.getBoundingClientRect();
       const events=e.getCoalescedEvents?.(),removed=[];
@@ -519,13 +656,15 @@ export async function openReader(lib, blob, start, name, resume) {
       extendOutline(active,ink.height/ink.width);
       paintActive(slot);
     }
-    ink.onpointermove=e=>{
+    function move(e){
+      if(e.pointerType==="pen")lastPenAt=performance.now();
       if(!active||e.pointerId!==pointer)return;
       if(active.erasing){erase(e);return;}
       append(e);
       preview();
-    };
-    ink.onpointerup=ink.onlostpointercapture=e=>{
+    }
+    function finish(e){
+      if(e.pointerType==="pen")lastPenAt=performance.now();
       if(!active||pointer!==e.pointerId)return;
       if(active.erasing){
         if(e.type==="pointerup")erase(e);
@@ -556,11 +695,58 @@ export async function openReader(lib, blob, start, name, resume) {
       if(ownUndo.length>UNDO_LIMIT)ownUndo.shift();
       record([mark]);controls();
       if(scroll.clientWidth!==renderedWidth)relayout(scale,continuous);
-    };
+    }
+    // Browser and Android retain their original PointerEvent paths. A native
+    // Pencil region is enabled only after its current geometry is acknowledged.
+    // A browser pen stroke already in progress continues to its own completion.
+    const nativeHost=window.learnPencilHost;
+    ink.onpointerdown=e=>{if(e.pointerType!=="pen"||!nativeHost?.isCaptureEnabled(ink))begin(e);};
+    ink.onpointermove=move;
+    ink.onpointerup=ink.onlostpointercapture=ink.onpointercancel=finish;
+    if(nativeHost)slot.nativePencilDispose=nativeHost.register(ink,batch=>{
+      const rect=ink.getBoundingClientRect();
+      const events=batch.samples.map(sample=>({
+        clientX:rect.left+sample.x*rect.width,clientY:rect.top+sample.y*rect.height,
+        pressure:sample.pressure,timeStamp:sample.time,pointerType:"pen",pointerId:batch.pointerId,button:0,
+        altitudeAngle:sample.altitude>=0?sample.altitude:undefined,
+        azimuthAngle:sample.azimuth>=0?sample.azimuth:undefined
+      }));
+      const first=events[0];
+      const event={...first,pointerId:batch.pointerId,pointerType:"pen",button:0,
+        type:batch.phase==="cancel"?"pointercancel":batch.phase==="end"&&events.length?"pointerup":"lostpointercapture",
+        getCoalescedEvents:()=>events};
+      if(batch.phase==="begin"&&first)begin(event,true);
+      else if(batch.phase==="move"&&first)move(event);
+      else if(batch.phase==="end"||batch.phase==="cancel")finish(event);
+    },{
+      key:()=>nativeReaderKey+":"+slot.n+":"+epoch,
+      action:nativeToolAction,
+      active:()=>!cannotStart()&&dialog.open&&!document.querySelector(".handwriting-review[open],.ink-pencil-palette[open]")&&!busy&&!closing&&!journalFailed&&tool!=="move"&&!!slot.view&&!!pages.get(slot.n)?.loaded
+    });
   }
-  $("#undo").onclick=()=>{
+  $("#undo").onclick=async()=>{
+    if(cannotStart())return;
     const i=undoIndex();if(i<0)return;
-    const operation=ownUndo.splice(i,1)[0];
+    const operation=ownUndo[i];
+    if(operation.kind==="cleanup"&&operation.originals){
+      busy=true;controls();
+      try{
+        if(!(await drainLocal()))throw Error("Save pending edits first.");
+        const ids=operation.ids.filter(id=>pages.get(operation.page)?.marks.has(id));
+        if(ids.length!==operation.ids.length)throw Error("Cleaned handwriting changed on another device; undo not applied.");
+        const copies=operation.originals.map(m=>({...m,inkId:crypto.randomUUID()}));
+        const deletes=ids.map(id=>({id,page:operation.page}));
+        await commitCleanup(copies,deletes);
+        for(let n=0;n<copies.length;n++)for(const prior of ownUndo){
+          if(prior.kind==="add"&&prior.id===operation.originals[n].inkId)prior.id=copies[n].inkId;
+          else if(prior.kind==="cleanup")prior.ids=prior.ids.map(id=>id===operation.originals[n].inkId?copies[n].inkId:id);
+        }
+        ownUndo.splice(i,1);say("Original handwriting restored · Saved on this device.");
+      }catch(error){say("Couldn’t undo cleanup. "+error.message);}
+      finally{busy=false;repaint(operation.page);controls();}
+      return;
+    }
+    ownUndo.splice(i,1);
     if(operation.kind==="erase"){
       const restored=operation.marks.map(mark=>{
         // Never replay a tombstoned ID. Reinstating exact geometry is a new
@@ -581,30 +767,41 @@ export async function openReader(lib, blob, start, name, resume) {
     }
     repaint(operation.page);controls();
   };
+  async function commitCleanup(add,remove){
+    if(layer){await layer.edit(add,remove,{requirePresent:true});dirtySinceSync=true;scheduleSync(3000);}
+    else localOnly.push({add,remove});
+    for(const m of remove)applyPage(m.page,m.id,null);
+    for(const m of add)applyPage(m.page,m.inkId,m);
+    for(const n of new Set([...remove.map(m=>m.page),...add.map(m=>m.page)]))repaint(n);
+  }
+  $("#cancel-cleanup").onclick=()=>cleanupController?.abort();
   $("#clean-ink").onclick=async()=>{
-    if(busy||active||closing||journalFailed)return;
+    if(cannotStart()||busy||active||closing||journalFailed)return;
     const slot=currentSlot(),entry=pages.get(page),target=page;
     if(!entry?.loaded||!slot?.view)return;
-    busy=true;controls();
+    busy=true;cleanupController=new AbortController();controls();
+    const signal=cleanupController.signal;
     try{
       if(!(await drainLocal()))throw Error("Retain pending marks before cleanup.");
-      const {reviewHandwriting}=await import("./handwriting-cleanup.mjs");
-      const color=$("#clean-ink").closest(".ink-tools").querySelector("input[type=color]").value.slice(1).match(/../g).map(v=>parseInt(v,16));
-      await reviewHandwriting({page:target,aspect:slot.view.height/slot.view.width,marks:[...entry.marks.values()],color,
-        commit:async copies=>{
-          for(const mark of copies)applyPage(target,mark.inkId,mark);
-          ownUndo.push({kind:"cleanup",page:target,ids:copies.map(m=>m.inkId)});
-          if(ownUndo.length>UNDO_LIMIT)ownUndo.shift();
-          repaint(target);record(copies);
-          // A visible copy is retained in the usual pending journal if local
-          // storage fails. The normal Save marks/export flow can recover it.
-          await drainLocal();
-        }});
-    }catch(error){say("Couldn’t clean handwriting. "+error.message);}
-    finally{busy=false;controls();if(renderedWidth!==scroll.clientWidth)relayout(scale,continuous);}
+      if(syncing)await syncing;
+      const generation=entry.generation;
+      const check=()=>!closed&&!closing&&!signal.aborted&&page===target&&pages.get(target)===entry&&entry.generation===generation;
+      const {automaticPageCleanup}=await import("./handwriting-cleanup.mjs");
+      const result=await automaticPageCleanup({page:target,aspect:slot.view.height/slot.view.width,marks:[...entry.marks.values()],signal,check,status:say});
+      if(!check()||result.cancelled){say("Cleanup cancelled. Original ink is unchanged.");return;}
+      if(!result.add.length){say("No confidently recognized text. Original ink is unchanged.");return;}
+      cleanupController=null;controls();
+      await commitCleanup(result.add,result.remove);
+      ownUndo.push({kind:"cleanup",page:target,ids:result.add.map(m=>m.inkId),originals:result.originals});
+      if(ownUndo.length>UNDO_LIMIT)ownUndo.shift();
+      say("Cleaned "+result.accepted+" text group"+(result.accepted===1?"":"s")+". Other ink retained. Undo restores the original in this reader session.");
+    }catch(error){say(signal.aborted?"Cleanup cancelled. Original ink is unchanged.":"Couldn’t clean handwriting. "+error.message);}
+    finally{cleanupController=null;busy=false;controls();if(renderedWidth!==scroll.clientWidth)relayout(scale,continuous);}
   };
   async function exportPdf() {
-    if (busy || active) return;
+    if (busy || active || !pdf) return;
+    const selection=await choosePdfExport(dialog,pdf.numPages,page);
+    if(!selection||busy||active||closing||closed)return;
     busy = true;
     controls();
     status.textContent = "Preparing download…";
@@ -615,33 +812,33 @@ export async function openReader(lib, blob, start, name, resume) {
           // A local-storage write can fail e.g. quota exhausted. Don't trap
           // the user with no way to preserve geometry held only in memory.
           if(!confirm("Device storage could not save the latest marks. Export a backup of cached and pending annotations?"))return;
-          marks=await layer.allMarks({localOnly:true}).catch(()=>[...pages.values()].flatMap(p=>[...p.marks.values()]));
+          marks=await layer.allMarks({localOnly:true,pages:selection.pages}).catch(()=>[...pages.values()].flatMap(p=>[...p.marks.values()]));
           const combined=new Map(marks.map(mark=>[mark.inkId,mark]));
           for(const op of pending){
             for(const mark of op.add)combined.set(mark.inkId,mark);
             for(const {id} of op.remove)combined.delete(id);
           }
           marks=[...combined.values()];partial=true;includePending=true;
-        }else try{marks=await layer.allMarks();}
+        }else try{marks=await layer.allMarks({pages:selection.pages});}
         catch(error){
           // No silent partial export when a device has only cached pages.
           // Preserve the pre-v2 offline export workflow as an explicit choice.
           if(!layer.account||!confirm("Couldn’t verify all account marks. Export only cached annotations?"))throw error;
-          marks=await layer.allMarks({localOnly:true});partial=true;
+          marks=await layer.allMarks({localOnly:true,pages:selection.pages});partial=true;
         }
       }else{
         const result=new Map();
         for(const op of localOnly){for(const mark of op.add)result.set(mark.inkId,mark);for(const {id} of op.remove)result.delete(id);}
         marks=[...result.values()];
       }
-      const file=await writeTabletInk(lib,blob,marks,name);
-      const link = document.createElement("a");
-      link.href = URL.createObjectURL(file);
-      link.download = name;
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
-      if(includePending)backupIncludesPending=true;
-      status.textContent=partial?"Cached annotation backup download started. Account pages may be missing.":"Download started. "+hint;
+      const selected=selection.pages&&new Set(selection.pages);
+      const file=await preparePdfExport(lib,blob,marks,name,selection.pages);
+      const delivered=await deliverPdfExport(file,selection.mode,{authorize:async()=>{if(closed||closing||!dialog.open||resume?.authorize&&await resume.authorize()===false)throw new DOMException('Reader access changed.','AbortError');return true;}});
+      if(delivered?.cancelled){status.textContent="Export cancelled. Original unchanged.";return;}
+      if(includePending&&!selected)backupIncludesPending=true;
+      status.textContent=partial?"Cached annotation backup prepared. Account pages may be missing.":
+        delivered?.saved?"PDF saved. Original unchanged.":delivered?.presented?"Export picker opened. Choose where to share or save.":
+        delivered?.shareFallback?"Share unavailable in this browser; PDF download started.":"PDF download started. "+hint;
     } catch (e) {
       status.textContent = "Couldn’t download. " + e.message;
     } finally {
@@ -677,8 +874,9 @@ export async function openReader(lib, blob, start, name, resume) {
     window.removeEventListener("online",reconnect);
     document.removeEventListener("visibilitychange",hidden);
     observer?.disconnect();
-    window.removeEventListener("keydown",keys);
+    window.removeEventListener("keydown",keys);window.removeEventListener("learn-release-required",compatibilityChanged);setTimeout(()=>window.dispatchEvent(new Event("learn-recovery-ready")),0);
     dispose();
+    studyHost?.dispose();
     dialog.close();dialog.remove();
     void pdf?.destroy();
     // The shared outbox outlives the editor. Request a background flush even
@@ -688,18 +886,18 @@ export async function openReader(lib, blob, start, name, resume) {
   function hidden(){if(document.visibilityState==="hidden")void sync();}
   document.addEventListener("visibilitychange",hidden);
   $("#close").onclick=close;
-  dialog.oncancel=e=>{e.preventDefault();void close();};
+  dialog.oncancel=e=>{e.preventDefault();if(cleanupController){cleanupController.abort();return;}if(studyHost?.active)studyHost.close();else void close();};
   window.addEventListener("beforeunload",warn);
   controls();
   try{
     pdf=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer())}).promise;
     if(!dialog.open)return pdf.destroy();
     const permissions=await pdf.getPermissions();
-    if(permissions&&!permissions.includes(lib.PermissionFlag.MODIFY_ANNOTATIONS))
+    if(!readOnly&&permissions&&!permissions.includes(lib.PermissionFlag.MODIFY_ANNOTATIONS))
       throw Error("This document restricts annotations.");
     input.max=pdf.numPages;
     $("#total").textContent=" / "+pdf.numPages;
-    status.textContent=layer?.message||hint;
+    status.textContent=readOnly?"Read-only · Export and your existing annotations remain available.":layer?.message||hint;
     if(resume){
       if(!start)try{
         restore=JSON.parse(localStorage.getItem(positionKey));
@@ -708,6 +906,7 @@ export async function openReader(lib, blob, start, name, resume) {
       window.addEventListener("online",reconnect);
     }
     navigate(restore?.page||start||1);
+    if(resume?.study?.open)studyHost?.open();
     if(!dialog.open)return;
     unwatch=layer?.watch(
       ()=>!closed&&!active&&!busy&&!pending.length,

@@ -6,8 +6,10 @@ const root = new URL(".", import.meta.url);
 const scriptUrl = new URL(import.meta.url);
 const appVersion = scriptUrl.searchParams.get("app");
 const locator = new URL(location.href).searchParams.getAll("course");
-const privateID = coursePath(location.pathname) === "/c++/" &&
-  locator.length === 1 && isPrivateCourseId(locator[0]) ? locator[0] : null;
+const explicitID=coursePath(location.pathname)==="/c++/"&&locator.length===1&&/^[a-z0-9-]{1,100}$/.test(locator[0])?locator[0]:null;
+const driveID=explicitID&&/^drive-[a-f0-9]{32}$/.test(explicitID)?explicitID:null;
+const privateID=explicitID&&isPrivateCourseId(explicitID)?explicitID:null;
+const publicID=explicitID&&!privateID&&!driveID?explicitID:null;
 let opening = false;
 let opened = false;
 
@@ -62,11 +64,21 @@ async function openCourse() {
     const preview=document.body.hasAttribute("data-learn-preview");
     const tools=preview?null:await import("./web-study.mjs").catch(()=>null);
     if(tools)window.learnStudy=tools.study;
-    if (privateID) {
+    if (driveID) {
+      const web=window.learnWebSession;if(!web?.canonical()||preview)throw Error("Sign in to Learn first.");
+      const offline=navigator.onLine===false,prior=storedAccount();
+      const session=offline?{enabled:prior.cookie===true,user:prior.user}:await web.probe({signal:controller.signal}),owner=String(session?.user?.id??"");
+      if(session?.enabled!==true||!/^\d{1,20}$/.test(owner)||controller.signal.aborted)throw Error("Sign in to Learn first.");
+      if(!offline)localStorage.setItem("cpp-refresh-account-v1",JSON.stringify(web.account(session,prior)));
+      const mod=await import("./private-course-store.mjs"),state=mod.bindCourseDrive(),binding=mod.requireCourseBinding();
+      const manifest=await mod.privateCourses.get(driveID,binding,{online:navigator.onLine!==false&&!state.needsAuthorization});
+      if(controller.signal.aborted)throw Error("Course loading timed out.");
+      window.drivePrivateCourse={manifest,binding,offlineIdentity:offline};course={...manifest.course,privateOwner:owner};
+    } else if (privateID) {
       course = await openPrivate(controller.signal);
     } else if(tools) {
       const path=coursePath(location.pathname);
-      const find=catalog=>catalog?.courses.find(item=>item.status==="available"&&item.path===path);
+      const find=catalog=>catalog?.courses.find(item=>item.status==="available"&&(publicID?item.id===publicID:item.path===path));
       const local=find(await tools.savedCatalog());
       const refresh=tools.refreshPublic();
       if(local){
@@ -84,7 +96,7 @@ async function openCourse() {
       if (!response.ok || !/^application\/json\b/i.test(response.headers.get("content-type") || "")) throw Error("Missing course catalog");
       const catalog = validateHostedCourseCatalog(await response.json());
       const path = coursePath(location.pathname);
-      course = catalog.courses.find(item => item.status === "available" && item.path === path);
+      course = catalog.courses.find(item => item.status === "available" && (publicID?item.id===publicID:item.path===path));
     }
     if (!course) {
       notice("Course unavailable", privateID
@@ -140,7 +152,7 @@ new MutationObserver(() => {
 void openCourse();
 window.addEventListener("online", openCourse);
 
-if (privateID) {
+if (privateID || driveID) {
   window.addEventListener("pagehide", event => {
     if (event.persisted) document.body.hidden = true;
   });

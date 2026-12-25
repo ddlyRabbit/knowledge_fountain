@@ -93,7 +93,20 @@ assert.equal(concepts.filter(c=>!c.watch).length,0);
 assert.equal(Object.keys(ctx.PLAN.migration.localProblems).length,5);
 
 assert.match(app,/openRef\(ref\.b,ref\.k \+ ":" \+ ref\.x,function/);
-assert.match(app,/if \(ref && \(hostedPrivate\(ref\.b\) \|\| window\.tabletReader\)\) \{\s*showManagedPdf\(\{id:ref\.b, page:resume \? 0 : chapter\?\.p \|\| 1\}, null, step\)/);
+// Drive-imported course refs carry an explicit one-based page. Existing
+// hosted/native chapter routing keeps saved note position, resume and default
+// mapped chapter page semantics, including the old fallback to page one.
+const routed=app.match(/if \(ref && \(hostedPrivate\(ref\.b\) \|\| window\.tabletReader\)\) \{\s*showManagedPdf\(\{id:ref\.b, page:([^\n]+)\}, null, step\)/);
+assert.ok(routed,'Managed PDF reader route remains present');
+const pageExpression=routed[1];
+const evaluatePage=(driveCourse,ref,chapter,resume,notePosition)=>vm.runInNewContext(pageExpression,{driveCourse,ref,chapter,resume,notePosition});
+assert.equal(evaluatePage(false,{x:'42'},{p:7},false,null),7);
+assert.equal(evaluatePage(false,{x:'42'},{p:19},true,null),0);
+assert.equal(evaluatePage(false,{x:'42'},null,false,null),1);
+assert.equal(evaluatePage(false,{x:'42'},{p:7},false,{page:19}),19);
+assert.equal(evaluatePage(true,{x:'42'},null,false,null),42);
+assert.equal(evaluatePage(true,{x:'42'},null,true,null),42);
+assert.equal(evaluatePage(true,{x:'42'},null,true,{page:9}),9);
 assert.match(app,/openAnnotatedPdf\(managed\.id, managed\.page, null, active/);
 console.log('PASS: stable chapter IDs, existing aggregate migration, independent checks, explicit unchecks and legacy compatibility.');
 
