@@ -749,7 +749,7 @@ export async function openReader(lib, blob, start, name, resume) {
           if(prior.kind==="add"&&prior.id===operation.originals[n].inkId)prior.id=copies[n].inkId;
           else if(prior.kind==="cleanup")prior.ids=prior.ids.map(id=>id===operation.originals[n].inkId?copies[n].inkId:id);
         }
-        ownUndo.splice(i,1);say("Original handwriting restored · Saved on this device.");
+        ownUndo.splice(i,1);say((operation.textEdit?"Previous text":"Original handwriting")+" restored · Saved on this device.");
       }catch(error){say("Couldn’t undo cleanup. "+error.message);}
       finally{busy=false;repaint(operation.page);controls();}
       return;
@@ -800,7 +800,7 @@ export async function openReader(lib, blob, start, name, resume) {
         const {editedTextBox}=await import("./handwriting-cleanup.mjs");
         const copy=editedTextBox(mark,field.value,{aspect});
         await commitCleanup([copy],[{id:mark.inkId,page:target}]);
-        ownUndo.push({kind:"cleanup",page:target,ids:[copy.inkId],originals:[mark]});
+        ownUndo.push({kind:"cleanup",page:target,ids:[copy.inkId],originals:[mark],textEdit:true});
         if(ownUndo.length>UNDO_LIMIT)ownUndo.shift();
         box.close();say("Text box updated · Undo restores the previous text.");
       }catch(error){alert.textContent=error.message;}

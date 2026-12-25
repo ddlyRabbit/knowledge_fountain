@@ -179,3 +179,12 @@ test("legal footer links and copyright section are consistent across the web", a
   assert.match(pages[3], /id="copyright">Copyright &amp; course materials/);
   assert.match(pages[3], /Third-party readings/);
 });
+
+test("handwriting workers are served network-isolated with only WASM allowed", async () => {
+  const { secureLearnSite: secure } = await import("../src/site-security.js");
+  for (const path of ["/c++/trocr-worker.mjs", "/c%2B%2B/trocr-worker.mjs", "/c++/local-ocr-worker.mjs"]) {
+    const csp = secure(new Response("", { headers: { "Content-Type": "text/javascript" } }), true, path).headers.get("Content-Security-Policy") || "";
+    assert.ok(csp.includes("connect-src 'none'") && csp.includes("'wasm-unsafe-eval'"), path);
+  }
+  assert.equal(secure(new Response("", { headers: { "Content-Type": "text/javascript" } }), true, "/c++/trocr.mjs").headers.get("Content-Security-Policy"), null);
+});

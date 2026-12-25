@@ -5,7 +5,7 @@ import {modelReady,loadAssets,ASSETS,DOWNLOAD_SIZE} from "./trocr-assets.mjs";
 export {modelReady,DOWNLOAD_SIZE};
 export const ENGINE="trocr-local";
 // Mean and minimum token probability and the minimum top-1/top-2 margin,
-// chosen on held-out synthetic pen handwriting (see HANDWRITING_OCR.md).
+// tuned on synthetic pen handwriting (see HANDWRITING_OCR.md).
 export const THRESHOLDS=Object.freeze({mean:.95,min:.85,margin:.70});
 export const VARIANTS=Object.freeze([1,1.12,.88]);
 export function canLocalOCR(){return !!(globalThis.Worker&&globalThis.OffscreenCanvas&&globalThis.caches&&crypto.subtle);}

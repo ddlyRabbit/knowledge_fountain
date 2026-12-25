@@ -58,13 +58,16 @@ ${catalog.length && !preview ? libraryHead(catalog,summaries) : '<title>Learn ·
 ${!preview ? '<link rel="stylesheet" href="/c++/private-course.css"><script type="module" src="/c++/private-course-ui.mjs"></script>' : ''}
 <link rel="stylesheet" href="/c++/tour.css"><script type="module" src="/c++/tour.mjs"></script>
 ${catalog.length ? `<style>
-.library .concept-directory{display:inline-block;margin-top:12px;font-weight:600;color:var(--accent);text-decoration:underline;text-underline-offset:4px}
 .library .course[hidden]{display:none}
 .library .listing .body{padding-top:var(--inset)}
 .library .listing .tag{overflow-wrap:anywhere}
 .library header .home-nav{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;column-gap:16px}
 .library .home-nav .brand{justify-self:start}
 .library .home-nav .acct{justify-self:end}
+.library .home-nav .home-actions{justify-self:end;display:flex;align-items:center;gap:8px;min-width:0}
+.library .home-nav .home-install{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:8px 14px;border:0;border-radius:10px;background:var(--action);color:#fff;font:600 14px/1.2 var(--sans);cursor:pointer;white-space:nowrap}
+@media(max-width:480px){.library .home-nav .home-install{width:40px;padding:0;justify-content:center}.library .home-nav .home-install span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+.library .home-nav .home-install[hidden]{display:none}
 .library .home-nav [role="status"]{justify-self:end;color:var(--mute);font-size:13px;text-align:right}
 .library .home-nav .home-notebooks,.library .home-nav .home-blog{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:.2em}
 .library .home-nav .home-blog,.library .home-nav .home-notebooks{justify-self:end;white-space:nowrap}
@@ -85,7 +88,6 @@ ${catalog.length ? `<style>
   <section class="hero">
     <h1>Learn by doing, one day at a time.</h1>
     <p>Build robotics skills with daily readings, videos, coding projects, and practice problems.</p>
-    ${catalog.length ? '<a class="concept-directory" href="/concepts/">Browse the Concept Mind library →</a>' : ''}
   </section>
   <section class="courses" aria-label="Courses">
     ${catalog.map(card).join("")}

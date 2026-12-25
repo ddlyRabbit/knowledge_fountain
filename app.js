@@ -2324,6 +2324,7 @@
     var panels = el("div", { "class": "settings-grid" });
     v.appendChild(panels);
     panels.appendChild(accountCard());
+    panels.appendChild(createCourseCard());
     const help=el("section",{"class":"card"});help.appendChild(el("div",{"class":"sec-h"},"<h3>Help</h3><small>Explore the learning tools at your own pace.</small>"));
     help.appendChild(el("button",{"class":"btn","type":"button","data-som-tour-replay":""},"Quick tour"));panels.appendChild(help);
     if (window.tabletUpdates) panels.appendChild(window.tabletUpdates.card());
@@ -2814,6 +2815,17 @@
     const picture=document.createElement("picture"),source=document.createElement("source"),img=document.createElement("img");
     source.media="(prefers-color-scheme: dark)";source.srcset="/c++/vendor/"+base+(provider==="apple"?"-white":"-dark")+".png";
     img.src="/c++/vendor/"+base+".png";img.alt="Sign in with "+name;img.width=ios?188:198;img.height=44;picture.append(source,img);b.append(picture);return b;
+  }
+  // Create a course (import an AI-designed course ZIP into the learner's own
+  // Drive) sits with the account. Hidden where the importer is unavailable.
+  function createCourseCard() {
+    var c = el("section", { "class": "card create-course", "aria-label": "Create a course" },
+      '<div class="sec-h"><h3>Create a course</h3><small>Import an AI-designed course ZIP into your own Drive.</small></div>');
+    if (previewMode) { c.hidden = true; return c; }
+    if (!document.querySelector('link[href="/c++/private-course.css"]')) document.head.appendChild(el("link", { rel: "stylesheet", href: "/c++/private-course.css" }));
+    import("/c++/private-course-ui.mjs").then(function (m) { if (c.isConnected) m.mountCourseTools(c); })
+      .catch(function () { c.hidden = true; });
+    return c;
   }
   function accountCard() {
     var c = el("section", { "class": "card account" });

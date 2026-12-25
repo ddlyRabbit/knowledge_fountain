@@ -9,9 +9,8 @@ const AKEY="cpp-refresh-account-v1";
 const updateRequired=()=>window.learnReleasePolicy?.required===true;
 let sequence=0,verifiedOwner=null,verificationPending=false,activeDialog=null,refreshDialog=null,picker=null,lastCards=[];
 function announce(){window.dispatchEvent(new CustomEvent("learn-imported-course-catalog",{detail:{owner:isReady()?owner():null,courses:isReady()?lastCards.map(m=>m.course):[]}}));}
-// The import action belongs in the static hero, not below an asynchronously
-// rendered catalog. Keep its DOM node and hit rectangle stable while cards
-// or account state settle. Only the imported cards follow the ordinary grid.
+// Create/connect controls live on the account page (Your progress), beside
+// Your account; the home page shows only the imported course cards.
 const tools=el("section",undefined,"private-drive-tools");
 tools.setAttribute("aria-label","Create and manage your courses");
 const actions=el("div",undefined,"private-drive-actions"),status=el("p","","private-drive-status");
@@ -22,12 +21,13 @@ const connectAction=button("Connect Google Drive",async()=>{if(updateRequired())
   catch(e){notice(e.message);}finally{connectAction.disabled=false;}
 });
 connectAction.hidden=true;actions.append(createAction,connectAction);status.setAttribute("role","status");
-tools.append(actions,el("p","Import an AI-designed course ZIP into your own Drive.","private-drive-caption"),status);
+tools.append(actions,status);
 const section=el("section",undefined,"private-drive-courses");section.setAttribute("aria-label","Your imported courses");section.hidden=true;
 const grid=el("div",undefined,"courses");section.append(el("h2","Your imported courses"),grid);
-const mainGrid=document.querySelector("main .courses"),hero=document.querySelector("main .hero");
-if(hero)hero.append(tools);else if(mainGrid)mainGrid.before(tools);
+const mainGrid=document.querySelector("main .courses");
 if(mainGrid)mainGrid.after(section);
+let mounted=false;
+export function mountCourseTools(container){container.append(tools);if(!mounted){mounted=true;void refresh();}return tools;}
 const notice=x=>status.textContent=x;
 function isReady(){return owner()!==null&&verifiedOwner===owner();}
 function current(o){return isReady()&&owner()===o;}
@@ -59,7 +59,7 @@ function paint(courses=[]){
 }
 async function refresh({probe=true}={}){
  const generation=++sequence,o=owner();if(probe){verificationPending=true;let verified=null;try{bindCourseDrive();verified=await authorizeAccount();}catch{}if(generation!==sequence)return;verifiedOwner=verified;verificationPending=false;}
- if(generation!==sequence)return;if(!current(o)){paint();notice("Sign in with Google to import and sync your courses.");return;}
+ if(generation!==sequence)return;if(!current(o)){paint();notice("");return;}
  bindCourseDrive();const binding=courseBinding();if(!binding){paint();notice("Connect your Google Drive to keep your course and PDFs private.");return;}
  try{const cached=await privateCourses.cached(binding);if(generation!==sequence||!current(o))return;paint(cached);if(navigator.onLine===false||bindCourseDrive().needsAuthorization){notice("Showing saved courses. Refresh my courses to reconnect and sync.");return;}
  const result=await privateCourses.refresh(binding);if(generation!==sequence||!current(o))return;paint(result.courses);notice(result.issues.length?"Some imported course manifests are invalid or unavailable.":result.courses.length?"Stored privately in your connected Google Drive.":"Create a course using your own AI.");}catch(e){if(generation===sequence&&current(o))notice("Could not refresh your courses. "+e.message);}

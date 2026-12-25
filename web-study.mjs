@@ -67,11 +67,19 @@ function startPwa(){
   area.className="web-install";
   const status=document.createElement("span"),install=document.createElement("button");
   status.setAttribute("role","status");
-  install.type="button";install.textContent="Install app";install.hidden=true;
-  area.append(status,install);
+  install.type="button";install.hidden=true;install.className="home-install";install.setAttribute("aria-label","Install app");
+  // Icon plus label; narrow phones show the icon alone beside Sign in.
+  install.innerHTML='<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M8 2.5v7.2M4.9 6.9 8 10l3.1-3.1M3 13.2h10"/></svg><span>Install app</span>';
+  area.append(status);
   const home=document.querySelector(".courses");
   if(home)home.before(area);
   else document.querySelector("main")?.before(area);
+  // Install sits in the header beside Sign in.
+  const acct=document.querySelector("header .acct");
+  if(home&&acct){
+    const actions=document.createElement("div");actions.className="home-actions";
+    acct.replaceWith(actions);actions.append(install,acct);
+  }
   let ready=false;
   function connectivity(){
     status.textContent=navigator.onLine?"":ready?"Offline · Using saved content":"Offline · Some content may be unavailable";

@@ -32,4 +32,5 @@
   .study-resume strong,.study-resume span{grid-column:1}
 }
 
-.pwa-install-help{width:min(420px,calc(100% - 30px));padding:22px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px}.pwa-install-help h2{font-size:20px;margin-top:0}.pwa-install-help button{font:inherit;background:var(--action);color:#fff;border:0;padding:10px 16px;min-height:44px;border-radius:12px;cursor:pointer}.pwa-install-help::backdrop{background:#18162270}
+.pwa-install-help{width:min(420px,calc(100% - 30px));padding:22px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:16px}.pwa-install-help h2{font-size:20px;margin-top:0}
+.pwa-install-help p{margin:0 0 10px;line-height:1.5}.pwa-install-help ol{margin:0 0 14px;padding-left:22px;line-height:1.6}.pwa-install-help li+li{margin-top:4px}.pwa-install-help .pwa-install-note{color:var(--mute);font-size:14px;margin-bottom:16px}.pwa-install-help button{font:inherit;background:var(--action);color:#fff;border:0;padding:10px 16px;min-height:44px;border-radius:12px;cursor:pointer}.pwa-install-help::backdrop{background:#18162270}

@@ -170,7 +170,7 @@ const server=http.createServer((req,res)=>{
     assert.equal(edited.length,1);assert.equal(edited[0].text,"robot nodes, fixed");assert.notEqual(edited[0].inkId,copy.inkId);
     await first.locator("#save").click();await status(first).filter({hasText:"Synced to your account"}).waitFor();
     await second.waitForFunction(async()=>{await layer.sync();return (await layer.loadPage(1)).some(m=>m.text==="robot nodes, fixed");},null,{timeout:15000});
-    await first.locator("#undo").click();await status(first).filter({hasText:"Original handwriting restored"}).waitFor();
+    await first.locator("#undo").click();await status(first).filter({hasText:"Previous text restored"}).waitFor();
     const back=(await first.evaluate(async()=>await layer.loadPage(1))).filter(m=>m.tool==="handwriting-cleanup");
     assert.equal(back.length,1);assert.equal(back[0].text,"robot notes");assert.deepEqual(back[0].outlines,copy.outlines);
     await first.locator('[data-tool="pen"]').click();
