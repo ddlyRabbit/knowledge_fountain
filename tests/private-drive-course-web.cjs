@@ -103,8 +103,8 @@ const published=require("../worker/published/course-catalog-v1.json");
   const pdf=page.locator(".private-drive-pdf");
   const editor=page.frameLocator(".private-drive-pdf iframe");
   await editor.locator('#pageFrame[data-page-ready="true"]').waitFor();
-  assert.equal(await editor.locator("#docName").innerText(),"A short PDF");
-  assert.equal(await editor.locator("#pageLabel").innerText(),"2 / 2");
+  assert.equal(await editor.locator("#docName").inputValue(),"A short PDF");
+  assert.equal(await editor.locator("#pageLabel").textContent(),"2 / 2");
   // The loading status must overlay the final reader row, not expand the
   // iframe after its first ready signal. Draw inside the visible intersection,
   // even when a portrait PDF extends below the landscape viewport.
@@ -131,7 +131,7 @@ const published=require("../worker/published/course-catalog-v1.json");
   await page.getByRole("button",{name:/^Read PDF reading/}).click();
   await editor.locator('#pageFrame[data-page-ready="true"]').waitFor();
   assert(await editor.locator("#penKind").isDisabled());
-  await editor.locator("#pageOptionsToggle").click();await editor.locator("#exportPDF").click();await editor.getByRole("button",{name:"Prepare PDF",exact:true}).click();await editor.getByRole("button",{name:"Save PDF",exact:true}).waitFor();const exported=page.waitForEvent("download");await editor.getByRole("button",{name:"Save PDF",exact:true}).click();assert.equal(fs.readFileSync(await (await exported).path()).subarray(0,5).toString(),"%PDF-");
+  await editor.locator("[data-show=page]").click();await editor.locator("#exportPDF").click();await editor.getByRole("button",{name:"Prepare PDF",exact:true}).click();await editor.getByRole("button",{name:"Save PDF",exact:true}).waitFor();const exported=page.waitForEvent("download");await editor.getByRole("button",{name:"Save PDF",exact:true}).click();assert.equal(fs.readFileSync(await (await exported).path()).subarray(0,5).toString(),"%PDF-");
   assert.equal(writes.filter(x=>x.startsWith("i/pdf-")).length,inkWrites);
   await pdf.getByRole("button",{name:"Close PDF"}).click();await pdf.waitFor({state:"hidden"});
   const checkbox=page.locator(".checklist input[type=checkbox]").first();await checkbox.check();await page.waitForTimeout(1800);

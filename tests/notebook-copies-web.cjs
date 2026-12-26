@@ -230,7 +230,7 @@ course.plan.days[1].slots = {};
     const hasInk=()=>[...privateFiles.values()].some(f=>Buffer.from(f.name.slice(4,-65),"base64url").toString("utf8").startsWith("i/"));
     for(let retry=0;retry<60&&!hasInk();retry++)await page.waitForTimeout(200);
     assert.ok(hasInk(),"Actual handwritten ink uploaded to the private Drive root");
-    await study.locator("#pageOptionsToggle").click();await study.locator("#cloudOpen").click();
+    await study.locator("#libraryToggle").click();await study.locator("#cloudOpen").click();
     await page.getByText("Connected to Fixture user.",{exact:false}).waitFor();
     await page.getByRole("button",{name:"Disconnect Drive on this device"}).click();
     await page.getByRole("button",{name:"Keep Drive connected"}).click();

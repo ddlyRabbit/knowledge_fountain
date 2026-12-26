@@ -109,3 +109,24 @@ Google account chooser and workspace visibility across the deployed
 Learn/Notebooks Google app registrations. Local Android compilation and
 physical stylus latency cannot be inferred from browser tests. The native
 Android matrix and release signing checks must complete before merging.
+
+## Shared Notebooks workspace
+
+The embedded editor is the Notebooks app's own `web/` (the same one the Ubuntu
+app ships), copied by `node scripts/vendor-notebooks.mjs --source <repo>/web
+--sync --revision <sha>`. Learn's changes are the exact text edits listed in
+`EDITS` in that script plus three Learn-only files; a sync stops if upstream
+text they rely on has changed. Notebooks does not update here by itself.
+
+- **One notebook per course.** Starting a course (first lesson opened or item
+  ticked) sets it up in the Learn folder: `course-notebook-setup.mjs`,
+  `notebooks/src/learn-folder.js`. Guests and unstarted courses get nothing. A
+  notebook moved by the learner, or a deleted Learn folder, is left alone.
+- **Headings.** Days and lessons head their pages and fill Contents. They are
+  drawn from each page's lesson, not stored, so exports do not include them.
+  Opening from a lesson lands on its heading.
+- **Which notebook.** A lesson reopens the notebook last chosen there on this
+  device (`som-learn-open:*` in local storage).
+- **Space.** Insert, Space: press between two things and pull down. Ink and
+  boxes below move by whole lines and continue on added pages; one Undo closes
+  it. `planSpace` in `notebooks/src/learn-pages.js` holds the rules.

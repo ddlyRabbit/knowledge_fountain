@@ -889,7 +889,16 @@
       var selected = document.querySelector(".day-switch option:checked");
       if (selected) selected.textContent = selected.textContent.replace(/ ✓$/, "") + (pct === 100 ? " ✓" : "");
     }
+    // The first lesson opened or item ticked starts the course: its notebook is
+    // set up quietly, once the lesson itself has had time to load.
+    function startNotebook(step) {
+      var session=acct;
+      if(previewMode||updateRequired()||!signedIn()||!googleSubject(session)||step.sec==="quiz")return;
+      var same=function(){return acct===session||ownerFor(acct)===ownerFor(session);};
+      setTimeout(function(){if(same())import("/c++/course-notebook-setup.mjs").then(function(m){return m.setUpCourseNotebook({owner:ownerFor(session),course:course,plan:PLAN,day:d,step:step,current:same});}).catch(function(e){console.warn("Course notebook will be set up later:",e.message);});},2500);
+    }
     function setCheck(step, on) {
+      if(on)startNotebook(step);
       if(updateRequired()){toast("Update required before recording new progress.");const cb=lis[step.id]?.querySelector("input");if(cb)cb.checked=!!state.checks[step.id];return;}
       if (step.ref) setDepthCheck(d,step.ref,on);
       else if (step.concept || step.sec==="problems") state.checks[step.id] = on?1:0;
@@ -1474,7 +1483,7 @@
       var chapter = ref && pageOf(ref.b, ref.k + ":" + ref.x);
       if (ref && !hostedPrivate(ref.b) && !chapter) { location.hash = "#/books"; return; }
       window.learnStudy?.remember(tabletScope,courseId,d,step,href||step.concept?.read,steps[nextOpen(k+1)]||steps[nextOpen(0)]);
-      cur = k;studyHref=href||step.concept?.read||step.href;
+      cur = k;studyHref=href||step.concept?.read||step.href;startNotebook(step);
       Object.keys(lis).forEach(function (id) { lis[id].classList.remove("current"); });
       var li = lis[steps[k].id];
       li.classList.add("current");
@@ -2028,7 +2037,7 @@
     if (uploading[id]) throw new Error("Wait for the upload to finish first.");
     var [source, editor, lib, membershipAccess] = await Promise.all([
       readBook(id, !window.tabletReader, tabletMode && !!window.tabletReader, progress),
-      import("./annotate.mjs?v=43"),
+      import("./annotate.mjs?v=44"),
       window.tabletReader ? null : pdfjs(),
       membershipSession()
     ]);

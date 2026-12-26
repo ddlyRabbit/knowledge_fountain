@@ -1,7 +1,19 @@
 {
   "schemaVersion": 1,
-  "revision": "3e37544eab375ac4a80cd7d26736b50444032f3c",
+  "revision": "d38cdc4c3f816bf7610395013b4c2840b139a04b",
   "files": {
+    "fonts/Carlito-Bold.ttf": {
+      "upstream": "bb5d20f79b82599ec72983597437373a80f2d2085fa91fc144fd74e876a594db",
+      "learn": "bb5d20f79b82599ec72983597437373a80f2d2085fa91fc144fd74e876a594db"
+    },
+    "fonts/Carlito-OFL.txt": {
+      "upstream": "58402f82a7c332a700294988fe7554fbb0a63a8d27ccc1ee3bbc640311990a00",
+      "learn": "58402f82a7c332a700294988fe7554fbb0a63a8d27ccc1ee3bbc640311990a00"
+    },
+    "fonts/Carlito-Regular.ttf": {
+      "upstream": "f6418f708baede9789daef5d458c0f53d2a888af9820e8062934e504fedc6595",
+      "learn": "f6418f708baede9789daef5d458c0f53d2a888af9820e8062934e504fedc6595"
+    },
     "fonts/Caveat-Bold.ttf": {
       "upstream": "b42cc772f3528d9150c29d6051e2ed3fd472ad4e584c73fe1500ee628d6b1ac0",
       "learn": "b42cc772f3528d9150c29d6051e2ed3fd472ad4e584c73fe1500ee628d6b1ac0"
@@ -14,33 +26,129 @@
       "upstream": "271ee7c4a60b1be2ba13a66990e7475c76c982ac6e906c9db25139976282f6b8",
       "learn": "271ee7c4a60b1be2ba13a66990e7475c76c982ac6e906c9db25139976282f6b8"
     },
+    "fonts/CourierPrime-Bold.ttf": {
+      "upstream": "ff1f38786c849d1c41fa8e447960abdb2bd75fdfb0cfcdeb524fad65a5af3638",
+      "learn": "ff1f38786c849d1c41fa8e447960abdb2bd75fdfb0cfcdeb524fad65a5af3638"
+    },
+    "fonts/CourierPrime-OFL.txt": {
+      "upstream": "9a755af092b494944c99f471be6fddd19b006a448fefdc4717e4ee0aa09a97b0",
+      "learn": "9a755af092b494944c99f471be6fddd19b006a448fefdc4717e4ee0aa09a97b0"
+    },
+    "fonts/CourierPrime-Regular.ttf": {
+      "upstream": "72f793376f8e2841656bf21d77a5de010f2929bd6956a22ee848ad0c7eb978af",
+      "learn": "72f793376f8e2841656bf21d77a5de010f2929bd6956a22ee848ad0c7eb978af"
+    },
+    "fonts/DancingScript-OFL.txt": {
+      "upstream": "6f090277c00af96651ce6dbcc38ff1591047a3bffef486e80b6a32e8276a8201",
+      "learn": "6f090277c00af96651ce6dbcc38ff1591047a3bffef486e80b6a32e8276a8201"
+    },
+    "fonts/DancingScript.ttf": {
+      "upstream": "21808625578fe8d8cd10cb684be546dca077b27cd03a53a2f1ec11dc743c924c",
+      "learn": "21808625578fe8d8cd10cb684be546dca077b27cd03a53a2f1ec11dc743c924c"
+    },
+    "fonts/Lora-OFL.txt": {
+      "upstream": "1d9a970809ac804b582a6ce7f0ebc4e7fefcbfd7ff6299cad35ee656a21be716",
+      "learn": "1d9a970809ac804b582a6ce7f0ebc4e7fefcbfd7ff6299cad35ee656a21be716"
+    },
+    "fonts/Lora.ttf": {
+      "upstream": "822a6621ccbe8d97d20ac88c1c41f5615c9c2c202eaa75f272cd452aac6475a7",
+      "learn": "822a6621ccbe8d97d20ac88c1c41f5615c9c2c202eaa75f272cd452aac6475a7"
+    },
+    "fonts/Nunito-OFL.txt": {
+      "upstream": "580df76c95a1ec5ab878ceb25bb3d85c6a076804e9c970c8c6972aea775fdf65",
+      "learn": "580df76c95a1ec5ab878ceb25bb3d85c6a076804e9c970c8c6972aea775fdf65"
+    },
+    "fonts/Nunito.ttf": {
+      "upstream": "bb55a5ca5c2042335b3991af27c4d0705d0ef41cac6164ac737fd8f2a1e85207",
+      "learn": "bb55a5ca5c2042335b3991af27c4d0705d0ef41cac6164ac737fd8f2a1e85207"
+    },
+    "fonts/Oswald-OFL.txt": {
+      "upstream": "0fd731a904b729a4e02eaf5e8ebd06783edd9abe400e8882760160230675b652",
+      "learn": "0fd731a904b729a4e02eaf5e8ebd06783edd9abe400e8882760160230675b652"
+    },
+    "fonts/Oswald.ttf": {
+      "upstream": "5b38c246e255a12f5712d640d56bcced0472466fc68983d2d0410ec0457c2817",
+      "learn": "5b38c246e255a12f5712d640d56bcced0472466fc68983d2d0410ec0457c2817"
+    },
+    "fonts/PatrickHand-OFL.txt": {
+      "upstream": "377f4f9c19e935228552478eb68cc2ed82910988a60ba60e2ac73b09f32d02d1",
+      "learn": "377f4f9c19e935228552478eb68cc2ed82910988a60ba60e2ac73b09f32d02d1"
+    },
+    "fonts/PatrickHand-Regular.ttf": {
+      "upstream": "0f173b3e6cb6d1af25babf7f0057c5ac4ee11f9992b0469bb817e967ef4ad0fc",
+      "learn": "0f173b3e6cb6d1af25babf7f0057c5ac4ee11f9992b0469bb817e967ef4ad0fc"
+    },
+    "fonts/PlayfairDisplay-OFL.txt": {
+      "upstream": "566be814f8e96e93dfa16101331557eb6b5467e9e03f627c0910fe93ca12300e",
+      "learn": "566be814f8e96e93dfa16101331557eb6b5467e9e03f627c0910fe93ca12300e"
+    },
+    "fonts/PlayfairDisplay.ttf": {
+      "upstream": "c40f2293766a503bc70cce9e512ef844a4ccb7cbcde792fe2ea31d191917d8d6",
+      "learn": "c40f2293766a503bc70cce9e512ef844a4ccb7cbcde792fe2ea31d191917d8d6"
+    },
+    "fonts/Poppins-Bold.ttf": {
+      "upstream": "983676516167748b74de6f4771fb384c664fd913acb8b471122ecacf5da5ea6c",
+      "learn": "983676516167748b74de6f4771fb384c664fd913acb8b471122ecacf5da5ea6c"
+    },
+    "fonts/Poppins-OFL.txt": {
+      "upstream": "6be04893d770899a015649c7aa3b582f871b272f8747a92b78b17c3e5c8b2573",
+      "learn": "6be04893d770899a015649c7aa3b582f871b272f8747a92b78b17c3e5c8b2573"
+    },
+    "fonts/Poppins-Regular.ttf": {
+      "upstream": "7e65201e9b79159e2300267cc885e16c8dcef2424cdfa09a29bfb0980a94a7ba",
+      "learn": "7e65201e9b79159e2300267cc885e16c8dcef2424cdfa09a29bfb0980a94a7ba"
+    },
+    "fonts/RobotoSlab-LICENSE.txt": {
+      "upstream": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
+      "learn": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    "fonts/RobotoSlab.ttf": {
+      "upstream": "786ae192477447d33c6672c3055fba7cbfe45184c9a79e77a14f15716ca05b16",
+      "learn": "786ae192477447d33c6672c3055fba7cbfe45184c9a79e77a14f15716ca05b16"
+    },
     "index.html": {
-      "upstream": "4f7b87fcbb6b241537b23594d5a60d9ce93a915a01044037ac45f8d934b63ad8",
-      "learn": "57d955eb8fe8cd99d5f819599bbd665a04ceb8246cd5bff995b37d1982f0484c"
+      "upstream": "0bc9755c90438fe812a22236a3e489a5bd26f9a9429185e6f5df95e8772aee48",
+      "learn": "55ac5ecfad74c26447b6616ddd41df71763eab67e3270f218c1cb94943a47235"
     },
     "src/account.js": {
-      "upstream": "d72bfa0389da64d48c710a676a22624e2fed914d01e2e4ccee6ca7ebde5c14a9",
-      "learn": "d72bfa0389da64d48c710a676a22624e2fed914d01e2e4ccee6ca7ebde5c14a9"
+      "upstream": "4ce05478afa4a98c07db2f94db75216001baba89bd7dd5f5aa5aee0b59faf5b7",
+      "learn": "4ce05478afa4a98c07db2f94db75216001baba89bd7dd5f5aa5aee0b59faf5b7"
     },
     "src/app.js": {
-      "upstream": "0757fb77b0887c923daf466895d30bf06a22e6c4740ccb869afaa03e5b7ca39b",
-      "learn": "0520064d4ddb347f2eaaea77dda3cf4c8427fbc5ffbbe1ff843c89a2fc1f5947"
+      "upstream": "736b06f2b3e1973c674eb6daef3aed11259b60d2b8c5294e6e07ecee3dd1d2fe",
+      "learn": "d7370c945ab3784588c0fdbf29da87895a2aeb5f894d1f7e68d814f0c4c56ead"
     },
     "src/audio.js": {
       "upstream": "03fa9d99c685494f8a822aafb63a0dff095a14a6937d359879c3823ba7af3e63",
       "learn": "03fa9d99c685494f8a822aafb63a0dff095a14a6937d359879c3823ba7af3e63"
     },
+    "src/bulk-export.js": {
+      "upstream": "1de5b43ccbaaeac7e0da6c77564ef9b10ebd53fbde9ca9473ed5281ccb4c6709",
+      "learn": "1de5b43ccbaaeac7e0da6c77564ef9b10ebd53fbde9ca9473ed5281ccb4c6709"
+    },
+    "src/camera.js": {
+      "upstream": "e98c056f8420f9d5cca9b626ee0a71548125ba9e29c206c582729802f8ed1ab8",
+      "learn": "e98c056f8420f9d5cca9b626ee0a71548125ba9e29c206c582729802f8ed1ab8"
+    },
+    "src/clipboard.js": {
+      "upstream": "03be252eebd93a402d57d0c4f34b802bc96daf6044a78d24cdd92160280c3884",
+      "learn": "03be252eebd93a402d57d0c4f34b802bc96daf6044a78d24cdd92160280c3884"
+    },
     "src/cloud.js": {
-      "upstream": "ca87f6e211098c9a5f176ab590f1ddf9212b6c172c880319273516b05ce600d6",
-      "learn": "ca87f6e211098c9a5f176ab590f1ddf9212b6c172c880319273516b05ce600d6"
+      "upstream": "3a4ea5348dc4ab3bb35ae1745f5da83e6fbc528e06a8ebf9a0baf2f17074def6",
+      "learn": "3a4ea5348dc4ab3bb35ae1745f5da83e6fbc528e06a8ebf9a0baf2f17074def6"
+    },
+    "src/color-picker.js": {
+      "upstream": "c22a229ba5593756f4711d852c5fbb3caabe3e1d515b8565e562ead878db535b",
+      "learn": "c22a229ba5593756f4711d852c5fbb3caabe3e1d515b8565e562ead878db535b"
     },
     "src/config.js": {
-      "upstream": "55ae19463091d78f480a659fc36d57156462f519fdec330a7abd0f86478620fc",
-      "learn": "55ae19463091d78f480a659fc36d57156462f519fdec330a7abd0f86478620fc"
+      "upstream": "11aac35074d4616d3fcfd7633500b6e2a0e7d93121c692ddbb64d92833599695",
+      "learn": "11aac35074d4616d3fcfd7633500b6e2a0e7d93121c692ddbb64d92833599695"
     },
     "src/continuous-pages.js": {
-      "upstream": "6d854896488f6d4f5096566abf3aceeaae220c9f158460bf4367a744a1c7da0e",
-      "learn": "6d854896488f6d4f5096566abf3aceeaae220c9f158460bf4367a744a1c7da0e"
+      "upstream": "6df89780ef48297138eae097dd58c813d1ee1d6b00fda8ec2be588afab133e1a",
+      "learn": "6df89780ef48297138eae097dd58c813d1ee1d6b00fda8ec2be588afab133e1a"
     },
     "src/course-notebooks.js": {
       "upstream": "489ff057ffba037c5392ab40079ba8d2541d3d978136c18984a5c6ff8ac98a24",
@@ -54,21 +162,45 @@
       "upstream": "636d6fee3a5c9f2da040bb831597c66381894cc17c957b76b08bae3d880b4d55",
       "learn": "ef2f37952204174207c759aff9722aa42f59324448580d41852951fbb9ed1947"
     },
+    "src/edit-order.js": {
+      "upstream": "90ba555dd45ccc8420958e851ae87dabe2f8ab26418f67709f4a083e678712bb",
+      "learn": "90ba555dd45ccc8420958e851ae87dabe2f8ab26418f67709f4a083e678712bb"
+    },
     "src/editable-archive.js": {
       "upstream": "5e5275147dc3a0ec4ca606da3233f64c736cc46ac3b8f4d25edf683c49cf443b",
       "learn": "5e5275147dc3a0ec4ca606da3233f64c736cc46ac3b8f4d25edf683c49cf443b"
     },
+    "src/find-bar.js": {
+      "upstream": "0ff75f26aa0bc7495ef2c97f4f7270127729228188303043c6efb5764d5d5848",
+      "learn": "0ff75f26aa0bc7495ef2c97f4f7270127729228188303043c6efb5764d5d5848"
+    },
+    "src/folder-lock.js": {
+      "upstream": "84620d69491d1fca53f2f07132ea4d392a9c488bd90e3f8ca5320da53bec5a30",
+      "learn": "84620d69491d1fca53f2f07132ea4d392a9c488bd90e3f8ca5320da53bec5a30"
+    },
     "src/folder-model.js": {
-      "upstream": "a57972e9d320556c4ce5d1217f37c6980a3fd5e45ee8e9691402dabc174ef37a",
-      "learn": "a57972e9d320556c4ce5d1217f37c6980a3fd5e45ee8e9691402dabc174ef37a"
+      "upstream": "6a79feb4cab476cbc2153f0ff9316b544d2e1cd3062cee61c2063af30266f92f",
+      "learn": "6a79feb4cab476cbc2153f0ff9316b544d2e1cd3062cee61c2063af30266f92f"
     },
     "src/folder-ui.js": {
-      "upstream": "b9bce99fde812441640047a152c6266843e9091540a095a71389110e9002bc35",
-      "learn": "b9bce99fde812441640047a152c6266843e9091540a095a71389110e9002bc35"
+      "upstream": "f0027c132305ec6d45a52aea0f94d110ed5e22bf0a8c3262dfdf00fc30767f45",
+      "learn": "f0027c132305ec6d45a52aea0f94d110ed5e22bf0a8c3262dfdf00fc30767f45"
+    },
+    "src/font-menu.js": {
+      "upstream": "5c4399bcb7ca6d792665e951700b21ee2bf11da567ff1fc51ca2da4e63e66677",
+      "learn": "5c4399bcb7ca6d792665e951700b21ee2bf11da567ff1fc51ca2da4e63e66677"
+    },
+    "src/fonts.js": {
+      "upstream": "6ac3211a2b83f5e7af5bc78bd6cfa11e7a742f9261207afbcb6ebc824efaa26b",
+      "learn": "6ac3211a2b83f5e7af5bc78bd6cfa11e7a742f9261207afbcb6ebc824efaa26b"
+    },
+    "src/grammar-regex.js": {
+      "upstream": "9325dd06dca55f5f3f3c3f9e52130d637be21fae23065ce45ad0d777b6b38668",
+      "learn": "9325dd06dca55f5f3f3c3f9e52130d637be21fae23065ce45ad0d777b6b38668"
     },
     "src/handwriting.js": {
-      "upstream": "43d20fcd6e865d1e4eeddff7a063af71fbaec0c1831ab2c2fd7aedb02995f036",
-      "learn": "9347fd060d942d2901e333326aa78acb991f7691e43bffbe1a582608f0abbf61"
+      "upstream": "e614c9246e05ede6a8481f21df36eb255cf46a61fd50dbc8bb4a15403791f4fe",
+      "learn": "e614c9246e05ede6a8481f21df36eb255cf46a61fd50dbc8bb4a15403791f4fe"
     },
     "src/ink-pako-LICENSE.txt": {
       "upstream": "a04665b3b2de56c66730c1f720f528175739e4104f79073614aa611da1e85539",
@@ -83,20 +215,20 @@
       "learn": "62c144af13d84b4fc27f29b3190c54e13142a3637d9419187fcf51e36280814e"
     },
     "src/ink.js": {
-      "upstream": "d4c8377bec2ab527288d6e1586f80c4354285d89f360b82e14a0219edeb40344",
-      "learn": "d4c8377bec2ab527288d6e1586f80c4354285d89f360b82e14a0219edeb40344"
+      "upstream": "b96e0c9230d51c51dff7c4b2a4e6380a1d1bd6d314e663a8809112e50be27e73",
+      "learn": "b96e0c9230d51c51dff7c4b2a4e6380a1d1bd6d314e663a8809112e50be27e73"
     },
     "src/library.js": {
-      "upstream": "957a70f73cddbdd0a3b69c124840d188d702fcf06c43098e1423fda2206818c1",
-      "learn": "957a70f73cddbdd0a3b69c124840d188d702fcf06c43098e1423fda2206818c1"
+      "upstream": "a5e07b843d2b57352bdafaa75adb8648c997aff77f052588e86001446f1ac368",
+      "learn": "a5e07b843d2b57352bdafaa75adb8648c997aff77f052588e86001446f1ac368"
     },
     "src/link-import.js": {
       "upstream": "8a6ab2e8f8f91364e8afae5fe38eb5183fcbe41dabea29df1ecb6b3bd9d25a59",
       "learn": "e794ea7ea9a8013b0c4f4090d722ae5f3539c9bb52ea762e9a1f84ba372155bb"
     },
     "src/meeting-ai-pack.js": {
-      "upstream": "ca6a9158c52ce338cf9b3f11b3b683161768a2efe5a385117ecea57b8ef940db",
-      "learn": "ca6a9158c52ce338cf9b3f11b3b683161768a2efe5a385117ecea57b8ef940db"
+      "upstream": "a55d8d7d8fb2ea87f6925234c8b689620877875d41694a1148e2f3073a506d8f",
+      "learn": "a55d8d7d8fb2ea87f6925234c8b689620877875d41694a1148e2f3073a506d8f"
     },
     "src/meeting-archive-audio.js": {
       "upstream": "d2e18731a1ce9c5f2d460380a13f96978f6f63571d856d2947af83d9496dcf5f",
@@ -107,8 +239,8 @@
       "learn": "27556468859f7f4ba5fee4b6ec38bf6ddcced0ad592bb19474289a35f3791661"
     },
     "src/meeting-asr-window.js": {
-      "upstream": "41c9a9537217314049d04dbd42560c3ac825f1ce9e8c535ddce9377f38de06b9",
-      "learn": "41c9a9537217314049d04dbd42560c3ac825f1ce9e8c535ddce9377f38de06b9"
+      "upstream": "bdbd3a8bfefce92a89c39d33e077919ba2751c508ca3e8c8dd8494993f469ea3",
+      "learn": "bdbd3a8bfefce92a89c39d33e077919ba2751c508ca3e8c8dd8494993f469ea3"
     },
     "src/meeting-asr-worker.js": {
       "upstream": "c360e67a5281d3666cee6d2f405260108fcbaac6ebabdc27c9300ab0a0e4c796",
@@ -125,6 +257,10 @@
     "src/meeting-capture.js": {
       "upstream": "45a510619a44eb4fa07e21156e81a861d14fac31ba5ad468d644b12012254a5b",
       "learn": "45a510619a44eb4fa07e21156e81a861d14fac31ba5ad468d644b12012254a5b"
+    },
+    "src/meeting-compose.js": {
+      "upstream": "c83301a852f7f94719e3e74f252233cc923652bc4eba4a4a57914008f3e55704",
+      "learn": "c83301a852f7f94719e3e74f252233cc923652bc4eba4a4a57914008f3e55704"
     },
     "src/meeting-ggml-engine.js": {
       "upstream": "623e8660cf1f24fdba6e7c2abc73f42cb0b1b6dabb6d5066bc12201167e760af",
@@ -150,6 +286,10 @@
       "upstream": "e010d384127aa830580f096584c6d47021b0e853842a443c83e4eef778bb4969",
       "learn": "e010d384127aa830580f096584c6d47021b0e853842a443c83e4eef778bb4969"
     },
+    "src/meeting-header.js": {
+      "upstream": "9a1ef84101ce031e8e03b49cf5e81a28521b5e02bbbe91b8b04b5409886a1198",
+      "learn": "9a1ef84101ce031e8e03b49cf5e81a28521b5e02bbbe91b8b04b5409886a1198"
+    },
     "src/meeting-language.js": {
       "upstream": "bee4731732f298326264c5deac2292e0ecce33c609e3b6705cbc108ae9b17282",
       "learn": "bee4731732f298326264c5deac2292e0ecce33c609e3b6705cbc108ae9b17282"
@@ -159,32 +299,28 @@
       "learn": "43ead575d8ed27454ca48d2ff67b8dc29347ca31254159b7922b61267e244711"
     },
     "src/meeting-native-android-speech.js": {
-      "upstream": "945bd3cff79061815993e5b3d8eabd62873c9915aacbce77b391fd740d7c889e",
-      "learn": "945bd3cff79061815993e5b3d8eabd62873c9915aacbce77b391fd740d7c889e"
-    },
-    "src/meeting-native-android-summary.js": {
-      "upstream": "cab78626a7d41e8112c4f11b9e704166ef58ff6a2214e090e5dfbe6faa1f2f90",
-      "learn": "cab78626a7d41e8112c4f11b9e704166ef58ff6a2214e090e5dfbe6faa1f2f90"
+      "upstream": "7609f5d6bf081ba70515d34ba665b11b06d7590a827973ce40ab971e6acbd539",
+      "learn": "7609f5d6bf081ba70515d34ba665b11b06d7590a827973ce40ab971e6acbd539"
     },
     "src/meeting-native-audio-import.js": {
       "upstream": "819a22dc6b8581a3b33560048c37fd2163e68f3f25c4d5e8de8b930209199e15",
       "learn": "819a22dc6b8581a3b33560048c37fd2163e68f3f25c4d5e8de8b930209199e15"
     },
     "src/meeting-native-inference.js": {
-      "upstream": "5983adb09c9671ce73646cda0e9386787f539adc7b7c06cf19a1e69bdca6e501",
-      "learn": "5983adb09c9671ce73646cda0e9386787f539adc7b7c06cf19a1e69bdca6e501"
+      "upstream": "ce4e2d0254c4da5a132f877ace4f9a5e35b6a245dc00a91f8dac1e23cf2409d3",
+      "learn": "ce4e2d0254c4da5a132f877ace4f9a5e35b6a245dc00a91f8dac1e23cf2409d3"
     },
     "src/meeting-note-evidence.js": {
-      "upstream": "faf44d4595a3bf949a67e19edf1fec8dfdbbe244678a0f8649c27b8f47774af1",
-      "learn": "faf44d4595a3bf949a67e19edf1fec8dfdbbe244678a0f8649c27b8f47774af1"
+      "upstream": "0b4a8d2fc98e5f3a77d21e754b248748ec710e8b67692236aaa10c5807a90575",
+      "learn": "0b4a8d2fc98e5f3a77d21e754b248748ec710e8b67692236aaa10c5807a90575"
     },
     "src/meeting-nudge.js": {
       "upstream": "e75115b836c2c172b3cf410b1bff0ecd6279e41230013f70a61a8f20a542d85d",
       "learn": "e75115b836c2c172b3cf410b1bff0ecd6279e41230013f70a61a8f20a542d85d"
     },
     "src/meeting-online-capture.js": {
-      "upstream": "dd22239e48a7846ee77e4d8b6b4b918047047686e351c457b37812191a783295",
-      "learn": "dd22239e48a7846ee77e4d8b6b4b918047047686e351c457b37812191a783295"
+      "upstream": "7371987626b4a91b03ab0b698c9e61a10c9593389069e713e2c8a8c1ae1c4466",
+      "learn": "7371987626b4a91b03ab0b698c9e61a10c9593389069e713e2c8a8c1ae1c4466"
     },
     "src/meeting-overlay.js": {
       "upstream": "42387b776cbfd01094cacb147473c6a49bd88aeba159ead153885d7e7c07b291",
@@ -195,8 +331,8 @@
       "learn": "a403cdca46be43ef5a85861c06e2773c0a41cfd097fdc4a1383a94ed1898847b"
     },
     "src/meeting-processing-queue.js": {
-      "upstream": "74009577dcc8d2a050505834d5453fb853f45991b47f91b8f4604f1ade9f6612",
-      "learn": "74009577dcc8d2a050505834d5453fb853f45991b47f91b8f4604f1ade9f6612"
+      "upstream": "449e7bbe3956c12ab74c9de5038d6e59b9fe25b92304dffbb3ec07cc14345a02",
+      "learn": "449e7bbe3956c12ab74c9de5038d6e59b9fe25b92304dffbb3ec07cc14345a02"
     },
     "src/meeting-qwen-grounding.js": {
       "upstream": "74f39524b2efeca0c0a9eff041335edd794eb3b41a42509586e65a94a76d38eb",
@@ -207,32 +343,32 @@
       "learn": "e43394710c0613c8b969e20fefd09b5f92e64c31f560e6839d6b60b7ec860799"
     },
     "src/meeting-section.css": {
-      "upstream": "16f2210bcf51027c4e4a38112929c228691d1797c26dead1acacba4326b36911",
-      "learn": "16f2210bcf51027c4e4a38112929c228691d1797c26dead1acacba4326b36911"
+      "upstream": "f26d928713daa3402da297c183aa2786de60d5de09874323bcf6bd5be8c45708",
+      "learn": "f26d928713daa3402da297c183aa2786de60d5de09874323bcf6bd5be8c45708"
     },
     "src/meeting-section.js": {
-      "upstream": "bcc818e83b2c28ae72a264b47918cc37d6bb211977fed63840bc310e879cdcde",
-      "learn": "bcc818e83b2c28ae72a264b47918cc37d6bb211977fed63840bc310e879cdcde"
+      "upstream": "401dd753a89238ff8f7a6c325686a3c129831c58d4c2e00f54701f39a91dfa89",
+      "learn": "069046774c761aa98265143630ff3723353c1c1b7c9a9a2bbb7fdde4ac512bf8"
     },
     "src/meeting-speakers.js": {
       "upstream": "4021b3ea72763991f031410d4b3c3a0a2e0c36c7ef3e52a0b0ab1fd9c2259ce9",
       "learn": "4021b3ea72763991f031410d4b3c3a0a2e0c36c7ef3e52a0b0ab1fd9c2259ce9"
     },
     "src/meeting-speech-selector.js": {
-      "upstream": "1228cf42ba9d420b3300ddd9f75530fd339aa9542132fa7d17aea107c813c7e3",
-      "learn": "1228cf42ba9d420b3300ddd9f75530fd339aa9542132fa7d17aea107c813c7e3"
+      "upstream": "96ce44a6568d1ae6d95ca487ebb3c8d123ebefbf174594b113fb0a2126612399",
+      "learn": "96ce44a6568d1ae6d95ca487ebb3c8d123ebefbf174594b113fb0a2126612399"
     },
     "src/meeting-storage.js": {
-      "upstream": "f4461ec44877e8fee1ce717c1fa5d0e0b139c021c7b8f01ac1a9415b56382f4e",
-      "learn": "f4461ec44877e8fee1ce717c1fa5d0e0b139c021c7b8f01ac1a9415b56382f4e"
+      "upstream": "594cfbe3cd9e7d7d087d92b9c39584b1213ed6a2b0e84bc8a47b92d7c72214e5",
+      "learn": "594cfbe3cd9e7d7d087d92b9c39584b1213ed6a2b0e84bc8a47b92d7c72214e5"
     },
     "src/meeting-sustained-switch.js": {
       "upstream": "d891f39cbe3462ec95cc56ad1f386401cf6d557f2f687b38cc43cbc57dee743f",
       "learn": "d891f39cbe3462ec95cc56ad1f386401cf6d557f2f687b38cc43cbc57dee743f"
     },
     "src/meeting-template-gate.js": {
-      "upstream": "27ce668095b5e5df8a0cab00963e723c1df36ec5fc64da7ee9c56738cac46b52",
-      "learn": "27ce668095b5e5df8a0cab00963e723c1df36ec5fc64da7ee9c56738cac46b52"
+      "upstream": "928c1d828c1dc3e72dc832f18f0add6f9ef7696c0b58ad18aab3caf97a739e6b",
+      "learn": "928c1d828c1dc3e72dc832f18f0add6f9ef7696c0b58ad18aab3caf97a739e6b"
     },
     "src/meeting-vad.js": {
       "upstream": "bbf4104f7b6923a26d413394f3a421ed3eb06f63a90635f24b6f23d47a7fd3b7",
@@ -263,44 +399,60 @@
       "learn": "52cfb16445bfaebed0af9d611a22659101f4b25c87e647f2277adc64541e826b"
     },
     "src/notebook-lock.js": {
-      "upstream": "950732ee85d194028b0736a18a754846bb32288241210b2f34e435f1923a9b5c",
-      "learn": "950732ee85d194028b0736a18a754846bb32288241210b2f34e435f1923a9b5c"
+      "upstream": "fbfcd465c0dd5aeca57627a24d14823df0111b0e20e8169106df3bb2f26ccdfd",
+      "learn": "fbfcd465c0dd5aeca57627a24d14823df0111b0e20e8169106df3bb2f26ccdfd"
     },
     "src/object-history.js": {
-      "upstream": "08cd7ac69965eaf92967923e05c1c3b04b876654358c04c7e4e11d15a3a5faba",
-      "learn": "08cd7ac69965eaf92967923e05c1c3b04b876654358c04c7e4e11d15a3a5faba"
+      "upstream": "7922b6cf82b808c98ef77bfc3d96aa0b5e41f5c9270da2529e53bb87bc8d86c4",
+      "learn": "7922b6cf82b808c98ef77bfc3d96aa0b5e41f5c9270da2529e53bb87bc8d86c4"
     },
     "src/object-model.js": {
-      "upstream": "164fe82239e671ea78c35faa1f9b91ce2a3d78678b3af354c11b8af37c4f7157",
-      "learn": "164fe82239e671ea78c35faa1f9b91ce2a3d78678b3af354c11b8af37c4f7157"
+      "upstream": "f4cfeca204f2c90342917e5b6566c1e0a16e3adf044b87aac72acd83803b1faa",
+      "learn": "f4cfeca204f2c90342917e5b6566c1e0a16e3adf044b87aac72acd83803b1faa"
     },
     "src/objects.js": {
-      "upstream": "a9bef5908f4d2caa162d7c1e35013be87b3b4ffca6ec14bbc8f038f8186e0a11",
-      "learn": "a9bef5908f4d2caa162d7c1e35013be87b3b4ffca6ec14bbc8f038f8186e0a11"
+      "upstream": "1c935bf5b6887d6fff61cd22eb791fd689749f499b004e419ee953b26704f013",
+      "learn": "1c935bf5b6887d6fff61cd22eb791fd689749f499b004e419ee953b26704f013"
+    },
+    "src/obsidian-import.js": {
+      "upstream": "43543c5aed10ae24620c5ee7c2d762c290d23f485629a9395cc8b42703a63526",
+      "learn": "43543c5aed10ae24620c5ee7c2d762c290d23f485629a9395cc8b42703a63526"
     },
     "src/page-cleanup.js": {
-      "upstream": "510bc61fcd7d85279727d8a123f522fb339a7cc10859ba05534c8a14bbd118d7",
-      "learn": "510bc61fcd7d85279727d8a123f522fb339a7cc10859ba05534c8a14bbd118d7"
+      "upstream": "a50e156469216fa07c470aa15c74e2b274d2eeefa1962c0eb6f571a2630e38ea",
+      "learn": "d81e7b56ae287dd0c65731b4dc06d65d39b9cd24c521c963bf92acb65d7336bb"
     },
     "src/paper.js": {
-      "upstream": "145d24982930b16f2dc1cb50e7ef89e3736b8260d66c5f4d5d151cb5f815147d",
-      "learn": "145d24982930b16f2dc1cb50e7ef89e3736b8260d66c5f4d5d151cb5f815147d"
+      "upstream": "817e52f0d60a3c47d186deb09a11ac0f4cc0f4d6da8178710d732842b7741e69",
+      "learn": "817e52f0d60a3c47d186deb09a11ac0f4cc0f4d6da8178710d732842b7741e69"
+    },
+    "src/pasted-summary.js": {
+      "upstream": "69cb5421a440bf98457ea06c8fbac238ef8f6ee49e54d0764e44526759411f91",
+      "learn": "69cb5421a440bf98457ea06c8fbac238ef8f6ee49e54d0764e44526759411f91"
     },
     "src/pdf-byte-source.js": {
       "upstream": "c8b36f31358fc4d0f8d268f2174d16f18d8309cdf3887a13c13204645c0df7b4",
       "learn": "c8b36f31358fc4d0f8d268f2174d16f18d8309cdf3887a13c13204645c0df7b4"
     },
     "src/pdf-export-core.js": {
-      "upstream": "5a6a389dcf7257e0cfe00ca2161529e38438ad951b0c8b47f74f010f30acecb4",
-      "learn": "92751eec6e7de3890358277d33de4dcabfaa73ad172a4020b53ab995d65ed241"
+      "upstream": "8bda4fd85ab4fb335a5c15e039a4e17360d394cc1affa37cc807a280b3bc5ffa",
+      "learn": "24408eb421230c7aa2b334e8ab3564af5afbcef3a9a15e4d79495f9efa98a608"
     },
     "src/pdf-export-worker.js": {
       "upstream": "c310abf21ccd02c22d87fdc92df26b0e9bc9f944ab356e80997681b0a23715d9",
       "learn": "c310abf21ccd02c22d87fdc92df26b0e9bc9f944ab356e80997681b0a23715d9"
     },
+    "src/phone-gemma.js": {
+      "upstream": "7ba087ff867a951f3280f30425f06ae206f5115db2f2bf796a77467938ad7dae",
+      "learn": "7ba087ff867a951f3280f30425f06ae206f5115db2f2bf796a77467938ad7dae"
+    },
     "src/preset-authority.js": {
       "upstream": "95a18d414a906e8ac3abd0ce91ddf54f16f272ea09de96c8ab1cc84098bdde42",
       "learn": "95a18d414a906e8ac3abd0ce91ddf54f16f272ea09de96c8ab1cc84098bdde42"
+    },
+    "src/primary-language.js": {
+      "upstream": "0505f4df56ebb3a4947f1e937d8b424007b04275b9b25dd56f9d38499c6fe4cc",
+      "learn": "0505f4df56ebb3a4947f1e937d8b424007b04275b9b25dd56f9d38499c6fe4cc"
     },
     "src/reader.js": {
       "upstream": "093b41eb7acbaf3fbf1b9ab2684aeac2f99a492e3a33cedc1825a3781bb43040",
@@ -319,44 +471,48 @@
       "learn": "d16140924af355fae9665e12b6397009c7db20016cafa47f9e6da547078cb6e0"
     },
     "src/reliability-ui.js": {
-      "upstream": "f862272c2dc8ede1b5ba6e7f06a93b9089725e11399a320c8d19ccdb3c1af04a",
-      "learn": "f862272c2dc8ede1b5ba6e7f06a93b9089725e11399a320c8d19ccdb3c1af04a"
+      "upstream": "d2fa5bf085ede14241a8d2d3a81347467da7a3365fa36005b8f0ba73f533bd6f",
+      "learn": "d2fa5bf085ede14241a8d2d3a81347467da7a3365fa36005b8f0ba73f533bd6f"
     },
     "src/search-client.js": {
       "upstream": "c44abafb9582e9ee1ff1d3bb77d946615d7425e285dca6dc1b288260fc3b74b9",
       "learn": "c44abafb9582e9ee1ff1d3bb77d946615d7425e285dca6dc1b288260fc3b74b9"
     },
     "src/search-content.js": {
-      "upstream": "27e34a348f1ccd76911229b25ae6971da55eaccf10fe3092bd69f96e5beaa0f9",
-      "learn": "dc552d6ab6bf9c578c567290f15dd383337b7a766a302466fae38a6688393077"
+      "upstream": "1feaaee3dd5659048622812c67afe36ce9a538c54d08abe8d191dc7d97fdbfa6",
+      "learn": "ae96bae3b055c639c5fcaf4d24eb489052fd8084b32b2f5fc3e53d785707223e"
     },
     "src/search-index.js": {
       "upstream": "a254eb950f4afc97b5551186a5f6ffde6fd5e94c45c9c0657b4a1d604cc493d8",
       "learn": "a254eb950f4afc97b5551186a5f6ffde6fd5e94c45c9c0657b4a1d604cc493d8"
     },
     "src/search-ui.js": {
-      "upstream": "c2d018b9e4b68f802c86cc52dc18ea0e9e5cb05c344bc6c6b7ac0565aa59b697",
-      "learn": "5e4d1e7f0b77f969e6d34af2090e07b193697b9d033e0e25b3b310ebfefd95a4"
+      "upstream": "e516b469804b7d19aa928aecc8a46109dc2d78b21db909e2946c6ae12a3084b2",
+      "learn": "d9b598d742873ecbbb5e735f32d81bfe4533440bbf765471bdb758c9b58d8feb"
     },
     "src/search-worker.js": {
       "upstream": "ffeb603a54295505bbb4107adf360294821875218a4f8f19229b83766c02ca18",
       "learn": "ffeb603a54295505bbb4107adf360294821875218a4f8f19229b83766c02ca18"
     },
     "src/section-export.js": {
-      "upstream": "4abed848818d120ea69f782ceb4f51450c3e520080e91ba8dbea1bc035073dd9",
-      "learn": "6f04ac8ecfa9accde8d6214da1e424c4e521c1b4654e5425277713415dcfedd8"
+      "upstream": "56f90cf93b66c252b1a5a592f32af6b73ff77d943e68fb7c3a83e4c99c362975",
+      "learn": "748ebf7ecdb6e8e22efb68c8a5635553faccf8613f7341eececc709f6562756c"
     },
     "src/section-model.js": {
-      "upstream": "fbb9b85632bae59fb0e9bddad229334e786e96099c478f439b981d69450e3497",
-      "learn": "fbb9b85632bae59fb0e9bddad229334e786e96099c478f439b981d69450e3497"
+      "upstream": "f8cdfb0c6e071dd4a70c9a95028272cab8160e15913ea0ed1df97ce943cee5e9",
+      "learn": "f8cdfb0c6e071dd4a70c9a95028272cab8160e15913ea0ed1df97ce943cee5e9"
     },
     "src/section-templates.js": {
       "upstream": "a67447d0d97a5936e579ea7a18da2051b0048e2836ca336a4adf45d2693b250c",
       "learn": "a67447d0d97a5936e579ea7a18da2051b0048e2836ca336a4adf45d2693b250c"
     },
     "src/share-output.js": {
-      "upstream": "c582dcfa906dddda88b172bfed348f9b18d5913a5b2f945b3836d061e4e99e1e",
-      "learn": "c582dcfa906dddda88b172bfed348f9b18d5913a5b2f945b3836d061e4e99e1e"
+      "upstream": "938de983520c1674c4b034461e8224831f9da776f0755325a8189775b0b85111",
+      "learn": "938de983520c1674c4b034461e8224831f9da776f0755325a8189775b0b85111"
+    },
+    "src/stay-awake.js": {
+      "upstream": "94c5c27f7fda93a9a12cca18ad9c8a613f2de31da4d230520ace451a8aa9a404",
+      "learn": "94c5c27f7fda93a9a12cca18ad9c8a613f2de31da4d230520ace451a8aa9a404"
     },
     "src/storage-action-ui.js": {
       "upstream": "30cebd7ae1aba5b630e25992c8410b0bccb277c41e7016f6e32c68f8b6a274ca",
@@ -367,16 +523,24 @@
       "learn": "1a17b5471fdf76c365594b3d06dff141d8b82d35c1d97513861bccf751e108f3"
     },
     "src/study.js": {
-      "upstream": "4cd7efc3bcc2114d01407d758853d612c4176ae462b5f8e252a71ea89f5056db",
-      "learn": "4cd7efc3bcc2114d01407d758853d612c4176ae462b5f8e252a71ea89f5056db"
+      "upstream": "a28d80b86a928c049ee23eb8302fd8c8bca5cf3777bd7109bf95738a5585c86a",
+      "learn": "a28d80b86a928c049ee23eb8302fd8c8bca5cf3777bd7109bf95738a5585c86a"
     },
     "src/sync.js": {
       "upstream": "2d00d19cde7cb0c6380cfe96f4a5853cd5407f20577d6ad5058e8ac5aabcb6b9",
       "learn": "2d00d19cde7cb0c6380cfe96f4a5853cd5407f20577d6ad5058e8ac5aabcb6b9"
     },
+    "src/text-blocks.js": {
+      "upstream": "db46728691e9b38487fa9eb708b285dad877c92d98bbcdfd78c1d5063340e5a4",
+      "learn": "db46728691e9b38487fa9eb708b285dad877c92d98bbcdfd78c1d5063340e5a4"
+    },
+    "src/text-models.js": {
+      "upstream": "db14f5a4bf1ddc41f566afd0d3fc0b29bb3be4d08471c3e6469b860d68fd5792",
+      "learn": "db14f5a4bf1ddc41f566afd0d3fc0b29bb3be4d08471c3e6469b860d68fd5792"
+    },
     "src/tour.js": {
-      "upstream": "317ba8089b6f35011823957eabf78a337f157bc782c2630c34b8e2fa36bd20ce",
-      "learn": "317ba8089b6f35011823957eabf78a337f157bc782c2630c34b8e2fa36bd20ce"
+      "upstream": "bfcdd9726f9db9f5e94e1cfb8d1a3373cd1dc66e662bbaa1b02b0e95c59b5d3f",
+      "learn": "bfcdd9726f9db9f5e94e1cfb8d1a3373cd1dc66e662bbaa1b02b0e95c59b5d3f"
     },
     "src/tracker-section.css": {
       "upstream": "9b76fd7203966fb246b09e9db537b34b2cf5a39dc9d838bf5102a18224728dee",
@@ -391,8 +555,28 @@
       "learn": "78a980e06c581989d43a7d8989f655af50515141baae0fa872a54b2ab7f96238"
     },
     "src/updates.js": {
-      "upstream": "a4bbaf855803a65723f6635cbdedb2eedca2fdad65227810d2be7fd19fe3f44a",
-      "learn": "a4bbaf855803a65723f6635cbdedb2eedca2fdad65227810d2be7fd19fe3f44a"
+      "upstream": "c857c446019def16aeee09a8ab4d7d9b20b1f589941b8ed22c502be5718f3a61",
+      "learn": "c857c446019def16aeee09a8ab4d7d9b20b1f589941b8ed22c502be5718f3a61"
+    },
+    "src/vendor/noble-hashes/LICENSE": {
+      "upstream": "4f221aee6e072336700c408c68ab3b96a3fc09f6aebe6f48f1bd99e5ef13faec",
+      "learn": "4f221aee6e072336700c408c68ab3b96a3fc09f6aebe6f48f1bd99e5ef13faec"
+    },
+    "src/vendor/noble-hashes/_md.js": {
+      "upstream": "a112f0fe1b15db00f2638618c436a17be1c5e13baf19d02fcc29016ae1db2233",
+      "learn": "a112f0fe1b15db00f2638618c436a17be1c5e13baf19d02fcc29016ae1db2233"
+    },
+    "src/vendor/noble-hashes/_u64.js": {
+      "upstream": "e48c0cfc10810439a4807b46db136ce603a3fa09b62584f513ef2f3ca496af54",
+      "learn": "e48c0cfc10810439a4807b46db136ce603a3fa09b62584f513ef2f3ca496af54"
+    },
+    "src/vendor/noble-hashes/sha2.js": {
+      "upstream": "3ddc587c588283cbceed4dd9929cefcce06a0c231b54d4c6f0f99c478c686c00",
+      "learn": "3ddc587c588283cbceed4dd9929cefcce06a0c231b54d4c6f0f99c478c686c00"
+    },
+    "src/vendor/noble-hashes/utils.js": {
+      "upstream": "11319ec0a8132a0c2ced8c98af33ae9274c001d6baf4f4709c4a6115e031a3c5",
+      "learn": "11319ec0a8132a0c2ced8c98af33ae9274c001d6baf4f4709c4a6115e031a3c5"
     },
     "src/web-cloud-config.js": {
       "upstream": "bda16265263cfd3d36e2d9b1e24a6339948f917f34e2147c4057a1cd032953a0",
@@ -407,12 +591,20 @@
       "learn": "a80d6e9b39f84e1bf4d1e3577e50321714637810e1a8ee531394bc6198161aed"
     },
     "style.css": {
-      "upstream": "9ea504cb92c8216e9d02cd35f7314f54145c7e609a509a56013c04782a6cb840",
-      "learn": "1924675ec76ae1448f2ec516921293195ac67c13c01cc1acccf532dc6b67083c"
+      "upstream": "86eccec97db4bb8f06d99afedc96e23659a04cdf580df6564a10837c5530c1fa",
+      "learn": "f617a6b7df19d842c31886f61a18d7ad0a6396d23086c290464afa772b0a1dda"
     },
     "src/host-cloud.js": {
       "upstream": null,
       "learn": "363a84f92f163263ad3477a8116ecea701b413aaad74080b12b30447cd24de1b"
+    },
+    "src/learn-folder.js": {
+      "upstream": null,
+      "learn": "a9c48c79890809fe1ca12bcfff772f9e78ab91dab2eacd6be611737d7b298d94"
+    },
+    "src/learn-pages.js": {
+      "upstream": null,
+      "learn": "327a142884e94beabbd097d7ba453b089121532ffa7d44b737e28fa71c5acaf5"
     }
   },
   "reused": {
@@ -421,14 +613,10 @@
     "vendor/pdfjs/pdf.min.mjs": "27fc2a057a00f92a4334ad06e17dbd7259912954e9fb7f76400bcca5fd190a9c",
     "vendor/pdfjs/pdf.worker.min.mjs": "1baa1844c89c80a5b2797c916e75ab29254be46d8e9cb53cb6364d7aad84be36",
     "vendor/pdfjs/LICENSE": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
-    "local-ocr.mjs": "87fe5947c03e80e75df3f447b136edfc9df83588ef7eb7bd46ecb264432975b6",
-    "local-ocr-assets.mjs": "19d6e665c6b3213f3d7d5da576021d8b698bf96523abe19339a6e7727d5ae8f8",
-    "local-ocr-worker.mjs": "8138c067f5befb046c6c20f4fc6339b9f65ec8a049f011d54c3f318141637ecb",
-    "local-ocr-ctc.mjs": "833903762a49f2309a3cffab20573e83cbe2ae85d9d8f947ea8c48e7e5ea0c13",
-    "vendor/ocr/LICENSE.txt": "a0c92cb42c8865402de33e5dd486794d7e3c6c5fdec6c71ec76c0e3c3dc1971e",
-    "vendor/ocr/NOTICE.txt": "f288ad9efbeff428f2c7e985b987f277a3f4d29404ba7dd75390c0127624524c",
+    "trocr.mjs": "fbc43be910869721c16da4cf27dd0bc5f40636fde1d3e29a907b7486b260e568",
+    "trocr-worker.mjs": "7108ad1668982a626d6ec619b6b16de7eb937dcb5a684ca04373ae974bcbcf5a",
+    "page-cleanup.mjs": "2160362966a4c30ded2805989046ff713c72cd746033b946582b69dbecce2720",
     "vendor/ocr/ONNX-LICENSE.txt": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c",
-    "vendor/ocr/latin-vocab.mjs": "4492165c44892e48cce3da785ab70766408c3a3edaef1b57ffc82d89b36e69e9",
     "vendor/ocr/ort-wasm-simd-threaded.mjs": "30dd851d9c00622940500f71ddd2ff8820c5cb65270816080175b958705385a8",
     "vendor/ocr/ort.wasm.bundle.min.mjs": "e53392ea5f0e654acf1866c16564b340661ed5d238f692c3c2bd40b940f924a2"
   }

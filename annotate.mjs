@@ -416,8 +416,8 @@ export async function openReader(lib, blob, start, name, resume) {
     for(const slot of live)if(slot.n===n)paintFinished(slot);
   }
   const ratios=new Map(), live=new Set();
-  let slots=[],continuous=false,spread=false,frame,epoch=0;
-  try{continuous=localStorage.getItem("learn-pdf-view")==="continuous";}catch{}
+  let slots=[],continuous=true,spread=false,frame,epoch=0;
+  try{continuous=localStorage.getItem("learn-pdf-layout")!=="single";}catch{}
   // Two pages side by side always scroll continuously.
   try{spread=continuous&&localStorage.getItem("learn-pdf-spread")==="two";}catch{}
   const currentSlot=()=>slots[continuous?page-1:0];
@@ -576,12 +576,12 @@ export async function openReader(lib, blob, start, name, resume) {
   $("#continuous").onclick=()=>{
     if(continuous)spread=false;
     relayout(scale,!continuous);
-    try{localStorage.setItem("learn-pdf-view",continuous?"continuous":"single");localStorage.setItem("learn-pdf-spread",spread?"two":"one");}catch{}
+    try{localStorage.setItem("learn-pdf-layout",continuous?"continuous":"single");localStorage.setItem("learn-pdf-spread",spread?"two":"one");}catch{}
   };
   $("#spread").onclick=()=>{
     spread=!spread;
     relayout(scale,spread||continuous);
-    try{localStorage.setItem("learn-pdf-view",continuous?"continuous":"single");localStorage.setItem("learn-pdf-spread",spread?"two":"one");}catch{}
+    try{localStorage.setItem("learn-pdf-layout",continuous?"continuous":"single");localStorage.setItem("learn-pdf-spread",spread?"two":"one");}catch{}
   };
   $("#prev").title="Previous page (← or Page Up)";
   $("#next").title="Next page (→ or Page Down)";

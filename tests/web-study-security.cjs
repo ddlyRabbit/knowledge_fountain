@@ -191,13 +191,13 @@ Object.assign(day1.concepts[0],{slug:"security-hosted",read:hosted,readTitle:"Ho
     }
     await time.fill("1:30:00");await panel.getByRole("button",{name:"Save video timestamp"}).click();
     await panel.getByText("Source saved in your notebook.",{exact:true}).waitFor();
-    await editor.locator("#pageOptionsToggle").click();await editor.locator("#studyOpen").click();
+    if(!await editor.locator("#studyOpen").isVisible())await editor.locator("#libraryToggle").click();await editor.locator("#studyOpen").click();
     await editor.getByText(/Video.*1:30:00/).waitFor();
     await editor.getByRole("button",{name:"Close dialog"}).click();
     await panel.getByRole("button",{name:"Close notebook"}).click();
     await page.getByRole("button",{name:"My notebook",exact:true}).click();
     await editor.locator("#courseContext").getByText("Functions that return values",{exact:false}).waitFor({state:"attached"});
-    await editor.locator("#pageOptionsToggle").click();await editor.locator("#studyOpen").click();
+    if(!await editor.locator("#studyOpen").isVisible())await editor.locator("#libraryToggle").click();await editor.locator("#studyOpen").click();
     await editor.getByText(/Video.*1:30:00/).waitFor();
     await editor.getByRole("button",{name:"Close dialog"}).click();
     await panel.getByRole("button",{name:"Close notebook"}).click();
