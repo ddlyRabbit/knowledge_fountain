@@ -46,6 +46,7 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
  try{
   for(const width of [360,800,1440]){
    const context=await browser.newContext({viewport:{width,height:850},colorScheme:width===360?"dark":"light"});
+  await context.addInitScript(()=>{try{if(!localStorage.getItem("learn-viewer-list"))localStorage.setItem("learn-viewer-list","shown");}catch{}});
    const states=new Map(), writes=[];
    let loggedIn=user, pauseOwnerRequest;
    await context.addInitScript(()=>{

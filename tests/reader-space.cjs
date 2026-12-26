@@ -37,6 +37,7 @@ await Promise.all([[1200,800,"tablet-land"],[800,1200,"tablet-port"],[390,844,"p
  assert.equal(await p.getByRole("button",{name:/clean/i}).count(),0);
  await p.locator(".ink-finger input").check();assert.equal(await p.locator(".ink-finger input").isChecked(),true);
  await p.goto(O+"/c++/?x=1#/day/1");await p.getByRole("button",{name:/^Read Compilation and linking/}).click();await p.getByRole("button",{name:"My notebook",exact:true}).click();
+ {const v=await p.locator(".p-body").boundingBox();assert.ok(await p.evaluate(()=>document.querySelector(".p-bar").scrollWidth<=document.querySelector(".p-bar").clientWidth),name+" lesson bar fits");assert.ok(v.y<=47,name+" lesson content starts under one bar");}
  const fr=p.frameLocator(".study-notes-panel iframe");await fr.locator('#pageFrame[data-page-ready="true"]').waitFor({timeout:20000});await p.waitForTimeout(400);
  const panel=await box(".study-notes-panel"),area=await fr.locator("#pageArea").boundingBox(),sheet=await fr.locator("#pageFrame").boundingBox();
  assert.ok(area.y-panel.y<=98,name+" notebook bars "+(area.y-panel.y));assert.ok(panel.y+panel.height-(area.y+area.height)<=4,name+" nothing under the page");
@@ -50,4 +51,8 @@ await Promise.all([[1200,800,"tablet-land"],[800,1200,"tablet-port"],[390,844,"p
  // A text box goes where the page is tapped, and keeps what is typed.
  await fr.locator("#insertText").click();const spot=await fr.locator("#pageArea").boundingBox();await p.mouse.click(spot.x+90,spot.y+120);
  await fr.locator(".text-box .text-lines").waitFor();await p.keyboard.type("Linker notes");assert.match(await fr.locator(".text-box").innerText(),/Linker notes/);await p.keyboard.press("Escape");
+ // Watching: the same one bar, the video fills the rest, and the notebook is there.
+ await p.getByRole("button",{name:"Close viewer"}).click();await p.locator("[data-source-kind=watch]").first().click();await p.locator(".p-body.video").waitFor();const film=await p.locator(".p-body.video").boundingBox();
+ assert.ok(film.y<=47&&film.width===w&&Math.abs(film.y+film.height-h)<=1,name+" video fills the screen "+JSON.stringify(film));
+ await p.getByRole("button",{name:"My notebook",exact:true}).click();await fr.locator('#pageFrame[data-page-ready="true"]').waitFor({timeout:20000});
  assert.deepEqual(errors,[]);await c.close();})).finally(()=>b.close());console.log("PASS: reader and notebook use at most two bars, no status bar, slow work floats, recognition off, one start date on the course page.");})().catch(e=>{console.error(e);process.exitCode=1;});

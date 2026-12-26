@@ -37,6 +37,7 @@ Object.assign(day1.concepts[0],{watch:"https://www.youtube.com/watch?v=DD8APgTEi
   const browser = await chromium.launch({ ...(process.env.CHROMIUM_PATH && { executablePath: process.env.CHROMIUM_PATH }), args: ["--no-sandbox"] });
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await context.addInitScript(()=>{try{if(!localStorage.getItem("learn-viewer-list"))localStorage.setItem("learn-viewer-list","shown");}catch{}});
     const speechRequests=[];
     await context.addInitScript(()=>{
       window.__meetingMicRequests=0;

@@ -56,6 +56,7 @@ const pdf=process.env.THINK_PYTHON?fs.readFileSync(process.env.THINK_PYTHON):bla
   }
   assert.equal(seen.length,7);assert.equal(downloads,1,"one download serves every chapter");
   await page.goto(origin+course.path+"#/books");await page.getByRole("button",{name:"Read and annotate "+pin.title}).waitFor();
+  await page.getByRole("button",{name:"Read and annotate "+pin.title}).click();await reader.waitFor();await reader.getByRole("button",{name:"My notebook",exact:true}).waitFor();
   assert.deepEqual(errors,[]);
   console.log("PASS: Think Python opens at pages "+seen.join(", ")+" from one private download, and appears in Books.");
  }finally{await browser.close();}

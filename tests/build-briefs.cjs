@@ -22,17 +22,14 @@ module.exports = async function checkBuildBriefs(page, base, owner) {
     assert.equal(await checkbox.isChecked(), false);
     await statement.click();
     await frame.getByRole("heading", {name: "Check by hand"}).waitFor({timeout: 5000});
-    assert.ok(await pane.locator(".p-title").evaluate(el => el.scrollHeight <= el.clientHeight + 1),
+    assert.ok(await pane.locator(".p-title").evaluate(el => el.title === el.textContent),
       "Statement fits the viewer header on day " + day + " at " + width);
     assert.equal(await pane.locator("iframe").getAttribute("src"), url);
     assert.equal(await pane.locator(".concept-routes, [data-source-kind]").count(), 0);
     assert.equal(await checkbox.isChecked(), false);
     assert.ok(await pane.evaluate(el => {
       const r = el.getBoundingClientRect();
-      const left = document.querySelector(".checklist").getBoundingClientRect();
-      return document.documentElement.scrollWidth <= innerWidth && (innerWidth > 900
-        ? left.width > 0 && left.right <= r.left && r.right <= innerWidth
-        : r.top === 0 && r.width === innerWidth && r.height === innerHeight);
+            return document.documentElement.scrollWidth <= innerWidth && r.top === 0 && r.right === innerWidth && r.height === innerHeight && (innerWidth <= 900 || document.querySelector(".day.collapsed") ? r.left === 0 : document.querySelector(".checklist").getBoundingClientRect().right <= r.left);
     }), "Viewer geometry on day " + day + " at " + width);
     assert.ok(await frame.locator("main").evaluate((main, n) =>
       main.querySelector("header p").textContent.startsWith("Day " + n + " ·") &&

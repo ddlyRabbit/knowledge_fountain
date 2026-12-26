@@ -1028,7 +1028,27 @@
     var pHead = el("div", { "class": "p-head" });
     var pBody = el("div", { "class": "p-body" });
     var pFoot = el("div", { "class": "p-foot" });
-    pane.appendChild(pHead); pane.appendChild(pBody); pane.appendChild(pFoot);
+    // One slim bar: step buttons, title and tools. Everything else is content.
+    // The quiz keeps its own footer below the questions.
+    var pBar = el("div", { "class": "p-bar" });
+    pBar.append(pFoot, pHead); pane.append(pBar, pBody);
+    var BAR_ICONS = { prev: "m14 6-6 6 6 6", next: "m10 6 6 6-6 6", tick: "m5 12.5 4.5 4.5L19 7.5", close: "m6 6 12 12M18 6 6 18", tab: "M14 5h5v5M19 5l-8 8M17 14v5H5V7h5" };
+    function barIcon(b, icon, name, words) {
+      b.setAttribute("aria-label", name); b.title = name;
+      b.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="' + BAR_ICONS[icon] + '"/></svg>' + (words ? '<span class="p-word">' + words + "</span>" : "");
+      return b;
+    }
+    // The study timer stays in reach while the site header is covered.
+    var timer = el("button", { "class": "btn p-timer", type: "button" });
+    timer.onclick = function () { document.querySelector("#pomo .pm-go")?.click(); paintTimer(); };
+    function paintTimer() {
+      var time = document.querySelector("#pomo .pm-time"), go = document.querySelector("#pomo .pm-go");
+      if (!time || !go) { timer.hidden = true; return; }
+      timer.textContent = time.textContent; timer.classList.toggle("on", go.textContent === "Pause");
+      timer.title = go.textContent + " the timer"; timer.setAttribute("aria-label", go.textContent + " the timer, " + time.textContent);
+    }
+    var timerTick = setInterval(function () { if (!layout.isConnected) clearInterval(timerTick); else if (layout.classList.contains("open")) paintTimer(); }, 1000);
+    paintTimer();
 
     var studyHost = null, studyModule = null, studyRestoreList = false, studyHref=null;
     function studyReference(context,page,time) {
@@ -1054,14 +1074,6 @@
             drive.bindStudyDriveHost({owner:()=>tabletScope===ownerFor(acct)&&tabletScope===ownerFor(parseLocal(AKEY,{}))?tabletScope:"guest",googleSub:()=>googleSubject(acct)});
             studyRestoreList=!layout.classList.contains("collapsed");
             if(studyRestoreList){layout.classList.add("collapsed");describeDrawer();updateSplit();}
-            // Bring both working surfaces below the sticky site navigation.
-            // This changes only the outer page scroll, never the lesson iframe.
-            if(innerWidth>900&&!document.body.classList.contains("reading-fullscreen"))requestAnimationFrame(function(){
-              if(!studyHost?.active||!layout.isConnected)return;
-              var top=document.querySelector(".top")?.offsetHeight||0;
-              var delta=layout.getBoundingClientRect().top-top-12;
-              if(delta>16)window.scrollBy({top:delta,behavior:"instant"});
-            });
           },
           onClose:function(){
             if(studyRestoreList){layout.classList.remove("collapsed");describeDrawer();updateSplit();}
@@ -1072,18 +1084,6 @@
         var tools=pHead.querySelector(".p-tools");
         if(tools)studyHost.attachButton(tools,tools.querySelector('[aria-label="Close viewer"]'));
       } catch(e) { console.warn("Study notebook not available",e); }
-    }
-    var readSplit = true;
-    function setFullscreenRead(enabled) {
-      document.body.classList.toggle("reading-fullscreen", enabled);
-      if (enabled) {
-        pane.setAttribute("role", "dialog");
-        pane.setAttribute("aria-modal", "true");
-      } else {
-        pane.removeAttribute("role");
-        pane.removeAttribute("aria-modal");
-      }
-      syncViewerFocus();
     }
     // Zoom for web pages in the viewer, remembered per website. Pages from other
     // sites cannot be zoomed from inside, so the frame is scaled instead.
@@ -1148,7 +1148,7 @@
       var clip=parts.find(function(part){return part.url===href;});
       var r = href ? resource(href,clip,notePosition?.time) : null;
       var isRead = !!(concept && href && !clip && !(r && r.kind === "video"));
-      setFullscreenRead(isRead && !readSplit);
+      syncViewerFocus();
       steps.forEach(function (item) {
         (item.sourceButtons || []).forEach(function (source) {
           source.button.setAttribute("aria-pressed", String(item === step && source.url === href));
@@ -1161,18 +1161,10 @@
         title = lis[step.id].querySelector(".txt a")?.textContent || title;
       }
       pHead.innerHTML = '<div class="p-crumb">' + esc(step.label) + " · item " + (step.i + 1) + " of " + list(d, step.sec).length +
-        '</div><div class="p-title">' + esc(title) + "</div>";
+        '</div><div class="p-title" title="' + esc(title) + '">' + esc(title) + "</div>";
       var tools = el("div", { "class": "p-tools" });
       if (href && (!step.guide || concept)) tools.appendChild(el("a", { "class": "btn", href: href, target: "_blank", rel: "noopener noreferrer" }, "Open in new tab ↗"));
-      if (isRead) {
-        var expand = el("button", { "class": "btn reader-layout", type: "button" }, readSplit ? "Full screen" : "Split view");
-        expand.onclick = function () {
-          readSplit = !readSplit;
-          setFullscreenRead(!readSplit);
-          expand.textContent = readSplit ? "Full screen" : "Split view";
-        };
-        tools.appendChild(expand);
-      }
+      if (tools.firstChild) barIcon(tools.firstChild, "tab", "Open in new tab ↗");
       var x = el("button", { "class": "btn", "aria-label": "Close viewer" }, "✕");
       x.addEventListener("click", close);
       tools.appendChild(x);
@@ -1231,7 +1223,7 @@
     function showManagedPdf(managed, href, step) {
       var epoch = openEpoch;
       var active = function () { return epoch === openEpoch && layout.isConnected; };
-      setFullscreenRead(true);
+      syncViewerFocus();
       pHead.replaceChildren(el("div", {"class":"p-title"}, esc(step.ref ? depthLabel(step.ref) : step.concept?.title || step.label)));
       var tools = el("div", {"class":"p-tools"});
       var dismiss = el("button", {type:"button","class":"btn","aria-label":"Close viewer"}, "✕");
@@ -1353,16 +1345,16 @@
     function paneFoot() {
       var step = steps[cur];
       pFoot.innerHTML = "";
-      var prev = el("button", { "class": "btn" }, "← Previous");
+      var prev = barIcon(el("button", { "class": "btn", type: "button" }), "prev", "← Previous");
       prev.disabled = cur <= 0;
       prev.addEventListener("click", function () { open(cur - 1); });
       var done = !!state.checks[step.id];
-      var tick = el("button", { "class": "btn" + (done ? "" : " ok") }, done ? "Untick" : "Tick");
+      var tick = barIcon(el("button", { "class": "btn p-tick", type: "button", "aria-pressed": String(done) }), "tick", done ? "Untick" : "Tick");
       tick.addEventListener("click", function () {
         setCheck(step, !state.checks[step.id]);
         pFoot.children[1].focus({ preventScroll: true });
       });
-      var nxt = el("button", { "class": "btn primary" }, done ? "Next →" : "Tick and next →");
+      var nxt = barIcon(el("button", { "class": "btn p-next", type: "button" }), "next", done ? "Next →" : "Tick and next →", done ? "Next" : "Tick and next");
       nxt.addEventListener("click", function () {
         if (!state.checks[step.id]) setCheck(step, true);
         var k = nextOpen(cur + 1);
@@ -1374,7 +1366,7 @@
     }
     function finished() {
       studyHost?.close();
-      setFullscreenRead(false);
+      syncViewerFocus();
       pHead.innerHTML = '<div class="p-title">' + d.label + " complete</div>";
       var tools = el("div", { "class": "p-tools" }), x = el("button", { "class": "btn", "aria-label": "Close viewer" }, "✕");
       x.addEventListener("click", close); tools.appendChild(x); pHead.appendChild(tools);
@@ -1399,6 +1391,7 @@
     }
     drawer.onclick = function () {
       var hidden = layout.classList.toggle("collapsed");
+      try { localStorage.setItem("learn-viewer-list", hidden ? "hidden" : "shown"); } catch (e) {}
       describeDrawer();
       updateSplit();
       if (!hidden && cur >= 0) lis[steps[cur].id].scrollIntoView({ block: "nearest" });
@@ -1406,6 +1399,7 @@
     function focusViewer() {
       describeDrawer();
       pHead.prepend(drawer);
+      pHead.querySelector(".p-tools")?.prepend(timer);
       void bindStudyViewer();
       syncViewerFocus();
       pHead.querySelector('.p-tools [aria-label="Close viewer"]').focus({ preventScroll: true });
@@ -1413,6 +1407,8 @@
     function revealViewer() {
       var first = !layout.classList.contains("open");
       layout.classList.add("open");
+      // The lesson gets the whole width; a checklist left open stays open next time.
+      if (first) { var list = null; try { list = localStorage.getItem("learn-viewer-list"); } catch (e) {} layout.classList.toggle("collapsed", list !== "shown"); }
       document.body.classList.add("wide", "viewing");
       updateSplit();
       if (window.innerWidth > 900) {
@@ -1432,7 +1428,7 @@
       cur=-1;
       Object.keys(lis).forEach(function (id) { lis[id].classList.remove("current"); });
       steps.forEach(function(item){(item.sourceButtons||[]).forEach(function(source){source.button.setAttribute("aria-pressed","false");});});
-      setFullscreenRead(false);
+      syncViewerFocus();
       revealViewer();
       pHead.innerHTML='<div class="p-crumb">Daily Quiz</div><div class="p-title">'+esc(d.label+' · '+d.theme)+'</div>';
       var tools=el("div",{"class":"p-tools"});
@@ -1440,7 +1436,7 @@
       tools.appendChild(x);pHead.appendChild(tools);
       pBody.style.removeProperty("position");pBody.style.removeProperty("overflow");pBody.className="p-body quiz-pane";
       pBody.replaceChildren(el("p",{"class":"quiz-status",role:"status"},"Opening daily quiz…"));
-      pFoot.replaceChildren();pFoot.classList.add("quiz-foot");focusViewer();
+      pFoot.replaceChildren();pFoot.classList.add("quiz-foot");pane.appendChild(pFoot);focusViewer();
       quizForScope().then(function(q){
         if (epoch!==openEpoch || !layout.isConnected) return;
         if (!q) {pBody.replaceChildren(el("p",{"class":"quiz-status",role:"status"},"Quiz unavailable. Try reopening the course."));return;}
@@ -1477,7 +1473,7 @@
     }
     function open(k, href, resume,notePosition) {
       if (k < 0 || k >= steps.length) return;
-      releaseQuizView(); pFoot.classList.remove("quiz-foot");
+      releaseQuizView(); pFoot.classList.remove("quiz-foot"); pBar.prepend(pFoot);
       if(location.hash===quizHref(d)){history.replaceState(null,"",dayHref(d));v.dataset.route=dayHref(d);}
       var epoch = ++openEpoch, step = steps[k], ref = step.ref;
       var chapter = ref && pageOf(ref.b, ref.k + ":" + ref.x);
@@ -1530,7 +1526,7 @@
     }
     // Show the visitor's own copy of a book at the found page.
     function openBook(k, href, label, id, page) {
-      setFullscreenRead(false);
+      syncViewerFocus();
       if (k >= 0 && k < steps.length) {
         cur = k;
         Object.keys(lis).forEach(function (id) { lis[id].classList.remove("current"); });
@@ -1557,18 +1553,17 @@
     function close(restore) {
       studyHost?.close();
       var quizWasOpen=pBody.classList.contains("quiz-pane");
-      releaseQuizView();pFoot.classList.remove("quiz-foot");
+      releaseQuizView();pFoot.classList.remove("quiz-foot");pBar.prepend(pFoot);
       if(location.hash===quizHref(d)){history.replaceState(null,"",dayHref(d));v.dataset.route=dayHref(d);}
       openEpoch++;
       var active = cur >= 0 ? lis[steps[cur].id] : quizWasOpen ? quizDetails : null;
       layout.classList.remove("open", "collapsed");
       pBody.innerHTML = ""; pBody.style.removeProperty("position"); pBody.style.removeProperty("overflow");
       document.body.classList.remove("viewing");
-      readSplit = true;
       steps.forEach(function (item) {
         (item.sourceButtons || []).forEach(function (source) { source.button.setAttribute("aria-pressed", "false"); });
       });
-      setFullscreenRead(false);
+      syncViewerFocus();
       Object.keys(lis).forEach(function (id) { lis[id].classList.remove("current"); });
       cur = -1;
       if (active && restore !== false) {
@@ -2026,6 +2021,17 @@
     return remote;
   }
 
+  // A PDF opened from Books has no lesson of its own: its notebook opens at the
+  // first day that uses the book, or at the start of the course.
+  function bookNotes(id) {
+    if (previewMode) return Promise.resolve(null);
+    return Promise.all([import("/c++/study-mode.mjs"),import("/c++/drive-session.mjs")]).then(function(mod){
+      var uses=function(d){return (d.refs||[]).some(function(r){return r.b===id;})||(d.concepts||[]).some(function(c){return [c.read].concat((c.readOptions||[]).map(function(o){return o.url;})).some(function(u){return privateDocument(u)?.id===id;});});};
+      var d=PLAN.days.find(uses)||PLAN.days[0];if(!d)return null;
+      return {context:mod[0].sectionContext(course,PLAN,d,null),loginHref:loginHref,sourceProvider:function(ctx,page){return mod[0].sourceReference(ctx,d.num,{label:bookInfo(id)?.title,page:page});},
+        bind:function(){return mod[1].bindStudyDriveHost({owner:function(){return tabletScope===ownerFor(acct)&&tabletScope===ownerFor(parseLocal(AKEY,{}))?tabletScope:"guest";},googleSub:function(){return googleSubject(acct);}});}};
+    }).catch(function(){return null;});
+  }
   async function openAnnotatedPdf(id, page, refresh, active, progress,noteContext) {
     if(driveCourse){if(active&&!active())return;const mod=await import("/c++/private-course-pdf.mjs");if(active&&!active())return;return mod.openPrivatePdf({manifest:driveCourse.manifest,binding:driveCourse.binding,assetId:id,page:page||1,current:()=>(!active||active())&&ownerFor(acct)===privateOwner});}
     var session = acct;
@@ -2051,7 +2057,7 @@
     } : null;
     const openInk=(doc,options)=>ink.openLayer(scope,doc,request,options);
     var name = source.name || bookMeta[id].name;
-    var study=noteContext?await noteContext:null;
+    var study=await (noteContext||bookNotes(id));
     if (!current()) return;
     if (window.tabletReader) {
       await window.tabletReader({id: id, blob: source.blob, page: page, name: name, openInk, pdfjs: pdfjs, editor: editor, stored:source.native, loadBlob:source.loadBlob,study,readOnly:!membershipAccess.writable,authorize:current});
@@ -2949,10 +2955,10 @@
 
   // Keep keyboard navigation inside the viewer only while it covers the whole screen.
   function syncViewerFocus() {
-    var fullScreen = document.body.classList.contains("viewing") &&
-      (document.body.classList.contains("reading-fullscreen") || window.matchMedia("(max-width: 900px)").matches);
+    // The open lesson covers the page; on wide screens its checklist can sit beside it.
+    var viewing = document.body.classList.contains("viewing"), narrow = window.matchMedia("(max-width: 900px)").matches;
     document.querySelectorAll(".top, .day-hero, .checklist, .foot").forEach(function (part) {
-      part.inert = fullScreen;
+      part.inert = viewing && (narrow || !part.classList.contains("checklist"));
     });
   }
 
@@ -3000,7 +3006,7 @@
     var previousY = samePage ? window.scrollY : 0;
     v.dataset.route = route;
     v.innerHTML = "";
-    document.body.classList.remove("wide", "viewing", "reading-fullscreen", "plan-page", "day-page", "tools-page", "bank-page", "books-page", "settings-page");
+    document.body.classList.remove("wide", "viewing", "plan-page", "day-page", "tools-page", "bank-page", "books-page", "settings-page");
     var m = route.match(/^#\/day\/(w?\d+)(\/quiz)?$/);
     if (m && /^w/.test(m[1]) && byKey(m[1])) { location.replace(dayHref(byKey(m[1]))); return; }
     if (m) dayView(v, m[1], !!m[2]);

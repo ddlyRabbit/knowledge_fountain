@@ -1,6 +1,6 @@
 .study-notebook-button{display:inline-flex!important;justify-content:center;align-items:center;min-width:42px!important;min-height:42px!important;padding:6px!important}
 .study-notes-panel[hidden],.study-notes-grip[hidden],.study-notes-status[hidden]{display:none!important}
-.study-notes-panel{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;background:var(--card,#fff);color:var(--ink,#222);border:1px solid var(--line,#bbb);border-radius:12px}
+.study-notes-panel{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;background:var(--card,#fff);color:var(--ink,#222);border:0;border-radius:0}
 .study-notes-panel>iframe{border:0;width:100%;height:0;min-height:0;flex:1 1 0;background:var(--card,#fff)}
 .study-notes-bar{position:absolute;top:0;right:0;z-index:3;display:flex;align-items:center;gap:1px;height:46px;padding:0 4px 0 2px;background:var(--card,#fff)}
 .study-notes-bar .study-name{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -8,8 +8,8 @@
 .study-notes-panel .study-notes-bar button:is(:hover,[aria-pressed=true]){background:var(--accent-soft);color:var(--accent)}
 .study-notes-panel .study-notes-bar button:disabled{opacity:.4}
 .study-notes-status{padding:4px 8px;margin:0;font-size:13px}
-.study-mode-open.study-mode-host{display:grid!important;grid-template-columns:minmax(0,1fr) 14px minmax(0,var(--study-width,40%));grid-template-rows:auto minmax(0,1fr) auto;gap:0}
-.study-mode-open>.p-head,.study-mode-open>header{grid-column:1;grid-row:1}
+.study-mode-open.study-mode-host{display:grid!important;grid-template-columns:minmax(0,1fr) 12px minmax(0,var(--study-width,40%));grid-template-rows:auto minmax(0,1fr) auto;gap:0}
+.study-mode-open>.p-bar,.study-mode-open>header{grid-column:1;grid-row:1}
 .study-mode-open>.p-body,.study-mode-open>.ink-scroll,.study-mode-open>.reading-area{grid-column:1;grid-row:2;min-height:0;min-width:0}
 .study-mode-open>.p-foot{grid-column:1;grid-row:3}
 .study-mode-open.ink-reader{grid-template-rows:auto auto minmax(0,1fr)}
@@ -19,15 +19,13 @@
 .study-mode-open>.study-notes-grip{grid-column:2;grid-row:1/-1;background:var(--line,#aaa);cursor:col-resize;touch-action:none;position:relative}
 .study-notes-grip::before{content:"";position:absolute;inset:calc(50% - 18px) 4px;border:1px solid var(--line2,#aaa);border-radius:8px;background:var(--card,#fff)}
 .study-resizing iframe{pointer-events:none}
-.study-mode-open.study-swapped{grid-template-columns:minmax(0,var(--study-width,40%)) 14px minmax(0,1fr)}
+.study-mode-open.study-swapped{grid-template-columns:minmax(0,var(--study-width,40%)) 12px minmax(0,1fr)}
 .study-mode-open.study-swapped>:not(.study-notes-panel,.study-notes-grip){grid-column:3}
 .study-mode-open.study-swapped>.study-notes-panel{grid-column:1}
 .study-mode-open.study-focus>.study-notes-panel{grid-column:1/-1;grid-row:1/-1;z-index:2}
 .study-mode-open.study-focus>:not(.study-notes-panel){visibility:hidden;pointer-events:none}
 .study-mode-open.study-focus>.study-notes-grip{display:none}
 .study-notes-panel .study-notes-bar button[aria-label="Expand notebook"]{display:none}
-.study-mode-open .p-head{display:flex;flex-wrap:wrap;gap:6px}
-.study-mode-open .p-tools{flex-wrap:wrap;max-width:100%}
 .study-notebook-dialog[open]{padding:0;border:0;border-radius:12px;background:var(--card,#fff);width:min(960px,96vw);height:min(90dvh,100%);max-width:none;max-height:none}
 .study-mode-only.study-mode-open{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
 .study-mode-only.study-mode-open>.study-notes-panel{grid-column:1;grid-row:1}

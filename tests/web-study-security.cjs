@@ -52,6 +52,7 @@ Object.assign(day1.concepts[0],{slug:"security-hosted",read:hosted,readTitle:"Ho
   const browser = await chromium.launch({ ...(process.env.CHROMIUM_PATH && { executablePath: process.env.CHROMIUM_PATH }), args: ["--no-sandbox"] });
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await context.addInitScript(()=>{try{if(!localStorage.getItem("learn-viewer-list"))localStorage.setItem("learn-viewer-list","shown");}catch{}});
     await context.route("**/*", async route => {
       const req = route.request(), url = new URL(req.url());
       if (url.href===external) return route.fulfill({contentType:"text/html",body:`<script>location.replace(${JSON.stringify(redirected)})</script>`});

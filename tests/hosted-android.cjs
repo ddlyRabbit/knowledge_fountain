@@ -53,6 +53,7 @@ const server=createServer(async(req,res)=>{
  try{
   async function appContext(){
    const context=await browser.newContext({viewport:{width:412,height:867}});
+   await context.addInitScript(()=>{try{if(!localStorage.getItem("learn-viewer-list"))localStorage.setItem("learn-viewer-list","shown");}catch{}});
    await context.route("https://api.societyofmind.co/auth-config",async route=>{
      assert.equal(route.request().headers().authorization,undefined);
      assert.equal(route.request().headers()["x-learn-account"],undefined);

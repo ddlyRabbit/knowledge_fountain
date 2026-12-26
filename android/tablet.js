@@ -753,7 +753,7 @@ document.addEventListener("DOMContentLoaded", () => {
     pending = false;
     const pdf = document.querySelector(".tablet-reader[open]");
     const pane = document.querySelector(".day.open .pane");
-    const full = pane && (compact.matches || document.body.classList.contains("reading-fullscreen"));
+    const full = !!pane;
     const article = compact.matches && !pdf && pane?.querySelector(".p-body.page iframe");
     if (article !== frame) {
       pane?.classList.remove("article-scrolled");

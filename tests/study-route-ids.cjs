@@ -27,6 +27,7 @@ const privateIds=["private-berkeley-deep-rl","private-cs224r-sp25","private-cs33
  let account={id:42,login:"route-fixture"},privateCalls=0,pdfCalls=0;
  try{
   const context=await browser.newContext({viewport:{width:1100,height:850}});
+  await context.addInitScript(()=>{try{if(!localStorage.getItem("learn-viewer-list"))localStorage.setItem("learn-viewer-list","shown");}catch{}});
   await context.route("**/*",async r=>{
    const req=r.request(),u=new URL(req.url());
    if(u.origin===origin){

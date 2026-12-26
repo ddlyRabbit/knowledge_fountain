@@ -36,6 +36,7 @@ day1.slots = { problems: ["pose-6", "pose-7"] };
   const browser = await chromium.launch({ ...(process.env.CHROMIUM_PATH && { executablePath: process.env.CHROMIUM_PATH }), args: ["--no-sandbox"] });
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await context.addInitScript(()=>{try{if(!localStorage.getItem("learn-viewer-list"))localStorage.setItem("learn-viewer-list","shown");}catch{}});
     await context.route("**/*", async route => {
       const req = route.request(), url = new URL(req.url());
       if (url.origin === origin) {
