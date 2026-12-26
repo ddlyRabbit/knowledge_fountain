@@ -24,6 +24,13 @@ async function boot(){
   running=true;
   notice("Opening course","Checking for saved course content…",false);
   try{
+    if(/^drive-[a-f0-9]{32}$/.test(request)){
+      const account=nativePrivateAccount();if(!account){notice("Private course unavailable","Sign in from Courses first.",false);return;}
+      const mod=await import("/c++/private-course-store.mjs"),state=mod.bindCourseDrive(),binding=mod.requireCourseBinding();
+      const manifest=await mod.privateCourses.get(request,binding,{online:navigator.onLine!==false&&!state.needsAuthorization});
+      if(nativePrivateAccount()?.id!==account.id)throw Error("Account changed");
+      window.drivePrivateCourse={manifest,binding};await launch(manifest.course,account.id);return;
+    }
     if(isPrivateCourseId(request)) {
       const account=nativePrivateAccount();
       if(!account){notice("Private course unavailable","Sign in from Courses and try again.",false);return;}

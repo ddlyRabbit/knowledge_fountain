@@ -3,7 +3,7 @@
 // Monotonic row sequences are page cursors and never rewind on retries.
 // Clients pack Float64 stroke geometry losslessly before upload. D1 stores
 // those exact binary records, not an entire document, with no server gzip.
-import { INK_WIRE_MAX_PUT,INK_WIRE_MAX_GET,INK_WIRE_MAX_ROWS,decodeInkChanges,encodeInkPage } from "../../ink-wire.mjs";
+import { INK_WIRE_MAX_PUT,INK_WIRE_MAX_GET,INK_WIRE_MAX_ROWS,decodeInkChanges,encodeInkPage,validInkText,stripInkText } from "../../ink-wire.mjs";
 export const INK_SCHEMA = [
   `CREATE TABLE IF NOT EXISTS ink_v2 (
     seq INTEGER PRIMARY KEY AUTOINCREMENT, uid INTEGER NOT NULL, book TEXT NOT NULL, doc TEXT NOT NULL,
@@ -44,7 +44,7 @@ const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const record = m => m !== null && typeof m === "object" && !Array.isArray(m);
 const array = a => Array.isArray(a)||a instanceof Float64Array;
 const only = (m, keys) => record(m) && Object.keys(m).every(k => keys.has(k));
-const markKeys = new Set(["inkId","created","page","points","samples","brush","width","color","opacity","outlines","tool","native"]);
+const markKeys = new Set(["inkId","created","page","points","samples","brush","width","color","opacity","outlines","tool","native","text"]);
 const nativeKeys = new Set(["xy","frame","argb","size","epsilon","unit"]);
 function vector(a,min,max) {
   if(!array(a)||a.length<2||a.length%2)return false;
@@ -54,7 +54,7 @@ function vector(a,min,max) {
 function valid(m,page,id) {
   if(!only(m,markKeys) || m.inkId!==id || m.page!==page ||
      !array(m.points) || !Array.isArray(m.outlines) ||
-     (m.tool!==undefined && (typeof m.tool!=="string" || m.tool.length>32))) return false;
+     (m.tool!==undefined && (typeof m.tool!=="string" || m.tool.length>32)) || !validInkText(m)) return false;
   if(m.native!=null) {
     const n=m.native;
     if(!only(n,nativeKeys)||!vector(n.xy,-1e7,1e7)||n.xy.length!==m.points.length||
@@ -191,7 +191,13 @@ export async function ink(env,req,user,book,{json,err}) {
       WHERE b.n<=? AND (b.n=1 OR b.bytes<=?) ORDER BY i.seq
     `).bind(...key,page,after,INK_BATCH_ROWS+1,hexNative?MAX_HEX_DATA:0,hexNative?MAX_HEX_DATA:0,INK_BATCH_ROWS,READ_BATCH_BYTES-16).all();
     const more=results.length>0 && Number(results[0].total)>results.length;
-    return binary(env,req,json,results.map(r=>({...r,data:r.hex_data===null?r.data:Uint8Array.fromHex(r.hex_data)})),more);
+    // Clients that understand editable text boxes ask with text=1; earlier
+    // builds get the same records without the "text" field.
+    const texts=params.get("text")==="1";
+    return binary(env,req,json,results.map(r=>{
+      const data=r.hex_data===null?r.data:Uint8Array.fromHex(r.hex_data);
+      return {...r,data:data&&!texts?stripInkText(data):data};
+    }),more);
   }
 
   const parsed=await bodyChanges(req);

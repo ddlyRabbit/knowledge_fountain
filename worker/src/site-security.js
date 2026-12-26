@@ -30,7 +30,7 @@ export function secureLearnSite(response, https, pathname="") {
   if (!headers.has("X-Content-Type-Options")) headers.set("X-Content-Type-Options", "nosniff");
   // OCR runs as a dedicated same-origin worker: no HTTP requests, no
   // child workers, only the local pinned runtime and WASM compilation.
-  if(pathname.replace(/^\/c%2B%2B(?=\/|$)/i,"/c++")==="/c++/local-ocr-worker.mjs"){
+  if(["/c++/local-ocr-worker.mjs","/c++/trocr-worker.mjs"].includes(pathname.replace(/^\/c%2B%2B(?=\/|$)/i,"/c++"))){
     headers.append("Content-Security-Policy","default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'; worker-src 'none'");
   }
   if(pathname.replace(/^\/c%2B%2B(?=\/|$)/i,"/c++")==="/c++/private-course-validate-worker.mjs"){headers.append("Content-Security-Policy","default-src 'none'; script-src 'self'; connect-src 'none'; worker-src 'none'");}

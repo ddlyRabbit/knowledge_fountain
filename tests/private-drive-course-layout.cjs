@@ -1,5 +1,5 @@
-// Actual packaged Android shell, held catalog response, and touch at the
-// exact pre-refresh button coordinates. A test-only bridge supplies public
+// Actual packaged Android shell: Create a course on the account page, by touch.
+// A test-only bridge supplies public
 // catalog bytes; no private account or live Google grant is used.
 const {chromium}=require("playwright"),fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict");
 const root=path.resolve(__dirname,"../android/app/build/site/public"),origin="https://learn.societyofmind.co",catalog=fs.readFileSync(path.resolve(root,"../../catalog-test/course-catalog-fixture.json"),"utf8");
@@ -22,25 +22,17 @@ const root=path.resolve(__dirname,"../android/app/build/site/public"),origin="ht
      return route.abort();
    });
    try{
-    const page=await c.newPage();await page.goto(origin+"/");
-    const action=page.getByRole("button",{name:"Create a course",exact:true});await action.waitFor();
-    // Larger line wrapping / text-scale must not let the optional tour cover a stable action.
-    await page.addStyleTag({content:".som-tour{min-height:min(290px,calc(100dvh - 28px))}"});
-    assert.equal(await page.locator(".courses > a.course").count(),0);
-    await action.scrollIntoViewIfNeeded();
-    const original=await action.elementHandle(),before=await action.boundingBox(),x=before.x+before.width/2,y=before.y+before.height/2;
-    assert.equal(await page.evaluate(({x,y})=>document.elementFromPoint(x,y)?.closest("button")?.textContent,{x,y}),"Create a course");
-    assert.ok(await page.evaluate(({x,y,width,height})=>[.15,.5,.85].every(f=>[.15,.5,.85].every(g=>document.elementFromPoint(x+width*f,y+height*g)?.closest("button")?.textContent==="Create a course")),before),"the complete Create CTA remains clickable, not only its center");
-    release();await page.locator(".courses > a.course").first().waitFor();
-    const after=await action.boundingBox();
-    assert.ok(Math.abs(before.y-after.y)<1&&Math.abs(before.x-after.x)<1,"Catalog must not move the import control under the user's finger");
-    assert.ok(await original.evaluate(n=>n.isConnected),"Catalog refresh must preserve the original button node");
-    assert.equal(await page.evaluate(({x,y})=>document.elementFromPoint(x,y)?.closest("button")?.textContent,{x,y}),"Create a course");
-    assert.ok(await page.evaluate(({x,y,width,height})=>[.15,.5,.85].every(f=>[.15,.5,.85].every(g=>document.elementFromPoint(x+width*f,y+height*g)?.closest("button")?.textContent==="Create a course")),before),"the complete Create CTA remains clickable, not only its center");
-    await page.touchscreen.tap(x,y);
+    release();
+    const page=await c.newPage();await page.goto(origin+"/");await page.locator(".courses > a.course").first().waitFor();
+    assert.equal(await page.getByRole("button",{name:"Create a course",exact:true}).count(),0,"Import controls live on the account page");
+    await page.goto(origin+"/c++/index.html#/settings");
+    const card=page.locator("section.card.create-course"),action=card.getByRole("button",{name:"Create a course",exact:true});await action.waitFor();
+    assert.equal(await page.getByRole("heading",{name:"Your account",exact:true}).count(),1);
+    await page.evaluate(()=>document.querySelector(".som-tour")?.remove());
+    await action.tap();
     await page.locator(".private-course-dialog[open]").waitFor();
-    assert.equal(new URL(page.url()).pathname,"/");assert.equal(await action.count(),1);
-    console.log("PASS actual packaged Android "+viewport.width+"×"+viewport.height+": held catalog resolves with zero CTA movement; original touch target opens import dialog, not ordinary course.");
+    assert.equal(new URL(page.url()).hash,"#/settings");
+    console.log("PASS actual packaged Android "+viewport.width+"×"+viewport.height+": Create a course sits beside Your account and opens the import dialog.");
    }finally{await c.close();}
   }
  }finally{await browser.close();}

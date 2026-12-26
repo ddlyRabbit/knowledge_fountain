@@ -1,4 +1,5 @@
-// Actual pinned OCR inference; no private notes, images or research datasets.
+// Actual pinned Pleias OCR inference (embedded Notebooks recognizer); no private
+// notes, images or research datasets. PDF cleanup uses TrOCR: tests/trocr-browser.cjs.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),http=require('node:http');
 const {chromium}=require('playwright');
 const root=path.resolve(__dirname,'..');
@@ -79,24 +80,6 @@ const server=http.createServer((req,res)=>{
   return out;
  });
  assert.equal(offline.text,'robot notes');assert.equal(network.length,2);
- const planner=await page.evaluate(async()=>{
-  const {automaticPageCleanup,pageRegions}=await import('/handwriting-cleanup.mjs');
-  const strokes=fixtureStroke('robot notes'),marks=strokes.map((s,i)=>({page:1,inkId:crypto.randomUUID(),created:i,brush:'pen',tool:'pen',width:s.width,color:[20,30,40],opacity:1,points:s.points.flatMap(p=>[p.x,p.y]),samples:s.points.flatMap((_,i)=>[i*10,.5,-1,-1]),outlines:[]}));
-  const highlight={...marks[0],inkId:crypto.randomUUID(),brush:'highlight',tool:'highlight',opacity:.4,points:[.05,.5,.8,.5],width:.02};
-  const underline={...marks[0],inkId:crypto.randomUUID(),points:[.05,.6,.8,.6]};
-  const all=[...marks,highlight,underline],before=JSON.stringify(all);
-  let nativeInstalled=false;
-  const bridge={status:async()=>({available:true,ready:false,requiresDownload:true,engine:'android-digital-ink'}),installModel:async()=>{nativeInstalled=true;throw Error('Unnecessary native model download');}};
-  const result=await automaticPageCleanup({page:1,aspect:792/600,marks:all,bridge,confirmDownload:()=>{throw Error('Unexpected model consent');}});
-  if(nativeInstalled)throw Error('Unexpected native installation');
-  let tries=0;
-  const unscored={status:async()=>({available:true,ready:true,engine:'android-digital-ink'}),recognizeInk:async()=>{tries++;return {candidates:['robot notos','robot notes'],scores:[null,null]};}};
-  const fallback=await automaticPageCleanup({page:1,aspect:792/600,marks:all,bridge:unscored,confirmDownload:()=>{throw Error('Unexpected model consent');}});
-  if(tries!==0||fallback.accepted!==1)throw Error('Installed unscored native model must not be used for automatic English cleanup');
-  return {regions:pageRegions(all).map(r=>r.ids.length),accepted:result.accepted,added:result.add.length,removed:result.remove.length,sourceCount:marks.length,unchanged:JSON.stringify(all)===before,unrelated:result.remove.some(m=>m.id===highlight.inkId||m.id===underline.inkId)};
- });
- assert.equal(planner.accepted,1,JSON.stringify(planner));assert.equal(planner.added,1);assert.equal(planner.removed,planner.sourceCount);assert.equal(planner.unchanged,true);assert.equal(planner.unrelated,false);
- assert.equal(network.length,2);assert.equal(errors.length,0);
- console.log('Actual private OCR model, cache-only repeat, negative shapes and page planner PASS',JSON.stringify({result,planner}));
+ console.log('Actual Notebooks Pleias OCR model, cache-only repeat and negative shapes PASS',JSON.stringify({result}));
  }finally{await browser.close();server.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

@@ -53,6 +53,11 @@ const server=createServer(async(req,res)=>{
  try{
   async function appContext(){
    const context=await browser.newContext({viewport:{width:412,height:867}});
+   await context.route("https://api.societyofmind.co/auth-config",async route=>{
+     assert.equal(route.request().headers().authorization,undefined);
+     assert.equal(route.request().headers()["x-learn-account"],undefined);
+     return route.fulfill({headers:{"Access-Control-Allow-Origin":"*","Cache-Control":"no-store"},json:{enabled:true,authProvider:"google"}});
+   });
    await context.addInitScript(()=>{if(location.search.includes("cache-delay")){const open=indexedDB.open.bind(indexedDB);let delayed=false;indexedDB.open=(...args)=>{if(!delayed){delayed=true;return {};}return open(...args);};}const handles=new Map();let next=0;window.Capacitor={Plugins:{Tablet:{
     fetchCourseCatalog:async()=>{const r=await fetch("/fixture"+(location.search.includes("stale")?"?stale=yes":location.search.includes("hold")?"?hold=yes":""));if(!r.ok)throw Error("Offline");const bytes=new TextEncoder().encode(await r.text());const id=String(++next);handles.set(id,bytes);return {id,size:bytes.length};},
     courseCatalogPart:async({id,offset})=>{const all=handles.get(id);const end=Math.min(all.length,offset+32768);const data=btoa(String.fromCharCode(...all.slice(offset,end)));if(end===all.length)handles.delete(id);return {offset:location.search.includes("chunkfail")?offset+1:offset,data};},
@@ -64,6 +69,9 @@ const server=createServer(async(req,res)=>{
   const context=await appContext();
   const page=await context.newPage();page.setDefaultTimeout(8000);
   await page.goto(url+"/");
+  await page.getByRole("link",{name:"Sign in with Google",exact:true}).waitFor();
+  assert.equal(await page.locator("#acct svg").getAttribute("viewBox"),"0 0 48 48");
+  assert.equal(await page.getByRole("link",{name:"Sign in with GitHub",exact:true}).count(),0);
   await page.waitForFunction(()=>document.querySelector(".catalog-update-status").textContent.includes("Couldn't download courses"));
   assert.equal(await page.locator(".course[data-key]").count(),0);
   assert.equal(await page.locator(".catalog-refresh-button").count(),0);
@@ -256,6 +264,41 @@ const server=createServer(async(req,res)=>{
   await enrolledPage.waitForFunction(count=>document.querySelectorAll(".courses>.course").length===count,base.courses.length);
   await assertGrid(enrolledPage,[],true);
   await enrolledContext.close();
+  // Real packaged login click and native one-use handoff consumption, using a
+  // synthetic native bridge. No live Google account or token is requested.
+  const googleContext=await appContext(),googleUser={id:1000000000000001,login:"Android Google fixture",provider:"google",googleSub:"123456789012345678901"};
+  await googleContext.addInitScript(user=>{
+    const bridge=window.studyDriveAuthBridge={onmessage:null,postMessage(raw){
+      const request=JSON.parse(raw);if(request.method!=="consumeGoogle")return;
+      const message=sessionStorage.getItem("native-proof-used")?{id:request.id,error:"Sign-in expired"}:{id:request.id,result:{token:"N".repeat(43),user}};
+      sessionStorage.setItem("native-proof-used","1");queueMicrotask(()=>bridge.onmessage?.({data:JSON.stringify(message)}));
+    }};
+    document.addEventListener("DOMContentLoaded",()=>{
+      window.Capacitor.Plugins.Tablet.login=async options=>sessionStorage.setItem("native-login-options",JSON.stringify(options));
+    });
+  },googleUser);
+  await googleContext.route("https://api.societyofmind.co/**",route=>{
+    const r=route.request(),name=new URL(r.url()).pathname,headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"Authorization,Content-Type","Access-Control-Allow-Methods":"GET,PUT,POST,OPTIONS"};
+    if(r.method()==="OPTIONS")return route.fulfill({status:204,headers});
+    if(name==="/auth-config"){assert.equal(r.headers().authorization,undefined);return route.fulfill({headers,json:{enabled:true,authProvider:"google"}});}
+    if(name.endsWith("/state"))return route.fulfill({headers,json:{data:null,updated:0,conditional:true}});
+    return route.fulfill({headers,json:{schemaVersion:1,courses:[],books:[]}});
+  });
+  const googlePage=await googleContext.newPage();googlePage.setDefaultTimeout(10000);
+  await googlePage.goto(url+"/c++/index.html#/settings");
+  const card=googlePage.locator(".card.account");
+  await card.getByRole("link",{name:"Sign in with Google",exact:true}).waitFor();
+  await card.getByRole("link",{name:"Sign in with Google",exact:true}).click();
+  await googlePage.waitForFunction(()=>sessionStorage.getItem("native-login-options"));
+  assert.deepEqual(await googlePage.evaluate(()=>JSON.parse(sessionStorage.getItem("native-login-options"))),{course:"cpp",google:true,requestDrive:false});
+  await googlePage.goto(url+"/c++/index.html?native-test=1#native-google-login");
+  await googlePage.getByText(/Signed in as/).waitFor();
+  const nativeAccount=await googlePage.evaluate(()=>JSON.parse(localStorage.getItem("cpp-refresh-account-v1")));
+  assert.equal(nativeAccount.user.googleSub,googleUser.googleSub);assert.equal(nativeAccount.user.provider,"google");
+  assert.equal(nativeAccount.token,"N".repeat(43));assert.ok(!nativeAccount.driveGrant&&!nativeAccount.accessToken);
+  assert.equal(new URL(googlePage.url()).hash,"#/settings");
+  await googleContext.close();
+  console.log("PASS: native packaged Google only, identity-without-Drive request, secure one-use bridge result adopts exact account, no Drive token persisted.");
   console.log("PASS: enrolled courses use the existing Android grid and refresh without exposing another account's cards.");
   console.log("PASS: bundled course A→B, second course, automatic reconnect and foreground refresh, racing stale response, offline snapshots, isolated progress and tablet width.");
  }finally{releaseFirst();release();await browser.close();server.close();}

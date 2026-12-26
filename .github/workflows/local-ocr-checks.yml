@@ -9,6 +9,8 @@ on:
       - 'page-cleanup.mjs'
       - 'vendor/ocr/**'
       - 'tests/local-ocr-browser.cjs'
+      - 'trocr*.mjs'
+      - 'tests/trocr-browser.cjs'
   push:
     branches: [main]
     paths:
@@ -18,6 +20,8 @@ on:
       - 'page-cleanup.mjs'
       - 'vendor/ocr/**'
       - 'tests/local-ocr-browser.cjs'
+      - 'trocr*.mjs'
+      - 'tests/trocr-browser.cjs'
 permissions:
   contents: read
 jobs:
@@ -43,3 +47,31 @@ jobs:
           echo '71aef04959c5c1b6de461b6538e2058e306610034a85aad2742d0c7fd4533fe4  ort-wasm-simd-threaded.wasm' | sha256sum -c -
       - name: Real isolated model inference and page planner
         run: OCR_MODEL_FIXTURES="$RUNNER_TEMP/local-ocr" node tests/local-ocr-browser.cjs
+  trocr-model:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-save --package-lock=false playwright && npx playwright install --with-deps chromium
+      - name: Download the pinned TrOCR fp32 assets and verify them
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/trocr" && cd "$RUNNER_TEMP/trocr"
+          base='https://huggingface.co/Xenova/trocr-small-handwritten/resolve/02bea33ca09a70e2e2d91140a7e6e1a729606a5b'
+          curl --fail --location --retry 3 --max-time 600 "$base/onnx/encoder_model.onnx" -o encoder_model.onnx
+          curl --fail --location --retry 3 --max-time 600 "$base/onnx/decoder_model_merged.onnx" -o decoder_model_merged.onnx
+          curl --fail --location --retry 3 --max-time 120 "$base/tokenizer.json" -o tokenizer.json
+          curl --fail --location --retry 3 --max-time 120 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort-wasm-simd-threaded.wasm' -o ort-wasm-simd-threaded.wasm
+          sha256sum -c - <<'SUMS'
+          f6a2c3ac23a426c85f8557f2763bf39cce7eeacf3004563762e023050ddc1fd9  encoder_model.onnx
+          49fc7f6f988514911b8a8ba11c6443bcf0e541f585c7c8c3093df5e737d3960e  decoder_model_merged.onnx
+          68bcb5468c854362a615f3d2ff6a5e4091a85f4c8198993ed9a30afe0b143737  tokenizer.json
+          71aef04959c5c1b6de461b6538e2058e306610034a85aad2742d0c7fd4533fe4  ort-wasm-simd-threaded.wasm
+          SUMS
+      - name: Real TrOCR inference and one-click page planner
+        run: TROCR_MODEL_FIXTURES="$RUNNER_TEMP/trocr" node tests/trocr-browser.cjs

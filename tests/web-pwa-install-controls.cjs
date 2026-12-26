@@ -50,7 +50,7 @@ const server=http.createServer(async(req,res)=>{
  };
  try{
   const c=await prepare(),page=await c.newPage();await page.goto(base+'/');
-  const install=page.locator('.web-install button');await install.waitFor({state:'visible'});
+  const install=page.locator('header .home-install');await install.waitFor({state:'visible'});
   for(const width of [320,390,800,1440]){
    await page.setViewportSize({width,height:850});
    assert.ok(await page.locator('.home-nav').evaluate(e=>e.scrollWidth<=e.clientWidth));
@@ -77,7 +77,7 @@ const server=http.createServer(async(req,res)=>{
   await c.close();
   for(const kind of ['api','standalone','ios-native','android-native','installed-event','safari']){
    const x=await prepare(kind,kind==='safari'?'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 Version/17.0 Safari/605.1.15':undefined),p=await x.newPage();
-   await p.goto(base+'/');const b=p.locator('.web-install button');
+   await p.goto(base+'/');const b=p.locator('header .home-install');
    if(kind==='android-native'){assert.equal(await b.count(),0)}
    else if(kind==='standalone'||kind==='ios-native'){await b.waitFor({state:'attached'});assert.equal(await b.isVisible(),false)}
    else{await b.waitFor({state:'visible'});if(kind==='api'){await b.click();await b.waitFor({state:'hidden'});assert.equal(await p.evaluate(()=>promptCalls),1)}

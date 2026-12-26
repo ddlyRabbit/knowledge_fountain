@@ -52,11 +52,13 @@ test('automatic cleanup replaces only confident prose in its own region; all sou
  assert.deepEqual(decodeInkMark(encodeInkMark(result.add[0])),result.add[0]);
  assert.ok(!result.remove.some(x=>[highlight.inkId,underline.inkId].includes(x.id)));
 });
-test('uncertain, math, diagrams, empty, overlapping highlight, late/cancel and model failure preserve originals',async()=>{
+test('uncertain, math, diagrams, empty, late/cancel and model failure preserve originals',async()=>{
  const marks=row(),run=recognize=>planPageCleanup({page:1,aspect:1.4,marks,recognize});
- for(const result of [{text:"robot notes",confidence:.4},{text:"x + y = 3",confidence:1},{text:"foo bar",confidence:1},{text:"robot notes",scores:[null,null]}])assert.equal((await run(async()=>result)).add.length,0);
+ for(const result of [{text:"robot notes",confidence:.4},{text:"x + y = 3",confidence:1},{text:"robot notes",scores:[null,null]}])assert.equal((await run(async()=>result)).add.length,0);
  assert.equal(pageRegions([]).length,0);
- assert.equal(pageRegions([...marks,{...base,inkId:crypto.randomUUID(),brush:"highlight",points:[.08,.23,.6,.24]}]).length,0);
+ // Highlighted writing converts; the highlight itself is never part of a group.
+ const glow={...base,inkId:crypto.randomUUID(),brush:"highlight",points:[.08,.23,.6,.24]},lit=pageRegions([...marks,glow]);
+ assert.equal(lit.length,1);assert.ok(!lit[0].ids.includes(glow.inkId));
  assert.equal(pageRegions([{...base,inkId:crypto.randomUUID(),points:[.05,.05,.7,.05]}]).length,0);
  let current=true;const late=await planPageCleanup({page:1,aspect:1.4,marks,check:()=>current,recognize:async()=>{current=false;return {text:"robot notes",confidence:1};}});
  assert.equal(late.cancelled,true);assert.deepEqual(late.remove,[]);
@@ -85,20 +87,62 @@ test('only genuine multiple-word gaps divide a line, never uniform letter spacin
  const words=Array.from({length:4},(_,w)=>Array.from({length:5},(_,i)=>make(.05+w*.18+i*.025))).flat();
  let regions=pageRegions(words);assert.equal(regions.length,2);assert.equal(regions[0].marks.length,10);assert.equal(regions[1].marks.length,10);
  assert.equal(new Set(regions.flatMap(r=>r.ids)).size,words.length);
- // Adjacent large mark cannot be overwritten, including width outside center points.
- const overlap={...make(.06),brush:'highlight',width:.06,points:[.05,.31,.325,.31]};
- regions=pageRegions([...words,overlap]);assert.equal(regions.length,1);assert.deepEqual(regions[0].ids,words.slice(10).map(m=>m.inkId));
+ // A drawn shape crossing the writing leaves that part as ink.
+ const scrawl={...make(.06),width:.004,points:[.02,.2,.1,.27,.2,.26,.24,.4,.02,.2]};
+ regions=pageRegions([...words,scrawl]);assert.equal(regions.length,1);assert.deepEqual(regions[0].ids,words.slice(10).map(m=>m.inkId));
 });
 
 
-import {terminalMarkPreserved} from '../page-cleanup.mjs';
-test('included lower-baseline terminal mark cannot be silently removed by punctuation-free OCR',async()=>{
+import {hasTerminalMark,reconcileText,plainText} from '../page-cleanup.mjs';
+test('closing punctuation follows the pen marks: a written dot is kept, an invented one is dropped',async()=>{
  const marks=row(),dot={...base,inkId:crypto.randomUUID(),width:.002,points:[.494,.264,.496,.265],samples:[0,.5,-1,-1,10,.5,-1,-1]};
  const groups=pageRegions([...marks,dot]);assert.equal(groups.length,1);assert.ok(groups[0].ids.includes(dot.inkId));
- assert.equal(terminalMarkPreserved(groups[0],'robot notes'),false);assert.equal(terminalMarkPreserved(groups[0],'robot notes.'),true);
+ assert.equal(hasTerminalMark(groups[0]),true);
  const run=text=>planPageCleanup({page:1,aspect:1.4,marks:[...marks,dot],recognize:async()=>({text,confidence:.99})});
- assert.equal((await run('robot notes')).add.length,0);
- assert.equal((await run('robot notes.')).accepted,1);
+ assert.equal((await run('robot notes')).add[0].text,'robot notes.');
+ assert.equal((await run('robot notes.')).add[0].text,'robot notes.');
+ const plain=pageRegions(marks)[0];
+ assert.equal(reconcileText(plain,'robot notes.'),'robot notes');assert.equal(reconcileText(plain,'Day 1 2'),'Day 12');assert.equal(reconcileText(plain,'Room 21.0'),'Room 210');
  const upper=pageRegions([...marks,{...dot,points:[.494,.232,.496,.233]}])[0];
- assert.equal(terminalMarkPreserved(upper,'robot notes'),true);
+ assert.equal(hasTerminalMark(upper),false);
+});
+test('text boxes: text travels with cleanup marks only, legacy replies strip it, edits keep position',async()=>{
+ const {stripInkText,validInkText}=await import('../ink-wire.mjs');
+ const {editedTextBox,textBoxAt}=await import('../handwriting-cleanup.mjs');
+ const {choose,THRESHOLDS}=await import('../trocr.mjs');
+ const [line]=layoutCleanCopy('robot notes',{page:2,aspect:1.3,x:.2,y:.4,size:.03});
+ const box={...line,text:'robot notes'};
+ assert.deepEqual(decodeInkMark(encodeInkMark(box)),box);
+ const legacy=decodeInkMark(stripInkText(encodeInkMark(box)));
+ assert.equal('text' in legacy,false);const {text,...rest}=box;assert.deepEqual(legacy,rest);
+ assert.deepEqual(stripInkText(encodeInkMark(line)),encodeInkMark(line));
+ for(const bad of [{...base,text:'pen ink'},{...box,text:''},{...box,text:' padded'},{...box,text:'x'.repeat(401)},{...box,text:'line\nbreak'},{...box,text:7}]){
+  assert.equal(validInkText(bad),false);assert.throws(()=>encodeInkMark(bad));
+ }
+ const edited=editedTextBox(box,'  robot   nodes ',{aspect:1.3});
+ assert.equal(edited.text,'robot nodes');assert.notEqual(edited.inkId,box.inkId);assert.equal(edited.created,box.created);
+ const bounds=m=>{let l=1,t=1;for(const r of m.outlines)for(let i=0;i<r.length;i+=2){l=Math.min(l,r[i]);t=Math.min(t,r[i+1]);}return {l,t};};
+ assert.ok(Math.abs(bounds(edited).l-bounds(box).l)<.004&&Math.abs(bounds(edited).t-bounds(box).t)<.006);
+ assert.deepEqual(decodeInkMark(encodeInkMark(edited)),edited);
+ assert.throws(()=>editedTextBox(box,'   ',{aspect:1.3}),/Type some text/);
+ assert.throws(()=>editedTextBox(box,'robot '.repeat(40),{aspect:1.3}),/too long/);
+ assert.equal(textBoxAt([line,box],.21,.41,1.3),box);assert.equal(textBoxAt([line],.21,.41,1.3),null);
+ // The most confident reading wins; below the floor the ink stays.
+ const r=(text,confidence)=>({text,confidence});
+ assert.deepEqual(choose([r('robot nodes',.7),r('robot notes',.8)]).text,'robot notes');
+ assert.equal(choose([r('robot notes',THRESHOLDS.floor-.01)]).text,'');assert.equal(choose([r('',.99)]).text,'');
+});
+test('words, numbers and joined writing convert; equations and sketches stay ink',()=>{
+ for(const t of ['important','Day 12','See page 36.','I am here','Why does it shake?','3 trials, then stop'])assert.equal(plainText(t,.7),true,t);
+ for(const t of ['a t b - c','x - 3y t 2','y # max t b','f ( x ) - 2x','2 + 2 = 4','0 0','1111','X','www','P(A|B)','PXAB )'])assert.equal(plainText(t,.95),false,t);
+ assert.equal(plainText('kV',.65),false);assert.equal(plainText('to',.9),true);
+ const pen=points=>({...base,inkId:crypto.randomUUID(),width:.003,points});
+ // One long wavy stroke is a joined-up word; a drawn box, line or arrow is not.
+ const word=pen(Array.from({length:60},(_,i)=>[.1+i*.0035,.3+(i%4<2?0:.022)]).flat());
+ assert.equal(pageRegions([word]).length,1);
+ assert.equal(pageRegions([pen([.1,.5,.4,.5])]).length,0);
+ assert.equal(pageRegions([pen([.1,.5,.2,.5,.2,.56,.1,.56,.1,.5])]).length,0);
+ // More than 24 groups on a dense page are all planned.
+ const dense=Array.from({length:30},(_,n)=>pen(Array.from({length:60},(_,i)=>[.1+i*.0035,.02+n*.032+(i%4<2?0:.012)]).flat()));
+ assert.equal(pageRegions(dense).length,30);
 });
