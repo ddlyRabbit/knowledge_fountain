@@ -22,7 +22,7 @@ import java.util.function.Consumer;
 @CapacitorPlugin(name="MembershipNative")
 public final class MembershipNative extends Plugin {
     private static final String ORIGIN="https://learn.societyofmind.co";
-    private static final String STORE_PACKAGE="co.societyofmind.learn.preview";
+    private static final String STORE_PACKAGE="co.societyofmind.learn";
     private static final String MONTH="som_plus_monthly",LIFETIME="som_plus_lifetime",BASE_PLAN="monthly",TRIAL="trial-3m";
     private BillingClient client;
     private final ArrayList<Consumer<Boolean>> connecting=new ArrayList<>();

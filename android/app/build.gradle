@@ -13,7 +13,9 @@ android {
     compileSdk 36
     buildFeatures { buildConfig true }
     defaultConfig {
-        applicationId 'co.societyofmind.learn.preview'
+        // Google Play identity (permanent once published). Direct APKs and test
+        // builds keep their existing .preview identity below.
+        applicationId 'co.societyofmind.learn'
         minSdk 33
         targetSdk 36
         versionCode = candidateVersionCode.toInteger()
@@ -34,9 +36,11 @@ android {
         }
     }
     buildTypes {
+        debug { applicationIdSuffix '.preview' }
         release { if (System.getenv('SOM_PLAY_SIGNING_ENABLED') == '1') signingConfig signingConfigs.playUpload }
         sideload {
             initWith release
+            applicationIdSuffix '.preview'
             signingConfig null // Direct APK uses its existing independent verified signer.
             matchingFallbacks = ['release']
         }
@@ -77,7 +81,9 @@ dependencies {
     implementation project(':capacitor-android')
     implementation 'com.google.android.gms:play-services-auth:21.5.0'
     implementation 'com.squareup.okhttp3:okhttp:4.12.0'
-    implementation 'com.google.mlkit:digital-ink-recognition:19.0.0'
+    // Handwriting recognition is switched off in Learn; Google Play builds leave it out.
+    debugImplementation 'com.google.mlkit:digital-ink-recognition:19.0.0'
+    sideloadImplementation 'com.google.mlkit:digital-ink-recognition:19.0.0'
     testImplementation 'junit:junit:4.13.2'
     implementation 'androidx.appcompat:appcompat:1.7.1'
     implementation 'androidx.activity:activity-ktx:1.11.0'

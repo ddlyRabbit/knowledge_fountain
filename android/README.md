@@ -29,8 +29,12 @@ Use the search box on Courses to find lessons, activities, Depth chapters and qu
 Open Course downloads on the full plan to save an entire course, week or day. Hosted articles are stored locally and re-sanitized when opened. Download again to refresh them. External sites and videos require a connection. Private catalogs and PDFs still require online enrollment checks. Removal skips unsynced books and open ink journals. A PDF shared by several chapters occupies one slot.
 
 
+## Google Play
+
+The `release` build type is the Google Play app, `co.societyofmind.learn`. Direct APKs and test builds are `co.societyofmind.learn.preview`, so both can be installed side by side; they do not share offline data. The Play build has no self-updater and no handwriting recognizer. `.github/workflows/android-play.yml` checks every pull request; run it by hand on main for the signed `.aab`. It is signed with the preview key, which is only the *upload* key: Google holds the app signing key. Listing text and Play Console answers are in [PLAY_STORE.md](PLAY_STORE.md).
+
 ## Preview distribution and updates
 
-A successful signed build on main publishes the tested APK to [GitHub Releases](https://github.com/ddlyRabbit/knowledge_fountain/releases) and keeps the Actions archive for 30 days. The application ID remains `co.societyofmind.learn.preview`. Keep the preview signing key and workflow run numbering stable for in-place updates. The preview version is `0.1.<run number>`.
+A successful signed build on main publishes the tested APK to [GitHub Releases](https://github.com/ddlyRabbit/knowledge_fountain/releases) and keeps the Actions archive for 30 days. The direct APK's application ID remains `co.societyofmind.learn.preview`. Keep the preview signing key and workflow run numbering stable for in-place updates. The preview version is `0.1.<run number>`.
 
 Install the first release with the updater manually. The App updates panel then lets you check on demand or allow daily checks. The Android worker downloads stable releases over Wi-Fi by default. Mobile downloads require opting in. Android schedules background work so the exact time can vary. Learn verifies the APK package, version and signing certificates against the installed app. Tap Install update to launch Android's installer. If prompted, grant Learn permission to install apps, return to Learn and tap Install update again.

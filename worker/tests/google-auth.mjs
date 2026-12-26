@@ -42,6 +42,13 @@ subject='223456789012345678901';drive=true;wrongSub=true;const other=await start
 // Native proof cannot cross platform or be redeemed without correct verifier.
 const verifier='A'.repeat(43),nativeNonce='B'.repeat(43),challenge=await iosS256(verifier);
 for(const platform of ['ios','android']){const n=await start('/'+platform+'-login?state='+nativeNonce+'&challenge='+challenge);const cb=await callback(n);const location=cb.headers.get('Location');const c=platform==='ios'?location.split('/').at(-1):new URL(location).hash.split('=')[1];assert.match(c,/^[A-Za-z0-9_-]{32}$/);const endpoint=platform==='ios'?'/ios-web-session':'/android-session';const otherEndpoint=platform==='ios'?'/android-session':'/ios-web-session';const data={code:c,nonce:nativeNonce,verifier};assert.equal((await call(otherEndpoint,'POST',{data})).status,401);assert.equal((await call(endpoint,'POST',{data:{...data,verifier:'C'.repeat(43)}})).status,401);const results=await Promise.all(Array.from({length:8},()=>call(endpoint,'POST',{data})));assert.equal(results.filter(r=>r.ok).length,1);const native=await results.find(r=>r.ok).json();assert.equal(native.user.googleSub,subject);assert.equal(native.driveGrant.accessToken,'fixture-secret-drive-token');assert.equal(Boolean(native.token),platform==='android');}
+// The Google Play app and the direct APK each get their own sign-in back.
+for(const [extra,app] of [['',null],['&app=play','play']]){
+ const n=await start('/android-login?state='+nativeNonce+'&challenge='+challenge+extra),location=new URL((await callback(n)).headers.get('Location'));
+ assert.equal(location.pathname,'/c++/android-return.html');assert.equal(location.searchParams.get('app'),app);assert.equal(location.searchParams.get('state'),nativeNonce);
+ assert.equal((await call('/android-session','POST',{data:{code:location.hash.split('=')[1],nonce:nativeNonce,verifier}})).status,200);
+}
+for(const bad of ['/android-login','/ios-login'].flatMap(p=>[p+'?app=other',...(p==='/ios-login'?[p+'?app=play']:[p+'?app=play&app=play'])]))assert.notEqual((await call(bad+'&state='+nativeNonce+'&challenge='+challenge)).status,302);
 // Mac platform starts disabled, uses identity-only scope, exact scheme and one-time proof.
 const macPath='/notebooks-macos-login?state='+nativeNonce+'&challenge='+challenge;
 assert.equal((await call(macPath)).status,503);

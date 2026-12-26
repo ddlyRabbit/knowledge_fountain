@@ -18,7 +18,7 @@ changes reject it. No store/payment token is put into browser storage.
   free three-month introductory period; both monthly subscriptions renew
   monthly. Regular SKU has no introductory offer. Disable family sharing
   unless a separate verified account entitlement design is approved.
-- Google Play: production Learn co.societyofmind.learn.preview and Notebooks
+- Google Play: production Learn co.societyofmind.learn and Notebooks
   co.societyofmind.notebooks. Each has auto-renewing som_plus_monthly base
   plan monthly plus developer-determined trial-3m free offer, followed by
   monthly billing; som_plus_lifetime is a quantity-one nonconsumable.
@@ -54,7 +54,7 @@ changes reject it. No store/payment token is put into browser storage.
   This prevents a first offline start from bypassing the paid feature gate;
   deploy the paid clients and server as a coordinated cutover.
 - Native store-tested builds need registered signed app/package records.
-  Existing Learn package ID retains the preview suffix for compatibility; only the release (Play) build can open billing. Debug and direct/sideload clients can restore existing service access but cannot purchase. Confirm the existing signing certificate before Play registration. Standalone web has no
+  Learn on Google Play is co.societyofmind.learn; direct APKs keep co.societyofmind.learn.preview. Only the release (Play) build can open billing. Debug and direct/sideload clients can restore existing service access but cannot purchase. Standalone web has no
   established authorized OAuth origin yet; do not expose bearer credentials
   to arbitrary origins. Learn web retains auth and membership status, with
   no payment links or external checkout steering. Native Notebooks uses

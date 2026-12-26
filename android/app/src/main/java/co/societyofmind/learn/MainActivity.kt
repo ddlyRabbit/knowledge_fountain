@@ -138,7 +138,7 @@ class MainActivity : BridgeActivity() {
 
     override fun load() {
         registerPlugin(Tablet::class.java)
-        registerPlugin(HandwritingNative::class.java)
+        channelPlugins.forEach(::registerPlugin)
         registerPlugin(StudyDriveNative::class.java)
         registerPlugin(MembershipNative::class.java)
         registerPlugin(LearnWorkspaceNative::class.java)
@@ -219,7 +219,7 @@ class MainActivity : BridgeActivity() {
         val target = "https://learn.societyofmind.co/c++/android-return.html?state=$nonce"
         val url=googleProof?.let{proof->
             val challenge=proof64(MessageDigest.getInstance("SHA-256").digest(proof.verifier.toByteArray(Charsets.UTF_8)))
-            "https://api.societyofmind.co/"+(if(apple)"learn-apple-login" else "android-login")+"?challenge=$challenge&state=$nonce"+(if(apple||requestDrive)"" else "&drive=0")+(linkProof?.let{ "&link="+it }?:"")
+            "https://api.societyofmind.co/"+(if(apple)"learn-apple-login" else "android-login")+"?challenge=$challenge&state=$nonce"+(if(apple||requestDrive)"" else "&drive=0")+(linkProof?.let{ "&link="+it }?:"")+(if(packageName=="co.societyofmind.learn")"&app=play" else "")
         } ?: ("https://api.societyofmind.co/login?return=" + Uri.encode(target))
         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     }

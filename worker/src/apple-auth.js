@@ -2,6 +2,7 @@
 // never email or a Drive token. Refresh credentials encrypted solely for revoke.
 import {sha256Hex} from "./s3.js";
 import {AGE,cookie,cookieToken} from "./web-session.js";
+import {PLAY_RETURN} from "./google-auth.js";
 import {boundedBody,canonicalAccount,deleting,nextUidSql,markUid,withCanonical} from "./account-core.js";
 const API="https://api.societyofmind.co",APPLE="https://appleid.apple.com";
 const PLATFORMS={"learn-ios":"co.societyofmind.learn.ios","notebooks-ios":"co.societyofmind.notebooks","notebooks-macos":"co.societyofmind.notebooks.mac"};
@@ -158,7 +159,8 @@ export async function appleWebStart(env,req,url,platform="web"){
  }else{
   if(!["notebooks-android","learn-android"].includes(platform))return bad();
   challenge=url.searchParams.get("challenge")||"";nativeNonce=url.searchParams.get("state")||"";
-  if(!proof.test(challenge)||!proof.test(nativeNonce)||url.searchParams.getAll("challenge").length!==1||url.searchParams.getAll("state").length!==1||[...url.searchParams.keys()].some(k=>!["challenge","state","link"].includes(k)))return bad();
+  if(!proof.test(challenge)||!proof.test(nativeNonce)||url.searchParams.getAll("challenge").length!==1||url.searchParams.getAll("state").length!==1||[...url.searchParams.keys()].some(k=>!["challenge","state","link",...(platform==="learn-android"?["app"]:[])].includes(k)))return bad();
+  const app=url.searchParams.getAll("app");if(app.length){if(app.length!==1||app[0]!=="play")return bad();ret=PLAY_RETURN;}
  }
  if(url.searchParams.has("link")){
   const link=url.searchParams.get("link");
@@ -178,7 +180,7 @@ export async function appleWebStart(env,req,url,platform="web"){
 }
 function appleReturn(a,fragment,redeem=null){
  const code=/^apple-login=([A-Za-z0-9_-]{32})$/.exec(fragment)?.[1];
- const loc=a.platform==="web"?a.return_to+"#"+fragment:a.platform==="learn-android"?"https://learn.societyofmind.co/c++/android-return.html?state="+a.native_nonce+"#"+(code?"login="+code:"login-error=cancelled"):"co.societyofmind.notebooks://account/"+a.native_nonce+"/"+(code||"cancelled");
+ const loc=a.platform==="web"?a.return_to+"#"+fragment:a.platform==="learn-android"?"https://learn.societyofmind.co/c++/android-return.html?state="+a.native_nonce+(a.return_to===PLAY_RETURN?"&"+PLAY_RETURN:"")+"#"+(code?"login="+code:"login-error=cancelled"):"co.societyofmind.notebooks://account/"+a.native_nonce+"/"+(code||"cancelled");
  const headers=new Headers({...oauthHeaders,Location:loc});headers.append("Set-Cookie",shortCookie(attemptCookieName,"",0,"None"));
  if(redeem)headers.append("Set-Cookie",shortCookie(redeemCookieName,redeem,120,"Lax"));
  return new Response(null,{status:303,headers});
