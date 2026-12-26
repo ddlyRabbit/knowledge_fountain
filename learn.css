@@ -156,7 +156,10 @@
 .plan-page :is(.plan-hero,.plan-heading) button:hover,.guide summary:hover{text-decoration:underline}
 .guide summary{padding:16px 0;width:fit-content}
 .plan-heading,.phase h3,.week-band{display:flex;justify-content:space-between;align-items:center;gap:12px}
-.plan-heading{margin:16px 0}
+.plan-heading{margin:16px 0;flex-wrap:wrap}
+.plan-start{display:inline-flex;align-items:center;gap:8px;margin-left:auto;font-size:14px;font-weight:600;color:var(--ink2)}
+.plan-start input{font:600 14px var(--sans);color:var(--ink);background:var(--card);border:1px solid var(--line2);border-radius:9px;min-height:40px;padding:4px 10px}
+.plan-start small{color:var(--mute);font-weight:500;white-space:nowrap}
 .plan-page h2{font-size:32px}
 .phase,.wp-sec{margin:0 0 24px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
 .phase h3,.week-band{border-radius:14px 14px 0 0;box-shadow:var(--edge);background:linear-gradient(color-mix(in srgb,var(--accent-soft),var(--card) 40%),var(--accent-soft));padding:17px 24px;margin:0;font-size:18px}
@@ -488,16 +491,7 @@ ul.questions>li:focus{outline:2px solid var(--accent);outline-offset:2px}
 .settings-grid .sec-h{display:block;margin:0 0 18px}
 .settings-grid .sec-h h3{display:flex;align-items:center;gap:12px;background:linear-gradient(color-mix(in srgb,var(--accent-soft),var(--card) 40%),var(--accent-soft));padding:16px 24px;
   margin:0 -24px 18px;box-shadow:var(--edge);border-radius:15px 15px 0 0;border-bottom:1px solid var(--line)}
-.settings-grid .clear h3:before{background:linear-gradient(145deg,#91919e,#5e5d6c);box-shadow:0 2px #474654,var(--control)}
-.settings-grid .account .row:last-child,.settings-grid .backup .row,.settings-grid .clear .btn{margin-top:auto;align-self:flex-start}
-.schedule .row{display:grid;grid-template-columns:85px minmax(0,170px) auto;justify-content:start}
-.schedule .row+.row{margin-top:12px}
-.schedule .row label{font-size:14px;font-weight:600}
-.schedule .row button{justify-self:start}
-.schedule p{margin:14px 0 0}
-.schedule ul.offs{list-style:none;padding:0;margin:14px 0 0}
-.offs li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:10px;border-top:1px solid var(--line)}
-.offs .btn{padding:6px 10px}
+.settings-grid .account .row:last-child{margin-top:auto;align-self:flex-start}
 
 @media(max-width:1000px){
   .settings-grid{grid-template-columns:1fr}
@@ -533,9 +527,6 @@ ul.questions>li:focus{outline:2px solid var(--accent);outline-offset:2px}
   .questions details.ans summary{position:static;margin-top:10px}
   .settings-grid .card{padding:0 16px 18px}
   .settings-grid .sec-h h3{margin-inline:-16px;padding-inline:16px}
-  .schedule .row{grid-template-columns:1fr auto}
-  .schedule .row label{grid-column:1/-1}
-  .schedule input{width:100%}
   .books-page .tbl tr{display:block}
   .books-page .tbl thead{display:none}
   .books-page .tbl td{display:block;width:100%;padding:12px}
@@ -550,36 +541,51 @@ body:has(.ink-reader[open]){overflow:hidden}
   display:flex;flex-direction:column;width:100%;height:100dvh;max-width:none;max-height:none;
   padding:0;border:0;background:var(--bg);color:var(--ink);font:14px/1.4 var(--sans)
 }
-.ink-reader :is(header,.ink-tools,.ink-tools>div,label){display:flex;align-items:center;gap:6px}
-.ink-reader :is(header,.ink-tools,[role=status]){padding:8px clamp(8px,2vw,24px);background:var(--card)}
-.ink-reader[open] > header{display:grid;grid-template-columns:minmax(0,1fr) max-content max-content max-content;border-bottom:1px solid var(--line);min-width:0}
-.ink-reader header button{white-space:nowrap;justify-self:stretch}
-.ink-reader header #close{width:42px;justify-self:end}
-@media(max-width:600px){.ink-reader header #close{width:36px}}
-.ink-reader strong{min-width:0;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
-.ink-reader .ink-tools{flex-wrap:wrap;justify-content:center;column-gap:20px;box-shadow:var(--shadow);z-index:1}
-.ink-reader :is(button,input:not([type=checkbox])){
-  font:600 14px var(--sans);background:var(--card);color:var(--ink);border:1px solid var(--line2);
-  min-width:40px;height:42px;padding:0 10px;border-radius:10px;box-shadow:var(--control);cursor:pointer
+/* One bar when there is room, two at most: the tools wrap to a second row that
+   scrolls sideways rather than growing. Everything else belongs to the page. */
+.ink-reader[open]>header{container:ink-bar/inline-size;display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;padding:3px max(6px,env(safe-area-inset-right)) 3px max(6px,env(safe-area-inset-left));background:var(--card);border-bottom:1px solid var(--line);min-width:0;z-index:1}
+.ink-reader>header strong{flex:1 1 60px;min-width:0;padding-inline:4px;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.ink-reader :is(.ink-tools,.ink-nav){display:flex;align-items:center;gap:3px;flex:none}
+.ink-reader .ink-tools{min-width:0;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:none}
+.ink-reader .ink-tools::-webkit-scrollbar{display:none}
+.ink-reader .ink-tools:focus-visible{outline:0}
+.ink-reader .ink-gap{flex:none;width:8px}
+.ink-reader .ink-nav{padding-inline:4px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ink-reader :is(header button,.ink-export-options button,input:not([type=checkbox])){
+  font:600 14px var(--sans);background:none;color:var(--ink);border:1px solid transparent;flex:none;
+  min-width:38px;height:40px;padding:0 8px;border-radius:9px;box-shadow:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center
 }
-.ink-reader button:is(:hover,[aria-pressed=true]){color:var(--accent);border-color:var(--accent);background:var(--accent-soft)}
-.ink-reader button#save{background:var(--action);color:var(--on-color,#ffe5c8);border-color:transparent;white-space:nowrap}
-.ink-reader :disabled{opacity:.54;cursor:default}
-.ink-reader input[type=color]{width:40px;padding:4px}
-.ink-reader input[type=number]{width:5em;text-align:center;padding:2px}
-.ink-reader input[type=checkbox]{accent-color:var(--action);height:18px;width:18px}
-.ink-reader label{min-height:40px}
+.ink-reader .ink-export-options :is(button,select,input){border-color:var(--line2)}
+.ink-reader header button:is(:hover,[aria-pressed=true]){color:var(--accent);background:var(--accent-soft)}
+.ink-reader header button[aria-pressed=true]{border-color:var(--accent)}
+.ink-reader button#save{color:var(--accent)}
+.ink-reader button:is(#save:disabled,.ink-off,[hidden]){display:none}
+.ink-reader :disabled{opacity:.42;cursor:default}
+.ink-reader header input[type=color]{width:34px;min-width:34px;height:34px;padding:4px}
+.ink-reader header input[type=number]{width:3.2em;min-width:0;text-align:center;padding:2px;border-color:var(--line);appearance:textfield;-moz-appearance:textfield}
+.ink-reader header input[type=number]::-webkit-inner-spin-button{display:none}
+.ink-finger{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:38px;height:40px;border-radius:9px;border:1px solid transparent;flex:none;cursor:pointer}
+.ink-finger input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.ink-finger:has(:checked){color:var(--accent);background:var(--accent-soft);border-color:var(--accent)}
+.ink-finger:has(:focus-visible){outline:2px solid var(--accent)}
+.ink-name{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@container ink-bar (max-width:899px){.ink-reader .ink-tools{order:9;flex:1 0 100%;justify-content:safe center}}
+@container ink-bar (max-width:460px){
+  .ink-reader .ink-tools{gap:0}.ink-reader .ink-gap{width:0}
+  .ink-reader :is(.ink-tools button,.ink-finger){min-width:32px;padding:0 5px}.ink-reader .ink-tools input[type=color]{width:30px;min-width:30px}
+}
+/* Read by assistive technology at all times; drawn over the page only when a
+   slow step is running or something needs attention. */
+.ink-reader>[role=status]{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3;max-width:min(560px,calc(100% - 24px));padding:9px 16px;border-radius:12px;background:var(--ink);color:var(--card);font-weight:600;box-shadow:var(--raised);opacity:0;pointer-events:none;transition:opacity .15s}
+.ink-reader>[role=status].show{opacity:.94}
 .ink-scroll{flex:1;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
-.ink-paper{position:relative;margin:12px;box-shadow:var(--raised);background:white;user-select:none;-webkit-touch-callout:none}
+.ink-paper{position:relative;margin:6px;box-shadow:var(--raised);background:white;user-select:none;-webkit-touch-callout:none}
 /* Two pages side by side: rows of pages, centred when narrower than the editor. */
 .ink-scroll.spread{display:grid;grid-template-columns:repeat(2,max-content);align-content:start;justify-content:safe center}
 .ink-paper canvas{display:block;width:100%;max-width:none}
 .ink-paper canvas+canvas{position:absolute;inset:0;touch-action:none;cursor:crosshair}
 .ink-paper canvas.move{touch-action:auto;cursor:grab}
-.ink-reader [role=status]{color:var(--ink2);border-top:1px solid var(--line)}
 @media(max-width:600px){
-  .ink-reader .ink-tools{gap:4px 8px;max-height:32dvh;overflow:auto}
-  .ink-reader :is(button,input:not([type=checkbox])){padding-inline:6px;min-width:36px}
   .day-page .p-tools:has(.ink-launch) .btn{padding-inline:6px}
 }
 

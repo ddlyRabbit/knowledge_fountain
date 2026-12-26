@@ -32,7 +32,8 @@ not a second synchronization engine. Google Drive uses the limited
 The host checks the Learn sign-in identity and Google Drive owner. The
 first connection discovers an existing workspace, and offers creation only
 with explicit confirmation. The existing Colab copy setup reuses this
-Google connection. OAuth tokens are held in memory, not in the notebook or
+Google connection. With Google sign-in on, the Learn sign-in already covers it and
+the notebook opens without a connect step. OAuth tokens are held in memory, not in the notebook or
 message payload; only the validated adapter methods are available to the
 trusted embedded editor. Disconnect on this device stops future sync and
 keeps local journal and existing files.

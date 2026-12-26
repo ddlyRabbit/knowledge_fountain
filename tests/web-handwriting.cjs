@@ -115,7 +115,7 @@ const server=http.createServer((req,res)=>{
       window.page2=make(.12,.2,2);
       await l.edit([...window.originals,window.page2]);
       window.seedSync=await l.sync();l.releasePage(1);
-      window.mode="good";window.recognitions=0;
+      window.learnHandwritingCleanup=true;window.mode="good";window.recognitions=0;
       window.learnIOSHandwritingBridge={
         status:async()=>({available:true,ready:true,requiresDownload:false,engine:"ios-vision"}),
         recognizeImage:async args=>{window.recognitions++;

@@ -8,7 +8,9 @@
 .tablet-reader .day-list h3{color:var(--accent);font-size:15px}
 .tablet-reader .ink-tools input[type=range]{width:84px;border:0;box-shadow:none;accent-color:var(--action);padding:0}
 .tablet-reader button[hidden]{display:none}
-.tablet-reader :is(header,.ink-tools){padding-block:6px}
+/* The native page sits above the web view, so the message covers the title
+   instead of the page. It still takes no space. */
+.tablet-reader>[role=status]{left:6px;right:auto;top:calc(4px + env(safe-area-inset-top));bottom:auto;transform:none;max-width:min(70%,560px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:680px){
   .tablet-reader #list,.tablet-reader .day-list{display:none}
   .tablet-reader .ink-tools input[type=range]{width:52px}
@@ -41,11 +43,6 @@
   .day-page .items>li,.day-page .sec-h{padding:12px;gap:10px}
   .day-page .items li .open{width:44px;height:44px;flex:none}
   .day-page .outline{padding:12px 14px}
-  .tablet-reader :is(header,.ink-tools){padding:4px 6px}
-  .tablet-reader .ink-tools{column-gap:8px;row-gap:4px;max-height:32dvh;overflow:auto}
-  .tablet-reader .ink-tools>div{flex-wrap:wrap;justify-content:center;max-width:100%;min-width:0}
-  .tablet-reader :is(button,input:not([type=checkbox])){min-width:44px;min-height:44px;padding-inline:6px}
-  .tablet-reader .ink-tools input[type=number]{width:4em;min-width:44px}
   .tablet-reader .ink-tools input[type=range]{width:56px}
 }
 @media(max-width:600px){

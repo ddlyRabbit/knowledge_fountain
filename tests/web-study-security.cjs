@@ -105,7 +105,7 @@ Object.assign(day1.concepts[0],{slug:"security-hosted",read:hosted,readTitle:"Ho
     await page.getByRole("button",{name:"Open Same-origin exercise here"}).click();
     await page.getByRole("button",{name:"My notebook",exact:true}).click();
     await page.getByRole("button",{name:"Connect Google Drive",exact:true}).click();
-    await page.frameLocator(".study-notes-panel iframe").locator("#courseContext").getByText("Same-origin exercise",{exact:false}).waitFor();
+    await page.frameLocator(".study-notes-panel iframe").locator("#courseContext").getByText("Same-origin exercise",{exact:false}).waitFor({state:"attached"});
     // Host capability actually present and authenticated when exercising boundary.
     assert.ok(await page.evaluate(()=>window.__somStudyDriveHost?.adapter));
     async function assertOpaque(kind){
@@ -182,7 +182,7 @@ Object.assign(day1.concepts[0],{slug:"security-hosted",read:hosted,readTitle:"Ho
     // Save only a valid absolute timestamp inside this course's selected clip.
     await page.getByRole("button",{name:"My notebook",exact:true}).click();
     const panel=page.locator(".study-notes-panel"), editor=page.frameLocator(".study-notes-panel iframe");
-    await editor.locator("#courseContext").getByText("Functions that return values",{exact:false}).waitFor();
+    await editor.locator("#courseContext").getByText("Functions that return values",{exact:false}).waitFor({state:"attached"});
     await panel.getByRole("button",{name:"Save source reference"}).click();
     const time=panel.getByRole("textbox",{name:"Video timestamp"});
     for(const invalid of ["00:90","12:34"]){
@@ -191,13 +191,13 @@ Object.assign(day1.concepts[0],{slug:"security-hosted",read:hosted,readTitle:"Ho
     }
     await time.fill("1:30:00");await panel.getByRole("button",{name:"Save video timestamp"}).click();
     await panel.getByText("Source saved in your notebook.",{exact:true}).waitFor();
-    await editor.locator("#studyOpen").click();
+    await editor.locator("#pageOptionsToggle").click();await editor.locator("#studyOpen").click();
     await editor.getByText(/Video.*1:30:00/).waitFor();
     await editor.getByRole("button",{name:"Close dialog"}).click();
     await panel.getByRole("button",{name:"Close notebook"}).click();
     await page.getByRole("button",{name:"My notebook",exact:true}).click();
-    await editor.locator("#courseContext").getByText("Functions that return values",{exact:false}).waitFor();
-    await editor.locator("#studyOpen").click();
+    await editor.locator("#courseContext").getByText("Functions that return values",{exact:false}).waitFor({state:"attached"});
+    await editor.locator("#pageOptionsToggle").click();await editor.locator("#studyOpen").click();
     await editor.getByText(/Video.*1:30:00/).waitFor();
     await editor.getByRole("button",{name:"Close dialog"}).click();
     await panel.getByRole("button",{name:"Close notebook"}).click();

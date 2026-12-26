@@ -1,5 +1,7 @@
 # Automatic handwriting cleanup
 
+> **Switched off.** Learn hides the control on web, Android and in embedded notebooks, and frees a model downloaded earlier. Text boxes made with it stay and remain editable. Tests turn it on with `window.learnHandwritingCleanup = true`. The rest of this page describes the feature as built.
+
 **Clean handwriting** in the PDF reader is one click. There is no review window, selection or manual transcription. It reads the current page once on this device. Each group of handwriting it can read becomes its own **text box**, placed where that handwriting was and in the same colour. The original strokes are removed.
 
 - **What changes:** sentences, phrases, single words, joined-up writing and words with numbers ("Day 12"). Highlights and underlines stay in place and the text over them still converts.

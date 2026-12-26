@@ -412,6 +412,8 @@ class ReaderTest {
             // One-click cleanup of two non-text marks must do nothing,
             // keep the real native surface visible, and never show a review.
             waitFor("document.querySelector('#clean-ink:enabled')")
+            // Switched off for learners: no visible control. The retained path must still leave ink alone.
+            assertEquals("true",js("document.querySelector('#clean-ink').getClientRects().length===0"))
             js("document.querySelector('#clean-ink').click()")
             waitFor("document.querySelector('#clean-ink:enabled') && !document.querySelector('.handwriting-review') && document.querySelector('.ink-reader [role=status]').textContent.includes('Original ink is unchanged')")
             val beforeCleanup=raster()

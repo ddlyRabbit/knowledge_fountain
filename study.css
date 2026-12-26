@@ -5,7 +5,7 @@
 .study-resume small{font-weight:700;letter-spacing:.04em}
 .study-resume strong{font-size:1.16em}
 .study-resume span{font-size:.9em;color:#e5e4f5}
-.study-next,.study-results a{padding:10px 4px;color:var(--accent);font-size:15px}
+.study-results a{padding:10px 4px;color:var(--accent);font-size:15px}
 .study-results a{border-bottom:1px solid var(--line)}
 .study-results small,.study-count:not(:empty){display:block;padding-top:10px}
 .study-tools input::placeholder{color:var(--mute);opacity:1}

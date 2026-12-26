@@ -13,6 +13,9 @@ const source=args.includes("--source")?resolve(args[args.indexOf("--source")+1])
 const sync=args.includes("--sync"),revision=args.includes("--revision")?args[args.indexOf("--revision")+1]:null;
 const hash=b=>createHash("sha256").update(b).digest("hex");
 function listing(dir){return readdirSync(dir,{recursive:true}).filter(p=>statSync(join(dir,p)).isFile()).sort();}
+const CLEANUP_MENU="toolsList.append(button('Restore original handwriting',()=>{close();return restoreCleanup();}),button('Handwriting language…',()=>{close();cleanupLanguageDialog();}),button('Selected handwriting / manual text…',()=>{close();manualCleanup();}));";
+const CLEANUP_MENU_OFF="toolsList.append(button('Restore original handwriting',()=>{close();return restoreCleanup();}));if(!embedded)toolsList.append(button('Handwriting language…',()=>{close();cleanupLanguageDialog();}),button('Selected handwriting / manual text…',()=>{close();manualCleanup();}));";
+const SEARCH_OCR="export async function searchRecognizer(language,signal,{download=false,progress=()=>{}}={}){";
 function transform(p,bytes){
   if(p==="index.html")return Buffer.from(bytes.toString()
     .replace(/<!-- standalone-pwa-nav -->[\s\S]*?<!-- \/standalone-pwa-nav -->\r?\n?/g,"")
@@ -23,27 +26,30 @@ function transform(p,bytes){
     const replacement=`if(embedded){
  // Learn Android does not request microphone permission. Existing voice notes remain playable.
  if(window.parent.tabletOffline){$('recordAudio').hidden=true;$('docSub').title='Voice recording is available on Learn web and in Notebooks.';}
- // Compact embedded chrome: retain the actual editor controls (same DOM
- // instances), but avoid duplicating the surrounding Learn toolbar.
- const head=document.querySelector('.dochead'),actions=head.querySelector('.header-actions');
- head.prepend($('libraryToggle'));$('back').hidden=true;
- actions.prepend($('cloudOpen'));$('cloudOpen').setAttribute('aria-label','Storage connections');$('cloudOpen').title='Storage connections';
- for(const child of [...$('cloudOpen').childNodes])if(child.nodeType===3)child.remove();
- $('docSub').after($('networkState'));document.querySelector('.top').hidden=true;
- const drawingTools=document.querySelector('nav[aria-label="Drawing tools"]');
- drawingTools.append($('moreTools'),$('insertText'));
- document.body.classList.add('embedded-notebooks');`;
+${readFileSync(join(root,"scripts/notebooks-learn-chrome.js"),"utf8")} document.body.classList.add('embedded-notebooks');`;
     assert.ok(bytes.toString().includes(old),"Review upstream embedded mode before repinning");
+    assert.ok(bytes.toString().includes(CLEANUP_MENU),"Review upstream handwriting menu before repinning");
     assert.ok(bytes.toString().includes("import('../local-ocr.mjs')"),"Review shared local OCR path before repinning");
     assert.ok(bytes.toString().includes("const scale=Math.min(aw/w,ah/h)*zoom;return {w:w*scale,h:h*scale};"),"Review adaptive writing-window and compact split fit before repinning");
     return Buffer.from(bytes.toString().replace(old,replacement)
       .replace("jump('Record voice note','recordAudio');","jump('Record voice note','recordAudio');if(embedded&&$('recordAudio').hidden)toolsList.append(el('p','Voice recording is available on Learn web and in Notebooks.',{class:'muted small'}));")
       .replace("jump('Lasso ink','lasso');","jump('Type text','insertText');jump('Insert image','insertImage');jump('Paper style','paperStyle');jump('Lasso ink','lasso');")
-      .replace("const scale=Math.min(aw/w,ah/h)*zoom;return {w:w*scale,h:h*scale};","const scale=(embedded&&area.clientHeight<260?aw/w:Math.min(aw/w,ah/h))*zoom;return {w:w*scale,h:h*scale};")
-      .replace("import('../local-ocr.mjs')","import('../../local-ocr.mjs')"));
+      .replace("const scale=Math.min(aw/w,ah/h)*zoom;return {w:w*scale,h:h*scale};","const scale=(embedded?aw/w:Math.min(aw/w,ah/h))*zoom;return {w:w*scale,h:h*scale};")
+      .replace("import('../local-ocr.mjs')","import('../../local-ocr.mjs')")
+      // Handwriting recognition is switched off in Learn; restoring earlier
+      // cleaned-up ink stays available.
+      .replace(CLEANUP_MENU,CLEANUP_MENU_OFF));
   }
   if(["src/reader.js","src/document-scan.js","src/pdf-export-core.js","src/link-import.js","src/section-export.js"].includes(p))return Buffer.from(bytes.toString().replaceAll("../vendor/pdf","../../vendor/pdf"));
-  if(p==="src/search-content.js")return Buffer.from(bytes.toString().replaceAll("../local-ocr.mjs","../../local-ocr.mjs"));
+  if(p==="src/search-content.js"){
+    assert.ok(bytes.toString().includes(SEARCH_OCR),"Review upstream handwriting search before repinning");
+    return Buffer.from(bytes.toString().replaceAll("../local-ocr.mjs","../../local-ocr.mjs").replace(SEARCH_OCR,SEARCH_OCR+"\n return null; // Handwriting recognition is switched off in Learn."));
+  }
+  if(p==="src/search-ui.js"){
+    let text=bytes.toString();
+    for(const [from,to] of [["Typed notes, PDF text and confidently recognized handwriting are indexed without changing your original ink. Optional on-device recognition can download a language model (up to 47 MB). Scanned PDFs", "Typed notes and PDF text are indexed without changing your original ink. Scanned PDFs"], ["this.renderResults(session),'primary'),enable,session.status", "this.renderResults(session),'primary'),session.status"]]){assert.ok(text.includes(from),"Review upstream search panel before repinning");text=text.replace(from,to);}
+    return Buffer.from(text);
+  }
   if(p==="src/handwriting.js"){
     const old="const bridgeDefault=()=>globalThis.Capacitor?.Plugins?.HandwritingNative;";
     const replacement=`const bridgeDefault=()=>{

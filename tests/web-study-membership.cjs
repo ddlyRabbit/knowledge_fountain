@@ -86,7 +86,7 @@ Object.assign(day1.concepts[0],{watch:"https://www.youtube.com/watch?v=DD8APgTEi
     assert(await page.locator(".pane").evaluate(n=>n.classList.contains("study-expanded")));
     await page.getByRole("button",{name:"Connect Google Drive",exact:true}).click();
     const panel=page.locator(".study-notes-panel"),frame=page.frameLocator(".study-notes-panel iframe");
-    await frame.locator("#courseContext").getByText("4.6 Bunny ICP",{exact:false}).waitFor();
+    await frame.locator("#courseContext").getByText("4.6 Bunny ICP",{exact:false}).waitFor({state:"attached"});
     await frame.locator("#pageFrame[data-page-ready=true]").waitFor();
     assert.equal(await frame.locator("#insertText").isEnabled(),true);
     await panel.getByRole("button",{name:"Close notebook"}).click();
@@ -94,7 +94,7 @@ Object.assign(day1.concepts[0],{watch:"https://www.youtube.com/watch?v=DD8APgTEi
     await page.evaluate(async()=>{const m=await import("/c++/membership-learn.mjs");await m.learnMembership().refresh(true);});
     await page.getByRole("button",{name:"My notebook",exact:true}).click();
     assert(await page.locator(".pane").evaluate(n=>n.classList.contains("study-expanded")));
-    await frame.locator("#courseContext").getByText("4.6 Bunny ICP",{exact:false}).waitFor();
+    await frame.locator("#courseContext").getByText("4.6 Bunny ICP",{exact:false}).waitFor({state:"attached"});
     await frame.locator("#pageFrame[data-page-ready=true]").waitFor();
     assert.equal(await frame.locator("#insertText").isDisabled(),true);
     assert.equal(await panel.getByRole("button",{name:"Save source reference"}).isDisabled(),true);

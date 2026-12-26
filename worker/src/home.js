@@ -54,7 +54,7 @@ ${catalog.length && !preview ? libraryHead(catalog,summaries) : '<title>Learn ·
 <meta name="theme-color" content="#F1E7DE" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#131419" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/c++/layers.svg?v=2">
-<link rel="stylesheet" href="/c++/learn.css?v=46">
+<link rel="stylesheet" href="/c++/learn.css?v=47">
 ${!preview ? '<link rel="stylesheet" href="/c++/private-course.css"><script type="module" src="/c++/private-course-ui.mjs"></script>' : ''}
 <link rel="stylesheet" href="/c++/tour.css"><script type="module" src="/c++/tour.mjs"></script>
 ${catalog.length ? `<style>
