@@ -647,3 +647,4 @@ body:has(.ink-reader[open]){overflow:hidden}
 .sign-in-dialog p{display:flex;justify-content:center;gap:20px;margin:12px 0 0;font-size:14px}
 .sign-in-dialog p :is(a,button){font:inherit;color:var(--mute);background:none;border:0;padding:6px;cursor:pointer;text-decoration:none}
 .sign-in-dialog p :is(a,button):hover{color:var(--accent)}
+.day-page .sec-depth .depth-note{padding:14px 20px;font-size:15px}

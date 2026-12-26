@@ -1982,8 +1982,10 @@
     if (!href) return null;
     if(driveCourse){const m=/^https:\/\/private-course\.invalid\/document\/([a-z][a-z0-9-]{0,39})#page=([1-9]\d{0,4})$/.exec(href);const a=m&&driveCourse.manifest.assets.find(x=>x.id===m[1]);return a&&Number(m[2])<=a.pageCount?{id:a.id,page:Number(m[2])}:null;}
     if (!privateOwner) {
-      var paper = PLAN.booklist.find(function (book) { return book.unit === "personal-pdf:" + href; });
-      return paper ? {id:paper.id,page:1} : null;
+      // A book reading can name its chapter's page: original.pdf#page=125.
+      var at = /^([^#]+)(?:#page=([1-9]\d{0,4}))?$/.exec(href);
+      var paper = at && PLAN.booklist.find(function (book) { return book.unit === "personal-pdf:" + at[1]; });
+      return paper ? {id:paper.id,page:Number(at[2] || 1)} : null;
     }
     try {
       var url = new URL(href);
@@ -2142,7 +2144,7 @@
     if (hostedDocs.length || privateOwner) {
       // Provisioned course documents are already on the learner's shelf,
       // including those linked only from Read or Build. Fetch lazily on open.
-      toolHeader(v, "books", "Course PDFs", privateOwner ? "Open a PDF to read and annotate your copy." : "Download and annotate your own copy from the original paper source. Marks sync privately.",
+      toolHeader(v, "books", "Course PDFs", privateOwner ? "Open a PDF to read and annotate your copy." : "Download and annotate your own copy from the original source. Marks sync privately.",
         hostedDocs.length + " course PDFs");
       for (var doc of hostedDocs) {
         var shelfCard = el("section", {"class":"card book"});

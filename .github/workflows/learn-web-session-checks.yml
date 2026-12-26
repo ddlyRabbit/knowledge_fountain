@@ -36,6 +36,8 @@ on:
       - 'drive-session.mjs'
       - 'sign-in.mjs'
       - 'tests/reader-space.cjs'
+      - 'tests/think-python-web.cjs'
+      - 'python-robotics/paper-sources.json'
       - 'notebooks/**'
       - 'notebooks-vendor.json'
       - 'scripts/vendor-notebooks.mjs'
@@ -100,6 +102,8 @@ on:
       - 'drive-session.mjs'
       - 'sign-in.mjs'
       - 'tests/reader-space.cjs'
+      - 'tests/think-python-web.cjs'
+      - 'python-robotics/paper-sources.json'
       - 'notebooks/**'
       - 'notebooks-vendor.json'
       - 'scripts/vendor-notebooks.mjs'
@@ -146,4 +150,4 @@ jobs:
           node-version: 24
       - run: node scripts/vendor-notebooks.mjs && node --check app.js && node --test tests/handwriting-cleanup.mjs tests/study-mode.mjs tests/shared-drive-session.mjs && node tests/pdf-loading.cjs && node worker/tests/ink-v2.mjs && node worker/tests/public-paper-sources.mjs && node worker/tests/web-session.mjs && node worker/tests/progress-cas.mjs && node --test worker/tests/preview-site.mjs worker/tests/site-security.mjs
       - run: npm install --no-save --package-lock=false playwright && npx playwright install --with-deps chromium
-      - run: node tests/web-session.cjs && node tests/web-google-signin-ui.cjs && node tests/google-worker-browser.cjs && node tests/private-course-web.cjs && node tests/public-paper-web.cjs && node tests/notebook-copies-web.cjs && node tests/ink-page-store.cjs && node tests/web-ink-sync.cjs && node tests/web-handwriting.cjs && node tests/web-study-mode.cjs && node tests/web-study-security.cjs && node tests/web-study-concept.cjs && node tests/concept-mind-open-race.cjs && node tests/study-route-ids.cjs && node tests/private-cards-cache.cjs && node tests/pane-tools-web.cjs && node tests/web-pdf-layout.cjs && node tests/mrp-private.cjs && node tests/reader-space.cjs && node tests/web-pwa-install-controls.cjs && node tests/theme-palette-browser.cjs
+      - run: node tests/web-session.cjs && node tests/web-google-signin-ui.cjs && node tests/google-worker-browser.cjs && node tests/private-course-web.cjs && node tests/public-paper-web.cjs && node tests/notebook-copies-web.cjs && node tests/ink-page-store.cjs && node tests/web-ink-sync.cjs && node tests/web-handwriting.cjs && node tests/web-study-mode.cjs && node tests/web-study-security.cjs && node tests/web-study-concept.cjs && node tests/concept-mind-open-race.cjs && node tests/study-route-ids.cjs && node tests/private-cards-cache.cjs && node tests/pane-tools-web.cjs && node tests/web-pdf-layout.cjs && node tests/mrp-private.cjs && node tests/reader-space.cjs && node tests/think-python-web.cjs && node tests/web-pwa-install-controls.cjs && node tests/theme-palette-browser.cjs

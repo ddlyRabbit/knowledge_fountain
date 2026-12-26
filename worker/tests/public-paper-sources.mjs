@@ -18,6 +18,11 @@ for(const p of papers){
 assert.deepEqual(publicPaperMasters(publishedRuntimeCourses.find(c=>c.id==='cpp')),[]);
 assert.deepEqual(publicPaperMasters({...course,id:'other-course'}),[]);
 assert.deepEqual(publicPaperMasters({...course,plan:{booklist:[{id:'instructgpt',unit:'personal-pdf:https://evil.invalid'}]}}),[]);
+// The Python course opens one book at chapter pages, all inside the pinned file.
+const python=publishedRuntimeCourses.find(c=>c.id==='python-robotics'),[book,...more]=publicPaperMasters(python);
+assert.equal(more.length,0);assert.equal(book.book,'think-python-2e');
+const chapters=python.plan.days.flatMap(d=>d.concepts.flatMap(c=>c.readOptions.map(x=>x.url))).filter(u=>u.startsWith(book.source));
+assert.equal(chapters.length,7);for(const u of chapters){const page=Number(/#page=(\d+)$/.exec(u)?.[1]);assert.ok(page>0&&page<=244);}
 // Same stream validation for a small fixture. A public source cannot redirect,
 // substitute HTML, grow past its pinned size or change within the same size.
 const pdf=new TextEncoder().encode('%PDF-1.4\nfixture');const sha=await sha256Hex(pdf);
@@ -40,4 +45,7 @@ try{
  if(process.env.PAPER_FIXTURES){assert.equal(reading.status,200);assert.equal(reading.headers.get('Cache-Control'),'private, no-store');assert.equal(await sha256Hex(new Uint8Array(await reading.arrayBuffer())),papers[0].sha256);}else assert.equal(reading.status,502);
  assert.equal(sourceCalls,1);assert.equal(sqlite.prepare('SELECT COUNT(*) AS n FROM books').get().n,0);
 }finally{globalThis.fetch=original;}
+assert.deepEqual(await verifiedPublicPaper({...book,size:pdf.length,sha256:sha},async()=>response(pdf)),pdf);
+let tries=0;assert.deepEqual(await verifiedPublicPaper(small,async()=>++tries===1?new Response('busy',{status:503}):response(pdf)),pdf);assert.equal(tries,2);
+await assert.rejects(verifiedPublicPaper({...book,source:'https://greenteapress.com/other.pdf'},async()=>response(pdf)));
 console.log('PASS: exact paper pins, seven catalog bindings, size/digest validation, private download scope and no shared or per-user cloud PDF writes.');

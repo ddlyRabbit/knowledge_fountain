@@ -23,6 +23,10 @@ window.PLAN = {
       {
        "title": "Python tutorial: defining functions",
        "url": "https://docs.python.org/3/tutorial/controlflow.html#defining-functions"
+      },
+      {
+       "title": "Think Python (PDF) · Ch. 6: Fruitful functions",
+       "url": "https://greenteapress.com/thinkpython2/thinkpython2.pdf#page=73"
       }
      ],
      "watch": "https://www.youtube.com/watch?v=JP7ITIXGpHk&t=5174s",
@@ -50,6 +54,10 @@ window.PLAN = {
       {
        "title": "Python tutorial: dictionaries",
        "url": "https://docs.python.org/3/tutorial/datastructures.html#dictionaries"
+      },
+      {
+       "title": "Think Python (PDF) · Ch. 11: Dictionaries",
+       "url": "https://greenteapress.com/thinkpython2/thinkpython2.pdf#page=125"
       }
      ],
      "watch": "https://www.youtube.com/watch?v=-7xg8pGcP6w&t=3176s",
@@ -77,6 +85,10 @@ window.PLAN = {
       {
        "title": "pandas: reading and writing tabular data",
        "url": "https://pandas.pydata.org/docs/getting_started/intro_tutorials/02_read_write.html"
+      },
+      {
+       "title": "Think Python (PDF) · Ch. 14: Files",
+       "url": "https://greenteapress.com/thinkpython2/thinkpython2.pdf#page=159"
       }
      ],
      "watch": "",
@@ -125,6 +137,10 @@ window.PLAN = {
       {
        "title": "Python reference: csv.DictReader",
        "url": "https://docs.python.org/3/library/csv.html#csv.DictReader"
+      },
+      {
+       "title": "Think Python (PDF) · 14.2: Reading and writing files",
+       "url": "https://greenteapress.com/thinkpython2/thinkpython2.pdf#page=159"
       }
      ],
      "watch": "https://www.youtube.com/watch?v=KD-Yoel6EVQ&t=4069s",
@@ -152,6 +168,10 @@ window.PLAN = {
       {
        "title": "Python reference: unittest basic example",
        "url": "https://docs.python.org/3/library/unittest.html#basic-example"
+      },
+      {
+       "title": "Think Python (PDF) · Appendix A: Debugging",
+       "url": "https://greenteapress.com/thinkpython2/thinkpython2.pdf#page=215"
       }
      ],
      "watch": "https://www.youtube.com/watch?v=tIrcxwLqzjQ&t=620s",
@@ -227,6 +247,10 @@ window.PLAN = {
       {
        "title": "Gymnasium environment API",
        "url": "https://gymnasium.farama.org/api/env/"
+      },
+      {
+       "title": "Think Python (PDF) · Ch. 15: Classes and objects",
+       "url": "https://greenteapress.com/thinkpython2/thinkpython2.pdf#page=169"
       }
      ],
      "watch": "",
@@ -319,6 +343,10 @@ window.PLAN = {
       {
        "title": "Python argparse tutorial",
        "url": "https://docs.python.org/3/howto/argparse.html"
+      },
+      {
+       "title": "Think Python (PDF) · 14.9: Writing modules",
+       "url": "https://greenteapress.com/thinkpython2/thinkpython2.pdf#page=165"
       }
      ],
      "watch": "",
@@ -351,6 +379,11 @@ window.PLAN = {
    "id": "think-python",
    "title": "Think Python, 3rd edition",
    "unit": "chapter"
+  },
+  {
+   "id": "think-python-2e",
+   "title": "Think Python, 2nd edition",
+   "unit": "personal-pdf:https://greenteapress.com/thinkpython2/thinkpython2.pdf"
   }
  ],
  "showcase": {
@@ -468,6 +501,10 @@ window.PLAN = {
    [
     "<a href=\"https://allendowney.github.io/ThinkPython/\" target=\"_blank\" rel=\"noopener\">Think Python, 3rd edition</a>",
     "Optional Chapters 10 and 13"
+   ],
+   [
+    "<a href=\"https://greenteapress.com/wp/think-python-2e/\" target=\"_blank\" rel=\"noopener\">Think Python, 2nd edition</a> by Allen B. Downey (PDF, CC BY-NC 3.0)",
+    "Chapters 6, 11, 14, 15 and Appendix A, opened from each day"
    ]
   ]
  },
