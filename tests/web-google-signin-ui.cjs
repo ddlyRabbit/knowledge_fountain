@@ -67,11 +67,11 @@ const ROOT=path.resolve(__dirname,".."),origin="https://learn.societyofmind.co",
   await google.waitFor();await account.waitFor();
   // One button on the page, which first explains what Google will ask for.
   assert.equal(await page.getByRole("link",{name:/sign in/i}).count(),1);assert.equal(await page.getByRole("button",{name:/google|sign in/i}).count(),0);
-  const dialog=page.getByRole("dialog",{name:"Sign in to Learn"});
-  await google.click();await dialog.getByText("Limited Google Drive access").waitFor();assert.equal(googlePages,0);
+  const dialog=page.getByRole("dialog",{name:"Sign in"});
+  await google.click();await dialog.getByText("Keeps notebooks in your Google Drive").waitFor();assert.equal(googlePages,0);
   if(process.env.SHOT)await page.screenshot({path:process.env.SHOT});
   await dialog.getByRole("button",{name:"Cancel"}).click();assert.equal(await dialog.count(),0);assert.equal(new URL(page.url()).origin,origin);
-  await google.click();await dialog.getByRole("button",{name:"Continue to Google"}).click();
+  await google.click();await dialog.getByRole("button",{name:"Continue with Google"}).click();
   for(let i=0;i<50&&!googlePages;i++)await page.waitForTimeout(50);
   assert.equal(googlePages,1);googlePages=0;await page.goto(origin+"/c++/#/settings");await google.waitFor();
   // One sign-in for Learn and its notebooks.
