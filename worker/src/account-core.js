@@ -70,7 +70,7 @@ export async function deletionStatus(env,req,{json,err}){
  const row=await env.DB.prepare("SELECT requested,stage,completed FROM account_deletions WHERE ticket_hash=?").bind(await sha256Hex(body.ticket)).first();
  return row?json(env,req,{status:row.stage==="done"?"completed":"queued",requested:row.requested,completed:row.completed??null}):err(env,req,404,"Deletion receipt not found or expired.");
 }
-const USER_TABLES=["user_state","course_state","quiz_attempts","private_course_enrollment","notebook_copies","sessions","web_sessions","login_codes","legacy_android_login_codes","google_login_codes","ios_login_codes","apple_web_codes","apple_link_codes","account_link_codes","google_link_attempts","apple_attempts"];
+const USER_TABLES=["user_state","course_state","quiz_attempts","private_course_enrollment","notebook_copies","sessions","web_sessions","login_codes","legacy_android_login_codes","google_login_codes","ios_login_codes","apple_web_codes","apple_link_codes","account_link_codes","google_link_attempts","google_drive_grants","apple_attempts"];
 async function detachMembership(env,uid,canonicalId){const db=env.DB;const rows=(await db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('membership_inflight','membership_rate')").all()).results||[];if(rows.length)await db.batch(rows.map(x=>db.prepare("DELETE FROM "+x.name+" WHERE account_id=?").bind(canonicalId)));}
 export async function processAccountDeletions(env,{revokeApple=async()=>{},detachBilling=detachMembership,now=Date.now()}={}){
  if(!guard(env))return;

@@ -1,5 +1,5 @@
 import {AI_PROMPT,COURSE_SCHEMA,exampleZip} from "./private-course-template.mjs";
-import {account,owner,bindCourseDrive,courseBinding,connectCourseDrive,requireCourseBinding,privateCourses} from "./private-course-store.mjs";
+import {account,owner,quietCourseDrive,bindCourseDrive,courseBinding,connectCourseDrive,requireCourseBinding,privateCourses} from "./private-course-store.mjs";
 
 import {LIMITS} from "./private-course-zip.mjs";
 import {chooseDriveZip,pickerConfig} from "./private-course-picker.mjs";
@@ -60,7 +60,7 @@ function paint(courses=[]){
 async function refresh({probe=true}={}){
  const generation=++sequence,o=owner();if(probe){verificationPending=true;let verified=null;try{bindCourseDrive();verified=await authorizeAccount();}catch{}if(generation!==sequence)return;verifiedOwner=verified;verificationPending=false;}
  if(generation!==sequence)return;if(!current(o)){paint();notice("");return;}
- bindCourseDrive();const binding=courseBinding();if(!binding){paint();notice("Connect your Google Drive to keep your course and PDFs private.");return;}
+ bindCourseDrive();if(navigator.onLine!==false){await quietCourseDrive();if(generation!==sequence||!current(o))return;}const binding=courseBinding();if(!binding){paint();notice("Your courses and PDFs are kept privately in your own Google Drive.");return;}
  try{const cached=await privateCourses.cached(binding);if(generation!==sequence||!current(o))return;paint(cached);if(navigator.onLine===false||bindCourseDrive().needsAuthorization){notice("Showing saved courses. Refresh my courses to reconnect and sync.");return;}
  const result=await privateCourses.refresh(binding);if(generation!==sequence||!current(o))return;paint(result.courses);notice(result.issues.length?"Some imported course manifests are invalid or unavailable.":result.courses.length?"Stored privately in your connected Google Drive.":"Create a course using your own AI.");}catch(e){if(generation===sequence&&current(o))notice("Could not refresh your courses. "+e.message);}
 }

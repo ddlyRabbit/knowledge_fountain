@@ -11,6 +11,19 @@ No generic web GitHub redemption is available in Google mode. Disable the
 compatibility path with LEARN_ANDROID_LEGACY_COMPAT=0 once native users update. This is an additive migration: old users, progress, notes, PDFs and
 other records are not deleted, and accounts are never linked by email.
 
+## Switching it on
+
+1. Google Cloud console, the existing **Web application** client: add the redirect
+   URI `https://api.societyofmind.co/google/callback` and copy the client secret.
+   Keep the consent screen published; in Testing mode Google ends access after 7 days.
+2. Cloudflare, Worker `cpp-refresh-api`, Settings, Variables and secrets: add secret
+   `LEARN_GOOGLE_CLIENT_SECRET`, then variable `LEARN_GOOGLE_AUTH` = `1`.
+   `LEARN_GOOGLE_CLIENT_ID` is set in `wrangler.toml`.
+3. Sign in on the web and on Android and open a notebook.
+
+GitHub accounts are not carried over: a Google sign-in starts a new account, and
+course access granted to a GitHub account must be granted again.
+
 ## Google Cloud OAuth project
 
 Use **the same Google Cloud project** for Learn and Notebooks. Limited `drive.file`
@@ -64,11 +77,17 @@ separate from the new Google identity mapping.
 
 The server uses browser-bound state, S256 PKCE, signed Google ID token verification
 (issuer, audience, subject, expiry, nonce) and stable internal numeric UID mapping.
-A learner may sign in without Drive. A limited-scope signup access token is handed
+A learner may sign in without Drive; the sign-in asks for it so that notebooks
+need no second Google step. A limited-scope signup access token is handed
 once to the bound browser/native app; an AES-GCM encrypted D1 one-time record is
 invalid after 120 seconds and deleted atomically on redemption (expired records
-are purged on later auth/periodic cleanup). No refresh token is requested or
-retained. Access tokens never appear in URLs, JS storage or logs. The app keeps
+are purged on later auth/periodic cleanup). A refresh token is kept in
+`google_drive_grants`, AES-GCM encrypted with a key derived from the client secret
+and bound to the account and Google subject. It never leaves the Worker:
+`POST /drive/token` returns short-lived `drive.file` access to the signed-in
+account's own session. It is deleted when Google reports it revoked, when scopes
+change, and with the account. Rotating the client secret makes stored tokens
+unreadable, so learners sign in once more. Access tokens never appear in URLs, JS storage or logs. The app keeps
 only limited-lived in-memory Drive access, plus local verified account/root
 binding metadata. Reauthorization verifies the same Google OIDC subject and
 Drive permission ID; a different account is rejected even if identities look

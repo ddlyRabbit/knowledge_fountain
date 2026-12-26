@@ -15,6 +15,9 @@ routes = [
 B2_ENDPOINT = "https://s3.us-east-005.backblazeb2.com"
 B2_BUCKET = "cpp-refresh-books"
 B2_REGION = "us-east-005"
+# Public web client ID (also in drive-session.mjs). Google sign-in stays off until
+# LEARN_GOOGLE_AUTH=1 and the client secret are set; see GOOGLE_AUTH.md.
+LEARN_GOOGLE_CLIENT_ID = "1029426721779-4bbc11tes012flcho0f3n4k7o13n0j0q.apps.googleusercontent.com"
 
 [[d1_databases]]
 binding = "DB"

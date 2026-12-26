@@ -55,4 +55,34 @@ const mr=await mres.find(r=>r.ok).json();assert.equal(mr.user.id,otherResult.use
 const ma2=await start(macPath);delete env.SOM_MAC_ACCOUNT_AUTH;const beforeMac=issued;assert.equal((await callback(ma2)).status,503);assert.equal(issued,beforeMac);
 for(const claim of [{nonce:'wrong'},{aud:'wrong'},{iss:'https://evil.invalid'},{exp:1},{iat:9999999999}]){wrongClaim=claim;const bad=await start(),r=await callback(bad);assert.match(r.headers.get('Location'),/#login-error=expired$/);}
 assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM google_identities').get().n,2);assert.equal(sqlite.prepare('SELECT login FROM users WHERE id=42').get().login,'legacy');assert(!JSON.stringify(sqlite.prepare('SELECT * FROM users').all()).includes('never-store'));
-console.log('PASS Google OIDC signed JWT, issuer/audience/expiry/nonce, PKCE, browser state/cookie, encrypted one-time grants, 28 concurrent claims, decline, two-account isolation, native proof, legacy protected.');
+
+// ---- One sign-in covers Drive: encrypted refresh token, short-lived access ----
+wrongClaim={};wrongSub=false;drive=true;subject='323456789012345678901';
+const signIn=async(path)=>{const at=await start(path),cb=await callback(at),loc=new URL(cb.headers.get('Location'));if(!loc.hash.startsWith('#login='))return {hash:loc.hash};const r=await exchange(loc.hash.split('=')[1],cookie(cb,'__Host-learn-google-code='));return {at,user:(await r.json()).user,session:cookie(r,'__Host-learn-session=')};};
+const one=await signIn();assert.equal(one.at.url.searchParams.get('access_type'),'offline');assert.match(one.at.url.searchParams.get('prompt'),/consent/);
+const stored=sqlite.prepare('SELECT * FROM google_drive_grants WHERE uid=?').get(one.user.id);assert(stored&&!JSON.stringify(stored).includes('never-store-refresh'));
+const identityFetch=globalThis.fetch;let refreshReply=()=>Response.json({access_token:'short-lived',expires_in:3599,scope:'openid '+scope,token_type:'Bearer'}),refreshes=0;
+globalThis.fetch=async(url,options)=>{
+ if(url==='https://oauth2.googleapis.com/token'&&options.body.get('grant_type')==='refresh_token'){refreshes++;assert.equal(options.body.get('refresh_token'),'never-store-refresh');return refreshReply();}
+ if(url==='https://github.com/login/oauth/access_token')return Response.json({access_token:'gh'});
+ if(url==='https://api.github.com/user')return Response.json({id:githubId,login:'octo'});
+ return identityFetch(url,options);
+};
+let githubId=42;
+const drivePost=(who,extra={})=>call('/drive/token','POST',{origin:true,cookie:who.session,id:who.user.id,...extra});
+const got=await (await drivePost(one)).json();assert.equal(got.accessToken,'short-lived');assert.equal(got.googleSub,subject);assert(!JSON.stringify(got).includes('never-store'));
+assert.equal((await call('/drive/token','POST',{origin:true,cookie:one.session})).status,401);
+assert.equal((await call('/drive/token','POST',{cookie:one.session,id:one.user.id})).status,401);
+assert.equal((await call('/drive/token','GET',{origin:true,cookie:one.session,id:one.user.id})).status,405);
+// A row copied to another account cannot be opened there.
+subject='423456789012345678901';drive=false;const two=await signIn('/login?drive=0&return='+encodeURIComponent(origin+'/'));
+drive=true;assert.equal(two.at.url.searchParams.get('access_type'),'online');assert.equal((await drivePost(two)).status,404);
+sqlite.prepare('INSERT INTO google_drive_grants VALUES(?,?,?,1)').run(two.user.id,subject,stored.refresh_cipher);const before2=refreshes;
+assert.equal((await drivePost(two)).status,404);assert.equal(refreshes,before2);assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM google_drive_grants WHERE uid=?').get(two.user.id).n,0);
+// Temporary Google trouble keeps access; removal in the Google account forgets it.
+refreshReply=()=>Response.json({error:'internal'},{status:500});assert.equal((await drivePost(one)).status,502);
+refreshReply=()=>Response.json({access_token:'broad',expires_in:10,scope:'https://www.googleapis.com/auth/drive'});
+const keep=sqlite.prepare('SELECT * FROM google_drive_grants WHERE uid=?').get(one.user.id);assert(keep);assert.equal((await drivePost(one)).status,404);
+sqlite.prepare('INSERT OR REPLACE INTO google_drive_grants VALUES(?,?,?,?)').run(...Object.values(keep));
+refreshReply=()=>Response.json({error:'invalid_grant'},{status:400});assert.equal((await drivePost(one)).status,404);assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM google_drive_grants WHERE uid=?').get(one.user.id).n,0);
+console.log('PASS Google OIDC signed JWT, issuer/audience/expiry/nonce, PKCE, browser state/cookie, encrypted one-time grants, 28 concurrent claims, decline, two-account isolation, native proof, legacy protected; one sign-in keeps encrypted Drive access.');

@@ -290,7 +290,7 @@ const server=createServer(async(req,res)=>{
   await card.getByRole("link",{name:"Sign in with Google",exact:true}).waitFor();
   await card.getByRole("link",{name:"Sign in with Google",exact:true}).click();
   await googlePage.waitForFunction(()=>sessionStorage.getItem("native-login-options"));
-  assert.deepEqual(await googlePage.evaluate(()=>JSON.parse(sessionStorage.getItem("native-login-options"))),{course:"cpp",google:true,requestDrive:false});
+  assert.deepEqual(await googlePage.evaluate(()=>JSON.parse(sessionStorage.getItem("native-login-options"))),{course:"cpp",google:true,requestDrive:true});
   await googlePage.goto(url+"/c++/index.html?native-test=1#native-google-login");
   await googlePage.getByText(/Signed in as/).waitFor();
   const nativeAccount=await googlePage.evaluate(()=>JSON.parse(localStorage.getItem("cpp-refresh-account-v1")));
@@ -298,7 +298,7 @@ const server=createServer(async(req,res)=>{
   assert.equal(nativeAccount.token,"N".repeat(43));assert.ok(!nativeAccount.driveGrant&&!nativeAccount.accessToken);
   assert.equal(new URL(googlePage.url()).hash,"#/settings");
   await googleContext.close();
-  console.log("PASS: native packaged Google only, identity-without-Drive request, secure one-use bridge result adopts exact account, no Drive token persisted.");
+  console.log("PASS: native packaged Google only, one sign-in including limited Drive, secure one-use bridge result adopts exact account, no Drive token persisted.");
   console.log("PASS: enrolled courses use the existing Android grid and refresh without exposing another account's cards.");
   console.log("PASS: bundled course A→B, second course, automatic reconnect and foreground refresh, racing stale response, offline snapshots, isolated progress and tablet width.");
  }finally{releaseFirst();release();await browser.close();server.close();}
