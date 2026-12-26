@@ -63,6 +63,7 @@ function scopeCheck(t) {
   return t;
 }
 export function loadGoogle() {
+  if(currentSubject()&&!isNative())return Promise.resolve();
   if(native())return Promise.resolve();
   if(isNative())return Promise.reject(Error(iosShell()?"Secure Google Drive bridge unavailable. Reload Learn and reconnect.":"Secure Google Drive bridge unavailable. Update Android System WebView."));
   if(globalThis.window?.google?.accounts?.oauth2)return Promise.resolve();
@@ -93,7 +94,32 @@ function webToken(selectAccount) {
     client.requestAccessToken({prompt:selectAccount?"select_account":""});
   });
 }
+// The Learn Google sign-in already covers limited Drive access. The Learn API
+// returns a short-lived token for the signed-in account, so notebooks, Colab
+// copies and private courses never open a second Google sign-in.
+const API="https://api.societyofmind.co";
+async function learnToken(){
+  const subject=currentSubject(),owner=currentOwner();if(!subject||!owner)return null;
+  let a;try{a=JSON.parse(localStorage.getItem("cpp-refresh-account-v1")||"null");}catch{}
+  if(String(a?.user?.id)!==owner||a.user.googleSub!==subject||!(a.cookie===true||a.token))return null;
+  const r=await fetch(API+"/drive/token",{method:"POST",cache:"no-store",redirect:"error",...(a.token?{headers:{Authorization:"Bearer "+a.token}}:{credentials:"include",headers:{"X-Learn-Account":owner}})});
+  if([401,403,404].includes(r.status))return null;
+  if(!r.ok)throw Error("Google Drive is unavailable. Try again.");
+  const t=await r.json();if(t?.googleSub!==subject)throw Error("Learn account changed. Reopen Notebooks before syncing.");
+  return {accessToken:t.accessToken,grantedScopes:t.grantedScopes,expiresIn:t.expiresIn};
+}
+// Google sign-in for Learn itself, returning to this page afterwards.
+export function signInWithGoogle(){
+  try{sessionStorage.setItem("learn-after-login",JSON.stringify({path:location.pathname+location.search,hash:location.hash,at:Date.now()}));}catch{}
+  const a=document.createElement("a");a.hidden=true;a.href=API+"/login?return="+encodeURIComponent(location.origin+location.pathname+(window.tabletOffline?location.search:""));
+  document.body.append(a);a.click();a.remove();
+}
 async function request(interactive,force,selectAccount) {
+  const covered=await learnToken();if(covered)return scopeCheck(covered);
+  if(currentSubject()&&!iosShell()){
+    if(!interactive)throw offlineError();
+    signInWithGoogle();throw Error("Opening Google sign-in…");
+  }
   const n=native();
   if(n?.authorize) { nativeRefreshRequired=!!(force||nativeRefreshRequired);const t=scopeCheck(await n.authorize({interactive,force:nativeRefreshRequired,selectAccount}));nativeRefreshRequired=false;return t;}
   if(!interactive)throw offlineError();
@@ -157,7 +183,7 @@ export function assertDriveAccess({owner,token}={}) {
 export function driveSessionStatus() {
   const o=currentOwner(), b=readBinding(o);
   if(live&&live.owner!==o){live=null;epoch++;}
-  return {owner:o,accountId:b?.accountId||null,displayName:b?.displayName||"",folderId:b?.folderId||null,connected:!!b&&!b.disconnected,workspaceConnected:!!b?.folderId&&!b.disconnected,needsAuthorization:!active(o)};
+  return {owner:o,accountId:b?.accountId||null,displayName:b?.displayName||"",folderId:b?.folderId||null,google:!!currentSubject(),disconnected:b?.disconnected===true,connected:!!b&&!b.disconnected,workspaceConnected:!!b?.folderId&&!b.disconnected,needsAuthorization:!active(o)};
 }
 async function provider() {
   if(!providerModule)providerModule=import("./notebooks/src/cloud.js").then(m=>{
@@ -201,6 +227,15 @@ export async function connectDrive({interactive=true,allowCreate=false}={}) {
     throw e;
   }
 }
+// Connect without asking anything when the Learn sign-in already covers Drive.
+// Creates the private folder only for an account that never had one here.
+export async function autoConnectDrive({allowCreate=false}={}){
+  const owner=currentOwner();if(!owner||!currentSubject()||readBinding(owner)?.disconnected)return false;
+  try{await getDriveAccess({interactive:false});}catch(e){if(/needs authorization/.test(e.message))return false;throw e;}
+  try{await connectDrive({interactive:true,allowCreate:false});}
+  catch(e){if(!allowCreate||readBinding(owner)?.folderId||!String(e?.message).startsWith("No private workspace is visible"))throw e;await connectDrive({interactive:true,allowCreate:true});}
+  return true;
+}
 export function disconnectDrive() {
   const owner=currentOwner();
   const b=readBinding(owner);if(b)writeBinding({...b,disconnected:true});
@@ -232,8 +267,9 @@ export function bindStudyDriveHost({owner,googleSub}={}) {
     Object.defineProperty(window,"__somStudyDriveHost",{value:cap,configurable:false,writable:false});
     hostBound=true;
   }
-  // Load GIS before the user's click to avoid breaking browser popup activation.
-  loadGoogle().catch(()=>{});
+  // Only accounts without Google sign-in still use the browser popup; load it
+  // before the user's click to avoid breaking popup activation.
+  if(currentOwner()&&!currentSubject())loadGoogle().catch(()=>{});
   return studyDriveAdapter;
 }
 

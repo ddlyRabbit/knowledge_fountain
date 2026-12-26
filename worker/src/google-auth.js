@@ -1,4 +1,6 @@
-// Google identity and ephemeral Drive grant handoff. No refresh-token persistence.
+// Google identity and Drive access from one sign-in. The access token is handed
+// over once; a refresh token is kept only encrypted, so notebooks and Colab
+// copies can get short-lived drive.file access without another Google prompt.
 import { sha256Hex } from './s3.js';
 import { attemptCookie, attemptKey, browserNonce, clearAttemptCookie, OAUTH_ATTEMPT_MS } from './oauth-attempt.js';
 import { cookie, cookieToken, AGE, webOrigin, webEnabled, selectUser } from './web-session.js';
@@ -11,6 +13,7 @@ const PROOF=/^[A-Za-z0-9_-]{43}$/, CODE=/^[A-Za-z0-9_-]{32}$/, TTL=120000, UID_B
 export const GOOGLE_SCHEMA=[
   'CREATE TABLE IF NOT EXISTS google_identities (sub TEXT PRIMARY KEY, uid INTEGER NOT NULL UNIQUE)',
   'CREATE TABLE IF NOT EXISTS google_attempts (attempt_key TEXT PRIMARY KEY, return_to TEXT NOT NULL, platform TEXT NOT NULL, challenge TEXT NOT NULL, native_nonce TEXT NOT NULL, pkce TEXT NOT NULL, oidc_nonce TEXT NOT NULL, created INTEGER NOT NULL)',
+  'CREATE TABLE IF NOT EXISTS google_drive_grants (uid INTEGER PRIMARY KEY, sub TEXT NOT NULL, refresh_cipher TEXT NOT NULL, created INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS google_login_codes (code_hash TEXT PRIMARY KEY, uid INTEGER NOT NULL, platform TEXT NOT NULL, challenge TEXT NOT NULL, native_nonce TEXT NOT NULL, grant_cipher TEXT, created INTEGER NOT NULL)'
 ];
 export const authProvider=env=>env.LEARN_GOOGLE_AUTH==='1'?'google':'github';
@@ -40,8 +43,8 @@ export async function googleStart(env,req,url,ret,proof=null,linkUID=null){
  env.DB.prepare('DELETE FROM google_login_codes WHERE created <= ?').bind(now-TTL),
  env.DB.prepare('INSERT INTO google_attempts VALUES (?,?,?,?,?,?,?,?)').bind(key,ret||'',platform,proof?.challenge||'',proof?.nonce||'',pkce,oidcNonce,now),
  ...(linkUID?[env.DB.prepare('INSERT INTO google_link_attempts VALUES (?,?,?)').bind(key,linkUID,now)]:[])]);
- const target=new URL('https://accounts.google.com/o/oauth2/v2/auth');
- const params={client_id:env.LEARN_GOOGLE_CLIENT_ID,redirect_uri:CALLBACK,response_type:'code',scope:(linkUID||platform.startsWith('notebooks-')||url.searchParams.get('drive')==='0'?SCOPES.slice(0,2):SCOPES).join(' '),state,nonce:oidcNonce,code_challenge:await iosS256(pkce),code_challenge_method:'S256',access_type:'online',include_granted_scopes:'false',prompt:'select_account'};
+ const target=new URL('https://accounts.google.com/o/oauth2/v2/auth'),drive=!platform.startsWith('notebooks-')&&url.searchParams.get('drive')!=='0';
+ const params={client_id:env.LEARN_GOOGLE_CLIENT_ID,redirect_uri:CALLBACK,response_type:'code',scope:(drive?SCOPES:SCOPES.slice(0,2)).join(' '),state,nonce:oidcNonce,code_challenge:await iosS256(pkce),code_challenge_method:'S256',access_type:drive?'offline':'online',include_granted_scopes:'false',prompt:drive?'select_account consent':'select_account'};
  for(const [k,v] of Object.entries(params))target.searchParams.set(k,v);
  return new Response(null,{status:302,headers:{...headers,Location:target.toString(),'Set-Cookie':attemptCookie(state,browser)}});
 }
@@ -50,7 +53,7 @@ export async function verifyGoogleID(token,{clientId,nonce,fetcher=fetch,now=Dat
  const p=token.split('.');if(p.length!==3||p.some(s=>!/^[A-Za-z0-9_-]+$/.test(s)))throw Error('Invalid identity');
  const head=JSON.parse(decoder.decode(unb64(p[0]))),claims=JSON.parse(decoder.decode(unb64(p[1])));
  if(head.alg!=='RS256'||typeof head.kid!=='string'||head.kid.length>256)throw Error('Invalid identity');
- const response=await fetcher('https://www.googleapis.com/oauth2/v3/certs',{redirect:'error'});
+ const response=await fetcher('https://www.googleapis.com/oauth2/v3/certs',{redirect:'manual'});
  if(!response.ok)throw Error('Identity keys unavailable');
  const keys=(await response.json()).keys;const matches=Array.isArray(keys)?keys.filter(k=>k.kid===head.kid&&k.kty==='RSA'&&(!k.alg||k.alg==='RS256')&&(!k.use||k.use==='sig')):[];
  if(matches.length!==1)throw Error('Invalid identity key');
@@ -60,7 +63,9 @@ export async function verifyGoogleID(token,{clientId,nonce,fetcher=fetch,now=Dat
  if(!['https://accounts.google.com','accounts.google.com'].includes(claims.iss)||claims.aud!==clientId||(claims.azp&&claims.azp!==clientId)||claims.nonce!==nonce||!Number.isFinite(claims.exp)||claims.exp<=t||!Number.isFinite(claims.iat)||claims.iat>t+60||claims.iat<t-3600||typeof claims.sub!=='string'||!/^\d{1,255}$/.test(claims.sub))throw Error('Invalid identity claims');
  return claims;
 }
-const cipherKey=async env=>crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',encoder.encode('learn-google-drive-handoff-v1\0'+env.LEARN_GOOGLE_CLIENT_SECRET)),{name:'AES-GCM'},false,['encrypt','decrypt']);
+const cipherKey=async (env,purpose='handoff')=>crypto.subtle.importKey('raw',await crypto.subtle.digest('SHA-256',encoder.encode('learn-google-drive-'+purpose+'-v1\0'+env.LEARN_GOOGLE_CLIENT_SECRET)),{name:'AES-GCM'},false,['encrypt','decrypt']);
+async function sealRefresh(env,token,uid,sub){const iv=crypto.getRandomValues(new Uint8Array(12));return b64(iv)+'.'+b64(new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encoder.encode(uid+'|'+sub)},await cipherKey(env,'refresh'),encoder.encode(token))));}
+async function openRefresh(env,cipher,uid,sub){const [iv,data]=cipher.split('.');return decoder.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(iv),additionalData:encoder.encode(uid+'|'+sub)},await cipherKey(env,'refresh'),unb64(data)));}
 async function encryptGrant(env,grant,aad){if(!grant)return null;const iv=crypto.getRandomValues(new Uint8Array(12));const data=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encoder.encode(aad)},await cipherKey(env),encoder.encode(JSON.stringify(grant)));return b64(iv)+'.'+b64(new Uint8Array(data));}
 async function decryptGrant(env,cipher,aad){if(!cipher)return null;const [iv,data]=cipher.split('.');const grant=JSON.parse(decoder.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(iv),additionalData:encoder.encode(aad)},await cipherKey(env),unb64(data))));const expiresIn=Math.floor((grant.expiresAt-Date.now())/1000);if(expiresIn<=0)return null;delete grant.expiresAt;return {...grant,expiresIn};}
 function callbackLocation(a,fragment){if(a.platform.startsWith('notebooks-')){const code=/^login=([A-Za-z0-9_-]{32})$/.exec(fragment);return (a.platform==='notebooks-macos'?'co.societyofmind.notebooks.mac':'co.societyofmind.notebooks')+'://account/'+a.native_nonce+'/'+(code?code[1]:'cancelled');}if(a.platform==='ios')return iosCallbackLocation(a,fragment);if(a.platform==='android')return 'https://learn.societyofmind.co/c++/android-return.html?state='+a.native_nonce+'#'+fragment;return a.return_to+'#'+fragment;}
@@ -74,11 +79,12 @@ export async function googleCallback(env,req,url,ctx,notice,fetcher=fetch){
  let link=null;if(a.platform.endsWith('-link')){a.platform=a.platform.slice(0,-5);link=await db.prepare('DELETE FROM google_link_attempts WHERE attempt_key=? RETURNING uid,created').bind(key).first();if(!link||link.created<=now-OAUTH_ATTEMPT_MS||await deleting(env,link.uid))return finish(a,'login-error=expired',state);}
  const code=url.searchParams.get('code');if(url.searchParams.has('error')||!code||code.length>4096||url.searchParams.getAll('code').length!==1)return finish(a,'login-error=cancelled',state);
  try{
- const tokenReply=await fetcher('https://oauth2.googleapis.com/token',{method:'POST',redirect:'error',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({code,client_id:env.LEARN_GOOGLE_CLIENT_ID,client_secret:env.LEARN_GOOGLE_CLIENT_SECRET,redirect_uri:CALLBACK,grant_type:'authorization_code',code_verifier:a.pkce})});if(!tokenReply.ok)throw Error('Token exchange failed');
+ const tokenReply=await fetcher('https://oauth2.googleapis.com/token',{method:'POST',redirect:'manual',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({code,client_id:env.LEARN_GOOGLE_CLIENT_ID,client_secret:env.LEARN_GOOGLE_CLIENT_SECRET,redirect_uri:CALLBACK,grant_type:'authorization_code',code_verifier:a.pkce})});if(!tokenReply.ok)throw Error('Token exchange '+tokenReply.status+' '+String((await tokenReply.json().catch(()=>({}))).error||'').replace(/[^a-z_]/g,'').slice(0,60));
  const tokens=await tokenReply.json();const claims=await verifyGoogleID(tokens.id_token,{clientId:env.LEARN_GOOGLE_CLIENT_ID,nonce:a.oidc_nonce,fetcher});
  const scopes=typeof tokens.scope==='string'?tokens.scope.split(/\s+/).filter(Boolean):[];
- let grant=null;if(!a.platform.startsWith('notebooks-')&&!link&&scopes.includes(FILE)&&scopes.every(s=>ALLOWED.has(s))&&tokens.token_type?.toLowerCase()==='bearer'&&typeof tokens.access_token==='string'&&tokens.access_token.length<=4096&&Number.isFinite(tokens.expires_in)&&tokens.expires_in>0){
- try{const who=await fetcher('https://openidconnect.googleapis.com/v1/userinfo',{redirect:'error',headers:{Authorization:'Bearer '+tokens.access_token}});if(who.ok&&(await who.json()).sub===claims.sub)grant={accessToken:tokens.access_token,grantedScopes:scopes,googleSub:claims.sub,expiresAt:Date.now()+Math.min(tokens.expires_in,3600)*1000};}catch{/* Identity remains valid without Drive. */}}
+ let grant=null,refresh=null;if(!a.platform.startsWith('notebooks-')&&scopes.includes(FILE)&&scopes.every(s=>ALLOWED.has(s))&&tokens.token_type?.toLowerCase()==='bearer'&&typeof tokens.access_token==='string'&&tokens.access_token.length<=4096&&Number.isFinite(tokens.expires_in)&&tokens.expires_in>0){
+ try{const who=await fetcher('https://openidconnect.googleapis.com/v1/userinfo',{redirect:'manual',headers:{Authorization:'Bearer '+tokens.access_token}});if(who.ok&&(await who.json()).sub===claims.sub)grant={accessToken:tokens.access_token,grantedScopes:scopes,googleSub:claims.sub,expiresAt:Date.now()+Math.min(tokens.expires_in,3600)*1000};}catch{/* Identity remains valid without Drive. */}
+ if(grant&&typeof tokens.refresh_token==='string'&&tokens.refresh_token.length>0&&tokens.refresh_token.length<=2048)refresh=tokens.refresh_token;}
  const existing=await db.prepare('SELECT uid FROM google_identities WHERE sub=?').bind(claims.sub).first();
  if((existing&&await deleting(env,existing.uid))||(link&&existing&&existing.uid!==link.uid)||(link&&await db.prepare('SELECT 1 FROM google_identities WHERE uid=? AND sub!=?').bind(link.uid,claims.sub).first()))return finish(a,'login-error=expired',state);
  const name=typeof claims.name==='string'?claims.name.replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,120)||'Learner':'Learner';
@@ -91,9 +97,34 @@ export async function googleCallback(env,req,url,ctx,notice,fetcher=fetch){
  db.prepare('INSERT INTO google_login_codes SELECT ?,uid,?,?,?,?,? FROM google_identities WHERE sub=? AND NOT EXISTS(SELECT 1 FROM account_deletions WHERE uid=google_identities.uid) AND (? IS NULL OR uid=?)').bind(digest,a.platform,redeem?await sha256Hex(redeem):a.challenge,a.native_nonce,cipher,time,claims.sub,link?.uid??null,link?.uid??null)]);
  if(result[2]?.meta?.changes!==1)return finish(a,'login-error=expired',state);
  const uid=(await db.prepare('SELECT uid FROM google_identities WHERE sub=?').bind(claims.sub).first())?.uid;if(uid)await markUid(db,uid).run();
+ if(uid&&refresh)await db.prepare('INSERT INTO google_drive_grants(uid,sub,refresh_cipher,created) VALUES(?,?,?,?) ON CONFLICT(uid) DO UPDATE SET sub=excluded.sub,refresh_cipher=excluded.refresh_cipher,created=excluded.created').bind(uid,claims.sub,await sealRefresh(env,refresh,uid,claims.sub),time).run();
  if(result[0]?.meta?.changes===1&&!link)notice(env,ctx,time,name,'google');
  return finish(a,'login='+oneTime,state,redeem);
- }catch{return finish(a,'login-error=expired',state);}
+ }catch(error){
+  // Not a timeout: keep the reason in the Worker log and say so plainly.
+  console.error('Google sign-in failed:',String(error?.message||error).slice(0,200));
+  return finish(a,'login-error=google',state);
+ }
+}
+// Short-lived drive.file access for the signed-in Google learner. The refresh
+// token never leaves the Worker.
+export async function driveToken(env,req,user,{json,err},fetcher=fetch){
+ if(req.method!=='POST')return err(env,req,405,'Method not allowed.');
+ if(!googleEnabled(env)||!user.googleSub)return err(env,req,404,'Google Drive is not connected to this account.');
+ const row=await env.DB.prepare('SELECT sub,refresh_cipher FROM google_drive_grants WHERE uid=?').bind(user.id).first();
+ if(!row||row.sub!==user.googleSub)return err(env,req,404,'Google Drive is not connected to this account.');
+ const drop=()=>env.DB.prepare('DELETE FROM google_drive_grants WHERE uid=? AND refresh_cipher=?').bind(user.id,row.refresh_cipher).run();
+ let refresh;try{refresh=await openRefresh(env,row.refresh_cipher,user.id,row.sub);}catch{await drop();return err(env,req,404,'Google Drive is not connected to this account.');}
+ let reply,body;try{
+  reply=await fetcher('https://oauth2.googleapis.com/token',{method:'POST',redirect:'manual',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:env.LEARN_GOOGLE_CLIENT_ID,client_secret:env.LEARN_GOOGLE_CLIENT_SECRET,refresh_token:refresh,grant_type:'refresh_token'})});
+  body=await reply.json();
+ }catch{return err(env,req,502,'Google is unavailable. Try again.');}
+ // Access removed in the Google account, or expired: forget it and sign in again.
+ if(!reply.ok&&body?.error==='invalid_grant'){await drop();return err(env,req,404,'Google Drive access ended. Sign in with Google again.');}
+ const scopes=typeof body?.scope==='string'?body.scope.split(/\s+/).filter(Boolean):[];
+ if(!reply.ok||typeof body.access_token!=='string'||!body.access_token||body.access_token.length>4096||!Number.isFinite(body.expires_in)||body.expires_in<=0)return err(env,req,502,'Google is unavailable. Try again.');
+ if(!scopes.includes(FILE)||!scopes.every(s=>ALLOWED.has(s))){await drop();return err(env,req,404,'Google Drive is not connected to this account.');}
+ return json(env,req,{accessToken:body.access_token,grantedScopes:scopes,expiresIn:Math.min(body.expires_in,3600),googleSub:user.googleSub});
 }
 export async function redeemGoogle(env,req,helpers,platform,input=null){
  const {json,err,randomToken}=helpers;if(!googleEnabled(env)||platform==='notebooks-macos'&&env.SOM_MAC_ACCOUNT_AUTH!=='1')return err(env,req,503,'Google sign-in unavailable.');

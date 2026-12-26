@@ -151,11 +151,6 @@ export function libraryTools(anchor,courses,owner){
     a.href=link(c,"day/"+d.num,{resume:"1"});
     a.append(node("small","Resume learning  →"),node("strong",saved.title),node("span",c.title+" · "+d.label));
     panel.append(a);
-    if(saved.next && saved.next!==saved.id){
-      const next=node("a","Next incomplete · "+saved.nextTitle,"study-next");
-      next.href=link(c,"day/"+d.num,{item:saved.next});
-      panel.append(next);
-    }
   }
   const input=node("input");
   input.type="search";input.placeholder="Search courses, lessons, chapters and quizzes";
@@ -211,8 +206,7 @@ export const study={
   remember(owner,course,day,step,href,next){
     const title=x=>clean(x.concept?.title||x.guide?.title||x.ref?.l||x.brief?.title||x.html||x.label).slice(0,120);
     const source=step.sourceButtons?.findIndex(s=>s.url===href);
-    try{localStorage.setItem(key(owner),JSON.stringify({course,day:day.num,id:step.id,title:title(step),source,
-      next:next?.id,nextTitle:next&&title(next)}))}catch{}
+    try{localStorage.setItem(key(owner),JSON.stringify({course,day:day.num,id:step.id,title:title(step),source}))}catch{}
   },
   // The last task opened in this course, for the course's own "back to" link.
   saved(owner,course){

@@ -12,6 +12,8 @@ export function googleSub(){const a=account();return a?.user?.provider==="google
 export function bindCourseDrive(){bindStudyDriveHost({owner:()=>owner()||"guest",googleSub});return driveSessionStatus();}
 const validBinding=b=>validOwner(b?.owner)&&typeof b.accountId==="string"&&!!b.accountId&&typeof b.folderId==="string";
 const matches=(a,b)=>validBinding(a)&&validBinding(b)&&a.owner===b.owner&&a.accountId===b.accountId&&a.folderId===b.folderId;
+// The Learn Google sign-in covers Drive: reconnect without asking when it can.
+export async function quietCourseDrive(){bindCourseDrive();if(!owner()||typeof driveRuntime.autoConnectDrive!=="function")return false;try{if(!driveSessionStatus().workspaceConnected)return await driveRuntime.autoConnectDrive();if(driveSessionStatus().needsAuthorization)await driveRuntime.getDriveAccess({interactive:false});return true;}catch{return false;}}
 export function courseBinding(){const s=driveSessionStatus();if(!s.workspaceConnected||s.owner!==owner())return null;return {owner:s.owner,accountId:s.accountId,folderId:s.folderId};}
 export function requireCourseBinding(expected){const b=courseBinding();if(!validBinding(b)||expected&&!matches(b,expected))throw Error("Connect the original private Google Drive account first.");return b;}
 export async function connectCourseDrive(){bindCourseDrive();if(!owner())throw Error("Sign in to Learn first.");await connectDrive({interactive:true,allowCreate:true});return requireCourseBinding();}

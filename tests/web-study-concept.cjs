@@ -52,7 +52,7 @@ const origin="https://learn.societyofmind.co",api="https://api.societyofmind.co"
   const modal=page.locator("dialog.study-notebook-dialog");
   await modal.getByRole("button",{name:"Connect Google Drive"}).click();
   const editor=page.frameLocator("dialog.study-notebook-dialog iframe");
-  await editor.locator("#courseContext strong").waitFor();
+  await editor.locator("#courseContext strong").waitFor({state:"attached"});
   assert.match(await editor.locator("#docName").textContent(),/Python for robotics/);
   await modal.getByRole("button",{name:"Close notebook"}).click();
   await modal.waitFor({state:"detached"});

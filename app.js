@@ -12,7 +12,7 @@
   var authProviderKnown = document.body.dataset.authProvider === "google" || document.body.dataset.authProvider === "github";
   window.learnAuthProvider=authProvider;
   var storeAuthConfig={};
-  function signInLabel(){return legacyAndroidClient()?"Sign in with GitHub (existing Android)":authProvider==="google"?"Sign in with Google":authProvider==="github"?"Sign in with GitHub":"Sign in";}
+  function signInLabel(){return legacyAndroidClient()?"Sign in with GitHub (existing Android)":authProvider==="google"?"Sign in":authProvider==="github"?"Sign in with GitHub":"Sign in";}
   function legacyAndroidClient(){return !!window.tabletOffline&&typeof window.learnNativeSession?.consumeGoogle!=="function";}
   function showAuthProvider(value){
     if(value==="google"&&legacyAndroidClient())value="github";
@@ -428,20 +428,16 @@
     var all = ids(d), n = all.filter(function (id) { return state.checks[id]; }).length;
     return all.length ? Math.round(100 * n / all.length) : 0;
   }
-  // Dates come from the visitor's own start date, skipping the days off they listed.
+  // Dates run day by day from the one start date set on the course's home page.
   function iso(dt) {
     return dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
   }
   function schedule() {
     if (!state.start) return null;
-    var dt = new Date(state.start + "T00:00:00"), out = [], guard = 0;
-    while (out.length < PLAN.days.length && guard++ < 400) {
-      if (state.off.indexOf(iso(dt)) < 0) out.push(new Date(dt));
-      dt.setDate(dt.getDate() + 1);
-    }
-    return out;
+    var first = new Date(state.start + "T00:00:00");
+    return PLAN.days.map(function (d, i) { var dt = new Date(first); dt.setDate(dt.getDate() + i); return dt; });
   }
-  // Returns the key (n) of today's day, or 0 with no start date, on a day off or outside the plan.
+  // Returns the key (n) of today's day, or 0 with no start date or outside the plan.
   function todayN() {
     var sc = schedule();
     if (!sc) return 0;
@@ -675,6 +671,12 @@
       }).join("") + '</div>');
     v.appendChild(guide);
     var heading = el("div", { "class": "plan-heading" }, '<h2>Full plan</h2><button id="expand">Expand all</button>');
+    var begin = el("label", { "class": "plan-start" }, "<span>Start date</span>");
+    var startDate = el("input", { type: "date", id: "start-date", value: state.start });
+    startDate.addEventListener("change", function () { state.start = startDate.value || ""; save(); render(); });
+    begin.appendChild(startDate);
+    if (state.start) begin.appendChild(el("small", null, "Ends " + esc(dateFor(PLAN.days[PLAN.days.length - 1]))));
+    heading.insertBefore(begin, heading.lastChild);
     v.appendChild(heading);
     var weeks=Array.from(new Set(PLAN.days.map(function(d){return d.week;}))).sort(function(a,b){return a-b;});
     weeks.forEach(function (w) {
@@ -2328,85 +2330,11 @@
     const help=el("section",{"class":"card"});help.appendChild(el("div",{"class":"sec-h"},"<h3>Help</h3><small>Explore the learning tools at your own pace.</small>"));
     help.appendChild(el("button",{"class":"btn","type":"button","data-som-tour-replay":""},"Quick tour"));panels.appendChild(help);
     if (window.tabletUpdates) panels.appendChild(window.tabletUpdates.card());
-    var c1 = el("section", { "class": "card schedule" }, '<div class="sec-h"><h3>Your dates</h3><small>Set a start date for Day 1. The plan skips any days off you add.</small></div>');
-    var r1 = el("div", { "class": "row" });
-    r1.appendChild(el("label", { for: "start-date" }, "Start date"));
-    var inp = el("input", { type: "date", id: "start-date", value: state.start });
-    inp.addEventListener("change", function () { state.start = inp.value || ""; save(); render(); });
-    r1.appendChild(inp);
-    if (state.start) {
-      var clr = el("button", { "class": "btn" }, "Clear dates");
-      clr.addEventListener("click", function () { state.start = ""; state.off = []; save(); render(); });
-      r1.appendChild(clr);
-    }
-    c1.appendChild(r1);
-    var r2 = el("div", { "class": "row" });
-    r2.appendChild(el("label", { for: "day-off" }, "Day off"));
-    var offIn = el("input", { type: "date", id: "day-off" });
-    var addOff = el("button", { "class": "btn" }, "Add");
-    addOff.addEventListener("click", function () {
-      if (offIn.value && state.off.indexOf(offIn.value) < 0) { state.off.push(offIn.value); state.off.sort(); save(); render(); }
-    });
-    r2.appendChild(offIn); r2.appendChild(addOff);
-    c1.appendChild(r2);
-    if (state.off.length) {
-      var ul = el("ul", { "class": "offs" });
-      state.off.forEach(function (o) {
-        var li = el("li", null, esc(new Date(o + "T00:00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" })) + " ");
-        var rm = el("button", { "class": "btn" }, "Remove");
-        rm.addEventListener("click", function () { state.off = state.off.filter(function (x) { return x !== o; }); save(); render(); });
-        li.appendChild(rm); ul.appendChild(li);
-      });
-      c1.appendChild(ul);
-    }
-    var sc = schedule();
-    if (sc) {
-      var scheduleDays = Array.from(new Set([PLAN.days[0], PLAN.days[PLAN.days.length - 1]]));
-      c1.appendChild(el("p", { "class": "muted" }, esc(scheduleDays.map(function(d){return d.label + " is " + dateFor(d);}).join(" · "))));
-    }
-    panels.appendChild(c1);
-
-    var c2 = el("section", { "class": "card backup" }, '<div class="sec-h"><h3>Back up or move progress</h3><small>Export your checkmarks, notes and dates as a JSON file. Importing a file replaces your current progress.</small></div>');
-    var row = el("div", { "class": "row" });
-    var exp = el("button", { "class": "btn" }, "Export progress");
-    exp.addEventListener("click", function () {
-      var blob = new Blob([JSON.stringify(state, null, 1)], { type: "application/json" });
-      if (window.tabletDownload) {
-        window.tabletDownload(blob, true).then(function () { toast("Progress saved to Downloads.", 3000); })
-          .catch(function (error) { toast(error.message, 5000); });
-        return;
-      }
-      var a = el("a", { href: URL.createObjectURL(blob), download: localCourse ? courseId+"-progress.json" : "cpp-refresh-progress.json" });
-      document.body.appendChild(a); a.click(); a.remove();
-    });
-    var file = el("input", { type: "file", accept: "application/json", style: "display:none" });
-    var imp = el("button", { "class": "btn" }, "Import progress");
-    imp.addEventListener("click", function () { file.click(); });
-    file.addEventListener("change", function () {
-      var f = file.files[0]; if (!f) return;
-      f.text().then(function (txt) {
-        try {
-          var s = JSON.parse(txt);
-          if (typeof s !== "object" || !s.checks) throw new Error("bad file");
-          state = fix(s);
-          save(); render(); alert("Progress imported.");
-        } catch (e) { alert("That file is not a progress export."); }
-      });
-    });
-    var reset = el("button", { "class": "btn danger" }, "Reset all progress");
-    reset.addEventListener("click", function () {
-      if (confirm("Clear all learning ticks and notes? Quiz history and books stay in place.")) { state = { checks: {"course-schema-v2":1}, notes: {}, start: state.start, off: state.off }; save(); render(); }
-    });
-    [exp, imp, file].forEach(function (b) { row.appendChild(b); });
-    c2.appendChild(row); panels.appendChild(c2);
-    var clear = el("section", { "class": "card clear" },
-      '<div class="sec-h"><h3>Reset progress</h3><small>Clear learning checkmarks and notes. Your dates, books and quiz history stay in place.</small></div>');
-    clear.appendChild(reset); panels.appendChild(clear);
   }
 
   // ---------- Society of Mind membership ----------
   const membershipModule=()=>import("/c++/membership-learn.mjs");
-  const membershipSignIn=()=>{location.href=loginHref(false);};
+  const membershipSignIn=()=>{location.href=loginHref();};
   const membershipWrite=async()=>{if(updateRequired())return false;try{return previewMode||await (await membershipModule()).checkLearnWorkspace(membershipSignIn);}catch{toast("Membership status unavailable. Try again later.");return false;}};
   const membershipSession=async()=>{if(updateRequired())return {writable:false};try{return previewMode?{writable:true}:await (await membershipModule()).beginLearnWorkspace();}catch{return {writable:false};}};
   function appendMembership(card){if(previewMode)return;membershipModule().then(m=>{if(card.isConnected)card.append(m.learnMembershipPanel(membershipSignIn));}).catch(()=>{});}
@@ -2784,10 +2712,16 @@
     show(null);
     if(tabletMode&&signedIn()&&window.tabletOffline.progressInfo)window.tabletOffline.progressInfo(tabletScope).then(show).catch(function(){});
   }
-  function loginHref(drive=false) {
+  // One Google sign-in covers Learn and its notebooks (limited Drive access).
+  function loginHref() {
     const target=location.origin+location.pathname+(tabletMode?location.search:"");
-    return API+"/login?"+(drive===false?"drive=0&":"")+"return="+encodeURIComponent(target);
+    return API+"/login?return="+encodeURIComponent(target);
   }
+  // Come back to the same day, and the open notebook, after signing in.
+  const AFTER_LOGIN="learn-after-login";
+  function rememberPlace(){try{sessionStorage.setItem(AFTER_LOGIN,JSON.stringify({path:location.pathname+location.search,hash:location.hash,at:Date.now()}));}catch{}}
+  function takePlace(){try{const v=JSON.parse(sessionStorage.getItem(AFTER_LOGIN)||"null");sessionStorage.removeItem(AFTER_LOGIN);return v&&Date.now()-v.at<15*60000&&typeof v.hash==="string"&&/^#\/[\w\/?=&.,:%-]*$/.test(v.hash)?v:null;}catch{return null;}}
+  document.addEventListener("click",e=>{const a=e.target.closest?.("a[href]");if(a&&a.href.startsWith(API+"/login?")&&!sessionStorage.getItem(AFTER_LOGIN))rememberPlace();},true);
   // The header button: Sign in when signed out, your account name and picture when signed in.
   function paintAcct() {
     var b = document.getElementById("acct-btn");
@@ -2805,7 +2739,7 @@
       b.appendChild(el("span", null, "Sign in"));
       b.setAttribute("href", (window.__somIOSNative===true||storeAuthConfig.appleWebEnabled)?"#/settings":loginHref());
       b.setAttribute("aria-label",signInLabel());
-      b.setAttribute("title", signInLabel()+" to keep your progress and books in your account");
+      b.setAttribute("title", signInLabel()+" to keep your progress, books and notebooks in your account");
       b.classList.remove("in");
     }
   }
@@ -2834,11 +2768,12 @@
       return c;
     }
     if (!signedIn()) {
-      c.innerHTML = '<div class="sec-h"><h3>Your account</h3><small>'+signInLabel()+' to sync checkmarks, notes, dates and private book PDFs across devices.'+(authProvider==="google"&&!legacyAndroidClient()?" You can also grant limited Google Drive access for private notebooks.":"")+'</small></div>';
+      c.innerHTML = '<div class="sec-h"><h3>Your account</h3><small>'+signInLabel()+' to sync checkmarks, notes, start dates and private book PDFs across devices.'+(authProvider==="google"&&!legacyAndroidClient()?" The same sign-in opens your notebooks.":"")+'</small></div>';
       var row = el("div", { "class": "row" });
-      var go = authProvider==="google"&&!legacyAndroidClient()?providerSignInButton("google",loginHref(false)):el("a", { "class": "btn primary gh", href: loginHref(false) }, signInLabel());
-      row.appendChild(go);
-      if(authProvider==="google"&&!legacyAndroidClient())row.appendChild(el("a",{"class":"btn",href:loginHref(true)},"Sign in and connect Drive (optional)"));
+      // The header's Sign in is the one Google button; the card needs its own
+      // only where the header leads here to choose between providers.
+      var google=authProvider==="google"&&!legacyAndroidClient(),choice=window.__somIOSNative===true||storeAuthConfig.appleWebEnabled;
+      if(!google||choice)row.appendChild(google?providerSignInButton("google",loginHref()):el("a", { "class": "btn primary gh", href: loginHref() }, signInLabel()));
       if(storeAuthConfig.appleEnabled&&window.__somIOSNative===true&&window.__somIOSAppleAuth){
         const apple=providerSignInButton("apple");apple.onclick=()=>window.__somIOSAppleAuth.signIn().catch(e=>toast(e.message,5000));row.appendChild(apple);
       }else if(storeAuthConfig.appleWebEnabled&&!legacyAndroidClient()){
@@ -2884,13 +2819,14 @@
     }
     if(authProvider==="google"&&!u.googleSub&&u.appleLinked){
       const link=el("button",{"class":"btn",type:"button"},"Link Google sign-in");
-      link.onclick=async()=>{if(!confirm("Link Google identity to this same Society of Mind account? Drive access remains optional."))return;try{
+      link.onclick=async()=>{if(!confirm("Link Google identity to this same Society of Mind account?"))return;try{
         const proof=await (await api("/account/link/google",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirm:"LINK GOOGLE"})})).json();
         if(window.__somIOSAppleAuth)return window.__somIOSAppleAuth.linkGoogle({proof:proof.code});
-        if(tabletMode)return window.Capacitor.Plugins.Tablet.login({course:courseId,google:true,requestDrive:false,linkProof:proof.code});
-        location.href=loginHref(false)+"&link="+encodeURIComponent(proof.code);
+        if(tabletMode)return window.Capacitor.Plugins.Tablet.login({course:courseId,google:true,requestDrive:true,linkProof:proof.code});
+        location.href=loginHref()+"&link="+encodeURIComponent(proof.code);
       }catch(e){toast(e.message,5000)}};row2.appendChild(link);
     }
+    if(authProvider==="google"&&!u.googleSub&&!u.appleLinked)row2.insertBefore(el("a",{"class":"btn primary",href:loginHref()},"Sign in"),row2.firstChild);
     if(storeAuthConfig.accountDeletion){
       const details=el("details",{"class":"account-delete"});details.appendChild(el("summary",null,"Delete account"));
       details.appendChild(el("p",{"class":"muted"},"Permanently delete the shared Society of Mind account and Learn-hosted synced progress, quizzes, annotations and PDF copies. Your own Drive, OneDrive and iCloud files, and device-local exports, stay yours. Export first. Store subscriptions must be cancelled in your store settings."));
@@ -2913,8 +2849,9 @@
     loadAuthProvider();
     if(tabletMode) setInterval(function(){ if(document.visibilityState==="visible"){if(location.hash==="#/books")bookPlaceAll();if(location.hash==="#/settings")syncNote();} },4000);
     var h = location.hash, m = h.match(/^#login=([A-Za-z0-9_-]+)$/), appleLogin=h.match(/^#apple-login=([A-Za-z0-9_-]{32})$/), e = h.match(/^#login-error=(\w+)$/), nativeGoogle=tabletMode&&h==="#native-google-login";
-    if (m || appleLogin || e || nativeGoogle) history.replaceState(null, "", location.pathname + location.search + "#/settings");
-    if (e) acctMsg = { cancelled: "Sign-in was cancelled.", expired: "That sign-in took too long. Try again." }[e[1]] || "Sign-in didn't finish. Try again.";
+    const place=(m||appleLogin||e||nativeGoogle)?takePlace():null;
+    if (m || appleLogin || e || nativeGoogle) history.replaceState(null, "", location.pathname + location.search + (place&&!e?place.hash:"#/settings"));
+    if (e) acctMsg = { cancelled: "Sign-in was cancelled.", expired: "That sign-in took too long. Try again.", google: "Google sign-in could not be completed. Try again; if it repeats, the problem is on our side." }[e[1]] || "Sign-in didn't finish. Try again.";
     function legacyStart() {
     if (m || nativeGoogle) {
       const before=acct;

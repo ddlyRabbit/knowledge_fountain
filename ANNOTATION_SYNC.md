@@ -58,7 +58,7 @@ silently sending them to the incompatible v1 endpoint.
 
 ### Handwriting cleanup (web and Android)
 
-**Clean handwriting** is one click: no review window or selection. It
+Switched off for now (see HANDWRITING_OCR.md). As built, **Clean handwriting** is one click: no review window or selection. It
 recognizes the current page on the device and turns each confident group of
 handwriting into its own text box in place, removing those strokes in one
 local transaction (one undo step). Web and Android use the TrOCR-small model in

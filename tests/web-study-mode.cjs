@@ -90,7 +90,7 @@ Object.assign(day1.concepts[0],{watch:"https://www.youtube.com/watch?v=DD8APgTEi
     await page.getByRole("button",{name:"My notebook",exact:true}).click();
     await page.getByRole("button",{name:"Connect Google Drive",exact:true}).click();
     const panel=page.locator(".study-notes-panel"),frame=page.frameLocator(".study-notes-panel iframe");
-    await frame.locator("#courseContext").getByText("4.6 Bunny ICP",{exact:false}).waitFor();
+    await frame.locator("#courseContext").getByText("4.6 Bunny ICP",{exact:false}).waitFor({state:"attached"});
     assert.equal(await resource.evaluate(node=>node.isConnected),true);
     assert.ok(await page.locator(".day").evaluate(node=>node.classList.contains("collapsed")));
     let a=await page.locator(".p-body").boundingBox(),b=await panel.boundingBox();
@@ -109,7 +109,7 @@ Object.assign(day1.concepts[0],{watch:"https://www.youtube.com/watch?v=DD8APgTEi
     assert.equal(await page.locator(".day").evaluate(node=>node.classList.contains("collapsed")),false);
     // Same exact course context is restored, not a new notebook.
     await page.getByRole("button",{name:"My notebook",exact:true}).click();
-    await frame.locator("#courseContext").getByText("4.6 Bunny ICP",{exact:false}).waitFor();
+    await frame.locator("#courseContext").getByText("4.6 Bunny ICP",{exact:false}).waitFor({state:"attached"});
     // Source capture defaults to exact course/day/topic and deduplicates an
     // explicitly saved identical source. The real embedded editor stores it.
     const feedback=panel.locator(".study-notes-status");
@@ -127,7 +127,7 @@ Object.assign(day1.concepts[0],{watch:"https://www.youtube.com/watch?v=DD8APgTEi
     assert.equal(afterFeedback.height,beforeFeedback.height,"Dismissal must not trigger a second page fit");
     assert.equal(afterFeedback.width,beforeFeedback.width);
 
-    await frame.locator("#studyOpen").click();
+    await frame.locator("#pageOptionsToggle").click();await frame.locator("#studyOpen").click();
     await frame.getByRole("heading",{name:"Study sources"}).waitFor();
     assert.equal(await frame.locator(".study-card").count(),1);
     await frame.locator("#dialogClose").click();
@@ -136,10 +136,10 @@ Object.assign(day1.concepts[0],{watch:"https://www.youtube.com/watch?v=DD8APgTEi
     await frame.locator("#newNotebook").click();
     await frame.locator("#dialog input").first().fill("Practice scratchpad");
     await frame.getByRole("button",{name:"Create",exact:true}).click();
-    await frame.locator("#docName").getByText("Practice scratchpad").waitFor();
+    await frame.locator("#docName").getByText("Practice scratchpad").waitFor({state:"attached"});
     await panel.getByRole("button",{name:"Save source reference"}).click();
     await panel.getByText("Source saved in your notebook.").waitFor();
-    await frame.locator("#studyOpen").click();
+    await frame.locator("#pageOptionsToggle").click();await frame.locator("#studyOpen").click();
     await frame.getByRole("heading",{name:"Study sources"}).waitFor();
     await frame.locator(".study-card").first().waitFor();
     assert.equal(await frame.locator(".study-card").count(),1);
@@ -147,7 +147,7 @@ Object.assign(day1.concepts[0],{watch:"https://www.youtube.com/watch?v=DD8APgTEi
     // Shared mixed notebook templates must not grant the embedded Learn
     // context microphone or speech-model capability. Existing authorized
     // private meeting audio and user-created transcript remain accessible.
-    await frame.locator("#addSection").click();
+    await frame.locator("#pageOptionsToggle").click();await frame.locator("#addSection").click();
     await frame.getByRole("button",{name:"Meeting",exact:true}).click();
     await frame.getByLabel("Section name").fill("Client follow-up");
     await frame.getByText("Create recording sections in the standalone Notebooks app",{exact:false}).waitFor();
@@ -192,13 +192,13 @@ Object.assign(day1.concepts[0],{watch:"https://www.youtube.com/watch?v=DD8APgTEi
     assert.deepEqual(speechRequests,[]);
     await frame.locator("#libraryToggle").click();
     await frame.locator("#documents").getByText(canonicalTitle,{exact:true}).click();
-    await frame.locator("#courseContext").getByText("4.6 Bunny ICP",{exact:false}).waitFor();
+    await frame.locator("#courseContext").getByText("4.6 Bunny ICP",{exact:false}).waitFor({state:"attached"});
     // Simulated provider offline: existing section and notes remain available,
     // no new account or duplicate template, then later reconnect.
     await page.evaluate(()=>fixtureOffline(true));
     await panel.getByRole("button",{name:"Close notebook"}).click();
     await page.getByRole("button",{name:"My notebook",exact:true}).click();
-    await frame.locator("#courseContext").getByText("4.6 Bunny ICP",{exact:false}).waitFor();
+    await frame.locator("#courseContext").getByText("4.6 Bunny ICP",{exact:false}).waitFor({state:"attached"});
     await page.evaluate(()=>fixtureOffline(false));
     // Same-owner progress writes should not unexpectedly close the notebook.
     await page.evaluate(()=>window.dispatchEvent(new StorageEvent("storage",{key:"cpp-refresh-account-v1",oldValue:JSON.stringify({cookie:true,user:{id:42}}),newValue:JSON.stringify({cookie:true,user:{id:42},synced:2})})));
@@ -235,7 +235,7 @@ Object.assign(day1.concepts[0],{watch:"https://www.youtube.com/watch?v=DD8APgTEi
     await page.setViewportSize({width:320,height:568});
     await page.getByRole("button",{name:"My notebook",exact:true}).click();
     assert.ok(await page.locator(".pane").evaluate(node=>node.classList.contains("study-expanded")));
-    assert.equal(await panel.getByRole("button",{name:"Expand notebook"}).textContent(),"Split");
+    assert.equal(await panel.getByRole("button",{name:"Expand notebook"}).getAttribute("aria-expanded"),"true");
     if(process.env.STUDY_SCREENSHOTS)await page.screenshot({path:process.env.STUDY_SCREENSHOTS+"/short-focus.png"});
     await panel.getByRole("button",{name:"Expand notebook"}).click();
     assert.equal(await page.locator(".pane").evaluate(node=>node.classList.contains("study-expanded")),false);
@@ -263,12 +263,12 @@ Object.assign(day1.concepts[0],{watch:"https://www.youtube.com/watch?v=DD8APgTEi
     await page.locator('[data-source-kind=watch]').first().click();
     const movie=await page.locator(".p-body iframe").elementHandle();
     await page.getByRole("button",{name:"My notebook",exact:true}).click();
-    await frame.locator("#courseContext").getByText(day1.concepts[0].title,{exact:false}).waitFor();
+    await frame.locator("#courseContext").getByText(day1.concepts[0].title,{exact:false}).waitFor({state:"attached"});
     await panel.getByRole("button",{name:"Save source reference"}).click();
     await panel.getByRole("textbox",{name:"Video timestamp"}).fill("12:34");
     await panel.getByRole("button",{name:"Save video timestamp"}).click();
     await panel.getByText("Source saved in your notebook.").waitFor();
-    await frame.locator("#studyOpen").click();
+    await frame.locator("#pageOptionsToggle").click();await frame.locator("#studyOpen").click();
     await frame.getByText("Video timestamp: 754 seconds",{exact:true}).waitFor();
     const videoSource=frame.locator(".study-card").filter({hasText:"Video timestamp: 754 seconds"});
     const beforePages=new Set(context.pages());
@@ -310,9 +310,9 @@ Object.assign(day1.concepts[0],{watch:"https://www.youtube.com/watch?v=DD8APgTEi
     await page.locator('.ink-paper[data-page="2"][data-ready]').waitFor();
     const pdfDialog=page.locator(".ink-reader"),pdfPanel=pdfDialog.locator(".study-notes-panel"),pdfFrame=page.frameLocator(".ink-reader .study-notes-panel iframe");
     await pdfDialog.getByRole("button",{name:"My notebook",exact:true}).click();
-    await pdfFrame.locator("#courseContext").getByText("PDF fixture",{exact:false}).waitFor();
+    await pdfFrame.locator("#courseContext").getByText("PDF fixture",{exact:false}).waitFor({state:"attached"});
     assert.equal(await pdfDialog.getByLabel("Page number").inputValue(),"2");
-    await pdfFrame.locator("#studyOpen").click();
+    await pdfFrame.locator("#pageOptionsToggle").click();await pdfFrame.locator("#studyOpen").click();
     await pdfFrame.getByText("PDF page 2",{exact:true}).waitFor();
     await pdfFrame.locator("#dialogClose").click();
     await pdfPanel.getByRole("button",{name:"Close notebook"}).click();

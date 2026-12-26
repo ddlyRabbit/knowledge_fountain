@@ -111,7 +111,6 @@ async function upload(token, metadata, body, owner) {
 
 // Copies every missing notebook. Existing copies are kept as they are.
 export async function setUpNotebooks({ courseId, courseTitle, owner, notebooks, progress = () => {}, allowCreate = true }) {
-  await loadGoogle();
   const token = await getDriveAccess({ owner, interactive:true });
   const accountId = driveSessionStatus().accountId;
   const assertAccount = () => { const s = driveSessionStatus(); if(!s.connected || s.owner !== owner || s.accountId !== accountId) throw Error("Drive account changed while setting up course notebooks."); };

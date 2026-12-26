@@ -98,9 +98,9 @@ function icon(b){
 }
 export function createStudyHost(host,{onOpen=()=>{},onClose=()=>{},onResize=()=>{},sourceProvider=null,loginHref=null,notebookOnly=false,quickNoteOnly=false,quickNoteRequestId=null}={}){
   styles();let panel,frame,grip,ready=false,active=false,context,buttonNode,focus=false,swapped=false,expanded=false,lastWidth=40,lastHeight=48,wasCompact=null;
-  let deadline,observer,connectDrive,disconnectDrive,driveStatus,openedKey=null,authConfigRequested=false,sessionWritable=false,sessionPending=false,sessionEpoch=0,writeSession=null,quickSent=false,quickOpened=false;
+  let deadline,observer,connectDrive,disconnectDrive,driveStatus,autoConnect,googleSignIn,autoTried=false,openedKey=null,authConfigRequested=false,sessionWritable=false,sessionPending=false,sessionEpoch=0,writeSession=null,quickSent=false,quickOpened=false;
   const contextKey=c=>c&&JSON.stringify([c.courseId,c.dayId,c.topicId||""]);
-  const driveReady=import("/c++/drive-session.mjs").then(m=>{connectDrive=m.connectDrive;disconnectDrive=m.disconnectDrive;driveStatus=m.driveSessionStatus;return true;}).catch(()=>false);
+  const driveReady=import("/c++/drive-session.mjs").then(m=>{connectDrive=m.connectDrive;disconnectDrive=m.disconnectDrive;driveStatus=m.driveSessionStatus;autoConnect=m.autoConnectDrive;googleSignIn=m.signInWithGoogle;return true;}).catch(()=>false);
   host.classList.add("study-mode-host");
   if(notebookOnly)host.classList.add("study-mode-only");
   const setContext=(next,force=false)=>{
@@ -121,21 +121,29 @@ export function createStudyHost(host,{onOpen=()=>{},onClose=()=>{},onResize=()=>
       }
       const session=driveStatus();
       if(!session.owner){guestStatus();return;}
-      if(session&&!session.workspaceConnected){showConnect();return;}
+      if(session&&!session.workspaceConnected){
+        // The Learn sign-in covers the notebook's Drive folder: just open it.
+        if(session.google&&!session.disconnected&&!autoTried){
+          autoTried=true;status.hidden=false;status.textContent="Opening your notebook…";
+          void autoConnect({allowCreate:sessionWritable}).then(ok=>{if(!active)return;if(ok){status.hidden=true;setContext(context,true);}else showConnect();},error=>{if(active)showConnect(String(error?.message||"").slice(0,260));});
+          return;
+        }
+        showConnect();return;
+      }
       if(quickNoteOnly){quickSent=true;status.hidden=false;status.textContent="Opening your quick note…";frame.contentWindow.postMessage({type:"som-notebooks:quick-note",requestId:quickNoteRequestId,readOnly:!sessionWritable},location.origin);}
       else frame.contentWindow.postMessage({type:"som-notebooks:open",context:sourceProvider?.(context)||context,readOnly:!sessionWritable},location.origin);
     }
   };
-  function changed(){onResize();host.dispatchEvent(new CustomEvent("study-layout-change"));}
+  function changed(){reserve();onResize();host.dispatchEvent(new CustomEvent("study-layout-change"));}
   function toggleFocus(){
-    focus=!focus;host.classList.toggle("study-focus",focus);maximize.textContent=focus?"Restore":"Maximize";maximize.setAttribute("aria-pressed",String(focus));changed();
+    focus=!focus;host.classList.toggle("study-focus",focus);glyph(maximize,focus?"restore":"maximize");maximize.setAttribute("aria-pressed",String(focus));changed();
   }
   function toggleSwap(){
     swapped=!swapped;host.classList.toggle("study-swapped",swapped);swap.setAttribute("aria-pressed",String(swapped));changed();
   }
   function setExpanded(on){
     expanded=on;host.classList.toggle("study-expanded",on);
-    if(expand){expand.textContent=on?"Split":"Expand";expand.setAttribute("aria-expanded",String(on));}
+    if(expand){glyph(expand,on?"restore":"maximize");expand.setAttribute("aria-expanded",String(on));}
     changed();
   }
   function toggleExpand(){setExpanded(!expanded);}
@@ -159,6 +167,11 @@ export function createStudyHost(host,{onOpen=()=>{},onClose=()=>{},onResize=()=>
     grip.addEventListener("pointermove",move);grip.addEventListener("pointerup",end);grip.addEventListener("pointercancel",end);
   }
   let maximize,swap,expand,status,sourceButton;
+  // Icons that keep their names, drawn over the free right end of the
+  // notebook's own first bar so the panel needs no header of its own.
+  const GLYPHS={source:"M7 4h10v16l-5-3.6L7 20zM12 7.5v5M9.5 10h5",swap:"M7 7h12M16 4l3 3-3 3M17 17H5M8 14l-3 3 3 3",maximize:"M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",restore:"M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5",close:"m6 6 12 12M18 6 6 18"};
+  function glyph(b,name){if(!b)return;b.title=b.getAttribute("aria-label");b.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+GLYPHS[name]+'"/></svg>';}
+  function reserve(){try{const bar=panel?.querySelector(".study-notes-bar"),root=frame?.contentDocument?.documentElement;if(bar&&root)root.style.setProperty("--host-actions",Math.ceil(bar.getBoundingClientRect().width)+"px");}catch{}}
   function mount(){
     panel=document.createElement("section");panel.className="study-notes-panel";panel.setAttribute("aria-label","My notebook");
     const bar=document.createElement("div");bar.className="study-notes-bar";
@@ -166,9 +179,10 @@ export function createStudyHost(host,{onOpen=()=>{},onClose=()=>{},onResize=()=>
     swap=button("Swap lesson and notebook","Swap",toggleSwap);
     maximize=button("Maximize notebook","Maximize",toggleFocus);
     expand=button("Expand notebook","Expand",toggleExpand);
-    bar.append(title);
+    title.className="study-name";bar.append(title);
     if(sourceProvider){sourceButton=button("Save source reference","Save source",saveSource);sourceButton.disabled=true;bar.append(sourceButton);}
     bar.append(swap,maximize,expand,button("Close notebook","✕",close));
+    glyph(sourceButton,"source");glyph(swap,"swap");glyph(maximize,"maximize");glyph(expand,"maximize");glyph(bar.lastChild,"close");
     status=document.createElement("p");status.className="study-notes-status";status.setAttribute("aria-live","polite");status.textContent="Opening notebook…";
     frame=document.createElement("iframe");frame.title="Study notebook";frame.src=FRAME_PATH;frame.referrerPolicy="no-referrer";frame.allow="microphone 'self'; camera 'none'";
     // Same origin is intentional: only the trusted pinned editor may access
@@ -199,7 +213,7 @@ export function createStudyHost(host,{onOpen=()=>{},onClose=()=>{},onResize=()=>
       // Avoid a hidden native PDF surface after orientation changes. Reset to
       // an appropriate split or one-tap focus on especially short phones.
       focus=false;host.classList.remove("study-focus");
-      if(maximize){maximize.textContent="Maximize";maximize.setAttribute("aria-pressed","false");}
+      if(maximize){glyph(maximize,"maximize");maximize.setAttribute("aria-pressed","false");}
       setExpanded(mobile&&innerHeight<650&&!notebookOnly);
     }
     wasCompact=mobile;
@@ -209,7 +223,7 @@ export function createStudyHost(host,{onOpen=()=>{},onClose=()=>{},onResize=()=>
   }
   function message(e){
     if(e.origin!==location.origin||e.source!==frame?.contentWindow||!e.data||typeof e.data!=="object")return;
-    if(e.data.type==="som-notebooks:ready"){ready=true;clearTimeout(deadline);status.hidden=true;if(active&&(context||quickNoteOnly))setContext(context);}
+    if(e.data.type==="som-notebooks:ready"){ready=true;clearTimeout(deadline);reserve();status.hidden=true;if(active&&(context||quickNoteOnly))setContext(context);}
     if(!active)return;
     if(e.data.type==="som-notebooks:error"){
       openedKey=null;if(quickNoteOnly&&!quickOpened)quickSent=false;if(sourceButton)sourceButton.disabled=true;status.hidden=false;status.replaceChildren(document.createTextNode(String(e.data.message||"Could not open notebook").slice(0,200)+" "));
@@ -248,12 +262,14 @@ export function createStudyHost(host,{onOpen=()=>{},onClose=()=>{},onResize=()=>
       status.append(field,save,button("Cancel video timestamp","Cancel",()=>{status.hidden=true;}));field.focus();
     }else send(source);
   }
+  const primary=(label,act)=>{const b=button(label,label,act);b.classList.add("primary");return b;};
   const refreshGuestAuth=()=>{if(active&&!driveStatus?.()?.owner)guestStatus();};
   function guestStatus(){
     const provider=window.learnAuthProvider||document.body.dataset.authProvider;
-    const label=provider==="google"?"Sign in with Google":provider==="github"?"Sign in with GitHub":"Sign in";
-    status.hidden=false;status.replaceChildren(document.createTextNode(label+" to connect Google Drive and open your private notebook. "));
-    const link=document.createElement("a");link.className="btn primary";link.textContent=label;link.href=loginHref?.()||"/c++/#/settings";status.append(link);
+    const label=provider==="google"?"Sign in":provider==="github"?"Sign in with GitHub":"Sign in";
+    status.hidden=false;status.replaceChildren(document.createTextNode("Sign in to Learn to open your notebook. "));
+    if(provider==="google"&&googleSignIn)status.append(primary(label,()=>googleSignIn()));
+    else{const link=document.createElement("a");link.className="btn primary";link.textContent=label;link.href=loginHref?.()||"/c++/#/settings";status.append(link);}
     if(!provider&&!authConfigRequested){
       authConfigRequested=true;
       fetch("https://api.societyofmind.co/auth-config",{cache:"no-store",credentials:"omit"}).then(r=>r.ok?r.json():null).then(x=>{
@@ -263,10 +279,25 @@ export function createStudyHost(host,{onOpen=()=>{},onClose=()=>{},onResize=()=>
       }).catch(()=>{});
     }
   }
-  function showConnect(){
+  function showConnect(problem=""){
+    if(typeof problem!=="string")problem="";
     status.hidden=false;
     const session=driveStatus?.();
     if(!session?.owner){guestStatus();return;}
+    const learnGoogle=(window.learnAuthProvider||document.body.dataset.authProvider)==="google";
+    if(session.google||learnGoogle){
+      // One Google sign-in for Learn and its notebooks.
+      status.replaceChildren(document.createTextNode((problem||(session.disconnected?"Notebook sync is off on this device.":session.workspaceConnected?"Your notebook is saved in your Google Drive.":"Continue with Google once to open your notebook. It stays in your own Google Drive."))+" "));
+      if(session.workspaceConnected)status.append(button("Turn off notebook sync on this device","Turn off on this device",async()=>{try{await disconnectDrive();frame?.contentWindow?.postMessage({type:"som-notebooks:clear"},location.origin);openedKey=null;if(sourceButton)sourceButton.disabled=true;showConnect();}catch(error){showConnect(String(error.message||"").slice(0,200));}}));
+      else if(problem)status.append(primary("Try again",()=>{autoTried=false;setContext(context,true);}));
+      else status.append(primary(session.disconnected?"Turn on":"Continue with Google",async()=>{
+        if(!session.disconnected){googleSignIn();return;}
+        status.textContent="Opening your notebook…";
+        try{await connectDrive({interactive:true,allowCreate:false});status.hidden=true;setContext(context,true);}catch(error){showConnect(String(error.message||"").slice(0,260));}
+      }));
+      status.append(button("Close notebook connection","Close",()=>{status.hidden=true;}));
+      return;
+    }
     status.replaceChildren(document.createTextNode(session?.workspaceConnected?
       "Connected to "+String(session.displayName||"Google Drive")+". "+(session.needsAuthorization?"Reconnect to resume syncing. Your local work is retained. ":"Your notebook stays in your private workspace. "):
       "Keep this notebook private in your own Google Drive. "));
@@ -316,7 +347,7 @@ export function createStudyHost(host,{onOpen=()=>{},onClose=()=>{},onResize=()=>
     // The callback may collapse the checklist, but never remounts the lesson.
     onOpen();
     if(!panel)mount();
-    active=true;window.addEventListener("learn-auth-provider-change",refreshGuestAuth);panel.hidden=false;grip.hidden=notebookOnly;host.classList.add("study-mode-open");
+    active=true;autoTried=false;window.addEventListener("learn-auth-provider-change",refreshGuestAuth);panel.hidden=false;grip.hidden=notebookOnly;host.classList.add("study-mode-open");
     wasCompact=compact();setExpanded(wasCompact&&innerHeight<650&&!notebookOnly);
     buttonNode?.setAttribute("aria-pressed","true");changed();if(ready)setContext(context);
     try{const grant=await (await import("/c++/membership-learn.mjs")).beginLearnWorkspace();
@@ -327,8 +358,8 @@ export function createStudyHost(host,{onOpen=()=>{},onClose=()=>{},onResize=()=>
   }
   function close(){
     if(!active)return;active=false;++sessionEpoch;sessionPending=false;sessionWritable=false;writeSession=null;window.removeEventListener("learn-auth-provider-change",refreshGuestAuth);focus=expanded=false;openedKey=null;
-    if(maximize){maximize.textContent="Maximize";maximize.setAttribute("aria-pressed","false");}
-    if(expand){expand.textContent="Expand";expand.setAttribute("aria-expanded","false");}
+    if(maximize){glyph(maximize,"maximize");maximize.setAttribute("aria-pressed","false");}
+    if(expand){glyph(expand,"maximize");expand.setAttribute("aria-expanded","false");}
     host.classList.remove("study-mode-open","study-focus","study-expanded");
     if(ready&&frame?.contentWindow)frame.contentWindow.postMessage({type:"som-notebooks:clear"},location.origin);
     if(panel)panel.hidden=true;if(grip)grip.hidden=true;

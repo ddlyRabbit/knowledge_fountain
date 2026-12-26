@@ -167,7 +167,11 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    await page.goto(ORIGIN+'/python-robotics/#/settings');
    await page.getByText(/Signed in as/).waitFor();
    await page.waitForFunction(()=>!!localStorage.getItem('som-course-v1:python-robotics:sync:42'));
-   const start=page.locator('input[type=date]').first();
+   // The one start date is on the course's home page, not in settings.
+   assert.equal(await page.locator('input[type=date]').count(),0);
+   for(const gone of ['Export progress','Import progress','Reset all progress'])assert.equal(await page.getByRole('button',{name:gone}).count(),0);
+   await page.goto(ORIGIN+'/python-robotics/#/');
+   const start=page.getByLabel('Start date');
    await start.fill('2026-12-21');
    await start.dispatchEvent('change');
    await page.goto(ORIGIN+'/python-robotics/#/day/1');

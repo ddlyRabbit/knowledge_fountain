@@ -1,12 +1,12 @@
 // Only the public shell is handled here. Course data is validated by the
 // renderer. Auth, user PDFs, API requests and third-party content bypass us.
 const prefix="learn-public-shell-";
-const version=prefix+"40";
+const version=prefix+"42";
 const root="/c++/";
 const lazyAssets=new Set(["vendor/ocr/ort.wasm.bundle.min.mjs","vendor/ocr/ort-wasm-simd-threaded.mjs","vendor/ocr/latin-vocab.mjs"].map(x=>root+x));
 const assets=new Set([
   "learn.webmanifest","layers.svg","learn-192.png","learn-512.png",
-  "tour.mjs","tour.css","account-delete.mjs","vendor/apple-signin.png","vendor/apple-signin-white.png","vendor/google-signin.png","vendor/google-signin-dark.png","vendor/google-signin-ios.png","vendor/google-signin-ios-dark.png","learn-web-session.js","books.js","course-web.mjs","app.js","learn.css","style.css",
+  "tour.mjs","sign-in.mjs","tour.css","account-delete.mjs","vendor/apple-signin.png","vendor/apple-signin-white.png","vendor/google-signin.png","vendor/google-signin-dark.png","vendor/google-signin-ios.png","vendor/google-signin-ios-dark.png","learn-web-session.js","books.js","course-web.mjs","app.js","learn.css","style.css",
   "vendor/cytoscape-3.33.1.mjs","concept-layout.mjs","concept-mind.mjs","concept-graph.mjs","concept-registry.mjs","concept-mind.css",
   "membership-client.mjs","membership-key.mjs","membership-learn.mjs","study-mode.mjs","study-mode.css","drive-session.mjs","study.css","study.mjs","web-study.mjs","pwa-install.mjs","learn-release-policy.mjs","course-catalog.mjs","private-course-client.mjs","private-course-validate-worker.mjs","private-course-zip.mjs","private-course-format.mjs","private-course-store.mjs","private-course-picker.mjs","private-course-template.mjs","private-course-ui.mjs","private-course-progress.mjs","private-course-pdf.mjs","private-course.css","daily-quiz.mjs","quiz.mjs","annotate.mjs","ink-layer.mjs","ink-codec.mjs","ink-codec-worker.mjs","ink-wire.mjs","handwriting-recognition.mjs","handwriting-cleanup.mjs","vendor/handwriting/caveat-outline.mjs","vendor/handwriting/OFL.txt","vendor/pdf-lib.mjs","progress-sync.mjs","vendor/pdfjs/pdf.min.mjs","vendor/pdfjs/pdf.worker.min.mjs","page-cleanup.mjs","local-ocr.mjs","local-ocr-assets.mjs","local-ocr-worker.mjs","local-ocr-ctc.mjs","trocr.mjs","trocr-assets.mjs","trocr-worker.mjs",
   "alpine.webp","observatory.webp"

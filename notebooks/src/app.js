@@ -404,7 +404,7 @@ $('moreTools').onclick=()=>{
  const size=input(width.value,'range');size.min=width.min;size.max=width.max;size.oninput=()=>width.value=size.value;
  toolsList.append(field('Pen type',penSelector),field('Stroke size',size),button('Precision eraser',()=>{$('eraseKind').value='partial-eraser';close();selectTool('partial-eraser');}),button('Stroke eraser',()=>{$('eraseKind').value='eraser';close();selectTool('eraser');}));
  for(const [id,name] of [['line','Straight line'],['rectangle','Rectangle'],['ellipse','Ellipse'],['arrow','Arrow']])toolsList.append(button(name,()=>{close();$('shapeKind').value=id;selectTool(id);}));
- jump('Type text','insertText');jump('Insert image','insertImage');jump('Paper style','paperStyle');jump('Lasso ink','lasso');jump('Move or edit objects','selectObjects');jump('Study sources','studyOpen');jump('Clean up handwriting','cleanInk');toolsList.append(button('Restore original handwriting',()=>{close();return restoreCleanup();}),button('Handwriting language…',()=>{close();cleanupLanguageDialog();}),button('Selected handwriting / manual text…',()=>{close();manualCleanup();}));jump('Record voice note','recordAudio');if(embedded&&$('recordAudio').hidden)toolsList.append(el('p','Voice recording is available on Learn web and in Notebooks.',{class:'muted small'}));jump('Find in PDF','findPdf');jump('Capture PDF page','capturePdf');jump('Toggle stylus-only input','touchMode');toolsList.append(button('Zoom / fit page',()=>{close();zoomDialog();}),button(continuous.enabled?'Single page view':'Continuous pages',()=>{close();return toggleContinuous();}),button(writingMode?'Exit writing window':'Writing window',()=>{close();return toggleWritingWindow();}));
+ jump('Type text','insertText');jump('Insert image','insertImage');jump('Paper style','paperStyle');jump('Lasso ink','lasso');jump('Move or edit objects','selectObjects');jump('Study sources','studyOpen');jump('Clean up handwriting','cleanInk');toolsList.append(button('Restore original handwriting',()=>{close();return restoreCleanup();}));if(!embedded)toolsList.append(button('Handwriting language…',()=>{close();cleanupLanguageDialog();}),button('Selected handwriting / manual text…',()=>{close();manualCleanup();}));jump('Record voice note','recordAudio');if(embedded&&$('recordAudio').hidden)toolsList.append(el('p','Voice recording is available on Learn web and in Notebooks.',{class:'muted small'}));jump('Find in PDF','findPdf');jump('Capture PDF page','capturePdf');jump('Toggle stylus-only input','touchMode');toolsList.append(button('Zoom / fit page',()=>{close();zoomDialog();}),button(continuous.enabled?'Single page view':'Continuous pages',()=>{close();return toggleContinuous();}),button(writingMode?'Exit writing window':'Writing window',()=>{close();return toggleWritingWindow();}));
  modal('All page tools',toolsList,actions(button('Done',close,'primary')));
 };
 
@@ -474,7 +474,7 @@ function pageDimensions(w,h){if(continuous.enabled)return continuous.fit(w,h,zoo
   const spacing=currentPage()?.paper?.spacing||w/24,reserve=Math.min(h/2,2*spacing),baseScale=aw/w,scale=Math.max(baseScale*zoom,(ah+2)/(h-reserve));
   return {w:w*scale,h:h*scale,magnification:scale/baseScale};
  }
- const scale=(embedded&&area.clientHeight<260?aw/w:Math.min(aw/w,ah/h))*zoom;return {w:w*scale,h:h*scale};
+ const scale=(embedded?aw/w:Math.min(aw/w,ah/h))*zoom;return {w:w*scale,h:h*scale};
 }
 async function showPage(authority=null){if(searchHighlight&&(searchHighlight.doc!==current?.id||searchHighlight.page!==currentPage()?.id))clearSearchHighlight();if(authority?.controller?.signal.aborted)return;if((pendingOpen&&authority!==pendingOpen)||(authority&&authority!==pendingOpen))return;if(cleanupTask&&(cleanupTask.docId!==current?.id||cleanupTask.pageId!==currentPage()?.id))abortCleanup();pencilAdapter?.cancel();setPageReady(false);if(!current)return;const version=++renderVersion;try{renderTask?.cancel();renderTask=null;drawing=null;selectedInk=[];inkMove=null;updateHead();const doc=current,pg=currentPage();if(!await notebookLock.canRead(doc.id)){if(current?.id===doc.id)await clearCourseView();return;}const ownsRender=()=>version===renderVersion&&current?.id===doc.id&&currentPage()?.id===pg?.id&&(!pendingOpen||authority===pendingOpen)&&!authority?.controller?.signal.aborted;if(!pg){$('pageFrame').style.width='0px';$('pageFrame').style.height='0px';return;}continuous.prepare(doc,pageIndex,pdf,zoom);let pdfPage,dim=pageGeometry(pg);if(doc.type==='pdf'){if(!pdf)return;pdfPage=await pdf.getPage(pageIndex+1);dim=pdfPage.getViewport({scale:1});}if(!ownsRender())return;continuous.setDimensions(pg.id,{width:dim.width,height:dim.height});fitSize=pageDimensions(dim.width,dim.height);const dpr=Math.min(window.devicePixelRatio||1,2.5),r=Math.min(dpr,3200/Math.max(fitSize.w,fitSize.h));const w=Math.max(1,Math.round(fitSize.w*r)),h=Math.max(1,Math.round(fitSize.h*r));if(!continuous.enabled){const enlarged=(fitSize.magnification??zoom)>1;$('pageFrame').style.margin=enlarged?'0 auto':'0';$('pageArea').style.justifyContent=enlarged?'flex-start':'center';}$('pageFrame').style.width=fitSize.w+'px';$('pageFrame').style.height=fitSize.h+'px';for(const c of [paper,$('objectCanvas'),base,canvas]){c.width=w;c.height=h;}if(pdfPage){const vp=pdfPage.getViewport({scale:w/dim.width});const task=pdfPage.render({canvasContext:paper.getContext('2d'),viewport:vp});renderTask=task;try{await task.promise;}catch(e){if(e?.name!=='RenderingCancelledException')throw e;return;}}else drawPaper(paper.getContext('2d'),w,h,pg.template,pg.paper);if(pdfPage)pdfPage.cleanup();if(!ownsRender())return;const rawStrokes=await ink.getPage(inkDocumentId(doc),pg.id);if(!ownsRender())return;await objectEditor.show(doc,pg,rawStrokes);if(!ownsRender())return;if(syncViewPending){const epoch=syncViewEpoch,latest=await library.get(doc.id);if(!ownsRender())return;if(!latest||latest.deleted){await clearCourseView();await refreshLibrary();return;}current=latest;pageIndex=Math.max(0,current.pages.findIndex(p=>p.id===pg.id));if(epoch===syncViewEpoch)syncViewPending=false;return showPage(authority);}let newestFit=pageDimensions(dim.width,dim.height);if(Math.abs(newestFit.w-fitSize.w)>=.5||Math.abs(newestFit.h-fitSize.h)>=.5){if(!await waitForResizeQuiet(ownsRender))return;newestFit=pageDimensions(dim.width,dim.height);if(Math.abs(newestFit.w-fitSize.w)>=.5||Math.abs(newestFit.h-fitSize.h)>=.5){resizePending=false;return showPage(authority);}}strokes=objectEditor.cleanupProjection.visible;rememberRenderedInk(doc,pg,rawStrokes);syncAssetRefreshKeys.clear();paint();readyGeometry={docId:doc.id,pageId:pg.id,width:dim.width,height:dim.height};if(writingMode?.resetScroll){$('pageArea').scrollLeft=0;$('pageArea').scrollTop=0;writingMode.resetScroll=false;}setPageReady(true);void safe(ensureSectionPanel)();if(!pendingOpen)replayDeferredView();library.setCacheState('resume:'+doc.id,{pageId:pg.id,zoom:writingMode?writingMode.oldZoom:zoom,viewMode:continuous.enabled||writingMode?.wasContinuous?'continuous':'single'}).catch(report);library.setCacheState('resume:library',doc.id).catch(report);}catch(error){if(version===renderVersion)setPageReady(false,'Unable to load this page. Open it again to retry.',false);throw error;}}
 function paint(live){baseCtx.clearRect(0,0,base.width,base.height);renderInk(baseCtx,strokes,base.width,base.height);ctx.clearRect(0,0,canvas.width,canvas.height);if(live)preview(live);else drawSelection();}
@@ -1237,15 +1237,30 @@ async function openPrivatePdf(context,readOnly=false){
 if(embedded){
  // Learn Android does not request microphone permission. Existing voice notes remain playable.
  if(window.parent.tabletOffline){$('recordAudio').hidden=true;$('docSub').title='Voice recording is available on Learn web and in Notebooks.';}
- // Compact embedded chrome: retain the actual editor controls (same DOM
- // instances), but avoid duplicating the surrounding Learn toolbar.
- const head=document.querySelector('.dochead'),actions=head.querySelector('.header-actions');
- head.prepend($('libraryToggle'));$('back').hidden=true;
- actions.prepend($('cloudOpen'));$('cloudOpen').setAttribute('aria-label','Storage connections');$('cloudOpen').title='Storage connections';
- for(const child of [...$('cloudOpen').childNodes])if(child.nodeType===3)child.remove();
- $('docSub').after($('networkState'));document.querySelector('.top').hidden=true;
- const drawingTools=document.querySelector('nav[aria-label="Drawing tools"]');
- drawingTools.append($('moreTools'),$('insertText'));
+ // Embedded chrome: two bars, everything else belongs to the page. The same
+ // control instances are kept (no duplicate state); occasional ones open in a
+ // panel over the page.
+ const head=document.querySelector('.dochead'),drawingTools=document.querySelector('nav[aria-label="Drawing tools"]');
+ document.querySelector('.top').hidden=true;$('back').hidden=true;
+ for(const child of [...$('cloudOpen').childNodes])if(child.nodeType===3)child.textContent=' Storage';
+ head.prepend($('libraryToggle'),$('prev'),$('pageLabel'),$('next'),$('addPage'),$('sectionPicker'));
+ const options=el('div',undefined,{id:'pageOptions',class:'page-options',role:'group','aria-label':'Page options'});options.hidden=true;drawingTools.after(options);
+ const row=(...items)=>{const r=el('div',undefined,{class:'page-options-row'});r.append(...items);options.append(r);};
+ const kinds=document.querySelector('nav[aria-label="Page and study tools"]');
+ options.append($('courseContext'));
+ row($('exportPDF'),$('docActions'),$('pages'),$('cloudOpen'),$('networkState'));
+ row($('addSection'),$('sectionTemplates'),$('sectionOptions'));
+ options.append(kinds);kinds.append($('moreTools'));$('moreTools').textContent='All tools';
+ $('docActions').replaceChildren('Notebook options');$('sectionOptions').textContent='Section options';
+ const optionsToggle=button('⋯',()=>showOptions(options.hidden));optionsToggle.id='pageOptionsToggle';optionsToggle.setAttribute('aria-label','More tools');optionsToggle.title='More tools';optionsToggle.setAttribute('aria-expanded','false');optionsToggle.setAttribute('aria-controls','pageOptions');
+ const showOptions=on=>{options.hidden=!on;optionsToggle.setAttribute('aria-expanded',String(on));};
+ drawingTools.append($('insertText'),optionsToggle);
+ // Pen settings stay open while they are adjusted; an action closes the panel.
+ options.addEventListener('click',e=>{if(e.target.closest('button'))showOptions(false);});
+ document.addEventListener('pointerdown',e=>{if(!options.hidden&&!options.contains(e.target)&&!optionsToggle.contains(e.target))showOptions(false);},true);
+ options.addEventListener('keydown',e=>{if(e.key==='Escape'){e.stopPropagation();showOptions(false);optionsToggle.focus();}});
+ // Handwriting recognition is switched off in Learn.
+ $('cleanInk').hidden=true;
  document.body.classList.add('embedded-notebooks');$('membershipOpen').hidden=true;$('newNotebook').hidden=false;$('importPdf').hidden=true;$('scanDocument').hidden=true;$('importUrl').hidden=true;$('updatesOpen').hidden=true;$('accountOpen').hidden=true;$('welcomeCreate').textContent='New Drive notebook';$('welcomeCreate').onclick=safe(newNotebook);
  window.addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==window.parent||!event.data||typeof event.data!=='object')return;
  if(event.data.type==='som-notebooks:open')openCourseContext(event.data.context,event.data.readOnly===true);

@@ -25,7 +25,7 @@ import { ACCOUNT_SCHEMA, canonicalAccount, boundedBody, requestDeletion, deletio
 import { appleEnabled, appleWebEnabled, appleChallenge, appleComplete, revokeAppleTokens, appleWebStart, appleWebCallback, redeemAppleWeb, appleAccountNotification } from "./apple-auth.js";
 import { ACCOUNT_DELETE_PAGE, accountDeletePage } from "./account-delete-page.js";
 
-import { GOOGLE_SCHEMA, authProvider, googleEnabled, nativeGoogleProof, googleStart, googleCallback, redeemGoogle, accountUser, identitySelect, identityJoin } from "./google-auth.js";
+import { GOOGLE_SCHEMA, authProvider, googleEnabled, nativeGoogleProof, googleStart, googleCallback, redeemGoogle, driveToken, accountUser, identitySelect, identityJoin } from "./google-auth.js";
 
 import { membershipEnabled, membershipPath, membershipHandlers } from "./membership.js";
 import {membershipTerms} from "./membership-terms.js";
@@ -549,6 +549,10 @@ async function handle(req, env, courses, ctx, handleQuiz, membership) {
   if (!user) return err(env, req, 401, "Not signed in.");
   if (p === "/me" && req.method === "GET") return json(env, req, { user });
   if(p==="/account/me"&&req.method==="GET")return json(env,req,{user:{...user,...await canonicalAccount(env,user)}});
+  if(p==="/drive/token"){
+    if(req.headers.has("Origin")&&!webOrigin(req))return err(env,req,403,"Origin not allowed.");
+    return driveToken(env,req,user,{json,err});
+  }
   if(p==="/account/delete")return requestDeletion(env,req,user,{json,err,randomToken});
   if((p==="/account/link/google"||p==="/account/link/apple")&&req.method==="POST"){
     const apple=p.endsWith("/apple");

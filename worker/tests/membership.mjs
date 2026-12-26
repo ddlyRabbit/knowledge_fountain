@@ -137,13 +137,13 @@ const iat=Math.floor(Date.now()/1000),cd={iss:'https://accounts.google.com',aud:
 const b64=x=>Buffer.from(JSON.stringify(x)).toString('base64url');
 const signed=(claim)=>{const u=b64({alg:'RS256',kid:pub.kid})+'.'+b64(claim);return u+'.'+sign('sha256',Buffer.from(u),rkey.privateKey).toString('base64url')};
 const pReq=claim=>new Request(base+'/notifications/google',{headers:{Authorization:'Bearer '+signed(claim)}});
-const localFetch=async(url,o)=>{assert.equal(url,'https://www.googleapis.com/oauth2/v3/certs');assert.equal(o.redirect,'error');return Response.json({keys:[pub]})};
+const localFetch=async(url,o)=>{assert.equal(url,'https://www.googleapis.com/oauth2/v3/certs');assert.equal(o.redirect,'manual');return Response.json({keys:[pub]})};
 assert(await verifyPubSub(pReq(cd),pubsubEnv,localFetch));assert(!await verifyPubSub(pReq({...cd,aud:'different'}),pubsubEnv,localFetch));assert(!await verifyPubSub(pReq({...cd,email:'attacker@example.test'}),pubsubEnv,localFetch));assert(!await verifyPubSub(pReq({...cd,exp:iat-1}),pubsubEnv,localFetch));
 const playCalls=[];
 const playEnv={...env,MEMBERSHIP_PLAY_SERVICE_ACCOUNT:'billing@example.iam.gserviceaccount.com',MEMBERSHIP_PLAY_PRIVATE_KEY:rkey.privateKey.export({format:'pem',type:'pkcs8'})};
 const playFetch=async(url,o)=>{
  playCalls.push(url);
- assert.equal(o.redirect,'error');
+ assert.equal(o.redirect,'manual');
  if(url==='https://oauth2.googleapis.com/token'){
   const params=new URLSearchParams(o.body),jwt=params.get('assertion').split('.');
   assert.equal(params.get('grant_type'),'urn:ietf:params:oauth:grant-type:jwt-bearer');

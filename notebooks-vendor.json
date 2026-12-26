@@ -24,7 +24,7 @@
     },
     "src/app.js": {
       "upstream": "0757fb77b0887c923daf466895d30bf06a22e6c4740ccb869afaa03e5b7ca39b",
-      "learn": "f98702afc0844ff0766b386bc0b1225b8488ab5d68b7ef0ffda422ccca5165f3"
+      "learn": "0520064d4ddb347f2eaaea77dda3cf4c8427fbc5ffbbe1ff843c89a2fc1f5947"
     },
     "src/audio.js": {
       "upstream": "03fa9d99c685494f8a822aafb63a0dff095a14a6937d359879c3823ba7af3e63",
@@ -328,7 +328,7 @@
     },
     "src/search-content.js": {
       "upstream": "27e34a348f1ccd76911229b25ae6971da55eaccf10fe3092bd69f96e5beaa0f9",
-      "learn": "6a277ed126251100f179402ff0823e51adf8d751d38ed5cf178b8dc0054dcef5"
+      "learn": "dc552d6ab6bf9c578c567290f15dd383337b7a766a302466fae38a6688393077"
     },
     "src/search-index.js": {
       "upstream": "a254eb950f4afc97b5551186a5f6ffde6fd5e94c45c9c0657b4a1d604cc493d8",
@@ -336,7 +336,7 @@
     },
     "src/search-ui.js": {
       "upstream": "c2d018b9e4b68f802c86cc52dc18ea0e9e5cb05c344bc6c6b7ac0565aa59b697",
-      "learn": "c2d018b9e4b68f802c86cc52dc18ea0e9e5cb05c344bc6c6b7ac0565aa59b697"
+      "learn": "5e4d1e7f0b77f969e6d34af2090e07b193697b9d033e0e25b3b310ebfefd95a4"
     },
     "src/search-worker.js": {
       "upstream": "ffeb603a54295505bbb4107adf360294821875218a4f8f19229b83766c02ca18",
@@ -408,7 +408,7 @@
     },
     "style.css": {
       "upstream": "9ea504cb92c8216e9d02cd35f7314f54145c7e609a509a56013c04782a6cb840",
-      "learn": "c75b94785dabaa8b898c751175166768ee2cd1a02dd45b49d453ed80feb01c4b"
+      "learn": "1924675ec76ae1448f2ec516921293195ac67c13c01cc1acccf532dc6b67083c"
     },
     "src/host-cloud.js": {
       "upstream": null,

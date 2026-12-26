@@ -59,6 +59,7 @@ function boundedRecognizer(raw){
 }
 // Never downloads a recognizer unless the learner explicitly requests it.
 export async function searchRecognizer(language,signal,{download=false,progress=()=>{}}={}){
+ return null; // Handwriting recognition is switched off in Learn.
  if(signal?.aborted)return null;
  const native=await bounded(()=>recognitionStatus(language).catch(()=>({available:false})),signal,1200)||{available:false};
  if(signal?.aborted)return null;

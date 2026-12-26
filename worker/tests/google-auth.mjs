@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import worker from '../src/index.js';
@@ -12,8 +13,11 @@ const publicKey={...(await crypto.subtle.exportKey('jwk',key.publicKey)),kid:'fi
 const b64=x=>Buffer.from(x).toString('base64url');
 let subject='123456789012345678901',nonce,pkce,drive=true,wrongSub=false,wrongClaim={},issued=0;
 async function jwt(claim){const h=b64(JSON.stringify({alg:'RS256',kid:'fixture'})),p=b64(JSON.stringify(claim));return h+'.'+p+'.'+b64(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key.privateKey,Buffer.from(h+'.'+p)));}
+// Cloudflare Workers throw on redirect:'manual', which once broke every sign-in.
+for(const f of fs.readdirSync(new URL('../src/',import.meta.url)))if(f.endsWith('.js'))assert.doesNotMatch(fs.readFileSync(new URL('../src/'+f,import.meta.url),'utf8'),/redirect\s*:\s*['"`]error/,f);
 globalThis.fetch=async(url,options)=>{
- if(url==='https://oauth2.googleapis.com/token'){assert.equal(await iosS256(options.body.get('code_verifier')),pkce);assert.equal(options.body.get('redirect_uri'),base+'/google/callback');assert.equal(options.redirect,'error');issued++;return Response.json({id_token:await jwt({iss:'https://accounts.google.com',aud:env.LEARN_GOOGLE_CLIENT_ID,sub:subject,nonce,exp:Math.floor(Date.now()/1000)+1000,iat:Math.floor(Date.now()/1000),name:'Fixture learner',email:'never-store@example.test',...wrongClaim}),scope:'openid profile email'+(drive?' '+scope:''),access_token:'fixture-secret-drive-token',refresh_token:'never-store-refresh',expires_in:3600,token_type:'Bearer'});}
+ if(options?.redirect&&!['follow','manual'].includes(options.redirect))throw TypeError('Invalid redirect value');
+ if(url==='https://oauth2.googleapis.com/token'){assert.equal(await iosS256(options.body.get('code_verifier')),pkce);assert.equal(options.body.get('redirect_uri'),base+'/google/callback');assert.equal(options.redirect,'manual');issued++;return Response.json({id_token:await jwt({iss:'https://accounts.google.com',aud:env.LEARN_GOOGLE_CLIENT_ID,sub:subject,nonce,exp:Math.floor(Date.now()/1000)+1000,iat:Math.floor(Date.now()/1000),name:'Fixture learner',email:'never-store@example.test',...wrongClaim}),scope:'openid profile email'+(drive?' '+scope:''),access_token:'fixture-secret-drive-token',refresh_token:'never-store-refresh',expires_in:3600,token_type:'Bearer'});}
  if(url==='https://www.googleapis.com/oauth2/v3/certs')return Response.json({keys:[publicKey]});
  if(url==='https://openidconnect.googleapis.com/v1/userinfo')return Response.json({sub:wrongSub?'99999':subject});
  throw Error('unexpected fetch');
@@ -53,6 +57,36 @@ const mres=await Promise.all(Array.from({length:6},()=>call('/notebooks-macos-se
 assert.equal(mres.filter(r=>r.ok).length,1);
 const mr=await mres.find(r=>r.ok).json();assert.equal(mr.user.id,otherResult.user.id);assert(mr.token&&mr.user.canonicalId&&!mr.driveGrant);
 const ma2=await start(macPath);delete env.SOM_MAC_ACCOUNT_AUTH;const beforeMac=issued;assert.equal((await callback(ma2)).status,503);assert.equal(issued,beforeMac);
-for(const claim of [{nonce:'wrong'},{aud:'wrong'},{iss:'https://evil.invalid'},{exp:1},{iat:9999999999}]){wrongClaim=claim;const bad=await start(),r=await callback(bad);assert.match(r.headers.get('Location'),/#login-error=expired$/);}
+for(const claim of [{nonce:'wrong'},{aud:'wrong'},{iss:'https://evil.invalid'},{exp:1},{iat:9999999999}]){wrongClaim=claim;const bad=await start(),r=await callback(bad);assert.match(r.headers.get('Location'),/#login-error=google$/);}
 assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM google_identities').get().n,2);assert.equal(sqlite.prepare('SELECT login FROM users WHERE id=42').get().login,'legacy');assert(!JSON.stringify(sqlite.prepare('SELECT * FROM users').all()).includes('never-store'));
-console.log('PASS Google OIDC signed JWT, issuer/audience/expiry/nonce, PKCE, browser state/cookie, encrypted one-time grants, 28 concurrent claims, decline, two-account isolation, native proof, legacy protected.');
+
+// ---- One sign-in covers Drive: encrypted refresh token, short-lived access ----
+wrongClaim={};wrongSub=false;drive=true;subject='323456789012345678901';
+const signIn=async(path)=>{const at=await start(path),cb=await callback(at),loc=new URL(cb.headers.get('Location'));if(!loc.hash.startsWith('#login='))return {hash:loc.hash};const r=await exchange(loc.hash.split('=')[1],cookie(cb,'__Host-learn-google-code='));return {at,user:(await r.json()).user,session:cookie(r,'__Host-learn-session=')};};
+const one=await signIn();assert.equal(one.at.url.searchParams.get('access_type'),'offline');assert.match(one.at.url.searchParams.get('prompt'),/consent/);
+const stored=sqlite.prepare('SELECT * FROM google_drive_grants WHERE uid=?').get(one.user.id);assert(stored&&!JSON.stringify(stored).includes('never-store-refresh'));
+const identityFetch=globalThis.fetch;let refreshReply=()=>Response.json({access_token:'short-lived',expires_in:3599,scope:'openid '+scope,token_type:'Bearer'}),refreshes=0;
+globalThis.fetch=async(url,options)=>{
+ if(url==='https://oauth2.googleapis.com/token'&&options.body.get('grant_type')==='refresh_token'){refreshes++;assert.equal(options.body.get('refresh_token'),'never-store-refresh');return refreshReply();}
+ if(url==='https://github.com/login/oauth/access_token')return Response.json({access_token:'gh'});
+ if(url==='https://api.github.com/user')return Response.json({id:githubId,login:'octo'});
+ return identityFetch(url,options);
+};
+let githubId=42;
+const drivePost=(who,extra={})=>call('/drive/token','POST',{origin:true,cookie:who.session,id:who.user.id,...extra});
+const got=await (await drivePost(one)).json();assert.equal(got.accessToken,'short-lived');assert.equal(got.googleSub,subject);assert(!JSON.stringify(got).includes('never-store'));
+assert.equal((await call('/drive/token','POST',{origin:true,cookie:one.session})).status,401);
+assert.equal((await call('/drive/token','POST',{cookie:one.session,id:one.user.id})).status,401);
+assert.equal((await call('/drive/token','GET',{origin:true,cookie:one.session,id:one.user.id})).status,405);
+// A row copied to another account cannot be opened there.
+subject='423456789012345678901';drive=false;const two=await signIn('/login?drive=0&return='+encodeURIComponent(origin+'/'));
+drive=true;assert.equal(two.at.url.searchParams.get('access_type'),'online');assert.equal((await drivePost(two)).status,404);
+sqlite.prepare('INSERT INTO google_drive_grants VALUES(?,?,?,1)').run(two.user.id,subject,stored.refresh_cipher);const before2=refreshes;
+assert.equal((await drivePost(two)).status,404);assert.equal(refreshes,before2);assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM google_drive_grants WHERE uid=?').get(two.user.id).n,0);
+// Temporary Google trouble keeps access; removal in the Google account forgets it.
+refreshReply=()=>Response.json({error:'internal'},{status:500});assert.equal((await drivePost(one)).status,502);
+refreshReply=()=>Response.json({access_token:'broad',expires_in:10,scope:'https://www.googleapis.com/auth/drive'});
+const keep=sqlite.prepare('SELECT * FROM google_drive_grants WHERE uid=?').get(one.user.id);assert(keep);assert.equal((await drivePost(one)).status,404);
+sqlite.prepare('INSERT OR REPLACE INTO google_drive_grants VALUES(?,?,?,?)').run(...Object.values(keep));
+refreshReply=()=>Response.json({error:'invalid_grant'},{status:400});assert.equal((await drivePost(one)).status,404);assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM google_drive_grants WHERE uid=?').get(one.user.id).n,0);
+console.log('PASS Google OIDC signed JWT, issuer/audience/expiry/nonce, PKCE, browser state/cookie, encrypted one-time grants, 28 concurrent claims, decline, two-account isolation, native proof, legacy protected; one sign-in keeps encrypted Drive access.');

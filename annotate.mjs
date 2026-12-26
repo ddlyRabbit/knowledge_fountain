@@ -112,7 +112,7 @@ export function choosePdfExport(host,total,current){
       }catch(e){error.textContent=e.message;}};
       panel.append(button);
     }
-    host.querySelector(".ink-tools")?.before(panel);select.focus();
+    host.querySelector("header")?.after(panel);select.focus();
   });
 }
 export async function selectPdfPages(file,selection){
@@ -169,6 +169,35 @@ export async function deliverPdfExport(file,mode,{signal=new AbortController().s
   return /SoMLearnIOS/.test(navigator.userAgent)?{presented:true}:{downloaded:true,shareFallback:mode==="share"};
 }
 const ZOOMS = [0.5, 0.67, 0.8, 1, 1.5, 2, 2.5, 3];
+// Compact reader chrome, shared by the web and Android readers: icon buttons
+// that keep their names, and a status that never takes page space. It floats
+// over the page only while something slow is running or needs attention.
+const ICONS={pen:"m4 20 1.2-4.6L16.6 4a1.7 1.7 0 0 1 2.4 0l1 1a1.7 1.7 0 0 1 0 2.4L8.6 18.8zM14.5 6.1l3.4 3.4",highlight:"m9 14 8.4-9.6 3.2 3.2L11 16zM9 14l-2.4 3.4H10L11 16M4 21h16",erase:"m8.4 19-4.6-4.6a1.6 1.6 0 0 1 0-2.3l8.3-8.3a1.6 1.6 0 0 1 2.3 0l5 5a1.6 1.6 0 0 1 0 2.3L11.6 19zM8.5 7.8l7.2 7.2M8 19h12",move:"M12 3v18M3 12h18M12 3 9.6 5.4M12 3l2.4 2.4M12 21l-2.4-2.4M12 21l2.4-2.4M3 12l2.4-2.4M3 12l2.4 2.4M21 12l-2.4-2.4M21 12l-2.4 2.4",undo:"M9 6 4.5 10.5 9 15M5 10.5h9a5 5 0 0 1 0 10h-3",redo:"m15 6 4.5 4.5L15 15M19 10.5h-9a5 5 0 0 0 0 10h3",finger:"M9 11.5V5a1.6 1.6 0 0 1 3.2 0v5.5M12.2 10.6a1.6 1.6 0 0 1 3.2.3M15.4 11.5a1.6 1.6 0 0 1 3.1.6v3.2c0 3.2-2.2 5.7-5.4 5.7-2.5 0-3.8-1-5-3l-2.4-3.9a1.5 1.5 0 0 1 2.4-1.8L9 14",continuous:"M6 3v5h12V3M6 21v-5h12v5M3 12h18",spread:"M12 5v15M3.5 5H12v15H3.5zM12 5h8.5v15H12",fit:"M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",less:"M5 12h14",more:"M12 5v14M5 12h14",prev:"m14.5 5-7 7 7 7",next:"m9.5 5 7 7-7 7",download:"M12 15V4M8 7.5 12 3.6l4 3.9M5 13v6.5h14V13",save:"M7 18.5a4 4 0 0 1-.6-7.9 5.8 5.8 0 0 1 11.2-.6 4.3 4.3 0 0 1-.4 8.5M12 21v-8M9 15.6l3-3 3 3",close:"m6 6 12 12M18 6 6 18",list:"M9 6h11M9 12h11M9 18h11M4.5 6h.1M4.5 12h.1M4.5 18h.1"};
+export function compactReader(dialog){
+  const names={"#download":"download","#save":"save","#close":"close","#undo":"undo","#redo":"redo","#continuous":"continuous","#spread":"spread","#less":"less","#more":"more","#fit":"fit","#prev":"prev","#next":"next","#list":"list"};
+  for(const tool of ["pen","highlight","erase","move"])for(const kind of ["tool","mode"])names[`[data-${kind}=${tool}]`]=tool;
+  const svg=name=>'<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+ICONS[name]+'"/></svg>';
+  for(const [selector,name] of Object.entries(names)){
+    const b=dialog.querySelector(selector);if(!b)continue;
+    const label=b.getAttribute("aria-label")||b.textContent.trim();
+    b.setAttribute("aria-label",label);b.title||=label;b.innerHTML=svg(name);
+  }
+  const finger=dialog.querySelector(".ink-finger");if(finger){finger.title="Finger drawing";finger.insertAdjacentHTML("beforeend",svg("finger"));}
+  // Handwriting cleanup is switched off; its controls stay out of the way.
+  if(globalThis.learnHandwritingCleanup!==true){
+    for(const b of dialog.querySelectorAll("#clean-ink,#cancel-cleanup"))b.classList.add("ink-off");
+    // Give back the space of a recognition model downloaded earlier.
+    globalThis.caches?.keys().then(keys=>keys.filter(k=>k.startsWith("som-trocr-")).forEach(k=>caches.delete(k))).catch(()=>{});
+  }
+  const status=dialog.querySelector(":scope > [role=status]");let timer;
+  const update=()=>{
+    clearTimeout(timer);status.classList.remove("show");
+    const text=status.textContent.trim();
+    if(/^(Opening|Preparing|Collecting|Reading|Downloading|Checking)\b.*…|· Retrying/.test(text))timer=setTimeout(()=>status.classList.add("show"),500);
+    else if(!/Sync pending|Retained locally/i.test(text)&&/couldn|cannot|can’t|can't|unable|not saved|not yet durable|failed|expired|error|unavailable|changed|Auto-save pending\.|Update required|PDF saved|picker opened|backup prepared/i.test(text)){status.classList.add("show");timer=setTimeout(()=>status.classList.remove("show"),6000);}
+  };
+  new MutationObserver(update).observe(status,{childList:true,characterData:true,subtree:true});update();
+}
 export async function openReader(lib, blob, start, name, resume) {
   const nativeReaderKey=crypto.randomUUID(),readOnly=resume?.readOnly===true;
   const cannotStart=()=>readOnly||window.learnReleasePolicy?.required===true;
@@ -177,23 +206,26 @@ export async function openReader(lib, blob, start, name, resume) {
   dialog.setAttribute("aria-label",readOnly?"Read-only PDF":"Annotate PDF");
   if(readOnly)dialog.dataset.membershipReadOnly="true";
   dialog.innerHTML = `
-    <header><strong></strong><button id="download">Export PDF</button>
-      <button id="save">Save marks</button><button id="close" aria-label="Close PDF editor">✕</button></header>
-    <div class="ink-tools">
-      <div><button data-tool="pen" aria-pressed="true">Pen</button>
+    <header><strong></strong>
+      <div class="ink-tools">
+        <button data-tool="pen" aria-pressed="true">Pen</button>
         <input type="color" aria-label="Pen color" value="#214bcb">
         <button data-tool="highlight" aria-pressed="false">Highlight</button>
         <button data-tool="erase" aria-pressed="false">Eraser</button>
-        <button data-tool="move" aria-pressed="false">Move</button></div>
-      <div><button id="undo">Undo</button><button id="clean-ink">Clean handwriting</button><button id="cancel-cleanup" hidden>Cancel cleanup</button><label><input type="checkbox"> Finger drawing</label></div>
-      <div><button id="prev" aria-label="Previous page">‹</button>
+        <button data-tool="move" aria-pressed="false">Move</button>
+        <button id="undo">Undo</button><button id="clean-ink">Clean handwriting</button><button id="cancel-cleanup" hidden>Cancel cleanup</button>
+        <label class="ink-finger"><input type="checkbox"><span class="ink-name">Finger drawing</span></label>
+        <span class="ink-gap"></span>
+        <button id="continuous" aria-pressed="false" title="Toggle continuous scrolling">Continuous</button><button id="spread" aria-pressed="false" title="Show two pages side by side">Two pages</button>
+        <button id="less" aria-label="Zoom out">−</button><button id="fit">Fit</button><button id="more" aria-label="Zoom in">+</button>
+      </div>
+      <div class="ink-nav"><button id="prev" aria-label="Previous page">‹</button>
         <input aria-label="Page number" type="number" min="1"><span id="total"></span>
         <button id="next" aria-label="Next page">›</button></div>
-      <div><button id="continuous" aria-pressed="false" title="Toggle continuous scrolling">Continuous</button><button id="spread" aria-pressed="false" title="Show two pages side by side">Two pages</button><button id="less" aria-label="Zoom out">−</button><button id="fit">Fit</button>
-        <button id="more" aria-label="Zoom in">+</button></div>
-    </div>
+      <button id="download">Export PDF</button><button id="save">Save marks</button><button id="close" aria-label="Close PDF editor">✕</button></header>
     <div class="ink-scroll" tabindex="0" role="region" aria-label="PDF pages. Up and down scroll. Left and right change pages."></div>
     <div role="status">Opening PDF…</div>`;
+  compactReader(dialog);
   const $ = selector => dialog.querySelector(selector);
   const scroll = $(".ink-scroll"), status = $('[role="status"]');
   const input = $("input[type=number]");
@@ -394,7 +426,7 @@ export async function openReader(lib, blob, start, name, resume) {
   function fitLastPage(){
     if(!continuous||!slots.length)return;
     const last=slots[slots.length-1].paper;
-    last.style.marginBottom=Math.max(12,scroll.clientHeight-12-parseFloat(last.style.height))+"px";
+    last.style.marginBottom=Math.max(6,scroll.clientHeight-6-parseFloat(last.style.height))+"px";
   }
   function release(slot){
     slot.nativePencilDispose?.();slot.nativePencilDispose=null;

@@ -238,31 +238,30 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
     <header>
       <button id="list" aria-pressed="false">Checklist</button>
       <strong></strong>
-      <button id="download">Export PDF</button>
-      <button id="close" aria-label="Close reader">✕</button>
-    </header>
-    <div class="ink-tools">
-      <div>
+      <div class="ink-tools">
         <button data-mode="pen" aria-pressed="true">Pen</button>
         <input aria-label="Ink color" type="color" value="#214bcb">
         <input aria-label="Line thickness" type="range" min="0.6" max="4.2" step="0.2" value="1.8">
         <button data-mode="highlight" aria-pressed="false">Highlight</button>
         <button data-mode="erase" aria-pressed="false">Eraser</button>
+        <button id="undo">Undo</button><button id="redo">Redo</button><button id="clean-ink">Clean handwriting</button><button id="cancel-cleanup" hidden>Cancel cleanup</button>
+        <button id="fit" aria-label="Fit to width">Fit</button>
       </div>
-      <div><button id="undo">Undo</button><button id="redo">Redo</button><button id="clean-ink">Clean handwriting</button><button id="cancel-cleanup" hidden>Cancel cleanup</button></div>
-      <div>
+      <div class="ink-nav">
         <button id="prev" aria-label="Previous page">‹</button>
         <input aria-label="Page number" type="number" min="1">
         <span id="count"></span>
         <button id="next" aria-label="Next page">›</button>
-        <button id="fit" aria-label="Fit to width">Fit</button>
       </div>
-    </div>
+      <button id="download">Export PDF</button>
+      <button id="close" aria-label="Close reader">✕</button>
+    </header>
     <div class="reading-area">
       <section hidden class="day-list"></section>
       <div class="native-surface"></div>
     </div>
     <div role="status">Opening PDF…</div>`;
+  editor.compactReader(dialog);
   const $ = selector => dialog.querySelector(selector);
   const paper = $(".native-surface"), list = $(".day-list"), status = $("[role=status]");
   const input = $("input[type=number]");
