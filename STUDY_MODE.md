@@ -115,7 +115,8 @@ Android matrix and release signing checks must complete before merging.
 The embedded editor is the Notebooks app's own `web/` (the same one the Ubuntu
 app ships), copied by `node scripts/vendor-notebooks.mjs --source <repo>/web
 --sync --revision <sha>`. Learn's changes are the exact text edits listed in
-`EDITS` in that script plus three Learn-only files; a sync stops if upstream
+`EDITS` in that script and `scripts/notebooks-learn-sync.mjs` (faster Drive sync,
+same files in Drive) plus three Learn-only files; a sync stops if upstream
 text they rely on has changed. Notebooks does not update here by itself.
 
 - **One notebook per course.** Starting a course (first lesson opened or item

@@ -895,7 +895,7 @@
       var session=acct;
       if(previewMode||updateRequired()||!signedIn()||!googleSubject(session)||step.sec==="quiz")return;
       var same=function(){return acct===session||ownerFor(acct)===ownerFor(session);};
-      setTimeout(function(){if(same())import("/c++/course-notebook-setup.mjs").then(function(m){return m.setUpCourseNotebook({owner:ownerFor(session),course:course,plan:PLAN,day:d,step:step,current:same});}).catch(function(e){console.warn("Course notebook will be set up later:",e.message);});},2500);
+      setTimeout(function(){if(same())import("/c++/course-notebook-setup.mjs").then(function(m){return m.setUpCourseNotebook({owner:ownerFor(session),course:course,plan:PLAN,day:d,step:step,current:same});}).catch(function(e){console.warn("Course notebook will be set up later:",e.message);});},1000);
     }
     function setCheck(step, on) {
       if(on)startNotebook(step);

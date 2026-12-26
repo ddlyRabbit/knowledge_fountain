@@ -116,7 +116,7 @@
     },
     "src/app.js": {
       "upstream": "736b06f2b3e1973c674eb6daef3aed11259b60d2b8c5294e6e07ecee3dd1d2fe",
-      "learn": "d7370c945ab3784588c0fdbf29da87895a2aeb5f894d1f7e68d814f0c4c56ead"
+      "learn": "14a94bd4b8e5b52092c926eee63965fbaaccf496d668a43901149ce87bf75ff1"
     },
     "src/audio.js": {
       "upstream": "03fa9d99c685494f8a822aafb63a0dff095a14a6937d359879c3823ba7af3e63",
@@ -136,7 +136,7 @@
     },
     "src/cloud.js": {
       "upstream": "3a4ea5348dc4ab3bb35ae1745f5da83e6fbc528e06a8ebf9a0baf2f17074def6",
-      "learn": "3a4ea5348dc4ab3bb35ae1745f5da83e6fbc528e06a8ebf9a0baf2f17074def6"
+      "learn": "0267cadfe75e81b76873953ed05dca84e999ea18e5cc304a33af7b3c4c7a9828"
     },
     "src/color-picker.js": {
       "upstream": "c22a229ba5593756f4711d852c5fbb3caabe3e1d515b8565e562ead878db535b",
@@ -152,7 +152,7 @@
     },
     "src/course-notebooks.js": {
       "upstream": "489ff057ffba037c5392ab40079ba8d2541d3d978136c18984a5c6ff8ac98a24",
-      "learn": "489ff057ffba037c5392ab40079ba8d2541d3d978136c18984a5c6ff8ac98a24"
+      "learn": "bb54fb501cfc30864b317b52c2c4ef1db5b98ab2e481a41b6b5bc67de1135cc6"
     },
     "src/course-pdfs.js": {
       "upstream": "2ce3684bf3ff086a30b70574124d2c9a245e9b3f9568a53d15994279572d1d44",
@@ -180,7 +180,7 @@
     },
     "src/folder-model.js": {
       "upstream": "6a79feb4cab476cbc2153f0ff9316b544d2e1cd3062cee61c2063af30266f92f",
-      "learn": "6a79feb4cab476cbc2153f0ff9316b544d2e1cd3062cee61c2063af30266f92f"
+      "learn": "05a5928b6f0ad30a99da2e2a1b0a02aca95b203c19a2e8f6d4ab99592c118a89"
     },
     "src/folder-ui.js": {
       "upstream": "f0027c132305ec6d45a52aea0f94d110ed5e22bf0a8c3262dfdf00fc30767f45",
@@ -528,7 +528,7 @@
     },
     "src/sync.js": {
       "upstream": "2d00d19cde7cb0c6380cfe96f4a5853cd5407f20577d6ad5058e8ac5aabcb6b9",
-      "learn": "2d00d19cde7cb0c6380cfe96f4a5853cd5407f20577d6ad5058e8ac5aabcb6b9"
+      "learn": "6748321aefeb3ac7cf9c2294d1e1d478b52bf42db0f27e96f1d7aaa9cca2fa44"
     },
     "src/text-blocks.js": {
       "upstream": "db46728691e9b38487fa9eb708b285dad877c92d98bbcdfd78c1d5063340e5a4",

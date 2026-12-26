@@ -29,7 +29,7 @@ export class CourseNotebooks{
   // Drive is slow or temporarily offline. The UI schedules a fresh sync after
   // opening. Discover first only for an uncached identity (including remote
   // deletion tombstones), before deterministic creation.
-  if(online&&!doc){try{await this.sync.sync('google');}catch{pending=true;}}
+  if(online&&!doc){try{await (this.sync.syncDocument?this.sync.syncDocument(id,'google'):this.sync.sync('google'));}catch{pending=true;}}
   else if(doc)pending=true;
   const active=await this.connection();if(active.accountId!==b.accountId)throw Error('Drive account changed; reopen course notes.');
   doc=await this.library.get(id);

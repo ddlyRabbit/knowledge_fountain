@@ -24,7 +24,7 @@ export async function setUpCourseNotebook({owner,course,plan,day,step,current}){
     await fileCourseNotebook(library,doc.id,binding);
     const check=async()=>{if(!ready())throw Error("Account changed.");};
     await syncFolderCatalog(library,binding,await sync._backend(binding),{check});
-    await sync.sync("google");
+    await (sync.syncDocument?sync.syncDocument(doc.id):sync.sync("google"));
     try{localStorage.setItem(key,"1");}catch{}
     return true;
   }finally{running.delete(key);}

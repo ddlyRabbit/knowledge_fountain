@@ -7,6 +7,7 @@ import {readFileSync,writeFileSync,readdirSync,mkdirSync,rmSync,statSync} from "
 import {join,dirname,resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 import assert from "node:assert/strict";
+import {SYNC_EDITS} from "./notebooks-learn-sync.mjs";
 const root=fileURLToPath(new URL("../",import.meta.url)), dest=join(root,"notebooks");
 const manifest=join(root,"notebooks-vendor.json"), args=process.argv.slice(2);
 const source=args.includes("--source")?resolve(args[args.indexOf("--source")+1]):null;
@@ -46,6 +47,7 @@ const EDITS={
     ["Typed notes, PDF text and confidently recognized handwriting are indexed without changing your original ink. Optional on-device recognition needs one model download. Scanned PDFs","Typed notes and PDF text are indexed without changing your original ink. Scanned PDFs"],
     ["this.renderResults(session),'primary'),enable,session.status","this.renderResults(session),'primary'),session.status"]]
 };
+for(const [p,edits] of Object.entries(SYNC_EDITS))EDITS[p]=[...(EDITS[p]||[]),...edits];
 function edit(p,text){for(const [from,to] of EDITS[p]||[]){assert.ok(text.includes(from),"Review upstream "+p+" before repinning: "+from.slice(0,80));text=text.replace(from,()=>to);}return text;}
 function transform(p,bytes){
   if(p==="index.html")return Buffer.from(edit(p,bytes.toString()

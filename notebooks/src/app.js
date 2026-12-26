@@ -1366,7 +1366,7 @@ async function runSync(provider,expectedAccountId=null){
 }
 function scheduleSync(immediate=false){const epoch=++syncEpoch;clearTimeout(syncTimer);if(updateRequired()){syncStatus('Update required');return;}if(syncQueueUI.paused){syncStatus('Sync paused');return;}if(!navigator.onLine){syncStatus('Offline');return;}if(!immediate&&current?.provider)syncStatus('Sync pending');syncTimer=setTimeout(async()=>{if(updateRequired()||syncQueueUI.paused||!navigator.onLine||drawing||objectEditor.drag||pinch)return;try{
  syncStatus('Syncing…');
- const {results,folders}=await syncQueueUI.track(async()=>(await adoptLocalWork(),{results:await sync.syncAll(),folders:await folderUI.syncCatalog()}));const access=await reconcileDriveView();if(!results.length&&!folders.changed&&!folders.failed){if(!access)await refreshLibrary();syncStatus(current?.provider?'Sync pending':'Local');return;}
+ const {results,folders}=await syncQueueUI.track(async()=>{await adoptLocalWork();const catalog=folderUI.syncCatalog();catalog.catch(()=>{});let first=[];try{const result=await sync.syncDocument?.(current?.id);if(result){first=[{status:'fulfilled',result}];const impact=syncViewImpact(result);if(current&&impact.refresh){await refreshCurrentFromSync(impact);first=[];}}}catch{/* reported by the full sync below */}return {results:[...first,...await sync.syncAll()],folders:await catalog};});const access=await reconcileDriveView();if(!results.length&&!folders.changed&&!folders.failed){if(!access)await refreshLibrary();syncStatus(current?.provider?'Sync pending':'Local');return;}
  const failed=folders.failed||results.some(r=>r.status==='rejected');
  if(failed){syncStatus('Sync pending');}
  else syncStatus(epoch===syncEpoch?'Synced':'Sync pending');
