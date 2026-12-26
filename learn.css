@@ -572,6 +572,8 @@ body:has(.ink-reader[open]){overflow:hidden}
 @container ink-bar (max-width:899px){.ink-reader .ink-tools{order:9;flex:1 0 100%;justify-content:safe center}}
 @container ink-bar (max-width:460px){
   .ink-reader .ink-tools{gap:0}.ink-reader .ink-gap{width:0}
+  .ink-reader>header strong{flex-basis:0;padding:0}.ink-reader .ink-nav{padding:0;gap:0}
+  .ink-reader>header>button,.ink-reader .ink-nav button{min-width:34px;width:34px!important;padding:0!important}.ink-reader>header>button{margin-inline:-1px}
   .ink-reader :is(.ink-tools button,.ink-finger){min-width:32px;padding:0 5px}.ink-reader .ink-tools input[type=color]{width:30px;min-width:30px}
 }
 /* Read by assistive technology at all times; drawn over the page only when a
@@ -631,3 +633,14 @@ body:has(.ink-reader[open]){overflow:hidden}
 .provider-signin{display:inline-flex;align-items:center;justify-content:center;min-width:198px;min-height:44px;padding:0;background:transparent;border:0;box-shadow:none}.provider-signin img{display:block;width:auto;height:44px;max-width:100%;object-fit:contain}.provider-signin:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 
 .release-policy-banner{position:relative;z-index:3;display:flex;align-items:center;gap:.7rem;padding:.65rem 1rem;border-block-end:1px solid var(--border,#888);background:var(--card);color:var(--ink);flex-wrap:wrap}.release-policy-banner[hidden]{display:none}.release-policy-banner p{margin:0;font-size:.85rem;flex:1 1 240px}.release-policy-banner p:empty{display:none}
+
+.sign-in-dialog{box-sizing:border-box;width:min(440px,calc(100vw - 24px));padding:24px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);font:400 15px/1.5 var(--sans);box-shadow:0 20px 60px #0005}
+.sign-in-dialog::backdrop{background:#0007}
+.sign-in-dialog h2{margin:0 0 8px;font-size:22px}
+.sign-in-dialog p{margin:0 0 14px}
+.sign-in-dialog dl{margin:0 0 14px;display:grid;gap:12px}
+.sign-in-dialog dt{font-weight:650}
+.sign-in-dialog dd{margin:-10px 0 0;color:var(--ink2)}
+.sign-in-dialog .muted{font-size:13.5px}
+.sign-in-dialog a{color:var(--accent)}
+.sign-in-dialog .row{display:flex;justify-content:flex-end;gap:10px;margin:0}

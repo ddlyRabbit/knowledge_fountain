@@ -266,7 +266,7 @@ export function createStudyHost(host,{onOpen=()=>{},onClose=()=>{},onResize=()=>
   const refreshGuestAuth=()=>{if(active&&!driveStatus?.()?.owner)guestStatus();};
   function guestStatus(){
     const provider=window.learnAuthProvider||document.body.dataset.authProvider;
-    const label=provider==="google"?"Continue with Google":provider==="github"?"Sign in with GitHub":"Sign in";
+    const label=provider==="google"?"Sign in":provider==="github"?"Sign in with GitHub":"Sign in";
     status.hidden=false;status.replaceChildren(document.createTextNode("Sign in to Learn to open your notebook. "));
     if(provider==="google"&&googleSignIn)status.append(primary(label,()=>googleSignIn()));
     else{const link=document.createElement("a");link.className="btn primary";link.textContent=label;link.href=loginHref?.()||"/c++/#/settings";status.append(link);}

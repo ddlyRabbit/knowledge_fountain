@@ -85,7 +85,7 @@ async function googleAccess(env,fetcher){
  const iat=Math.floor(Date.now()/1000);
  const unsigned=b64(enc.encode(JSON.stringify({alg:'RS256',typ:'JWT'})))+'.'+b64(enc.encode(JSON.stringify({iss:email,scope:'https://www.googleapis.com/auth/androidpublisher',aud:'https://oauth2.googleapis.com/token',iat,exp:iat+300})));
  const assertion=unsigned+'.'+b64(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key,enc.encode(unsigned)));
- const res=await fetcher('https://oauth2.googleapis.com/token',{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion})});
+ const res=await fetcher('https://oauth2.googleapis.com/token',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion})});
  if(!res.ok)throw new StoreFault('Google Play verification unavailable.');
  const body=await boundedJson(res);
  if(typeof body.access_token!=='string'||!body.access_token||body.access_token.length>8192||String(body.token_type).toLowerCase()!=='bearer')throw new StoreFault('Google Play verification unavailable.');
@@ -96,7 +96,7 @@ async function googleCall(env,fetcher,app,path,method='GET'){
  const packageName=APPS[app]?.google;if(!packageName)invalid();
  const access=await googleAccess(env,fetcher);
  const url='https://androidpublisher.googleapis.com/androidpublisher/v3/applications/'+encodeURIComponent(packageName)+path;
- const res=await fetcher(url,{method,redirect:'error',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+access,Accept:'application/json',...(method==='POST'?{'Content-Type':'application/json'}:{})},...(method==='POST'?{body:'{}'}:{})});
+ const res=await fetcher(url,{method,redirect:'manual',signal:AbortSignal.timeout(15000),headers:{Authorization:'Bearer '+access,Accept:'application/json',...(method==='POST'?{'Content-Type':'application/json'}:{})},...(method==='POST'?{body:'{}'}:{})});
  if(!res.ok){if(NOT_FOUND.has(res.status))throw new StoreFault('Store receipt no longer available.',404);throw new StoreFault('Google Play verification unavailable.');}
  return method==='GET'?boundedJson(res):null;
 }
@@ -109,7 +109,7 @@ export async function verifyPubSub(req,env,fetcher=fetch){
   const p=token.split('.'),h=JSON.parse(dec.decode(unb64(p[0]))),c=JSON.parse(dec.decode(unb64(p[1])));
   const now=Math.floor(Date.now()/1000);
   if(h.alg!=='RS256'||typeof h.kid!=='string'||h.kid.length>256||!['accounts.google.com','https://accounts.google.com'].includes(c.iss)||c.aud!==env.MEMBERSHIP_PLAY_RTDN_AUDIENCE||c.email!==env.MEMBERSHIP_PLAY_RTDN_SERVICE_ACCOUNT||c.email_verified!==true||!positive(c.exp)||!positive(c.iat)||c.exp<=now||c.iat>now+60||c.exp-c.iat>3600)return false;
-  const res=await fetcher('https://www.googleapis.com/oauth2/v3/certs',{redirect:'error',signal:AbortSignal.timeout(15000)});if(!res.ok)return false;
+  const res=await fetcher('https://www.googleapis.com/oauth2/v3/certs',{redirect:'manual',signal:AbortSignal.timeout(15000)});if(!res.ok)return false;
   const data=await boundedJson(res),keys=Array.isArray(data.keys)?data.keys.filter(k=>k.kid===h.kid&&k.kty==='RSA'&&(!k.alg||k.alg==='RS256')):[];
   if(keys.length!==1)return false;
   const key=await crypto.subtle.importKey('jwk',keys[0],{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['verify']);

@@ -22,6 +22,11 @@ await Promise.all([[1200,800,"tablet-land"],[800,1200,"tablet-port"],[390,844,"p
  const box=q=>p.locator(q).boundingBox(),bar=await box(".ink-reader>header"),page=await box(".ink-scroll");
  assert.ok(bar.height<=(w>=1000?52:96),name+" reader bars "+bar.height);
  assert.ok(Math.abs(page.y-bar.height)<2&&Math.abs(page.y+page.height-h)<2,name+" page fills the rest "+JSON.stringify(page));
+ // Signed-in readers also have Save; with a three-digit page count it must
+ // still fit, on the narrowest phone too.
+ await p.evaluate(()=>{const s=document.querySelector(".ink-reader #save");s.dataset.was=s.disabled;s.disabled=false;const c=document.querySelector(".ink-reader .ink-nav span");c.dataset.was=c.textContent;c.textContent="/ 300";});
+ for(const width of w<500?[w,360,320]:[w]){await p.setViewportSize({width,height:h});await p.waitForTimeout(60);assert.ok((await box(".ink-reader>header")).height<=(w>=1000?52:96),width+" px keeps its bars with Save shown");}
+ await p.setViewportSize({width:w,height:h});await p.evaluate(()=>{const s=document.querySelector(".ink-reader #save");s.disabled=s.dataset.was==="true";const c=document.querySelector(".ink-reader .ink-nav span");c.textContent=c.dataset.was;});
  const status=p.locator(".ink-reader>[role=status]"),shown=()=>status.evaluate(e=>Number(getComputedStyle(e).opacity)>0.5);
  assert.match(await status.textContent(),/Saved on this device/);assert.equal(await shown(),false,"routine saving stays quiet");
  await status.evaluate(e=>{e.textContent="Preparing download…";});await p.waitForTimeout(900);assert.equal(await shown(),true,"slow work shows over the page");

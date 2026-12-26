@@ -12,7 +12,7 @@ const random=()=>b64(crypto.getRandomValues(new Uint8Array(32)));
 const proof=/^[A-Za-z0-9_-]{43}$/;
 const token=/^[A-Za-z0-9_.-]{1,4096}$/;
 const subject=/^[A-Za-z0-9._-]{1,255}$/;
-const noRedirect={redirect:"error"};
+const noRedirect={redirect:"manual"};
 const keyBytes=env=>unb64(env.SOM_APPLE_REVOKE_KEY||"");
 export const appleEnabled=env=>env.SOM_APPLE_AUTH==="1"&&/^[A-Z0-9]{10}$/.test(env.SOM_APPLE_TEAM_ID||"")&&/^[A-Z0-9]{10}$/.test(env.SOM_APPLE_KEY_ID||"")&&typeof env.SOM_APPLE_PRIVATE_KEY==="string"&&env.SOM_APPLE_PRIVATE_KEY.includes("BEGIN PRIVATE KEY")&&(()=>{try{return keyBytes(env).length===32;}catch{return false;}})();
 function nativeOnly(req){return new URL(req.url).origin===API&&!req.headers.has("Origin");}

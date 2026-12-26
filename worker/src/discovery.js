@@ -84,10 +84,10 @@ ${head(c.path,c.title,c.description,courseInfo(c))}
 .library p{font-size:1.15rem;line-height:1.6}.library .access{margin:2rem 0;padding:1.5rem;border-radius:var(--radius);background:var(--card);box-shadow:var(--raised)}
 .library .access p{font-size:1rem;margin:0 0 1.25rem}.library .access a{display:inline-block;margin:0 1rem .5rem 0}
 .library .access a.plan-action{color:var(--on-color);display:inline-flex}.library main a:not(.plan-action){color:var(--accent);text-decoration:underline}</style>${legalFooterCSS}</head>
-<body class="library"><header><div class="wrap"><a class="brand" href="/">Society of Mind <span>Learn</span></a></div></header><main class="wrap"><a href="/">← All courses</a>
+<body class="library" data-auth-provider="${authProvider==="google"?"google":"github"}"><header><div class="wrap"><a class="brand" href="/">Society of Mind <span>Learn</span></a></div></header><main class="wrap"><a href="/">← All courses</a>
 <h1>${escape(c.title)}</h1><p>${escape(c.description)}</p>
 <section class="access"><p>Sign in with ${providerName} to see your courses. If you have access, this course will appear in your library.</p>
-<a class="plan-action" rel="nofollow" href="https://api.societyofmind.co/login?return=https%3A%2F%2Flearn.societyofmind.co%2F">Sign in with ${providerName}</a>
+<a class="plan-action" rel="nofollow" href="https://api.societyofmind.co/login?return=https%3A%2F%2Flearn.societyofmind.co%2F">${authProvider==="google"?"Sign in":"Sign in with "+providerName}</a>${authProvider==="google"?'<script type="module" src="/c++/sign-in.mjs"></script>':""}
 <a rel="nofollow" href="/c++/?course=${id}">Open with existing access →</a></section>
 </main><footer class="wrap">${legalFooterLinks()}</footer></body></html>`;
 }

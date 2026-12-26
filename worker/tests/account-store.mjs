@@ -17,7 +17,7 @@ let nonce,sub='fixture.apple.1',revoked=0,exchanges=0;
 async function jwt(aud='co.societyofmind.notebooks',override={}){const h=enc(JSON.stringify({alg:'RS256',kid:'fixture'})),p=enc(JSON.stringify({iss:'https://appleid.apple.com',aud,sub,nonce,exp:Math.floor(Date.now()/1000)+300,iat:Math.floor(Date.now()/1000),...override}));return h+'.'+p+'.'+enc(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',rsa.privateKey,Buffer.from(h+'.'+p)));}
 globalThis.fetch=async(url,options)=>{
  if(url==='https://appleid.apple.com/auth/keys')return Response.json({keys:[jwk]});
- if(url==='https://appleid.apple.com/auth/token'){assert.equal(options.redirect,'error');exchanges++;return Response.json({id_token:await jwt(options.body.get('client_id')),refresh_token:'fixture-refresh-secret'});}
+ if(url==='https://appleid.apple.com/auth/token'){assert.equal(options.redirect,'manual');exchanges++;return Response.json({id_token:await jwt(options.body.get('client_id')),refresh_token:'fixture-refresh-secret'});}
  if(url==='https://appleid.apple.com/auth/revoke'){assert.equal(options.body.get('token'),'fixture-refresh-secret');revoked++;return new Response('',{status:200});}
  throw Error('unexpected fixture fetch '+url);
 };

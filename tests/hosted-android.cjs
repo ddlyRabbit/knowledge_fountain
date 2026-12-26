@@ -69,7 +69,7 @@ const server=createServer(async(req,res)=>{
   const context=await appContext();
   const page=await context.newPage();page.setDefaultTimeout(8000);
   await page.goto(url+"/");
-  await page.getByRole("link",{name:"Sign in with Google",exact:true}).waitFor();
+  await page.getByRole("link",{name:"Sign in",exact:true}).waitFor();
   assert.equal(await page.locator("#acct svg").getAttribute("viewBox"),"0 0 48 48");
   assert.equal(await page.getByRole("link",{name:"Sign in with GitHub",exact:true}).count(),0);
   await page.waitForFunction(()=>document.querySelector(".catalog-update-status").textContent.includes("Couldn't download courses"));
@@ -287,8 +287,9 @@ const server=createServer(async(req,res)=>{
   const googlePage=await googleContext.newPage();googlePage.setDefaultTimeout(10000);
   await googlePage.goto(url+"/c++/index.html#/settings");
   const card=googlePage.locator(".card.account");
-  await card.getByRole("link",{name:"Sign in with Google",exact:true}).waitFor();
-  await card.getByRole("link",{name:"Sign in with Google",exact:true}).click();
+  await card.waitFor();await googlePage.getByRole("link",{name:"Sign in",exact:true}).waitFor();
+  await googlePage.getByRole("link",{name:"Sign in",exact:true}).click();
+  await googlePage.getByRole("dialog",{name:"Sign in to Learn"}).getByRole("button",{name:"Continue to Google"}).click();
   await googlePage.waitForFunction(()=>sessionStorage.getItem("native-login-options"));
   assert.deepEqual(await googlePage.evaluate(()=>JSON.parse(sessionStorage.getItem("native-login-options"))),{course:"cpp",google:true,requestDrive:true});
   await googlePage.goto(url+"/c++/index.html?native-test=1#native-google-login");

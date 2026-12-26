@@ -12,7 +12,7 @@
   var authProviderKnown = document.body.dataset.authProvider === "google" || document.body.dataset.authProvider === "github";
   window.learnAuthProvider=authProvider;
   var storeAuthConfig={};
-  function signInLabel(){return legacyAndroidClient()?"Sign in with GitHub (existing Android)":authProvider==="google"?"Sign in with Google":authProvider==="github"?"Sign in with GitHub":"Sign in";}
+  function signInLabel(){return legacyAndroidClient()?"Sign in with GitHub (existing Android)":authProvider==="google"?"Sign in":authProvider==="github"?"Sign in with GitHub":"Sign in";}
   function legacyAndroidClient(){return !!window.tabletOffline&&typeof window.learnNativeSession?.consumeGoogle!=="function";}
   function showAuthProvider(value){
     if(value==="google"&&legacyAndroidClient())value="github";
@@ -2739,7 +2739,7 @@
       b.appendChild(el("span", null, "Sign in"));
       b.setAttribute("href", (window.__somIOSNative===true||storeAuthConfig.appleWebEnabled)?"#/settings":loginHref());
       b.setAttribute("aria-label",signInLabel());
-      b.setAttribute("title", signInLabel()+" to keep your progress and books in your account");
+      b.setAttribute("title", signInLabel()+" to keep your progress, books and notebooks in your account");
       b.classList.remove("in");
     }
   }
@@ -2770,8 +2770,10 @@
     if (!signedIn()) {
       c.innerHTML = '<div class="sec-h"><h3>Your account</h3><small>'+signInLabel()+' to sync checkmarks, notes, start dates and private book PDFs across devices.'+(authProvider==="google"&&!legacyAndroidClient()?" The same sign-in opens your notebooks.":"")+'</small></div>';
       var row = el("div", { "class": "row" });
-      var go = authProvider==="google"&&!legacyAndroidClient()?providerSignInButton("google",loginHref()):el("a", { "class": "btn primary gh", href: loginHref() }, signInLabel());
-      row.appendChild(go);
+      // The header's Sign in is the one Google button; the card needs its own
+      // only where the header leads here to choose between providers.
+      var google=authProvider==="google"&&!legacyAndroidClient(),choice=window.__somIOSNative===true||storeAuthConfig.appleWebEnabled;
+      if(!google||choice)row.appendChild(google?providerSignInButton("google",loginHref()):el("a", { "class": "btn primary gh", href: loginHref() }, signInLabel()));
       if(storeAuthConfig.appleEnabled&&window.__somIOSNative===true&&window.__somIOSAppleAuth){
         const apple=providerSignInButton("apple");apple.onclick=()=>window.__somIOSAppleAuth.signIn().catch(e=>toast(e.message,5000));row.appendChild(apple);
       }else if(storeAuthConfig.appleWebEnabled&&!legacyAndroidClient()){
@@ -2824,7 +2826,7 @@
         location.href=loginHref()+"&link="+encodeURIComponent(proof.code);
       }catch(e){toast(e.message,5000)}};row2.appendChild(link);
     }
-    if(authProvider==="google"&&!u.googleSub&&!u.appleLinked)row2.insertBefore(el("a",{"class":"btn primary",href:loginHref()},"Sign in with Google"),row2.firstChild);
+    if(authProvider==="google"&&!u.googleSub&&!u.appleLinked)row2.insertBefore(el("a",{"class":"btn primary",href:loginHref()},"Sign in"),row2.firstChild);
     if(storeAuthConfig.accountDeletion){
       const details=el("details",{"class":"account-delete"});details.appendChild(el("summary",null,"Delete account"));
       details.appendChild(el("p",{"class":"muted"},"Permanently delete the shared Society of Mind account and Learn-hosted synced progress, quizzes, annotations and PDF copies. Your own Drive, OneDrive and iCloud files, and device-local exports, stay yours. Export first. Store subscriptions must be cancelled in your store settings."));
@@ -2849,7 +2851,7 @@
     var h = location.hash, m = h.match(/^#login=([A-Za-z0-9_-]+)$/), appleLogin=h.match(/^#apple-login=([A-Za-z0-9_-]{32})$/), e = h.match(/^#login-error=(\w+)$/), nativeGoogle=tabletMode&&h==="#native-google-login";
     const place=(m||appleLogin||e||nativeGoogle)?takePlace():null;
     if (m || appleLogin || e || nativeGoogle) history.replaceState(null, "", location.pathname + location.search + (place&&!e?place.hash:"#/settings"));
-    if (e) acctMsg = { cancelled: "Sign-in was cancelled.", expired: "That sign-in took too long. Try again." }[e[1]] || "Sign-in didn't finish. Try again.";
+    if (e) acctMsg = { cancelled: "Sign-in was cancelled.", expired: "That sign-in took too long. Try again.", google: "Google sign-in could not be completed. Try again; if it repeats, the problem is on our side." }[e[1]] || "Sign-in didn't finish. Try again.";
     function legacyStart() {
     if (m || nativeGoogle) {
       const before=acct;

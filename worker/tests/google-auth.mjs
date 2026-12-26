@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import worker from '../src/index.js';
@@ -12,8 +13,11 @@ const publicKey={...(await crypto.subtle.exportKey('jwk',key.publicKey)),kid:'fi
 const b64=x=>Buffer.from(x).toString('base64url');
 let subject='123456789012345678901',nonce,pkce,drive=true,wrongSub=false,wrongClaim={},issued=0;
 async function jwt(claim){const h=b64(JSON.stringify({alg:'RS256',kid:'fixture'})),p=b64(JSON.stringify(claim));return h+'.'+p+'.'+b64(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key.privateKey,Buffer.from(h+'.'+p)));}
+// Cloudflare Workers throw on redirect:'manual', which once broke every sign-in.
+for(const f of fs.readdirSync(new URL('../src/',import.meta.url)))if(f.endsWith('.js'))assert.doesNotMatch(fs.readFileSync(new URL('../src/'+f,import.meta.url),'utf8'),/redirect\s*:\s*['"`]error/,f);
 globalThis.fetch=async(url,options)=>{
- if(url==='https://oauth2.googleapis.com/token'){assert.equal(await iosS256(options.body.get('code_verifier')),pkce);assert.equal(options.body.get('redirect_uri'),base+'/google/callback');assert.equal(options.redirect,'error');issued++;return Response.json({id_token:await jwt({iss:'https://accounts.google.com',aud:env.LEARN_GOOGLE_CLIENT_ID,sub:subject,nonce,exp:Math.floor(Date.now()/1000)+1000,iat:Math.floor(Date.now()/1000),name:'Fixture learner',email:'never-store@example.test',...wrongClaim}),scope:'openid profile email'+(drive?' '+scope:''),access_token:'fixture-secret-drive-token',refresh_token:'never-store-refresh',expires_in:3600,token_type:'Bearer'});}
+ if(options?.redirect&&!['follow','manual'].includes(options.redirect))throw TypeError('Invalid redirect value');
+ if(url==='https://oauth2.googleapis.com/token'){assert.equal(await iosS256(options.body.get('code_verifier')),pkce);assert.equal(options.body.get('redirect_uri'),base+'/google/callback');assert.equal(options.redirect,'manual');issued++;return Response.json({id_token:await jwt({iss:'https://accounts.google.com',aud:env.LEARN_GOOGLE_CLIENT_ID,sub:subject,nonce,exp:Math.floor(Date.now()/1000)+1000,iat:Math.floor(Date.now()/1000),name:'Fixture learner',email:'never-store@example.test',...wrongClaim}),scope:'openid profile email'+(drive?' '+scope:''),access_token:'fixture-secret-drive-token',refresh_token:'never-store-refresh',expires_in:3600,token_type:'Bearer'});}
  if(url==='https://www.googleapis.com/oauth2/v3/certs')return Response.json({keys:[publicKey]});
  if(url==='https://openidconnect.googleapis.com/v1/userinfo')return Response.json({sub:wrongSub?'99999':subject});
  throw Error('unexpected fetch');
@@ -53,7 +57,7 @@ const mres=await Promise.all(Array.from({length:6},()=>call('/notebooks-macos-se
 assert.equal(mres.filter(r=>r.ok).length,1);
 const mr=await mres.find(r=>r.ok).json();assert.equal(mr.user.id,otherResult.user.id);assert(mr.token&&mr.user.canonicalId&&!mr.driveGrant);
 const ma2=await start(macPath);delete env.SOM_MAC_ACCOUNT_AUTH;const beforeMac=issued;assert.equal((await callback(ma2)).status,503);assert.equal(issued,beforeMac);
-for(const claim of [{nonce:'wrong'},{aud:'wrong'},{iss:'https://evil.invalid'},{exp:1},{iat:9999999999}]){wrongClaim=claim;const bad=await start(),r=await callback(bad);assert.match(r.headers.get('Location'),/#login-error=expired$/);}
+for(const claim of [{nonce:'wrong'},{aud:'wrong'},{iss:'https://evil.invalid'},{exp:1},{iat:9999999999}]){wrongClaim=claim;const bad=await start(),r=await callback(bad);assert.match(r.headers.get('Location'),/#login-error=google$/);}
 assert.equal(sqlite.prepare('SELECT COUNT(*) n FROM google_identities').get().n,2);assert.equal(sqlite.prepare('SELECT login FROM users WHERE id=42').get().login,'legacy');assert(!JSON.stringify(sqlite.prepare('SELECT * FROM users').all()).includes('never-store'));
 
 // ---- One sign-in covers Drive: encrypted refresh token, short-lived access ----
