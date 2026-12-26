@@ -117,7 +117,7 @@ export class SyncEngine {
   // Skip what this page already sent after the listing above was made.
   const send=async(path,bytes,hash)=>{const sent=this.sent.get(key+path);if(sent&&sent.hash===hash&&(sent.busy||sent.at>=started))return sent.busy;const record={hash,at:Infinity,busy:null};record.busy=backend.upload(path,bytes).then(()=>{record.at=Date.now();record.busy=null;stats.uploaded++;},e=>{if(this.sent.get(key+path)===record)this.sent.delete(key+path);throw e;});this.sent.set(key+path,record);return record.busy;};
   const publish=async ours=>{
-  for(const doc of ours){
+  const records=async()=>{for(const doc of ours){
    if(doc.type==='pdf'&&!doc.deleted){
     const entry=originals.get(pdfPath(doc));
     if(entry&&entry.hash!==doc.contentHash)throw new Error('Remote original PDF version changed');
@@ -153,12 +153,17 @@ export class SyncEngine {
    if(events.length)await store(events[0]);await parallelEach(events.slice(1),4,store);
    await this.library.setCacheStates(learned);
   }
+  };
+  // Handwriting goes up beside the notebook's other records, not after them.
+  const writing=async()=>{
   const docByInk=new Map(ours.filter(x=>!x.deleted).map(d=>[inkDocumentId(d),d]));
   for(const {doc:inkId,page} of await this.ink.pendingPages()){
     const doc=docByInk.get(inkId);if(!doc||!cleanSegment(String(page)))continue;
     const ops=await this.ink.pending(inkId,page);
     for(const chunk of chunkOperations(ops)){const bytes=await encodeOps(chunk),hash=await sha256(bytes),path=opPath(doc,page,hash);const existing=inkEntries.get(path);if(existing&&existing.hash!==hash)throw new Error('Ink file hash collision');if(!existing)await send(path,bytes,hash);await this.library.setCacheState(key+path,hash);await this.ink.markSynced(inkId,page,chunk.map(o=>o.id));}
   }
+  };
+  await Promise.all([writing(),records()]);
   };
   // What was written here goes up before the rest of the library comes down.
   await publish(await mine());

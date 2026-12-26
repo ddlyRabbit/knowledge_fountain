@@ -288,8 +288,8 @@ const server=createServer(async(req,res)=>{
   const googlePage=await googleContext.newPage();googlePage.setDefaultTimeout(10000);
   await googlePage.goto(url+"/c++/index.html#/settings");
   const card=googlePage.locator(".card.account");
-  await card.waitFor();await googlePage.getByRole("link",{name:"Sign in",exact:true}).waitFor();
-  await googlePage.getByRole("link",{name:"Sign in",exact:true}).click();
+  await card.waitFor();await googlePage.getByRole("link",{name:"Sign in",exact:true}).first().waitFor();
+  await googlePage.getByRole("link",{name:"Sign in",exact:true}).first().click();
   await googlePage.getByRole("dialog",{name:"Sign in"}).getByRole("button",{name:"Continue with Google"}).click();
   await googlePage.waitForFunction(()=>sessionStorage.getItem("native-login-options"));
   assert.deepEqual(await googlePage.evaluate(()=>JSON.parse(sessionStorage.getItem("native-login-options"))),{course:"cpp",google:true,requestDrive:true});

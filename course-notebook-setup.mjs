@@ -15,12 +15,13 @@ export async function setUpCourseNotebook({owner,course,plan,day,step,current}){
     if(!ready()&&!await drive.autoConnectDrive({allowCreate:true}))return false;
     const grant=await (await import("/c++/membership-learn.mjs")).beginLearnWorkspace();
     const session=ready();if(!session||!grant.writable||!grant.stillCurrent())return false;
-    const [{Library},{InkStore},{SyncEngine},{CourseNotebooks},{fileCourseNotebook},{syncFolderCatalog}]=await Promise.all(["library","ink","sync","course-notebooks","learn-folder","folder-model"].map(f=>import("/c++/notebooks/src/"+f+".js")));
+    const [{Library},{InkStore},{SyncEngine},{CourseNotebooks},{fileCourseNotebook},{syncFolderCatalog},{writeHeadings}]=await Promise.all(["library","ink","sync","course-notebooks","learn-folder","folder-model","learn-headings"].map(f=>import("/c++/notebooks/src/"+f+".js")));
     const library=new Library();await library.open();
     const sync=new SyncEngine(library,await InkStore.open(),{cloudAdapter:drive.studyDriveAdapter,admitSync:()=>!!ready()&&window.learnReleasePolicy?.required!==true});
-    const binding={provider:"google",accountId:session.accountId};
-    const {document:doc}=await new CourseNotebooks({library,cloudAdapter:drive.studyDriveAdapter,sync}).open(sectionContext(course,plan,day,step));
+    const context=sectionContext(course,plan,day,step),binding={provider:"google",accountId:session.accountId};
+    const {document:doc}=await new CourseNotebooks({library,cloudAdapter:drive.studyDriveAdapter,sync}).open(context);
     if(!ready()||!grant.stillCurrent())return false;
+    await writeHeadings({library,ink:sync.ink,inkId:doc.id,doc,dayId:context.dayId,sections:context.sections});
     await fileCourseNotebook(library,doc.id,binding);
     const check=async()=>{if(!ready())throw Error("Account changed.");};
     await syncFolderCatalog(library,binding,await sync._backend(binding),{check});

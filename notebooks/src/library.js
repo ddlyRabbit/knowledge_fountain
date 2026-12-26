@@ -178,7 +178,7 @@ export class Library {
    // including all its learner pages, then adjacent canonical day anchors.
    for(let i=0;i<desired.length;i++){
     const item=desired[i];if(known.has(item.pageId)||removed.has(item.pageId))continue;
-    const pg=page('ruled',item.pageId,item.context);if(pg.context.courseId!==doc.course.courseId)throw Error('Course page identity mismatch');
+    const pg=page(item.template||'ruled',item.pageId,item.context,item.paper||null);if(pg.context.courseId!==doc.course.courseId)throw Error('Course page identity mismatch');
     const earlier=desired.slice(0,i).reverse().filter(s=>known.has(s.pageId)),later=desired.slice(i+1).filter(s=>known.has(s.pageId));
     const previousSame=earlier.find(s=>s.context.dayId===pg.context.dayId),nextSame=later.find(s=>s.context.dayId===pg.context.dayId);
     let pos=-1;
@@ -203,7 +203,7 @@ export class Library {
  // One user-invoked request may be delivered more than once by a launcher.
  // The notebook and request receipt share a transaction. Retry opens the
  // existing note, never silently creates a second one or changes its owner.
- async createQuickNote(requestId,title,{binding=null,template='ruled',authorizeCreate=()=>true}={}){
+ async createQuickNote(requestId,title,{binding=null,template='grid',authorizeCreate=()=>true}={}){
   if(typeof requestId!=='string'||!/^[-\w]{1,90}$/.test(requestId))throw Error('Invalid quick note request');
   if(binding&&(!['google','microsoft'].includes(binding.provider)||typeof binding.accountId!=='string'||!binding.accountId))throw Error('Invalid quick note destination');
   return this._run(['events','docs','state'],'readwrite',async t=>{
@@ -462,6 +462,15 @@ export class Library {
    const prior=await req(events.index('doc').getAll(id));let clock=Math.max(Date.now(),(await req(state.get('clock'))||0)+1);
    for(const o of targets){const event={id:uuid(),docId:id,kind:'object-remove',clock:clock++,payload:{id:o.id}};await req(events.add(event));prior.push(event);}
    await req(state.put(clock,'clock'));const updated=reduceEvents(prior);await req(docs.put(updated));return updated;
+  });
+ }
+ // Text boxes with settled ids, together. One added before, even if deleted since, is not added again.
+ async addHeadings(id,objects){
+  return this._run(['events','docs','state'],'readwrite',async t=>{
+   const docs=t.objectStore('docs'),events=t.objectStore('events'),state=t.objectStore('state'),doc=await req(docs.get(id));if(!doc||doc.deleted||doc.trashed)throw Error('Notebook unavailable');
+   const all=await req(events.index('doc').getAll(id)),used=new Set(all.filter(e=>e.kind==='object-add').map(e=>e.payload.object.id));let clock=Math.max(Date.now(),(await req(state.get('clock'))||0)+1);
+   for(const o of objects){if(used.has(o.id)||!doc.pages.some(p=>p.id===o.pageId))continue;const event={id:uuid(),docId:id,kind:'object-add',clock:clock++,payload:{object:cleanObject(o)}};await req(events.add(event));all.push(event);}
+   await req(state.put(clock,'clock'));const updated=reduceEvents(all);await req(docs.put(updated));return updated;
   });
  }
  async addObject(id,pageId,object,{bytes}={}){const doc=await this.get(id);if(!doc||doc.deleted||doc.trashed||!doc.pages.some(p=>p.id===pageId))throw Error('Page not found');const value=cleanObject({...object,id:uuid(),pageId});let asset;if(value.kind==='image'||value.kind==='audio'){if(!bytes)throw Error('Media bytes required');bytes=validateAsset(asBytes(bytes),value);if(await sha256(bytes)!==value.assetHash)throw Error('Media hash mismatch');asset={hash:value.assetHash,bytes};}return this._write('object-add',id,{object:value},null,asset);}

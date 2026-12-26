@@ -11,7 +11,7 @@ function explain(href){
     <ul><li>${icon("M20 11a8 8 0 0 0-14-4L4 9m0-5v5h5M4 13a8 8 0 0 0 14 4l2-2m0 5v-5h-5")}<span>Syncs your progress and notes</span></li>
     <li>${icon("M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z")}<span>Keeps notebooks in your Google Drive</span></li>
     <li>${icon("M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z")}<span>Sees only files it creates or you pick</span></li></ul>
-    <button type="button" class="btn primary" value="go">Continue with Google</button>
+    <button type="button" class="google-go" value="go"><i><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.2 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l8 6.21C12.45 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.59 2.96-2.14 5.48-4.68 7.16l7.74 6C44.52 38 46.98 31.89 46.98 24.55z"/><path fill="#FBBC05" d="M10.53 28.57a14.45 14.45 0 0 1 0-9.14l-8-6.21a24 24 0 0 0 0 21.56l8-6.21z"/><path fill="#34A853" d="M24 48c6.47 0 11.91-2.12 15.88-5.77l-7.74-6c-2.15 1.45-4.91 2.31-8.14 2.31-6.26 0-11.55-4.22-13.44-9.94l-8 6.21C6.51 42.62 14.62 48 24 48z"/></svg></i><span>Continue with Google</span></button>
     <p><button type="button" value="cancel">Cancel</button> <a href="https://learn.societyofmind.co/privacy/" target="_blank" rel="noopener">Privacy</a></p></div>`;
   const box=dialog,from=document.activeElement;
   box.addEventListener("close",()=>{box.remove();if(from?.isConnected)from.focus?.();});

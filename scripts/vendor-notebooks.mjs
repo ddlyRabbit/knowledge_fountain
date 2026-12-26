@@ -8,6 +8,7 @@ import {join,dirname,resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 import assert from "node:assert/strict";
 import {SYNC_EDITS} from "./notebooks-learn-sync.mjs";
+import {PAGE_EDITS} from "./notebooks-learn-pages.mjs";
 const root=fileURLToPath(new URL("../",import.meta.url)), dest=join(root,"notebooks");
 const manifest=join(root,"notebooks-vendor.json"), args=process.argv.slice(2);
 const source=args.includes("--source")?resolve(args[args.indexOf("--source")+1]):null;
@@ -32,9 +33,9 @@ const EDITS={
     ["async function openCourseContext(context,readOnly=false){","async function fileCourses(){const {fileCourseNotebook}=await import('./learn-folder.js'),binding=await courses.connection();let moved=false;for(const d of await courses.list())moved=await fileCourseNotebook(library,d.id,binding)||moved;if(moved){await refreshLibrary();scheduleSync(true);}}\nasync function openCourseContext(context,readOnly=false){"],
     ["async function openPrivatePdf(context,readOnly=false){","async function openPrivatePdf(context,readOnly=false){\n lessonHome=null;"],
     // Lesson headings, and space between content (learn-pages.js).
-    ["import {createFolderUI} from './folder-ui.js';","import {createFolderUI} from './folder-ui.js';\nimport {lessonDays,showLessonHeadings,goToLesson,createSpaceTool} from './learn-pages.js';"],
-    ["continuous.setInset('contents',current.pages[0].id,titleBlock);let list=[];","continuous.setInset('contents',current.pages[0].id,titleBlock);showLessonHeadings(continuous,current,titleBlock);let list=[];"],
-    ["list=[...headingsOf(current),...meetings]","list=[...lessonDays(current),...headingsOf(current).map(h=>current.course?{...h,level:Math.min(3,h.level+1)}:h),...meetings]"],
+    ["import {createFolderUI} from './folder-ui.js';","import {createFolderUI} from './folder-ui.js';\nimport {lessonDays,showLessonHeadings,goToLesson,createSpaceTool} from './learn-pages.js';\nimport {byDay,headedDays,writeHeadings,findHeading,untouched,gridPaper,HALF_SPACING,TEXT_SIZE} from './learn-headings.js';"],
+    ["continuous.setInset('contents',current.pages[0].id,titleBlock);let list=[];","continuous.setInset('contents',current.pages[0].id,titleBlock);showLessonHeadings(continuous,current,titleBlock,headed.id===current.id?headed.days:null);let list=[];"],
+    ["list=[...headingsOf(current),...meetings]","list=[...lessonDays(current,headed.id===current.id?headed.days:null),...headingsOf(current).map(h=>current.course&&!byDay(current)?{...h,level:Math.min(3,h.level+1)}:h),...meetings]"],
     ["function goToHeading(h){\n","function goToHeading(h){\n if(h.lesson){goToLesson(continuous,h.pageId,true);return;}\n"],
     ["async function takeBack(redo){","const spaceTool=createSpaceTool({continuous,library,ink,courses,inkDocumentId,editOrder,history:objectEditor.history,getDoc:()=>current,setDoc:d=>{current=d;},canEdit:canEditWorkspace,busy:()=>viewRefreshBlocked(),commit:()=>objectEditor.commitText(),toast,onEnd:()=>$('insertSpace')?.setAttribute('aria-pressed','false'),\n addPage:async(doc,page,after)=>{const before=new Set((await library.get(doc.id)).pages.map(p=>p.id)),next=doc.course?await courses.addPage(doc.id,page.context,after,page.template,{paper:page.paper}):await library.addPage(doc.id,page.template,after,{paper:page.paper});return next.pages.find(p=>!before.has(p.id)).id;},\n refresh:async(pageId,pages)=>{const id=current.id,doc=await library.get(id);if(current?.id!==id)return;const open=currentPage()?.id;current=doc;pageIndex=Math.max(0,doc.pages.findIndex(p=>p.id===(doc.pages.some(p=>p.id===open)?open:pageId)));continuous.invalidate(pages);await showPage();updateContents();scheduleSync();}});\nasync function takeBack(redo){"],
     ["kind=>kind==='ink'?stroke():objectEditor.changeHistory(redo)","async kind=>{if(kind.space){const next=await kind.space.take(redo);if(redo&&next){Object.assign(kind.space,{entries:next.entries,pages:next.pages});current=await library.get(doc.id);await showPage();}}else await (kind==='ink'?stroke():objectEditor.changeHistory(redo));}"],
@@ -47,7 +48,7 @@ const EDITS={
     ["Typed notes, PDF text and confidently recognized handwriting are indexed without changing your original ink. Optional on-device recognition needs one model download. Scanned PDFs","Typed notes and PDF text are indexed without changing your original ink. Scanned PDFs"],
     ["this.renderResults(session),'primary'),enable,session.status","this.renderResults(session),'primary'),session.status"]]
 };
-for(const [p,edits] of Object.entries(SYNC_EDITS))EDITS[p]=[...(EDITS[p]||[]),...edits];
+for(const [p,edits] of [SYNC_EDITS,PAGE_EDITS].flatMap(Object.entries))EDITS[p]=[...(EDITS[p]||[]),...edits];
 function edit(p,text){for(const [from,to] of EDITS[p]||[]){assert.ok(text.includes(from),"Review upstream "+p+" before repinning: "+from.slice(0,80));text=text.replace(from,()=>to);}return text;}
 function transform(p,bytes){
   if(p==="index.html")return Buffer.from(edit(p,bytes.toString()
@@ -75,7 +76,7 @@ const learnOwn=["trocr-assets.mjs","vendor/ocr/NOTICE.txt","vendor/ocr/TROCR-NOT
 // only shared section metadata, user-authorized playback and text UI are pinned.
 const standaloneOnly=["_headers","src/platform-downloads-config.js","src/platform-downloads.js","notebooks.webmanifest","notebooks-192.png","notebooks-512.png","notebooks-sw.js","notebooks-sw-assets.js","pwa.css","src/notebooks-home.js","src/pwa-install.js","src/macos-download.js","src/macos-release-config.js","native-pencil-host.js","microsoft-auth-redirect.html","src/microsoft-auth-redirect.js","vendor/apple-signin.png","vendor/apple-signin-white.png","vendor/google-signin.png","vendor/google-signin-dark.png","vendor/google-signin-ios.png","vendor/google-signin-ios-dark.png"];
 const embeddedFiles=dir=>listing(dir).filter(p=>!reused.includes(p)&&!learnOwn.includes(p)&&!standaloneOnly.includes(p)&&!p.startsWith("vendor/meeting-asr/")&&!p.startsWith("vendor/meeting-qwen/")&&!p.startsWith("vendor/meeting-ggml/")&&!p.startsWith("vendor/msal-")&&p!=="src/meeting-web-qwen.js"&&!p.startsWith("meeting-runtime-notices/")&&!hostFiles.includes(p));
-const hostFiles=["src/host-cloud.js","src/learn-folder.js","src/learn-pages.js"];
+const hostFiles=["src/host-cloud.js","src/learn-folder.js","src/learn-pages.js","src/learn-headings.js"];
 if(sync){
   assert.ok(source,"--sync needs an explicit reviewed source snapshot");
   const files=embeddedFiles(source);

@@ -31,7 +31,7 @@ async function google(q,u){
     drive.writes.push({path:logical(meta.name),at:Date.now()});return json(view(drive.files.get(id)));
   }
   if(u.pathname==='/drive/v3/files'){
-    if(q.method()==='POST'){await wait(WRITE);const body=q.postDataJSON();drive.files.set('root1',{id:'root1',name:body.name,parents:['root'],root:true,ownedByMe:true,shared:false,trashed:false});return json({id:'root1'});}
+    if(q.method()==='POST'){drive.roots=(drive.roots||0)+1;await wait(WRITE);const body=q.postDataJSON();drive.files.set('root1',{id:'root1',name:body.name,parents:['root'],root:true,ownedByMe:true,shared:false,trashed:false});return json({id:'root1'});}
     drive.count.list++;await wait(LIST);const s=u.searchParams.get('q'),prefix=/name contains '([^']+)'/.exec(s)?.[1],all=[...drive.files.values()].filter(f=>s.includes("appProperties")?f.root:!f.root&&(!prefix||f.name.startsWith(prefix))),from=Number(u.searchParams.get('pageToken')||0),size=Number(u.searchParams.get('pageSize')||100);
     return json({files:all.slice(from,from+size).map(view),...(all.length>from+size?{nextPageToken:String(from+size)}:{})});
   }
@@ -41,8 +41,8 @@ async function google(q,u){
 }
 const mime={'.mjs':'application/javascript','.js':'application/javascript','.html':'text/html','.css':'text/css','.json':'application/json','.svg':'image/svg+xml'};
 // Signing in redraws the day once; click after that.
-const settled=async page=>{await page.getByText('Learner',{exact:true}).first().waitFor();await wait(1200);};
-async function open(browser,notebook=true){
+const settled=async page=>{await page.getByText('Learner',{exact:true}).first().waitFor();};
+async function open(browser,notebook=true,at=null){
   const context=await browser.newContext({viewport:{width:1280,height:850}});
   await context.addInitScript(()=>localStorage.setItem('som-learn-tour-v1',JSON.stringify({status:'done',step:0})));
   await context.route('**/*',async r=>{
@@ -62,6 +62,7 @@ async function open(browser,notebook=true){
   });
   const page=await context.newPage();page.setDefaultTimeout(Number(process.env.WAIT||100000));const errors=[];page.on('pageerror',e=>{if(!/localStorage/.test(e.message))errors.push(e.message);});
   await page.goto(O+'/c++/#/settings');await page.getByText(/Signed in as/).waitFor();
+  if(at){await page.goto(at);await settled(page);return {context,page,errors};}
   await page.goto(O+'/c++/?x=1#/day/1');await settled(page);await page.getByRole('button',{name:/^Read Compilation and linking/}).click();
   if(notebook)await page.getByRole('button',{name:'My notebook',exact:true}).click();
   return {context,page,errors};
@@ -101,5 +102,12 @@ async function open(browser,notebook=true){
     }
     if(LIMITS){assert(result.notebookOpens<12,'notebook opens before the whole library is read');assert(result.strokeSaved<8,'new writing does not wait for the library');}
     await context.close();
+    if(LIMITS){
+      // The quiet course setup and the notebook ask for Drive at the same moment,
+      // on an account that has no folder yet: one folder, and both are connected.
+      drive.files.delete('root1');drive.roots=0;const both=await open(browser,false,O+'/c++/#/');
+      const got=await both.page.evaluate(async()=>{const m=await import('/c++/drive-session.mjs');return Promise.all([m.autoConnectDrive({allowCreate:false}).catch(e=>e.message),m.autoConnectDrive({allowCreate:true}).catch(e=>e.message),m.autoConnectDrive({allowCreate:true}).catch(e=>e.message)]);});
+      assert.deepEqual(got.slice(1),[true,true],JSON.stringify(got));assert.equal(drive.roots,1);await both.context.close();
+    }
   }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exit(1);});
