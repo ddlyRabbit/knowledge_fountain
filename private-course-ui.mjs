@@ -1,4 +1,4 @@
-import {AI_PROMPT,COURSE_SCHEMA,exampleZip} from "./private-course-template.mjs";
+import {COURSE_PROMPT} from "./private-course-template.mjs";
 import {account,owner,quietCourseDrive,bindCourseDrive,courseBinding,connectCourseDrive,requireCourseBinding,privateCourses} from "./private-course-store.mjs";
 
 import {LIMITS} from "./private-course-zip.mjs";
@@ -53,18 +53,19 @@ function paint(courses=[]){
   lastCards=isReady()?courses:[];courses=lastCards;announce();
   grid.replaceChildren(...courses.map(m=>{const wrapper=el("article",undefined,"private-drive-course");wrapper.append(card(m));const remove=button("Remove from Learn",async()=>{if(updateRequired())return;if(!confirm("Remove this course from Learn on all connected devices? Your original PDF and private notes stay in Drive. This exact course cannot be reimported unless its manifest changes."))return;try{await privateCourses.remove(m.courseHash);await refresh();}catch(e){notice(e.message);}});remove.classList.add("private-drive-remove");wrapper.append(remove);return wrapper;}));
   section.hidden=courses.length===0;
-  connectAction.hidden=!isReady();
-  connectAction.textContent=courseBinding()?"Refresh my courses":"Connect Google Drive";
+  // Only when the sign-in does not already cover Drive; courses refresh by themselves.
+  const reconnect=courseBinding()&&bindCourseDrive().needsAuthorization;
+  connectAction.hidden=!isReady()||!!courseBinding()&&!reconnect;
+  connectAction.textContent=reconnect?"Reconnect Drive":"Connect Google Drive";
   refreshDialog?.();
 }
 async function refresh({probe=true}={}){
  const generation=++sequence,o=owner();if(probe){verificationPending=true;let verified=null;try{bindCourseDrive();verified=await authorizeAccount();}catch{}if(generation!==sequence)return;verifiedOwner=verified;verificationPending=false;}
  if(generation!==sequence)return;if(!current(o)){paint();notice("");return;}
  bindCourseDrive();if(navigator.onLine!==false){await quietCourseDrive();if(generation!==sequence||!current(o))return;}const binding=courseBinding();if(!binding){paint();notice("Your courses and PDFs are kept privately in your own Google Drive.");return;}
- try{const cached=await privateCourses.cached(binding);if(generation!==sequence||!current(o))return;paint(cached);if(navigator.onLine===false||bindCourseDrive().needsAuthorization){notice("Showing saved courses. Refresh my courses to reconnect and sync.");return;}
+ try{const cached=await privateCourses.cached(binding);if(generation!==sequence||!current(o))return;paint(cached);if(navigator.onLine===false||bindCourseDrive().needsAuthorization){notice("Showing saved courses.");return;}
  const result=await privateCourses.refresh(binding);if(generation!==sequence||!current(o))return;paint(result.courses);notice(result.issues.length?"Some imported course manifests are invalid or unavailable.":result.courses.length?"Stored privately in your connected Google Drive.":"Create a course using your own AI.");}catch(e){if(generation===sequence&&current(o))notice("Could not refresh your courses. "+e.message);}
 }
-async function download(name,bytes,type){const blob=new Blob([bytes],{type});if(window.tabletCourseTemplateDownload)return window.tabletCourseTemplateDownload(blob,type==="application/zip"?"zip":"schema");const url=URL.createObjectURL(blob),a=el("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000);}
 function validateInWorker(bytes){
   return new Promise((resolve,reject)=>{
     let worker;try{worker=new Worker(new URL("./private-course-validate-worker.mjs",import.meta.url),{type:"module"});}catch{reject(Error("ZIP validation worker unavailable; update your browser or app."));return;}
@@ -80,35 +81,43 @@ function showImport(){
  if(updateRequired()){notice("Update required before creating a private course.");return;}
  if(activeDialog)return;
  const dialog=el("dialog",undefined,"private-course-dialog");activeDialog=dialog;
- const o=owner(),allowed=()=>!updateRequired()&&current(o),head=el("h2","Create a private course"),desc=el("p","Use the prompt with your preferred AI. Import the generated ZIP here. The ZIP is checked on this device before anything is sent to your Drive."),close=button("Close",()=>dialog.close());
- const prompt=el("textarea");prompt.readOnly=true;prompt.value=AI_PROMPT;prompt.rows=8;prompt.setAttribute("aria-label","Copyable AI course prompt");
+ const o=owner(),allowed=()=>!updateRequired()&&current(o),head=el("h2","Create a course"),close=button("Close",()=>dialog.close());
+ // Two steps. The prompt carries the format, schema and example itself, so
+ // there is nothing else to download; it is shown only if copying is blocked.
+ const prompt=el("textarea");prompt.readOnly=true;prompt.hidden=true;prompt.value=COURSE_PROMPT;prompt.rows=5;prompt.setAttribute("aria-label","Copyable AI course prompt");
  const localStatus=el("p");localStatus.setAttribute("role","status");
- const buttons=el("div",undefined,"private-drive-actions");
- buttons.append(button("Copy AI prompt",async()=>{try{await navigator.clipboard.writeText(prompt.value);localStatus.textContent="Prompt copied.";}catch{prompt.select();localStatus.textContent="Select and copy the prompt.";}}),button("Download example ZIP",async()=>{try{await download("Learn-example-course.zip",await exampleZip(),"application/zip");}catch(e){localStatus.textContent=e.message;}}),button("Download JSON schema",async()=>{try{await download("Learn-course-schema-v1.json",JSON.stringify(COURSE_SCHEMA,null,2),"application/json");}catch(e){localStatus.textContent=e.message;}}));
+ const copy=button("Copy prompt",async()=>{try{await navigator.clipboard.writeText(prompt.value);copy.textContent="Copied ✓";setTimeout(()=>copy.textContent="Copy prompt",2000);}catch{prompt.hidden=false;prompt.select();localStatus.textContent="Select and copy the prompt.";}});
+ const step=(text,...controls)=>{const li=el("li"),row=el("div",undefined,"private-drive-actions");row.append(...controls);li.append(el("p",text),row);return li;};
  const file=el("input");file.type="file";file.accept=".zip,application/zip,application/x-zip-compressed";file.setAttribute("aria-label","Choose private course ZIP");
- const choose=button("Choose ZIP from Files",()=>file.click()),chooseDrive=button("Choose ZIP from Google Drive",async()=>{if(!allowed())return;try{const binding=requireCourseBinding();localStatus.textContent="Open a private ZIP in Google Drive…";const bytes=await chooseDriveZip(picker,binding);if(bytes)await review(bytes);}catch(e){localStatus.textContent=e.message;}});
- const connect=button("Connect Google Drive",async()=>{if(!allowed()){document.getElementById("acct")?.click();return;}connect.disabled=true;try{await connectCourseDrive();localStatus.textContent="Drive connected. Choose a ZIP.";update();}catch(e){localStatus.textContent=e.message;}finally{connect.disabled=false;}});
- const preview=el("div",undefined,"private-course-preview"),confirm=button("Confirm import to my Drive",async()=>{if(!staged||!allowed())return;const same=staged,binding=requireCourseBinding();busy=true;update();localStatus.textContent="Importing verified files privately…";try{const result=await privateCourses.importCourse(same,binding,(n,total)=>localStatus.textContent="Verified and stored "+n+" of "+total+" PDFs…");if(!allowed()||dialog!==activeDialog)return;staged=null;preview.replaceChildren();localStatus.textContent=result.duplicate?"This course was already imported.":"Course imported to your private Drive.";await refresh({probe:false});dialog.close();}catch(e){if(dialog===activeDialog){localStatus.textContent=e.message+(e.code==="MEMBERSHIP_REQUIRED"?" Existing courses and your private files remain available.":" · Retry with the same ZIP; uploaded immutable files are reused.");if(e.code==="MEMBERSHIP_REQUIRED")void import("./membership-learn.mjs").then(m=>m.showLearnMembership(()=>document.getElementById("acct")?.click())).catch(()=>{});}}finally{busy=false;update();}});
+ // Choosing connects Drive first when the sign-in did not already cover it.
+ const choose=button("Choose ZIP",async()=>{
+  if(!allowed())return;
+  if(!courseBinding()){choose.disabled=true;try{await connectCourseDrive();localStatus.textContent="Drive connected. Choose your ZIP.";}catch(e){localStatus.textContent=e.message;return;}finally{choose.disabled=false;update();}}
+  file.click();
+ }),chooseDrive=button("From Google Drive",async()=>{if(!allowed())return;try{const binding=requireCourseBinding();localStatus.textContent="Open a private ZIP in Google Drive…";const bytes=await chooseDriveZip(picker,binding);if(bytes)await review(bytes);else localStatus.textContent="";}catch(e){localStatus.textContent=e.message;}});
+ const preview=el("div",undefined,"private-course-preview"),confirm=button("Add course",async()=>{if(!staged||!allowed())return;const same=staged,binding=requireCourseBinding();busy=true;update();localStatus.textContent="Importing verified files privately…";try{const result=await privateCourses.importCourse(same,binding,(n,total)=>localStatus.textContent="Verified and stored "+n+" of "+total+" PDFs…");if(!allowed()||dialog!==activeDialog)return;staged=null;preview.replaceChildren();localStatus.textContent=result.duplicate?"This course was already imported.":"Course imported to your private Drive.";await refresh({probe:false});dialog.close();}catch(e){if(dialog===activeDialog){localStatus.textContent=e.message+(e.code==="MEMBERSHIP_REQUIRED"?" Existing courses and your private files remain available.":" · Retry with the same ZIP; uploaded immutable files are reused.");if(e.code==="MEMBERSHIP_REQUIRED")void import("./membership-learn.mjs").then(m=>m.showLearnMembership(()=>document.getElementById("acct")?.click())).catch(()=>{});}}finally{busy=false;update();}});
  confirm.classList.add("primary");let staged=null,busy=false,epoch=0,pickerLoaded=false,wasReady=false;
  function update(){
    const ready=allowed(),connected=ready&&!!courseBinding();
-   connect.hidden=!ready||connected;choose.hidden=!connected;chooseDrive.hidden=!connected||!picker;confirm.hidden=!staged;
-   file.disabled=busy||!connected;choose.disabled=busy;chooseDrive.disabled=busy;confirm.disabled=busy||!connected;close.disabled=busy;
-   if(!ready&&!busy)localStatus.textContent=o&&verificationPending?"Checking your Learn sign-in.":"Sign in to Learn first. You can still copy the prompt or download the example.";
-   else if(ready&&!wasReady&&!busy)localStatus.textContent=connected?"Choose a ZIP to preview.":"Connect Drive to choose and import your ZIP.";
+   chooseDrive.hidden=!connected||!picker;confirm.hidden=!staged;
+   file.disabled=busy||!connected;choose.disabled=busy||!ready;chooseDrive.disabled=busy;confirm.disabled=busy||!connected;close.disabled=busy;
+   if(!ready&&!busy)localStatus.textContent=o&&verificationPending?"Checking your Learn sign-in.":"Sign in to add your ZIP.";
+   else if(ready&&!wasReady&&!busy)localStatus.textContent="";
    wasReady=ready;
    if(ready&&!pickerLoaded){pickerLoaded=true;pickerConfig().then(c=>{if(dialog===activeDialog){picker=c;update();}});}
  }
 
  async function review(bytes){
-   if(!allowed()||busy)return;const ticket=++epoch;busy=true;staged=null;preview.replaceChildren();update();localStatus.textContent="Checking ZIP, manifest, PDF files and quiz questions on this device…";
+   if(!allowed()||busy)return;const ticket=++epoch;busy=true;staged=null;preview.replaceChildren();update();localStatus.textContent="Checking your ZIP…";
    try{const result=await validateInWorker(bytes);if(!allowed()||epoch!==ticket||dialog!==activeDialog)return;staged=result;
      const m=result.manifest;preview.append(el("h3",m.courseTitle),el("p",m.course.tagline),el("p",m.course.plan.days.length+" days · "+m.assets.length+" PDFs · "+(m.quizPack?m.quizPack.days.reduce((n,d)=>n+d.questions.length,0)+" quiz questions":"no timed quiz")));
-     const list=el("ol");list.append(...m.authored.days.slice(0,100).map(d=>el("li",d.title)));preview.append(list);localStatus.textContent="Review the course, then confirm. No files have been uploaded yet.";
+     const list=el("ol");list.append(...m.authored.days.slice(0,100).map(d=>el("li",d.title)));preview.append(list);localStatus.textContent="Nothing is saved until you add it.";
    }catch(e){if(dialog===activeDialog)localStatus.textContent=e.message;}finally{busy=false;update();}
  }
  file.onchange=async()=>{const f=file.files?.[0];file.value="";if(!f)return;if(f.size<22||f.size>LIMITS.zip){localStatus.textContent="Choose a ZIP up to 64 MiB.";return;}try{await review(await f.arrayBuffer());}catch(e){localStatus.textContent=e.message;}};
- file.hidden=true;dialog.append(head,desc,prompt,buttons,connect,choose,chooseDrive,file,preview,confirm,localStatus,close);document.body.append(dialog);
+ file.hidden=true;const steps=el("ol",undefined,"private-course-steps");steps.append(step("Paste this into your AI and add your topic.",copy),step("Add the ZIP it makes. It stays in your Drive.",choose,chooseDrive));
+ const foot=el("div",undefined,"private-course-foot");foot.append(close,confirm);
+ const body=el("div",undefined,"learn-dialog-body");body.append(steps,prompt,file,preview,localStatus,foot);dialog.classList.add("learn-dialog");head.id="create-course-title";dialog.setAttribute("aria-labelledby",head.id);dialog.append(head,body);document.body.append(dialog);
  dialog.addEventListener("cancel",e=>{if(busy)e.preventDefault();});
  dialog.addEventListener("close",()=>{epoch++;staged=null;dialog.remove();if(activeDialog===dialog){activeDialog=null;refreshDialog=null;}});dialog.showModal();refreshDialog=update;update();
 }

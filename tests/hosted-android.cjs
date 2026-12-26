@@ -53,6 +53,7 @@ const server=createServer(async(req,res)=>{
  try{
   async function appContext(){
    const context=await browser.newContext({viewport:{width:412,height:867}});
+   await context.addInitScript(()=>{try{if(!localStorage.getItem("learn-viewer-list"))localStorage.setItem("learn-viewer-list","shown");}catch{}});
    await context.route("https://api.societyofmind.co/auth-config",async route=>{
      assert.equal(route.request().headers().authorization,undefined);
      assert.equal(route.request().headers()["x-learn-account"],undefined);
@@ -289,7 +290,7 @@ const server=createServer(async(req,res)=>{
   const card=googlePage.locator(".card.account");
   await card.waitFor();await googlePage.getByRole("link",{name:"Sign in",exact:true}).waitFor();
   await googlePage.getByRole("link",{name:"Sign in",exact:true}).click();
-  await googlePage.getByRole("dialog",{name:"Sign in to Learn"}).getByRole("button",{name:"Continue to Google"}).click();
+  await googlePage.getByRole("dialog",{name:"Sign in"}).getByRole("button",{name:"Continue with Google"}).click();
   await googlePage.waitForFunction(()=>sessionStorage.getItem("native-login-options"));
   assert.deepEqual(await googlePage.evaluate(()=>JSON.parse(sessionStorage.getItem("native-login-options"))),{course:"cpp",google:true,requestDrive:true});
   await googlePage.goto(url+"/c++/index.html?native-test=1#native-google-login");

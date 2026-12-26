@@ -21,6 +21,7 @@ const server=http.createServer((req,res)=>{
  try{
   // Exercise the bundled Android shell with a sandboxed third-party article.
   const phone=await browser.newPage({viewport:{width:320,height:700},colorScheme:'dark'});
+  await phone.addInitScript(()=>{try{if(!localStorage.getItem("learn-viewer-list"))localStorage.setItem("learn-viewer-list","shown");}catch{}});
   await phone.addInitScript(()=>{
     window.barColors=[];
     window.Capacitor={Plugins:{Tablet:{offlineSession:async()=>{},offlineRetry:async()=>{},setBarSurfaces:async colors=>window.barColors.push(colors)}}};
@@ -70,6 +71,7 @@ const server=http.createServer((req,res)=>{
   await phone.close();
   for(const [mode,width] of [['desktop',1440],['small phone',320],['phone',390],['wide phone',414],['tablet',1100]]){
    const page=await browser.newPage({viewport:{width,height:width===320?568:width===390?844:900}});
+  await page.addInitScript(()=>{try{if(!localStorage.getItem("learn-viewer-list"))localStorage.setItem("learn-viewer-list","shown");}catch{}});
    if(mode==='tablet')await page.addInitScript(html=>{
       window.tabletOffline={session:async()=>'guest',retry:async()=>{}};
       window.tabletReader=async()=>{};
@@ -140,11 +142,12 @@ const server=http.createServer((req,res)=>{
    assert.equal(await external.locator('.p-note, summary').count(),0);
    assert.ok(await external.evaluate(el=>Math.abs(el.clientHeight-el.querySelector('iframe').offsetHeight)<=2),`External reading fills the body at ${width}px`);
    const fullscreen = () => readPane.evaluate(el=>{const r=el.getBoundingClientRect();return Math.abs(r.top)<=2&&Math.abs(r.width-innerWidth)<=2&&Math.abs(r.height-innerHeight)<=2;});
+   // The lesson fills the screen, with the checklist one tap away.
    if(width>900){
     assert.ok(await readPane.evaluate(el=>el.offsetWidth<innerWidth));
-    await page.getByRole('button',{name:'Full screen',exact:true}).click();
+    await page.getByRole('button',{name:'Hide checklist',exact:true}).click();
     assert.ok(await fullscreen());
-    await page.getByRole('button',{name:'Split view',exact:true}).click();
+    await page.getByRole('button',{name:'Show checklist',exact:true}).click();
     assert.ok(await readPane.evaluate(el=>el.offsetWidth<innerWidth));
    } else assert.ok(await fullscreen());
    await page.getByRole('button',{name:'Close viewer',exact:true}).click();

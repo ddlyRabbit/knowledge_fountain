@@ -53,6 +53,7 @@ course.plan.days[1].slots = {};
   let driveFiles = [], uploads = 0, consents = 0, granted = true, accountCopies = {}, accountPuts = 0, workspaceRoot=null, privateFiles=new Map(), fixtureGoogleId="fixture-google-account";
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  await context.addInitScript(()=>{try{if(!localStorage.getItem("learn-viewer-list"))localStorage.setItem("learn-viewer-list","shown");}catch{}});
     const routeFixture=async route => {
       const req = route.request(), url = new URL(req.url());
       if (url.origin === origin) {
@@ -230,7 +231,7 @@ course.plan.days[1].slots = {};
     const hasInk=()=>[...privateFiles.values()].some(f=>Buffer.from(f.name.slice(4,-65),"base64url").toString("utf8").startsWith("i/"));
     for(let retry=0;retry<60&&!hasInk();retry++)await page.waitForTimeout(200);
     assert.ok(hasInk(),"Actual handwritten ink uploaded to the private Drive root");
-    await study.locator("#pageOptionsToggle").click();await study.locator("#cloudOpen").click();
+    await study.locator("#libraryToggle").click();await study.locator("#cloudOpen").click();
     await page.getByText("Connected to Fixture user.",{exact:false}).waitFor();
     await page.getByRole("button",{name:"Disconnect Drive on this device"}).click();
     await page.getByRole("button",{name:"Keep Drive connected"}).click();
@@ -254,6 +255,7 @@ course.plan.days[1].slots = {};
     // A truly separate browser profile has no localStorage or IndexedDB from
     // device A. Discover the same Drive account/root and pull the notebook ink.
     const freshContext=await browser.newContext({viewport:{width:1280,height:900}});
+  await freshContext.addInitScript(()=>{try{if(!localStorage.getItem("learn-viewer-list"))localStorage.setItem("learn-viewer-list","shown");}catch{}});
     await freshContext.route("**/*",routeFixture);
     const fresh=await freshContext.newPage();const freshErrors=[];
     fresh.on("pageerror",e=>freshErrors.push(e.message));

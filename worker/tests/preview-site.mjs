@@ -72,3 +72,10 @@ test("compressed page and stylesheet bytes retain type, content and preview safe
     assert.equal(await r.text(),source);
   }
 });
+
+test("the preview bundle stays inside its size budget", async () => {
+  const {execFileSync}=await import("node:child_process"),root=new URL("../../",import.meta.url);let size=0;
+  for(const file of execFileSync("git",["ls-files","-z"],{cwd:root,encoding:"utf8"}).split("\0").filter(isPublicPreviewFile)){const raw=readFileSync(new URL(file,root));size+=Math.min(raw.length,gzipSync(raw).length);}
+  // Same limit as scripts/pin-preview.mjs, which otherwise fails only on Cloudflare.
+  assert.ok(size<=3*1024*1024,"Preview assets: "+size+" bytes");
+});

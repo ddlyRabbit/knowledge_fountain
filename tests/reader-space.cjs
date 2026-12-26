@@ -19,6 +19,7 @@ await Promise.all([[1200,800,"tablet-land"],[800,1200,"tablet-port"],[390,844,"p
  assert.match(await p.locator(".lesson").first().innerText(),/4/);assert.equal(await p.locator("input[type=date]").count(),1);
  await p.evaluate(async s=>{const ed=await import("/c++/annotate.mjs"),lib=await import("/c++/vendor/pdfjs/pdf.min.mjs");lib.GlobalWorkerOptions.workerSrc="/c++/vendor/pdfjs/pdf.worker.min.mjs";const {openLayer,digest}=await import("/c++/ink-layer.mjs?v=2");const blob=new Blob([s],{type:"application/pdf"});const h=await digest(blob);window.L=await openLayer(["9","cpp","x"],h,undefined,{page:1});const btn=document.createElement("button");window.R=ed.openReader(lib,blob,1,"A Tour of C++.pdf",{key:"k",layer:window.L,study:{context:{courseId:"cpp",courseTitle:"C++ refresh",dayId:"d1",dayTitle:"Day 1",topicId:"t"},loginHref:()=>"#"}});},pdf(5));
  await p.locator(".ink-paper[data-ready]").first().waitFor();await p.waitForTimeout(700);
+ assert.equal(await p.locator(".ink-reader #continuous").getAttribute("aria-pressed"),"true","PDFs open in continuous view");
  const box=q=>p.locator(q).boundingBox(),bar=await box(".ink-reader>header"),page=await box(".ink-scroll");
  assert.ok(bar.height<=(w>=1000?52:96),name+" reader bars "+bar.height);
  assert.ok(Math.abs(page.y-bar.height)<2&&Math.abs(page.y+page.height-h)<2,name+" page fills the rest "+JSON.stringify(page));
@@ -36,13 +37,22 @@ await Promise.all([[1200,800,"tablet-land"],[800,1200,"tablet-port"],[390,844,"p
  assert.equal(await p.getByRole("button",{name:/clean/i}).count(),0);
  await p.locator(".ink-finger input").check();assert.equal(await p.locator(".ink-finger input").isChecked(),true);
  await p.goto(O+"/c++/?x=1#/day/1");await p.getByRole("button",{name:/^Read Compilation and linking/}).click();await p.getByRole("button",{name:"My notebook",exact:true}).click();
+ {const v=await p.locator(".p-body").boundingBox();assert.ok(await p.evaluate(()=>document.querySelector(".p-bar").scrollWidth<=document.querySelector(".p-bar").clientWidth),name+" lesson bar fits");assert.ok(v.y<=47,name+" lesson content starts under one bar");}
  const fr=p.frameLocator(".study-notes-panel iframe");await fr.locator('#pageFrame[data-page-ready="true"]').waitFor({timeout:20000});await p.waitForTimeout(400);
  const panel=await box(".study-notes-panel"),area=await fr.locator("#pageArea").boundingBox(),sheet=await fr.locator("#pageFrame").boundingBox();
  assert.ok(area.y-panel.y<=98,name+" notebook bars "+(area.y-panel.y));assert.ok(panel.y+panel.height-(area.y+area.height)<=4,name+" nothing under the page");
  assert.ok(sheet.width>=panel.width-40,name+" page uses the width");
- const last=await fr.locator("#sectionPicker").boundingBox(),host=await box(".study-notes-bar");assert.ok(last.x+last.width<=host.x+1,name+" bars do not overlap");
- for(const tool of ["Pen","Highlighter","Stroke eraser","Undo","More tools"])assert.ok(await fr.getByRole("button",{name:tool,exact:true}).isVisible(),name+" "+tool);
- await fr.getByRole("button",{name:"More tools"}).click();await fr.getByRole("button",{name:"Export PDF"}).waitFor();
- assert.equal(await fr.getByRole("button",{name:/clean/i}).count(),0);await fr.locator("#penKind").selectOption("marker");assert.ok(await fr.locator("#pageOptions").isVisible());
- await fr.locator("#pageArea").click({position:{x:12,y:area.height-12}});await fr.locator("#pageOptions").waitFor({state:"hidden"});
+ const undo=await fr.locator("#redo").boundingBox(),host=await box(".study-notes-bar");assert.ok(undo.x+undo.width<=host.x+1,name+" bars do not overlap");
+ for(const tool of ["Pen","Marker","Eraser","Undo","Black"])assert.ok(await fr.getByRole("button",{name:tool,exact:true}).isVisible(),name+" "+tool);
+ assert.ok(await fr.locator("#pageArea.continuous-mode").count(),name+" notebook scrolls continuously");
+ for(const tab of ["insert","page"]){await fr.locator(`[data-show=${tab}]`).click();await p.waitForTimeout(150);assert.ok((await fr.locator("#pageArea").boundingBox()).y-panel.y<=98,name+" "+tab+" tools keep to two bars");}
+ await fr.locator("[data-show=insert]").click();assert.ok(await fr.getByRole("button",{name:"Text box",exact:true}).isVisible());
+ assert.equal(await fr.getByRole("button",{name:/clean|ink to text|add meeting/i}).count(),0);
+ // A text box goes where the page is tapped, and keeps what is typed.
+ await fr.locator("#insertText").click();const spot=await fr.locator("#pageArea").boundingBox();await p.mouse.click(spot.x+90,spot.y+120);
+ await fr.locator(".text-box .text-lines").waitFor();await p.keyboard.type("Linker notes");assert.match(await fr.locator(".text-box").innerText(),/Linker notes/);await p.keyboard.press("Escape");
+ // Watching: the same one bar, the video fills the rest, and the notebook is there.
+ await p.getByRole("button",{name:"Close viewer"}).click();await p.locator("[data-source-kind=watch]").first().click();await p.locator(".p-body.video").waitFor();const film=await p.locator(".p-body.video").boundingBox();
+ assert.ok(film.y<=47&&film.width===w&&Math.abs(film.y+film.height-h)<=1,name+" video fills the screen "+JSON.stringify(film));
+ await p.getByRole("button",{name:"My notebook",exact:true}).click();await fr.locator('#pageFrame[data-page-ready="true"]').waitFor({timeout:20000});
  assert.deepEqual(errors,[]);await c.close();})).finally(()=>b.close());console.log("PASS: reader and notebook use at most two bars, no status bar, slow work floats, recognition off, one start date on the course page.");})().catch(e=>{console.error(e);process.exitCode=1;});

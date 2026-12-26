@@ -57,6 +57,7 @@ Object.assign(pdfLesson, {title:"Annotatable slides",readOptions:[],readTitle:"S
     args: ["--no-sandbox"] });
   try {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  await context.addInitScript(()=>{try{if(!localStorage.getItem("learn-viewer-list"))localStorage.setItem("learn-viewer-list","shown");}catch{}});
     let who = null, requests = [], unavailable = true, holdPdf, awaitingPdf;
     await context.route("**/*", async route => {
       const req = route.request(), url = new URL(req.url());

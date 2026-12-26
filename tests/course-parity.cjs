@@ -46,6 +46,7 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
  try{
   for(const width of [360,800,1440]){
    const context=await browser.newContext({viewport:{width,height:850},colorScheme:width===360?"dark":"light"});
+  await context.addInitScript(()=>{try{if(!localStorage.getItem("learn-viewer-list"))localStorage.setItem("learn-viewer-list","shown");}catch{}});
    const states=new Map(), writes=[];
    let loggedIn=user, pauseOwnerRequest;
    await context.addInitScript(()=>{
@@ -155,9 +156,9 @@ const fromDisk=(file)=>{const f=path.resolve(ROOT,file||'index.html');return f.s
    await page.locator('.lesson').first().waitFor();
    assert.equal(await page.locator('.lesson').count(),5);
    await page.locator('.study-downloads summary').click();
-   await page.locator('.study-downloads p:not([role])').filter({hasText:/9 hosted articles · 0 PDFs/}).waitFor();
+   await page.locator('.study-downloads p:not([role])').filter({hasText:/9 hosted articles · 1 PDF/}).waitFor();
    await page.getByLabel('Download scope').selectOption({label:'Day 1'});
-   await page.locator('.study-downloads p:not([role])').filter({hasText:/3 hosted articles · 0 PDFs/}).waitFor();
+   await page.locator('.study-downloads p:not([role])').filter({hasText:/3 hosted articles · 1 PDF/}).waitFor();
    await page.locator('.study-downloads summary').click();
    assert.equal(await page.locator('.lesson .resources h4').getByText('Build',{exact:true}).count(),0);
    assert.equal(await page.getByRole('button',{name:/Lab overview/}).count(),1);

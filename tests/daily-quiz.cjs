@@ -32,6 +32,7 @@ const nativeServer=http.createServer((req,res)=>{
 });
 async function nativeContext(browser,origin,{owner=false}={}){
  const context=await browser.newContext({viewport:{width:412,height:867},colorScheme:"dark"});
+  await context.addInitScript(()=>{try{if(!localStorage.getItem("learn-viewer-list"))localStorage.setItem("learn-viewer-list","shown");}catch{}});
  if(owner)await seedAccount(context);
  await context.addInitScript(raw=>{
   const handles=new Map();let sequence=0;
@@ -125,6 +126,7 @@ async function seedAccount(context,who=42){
   // Normal day card opens directly into quiz; question navigation and timer
   // survive reload, result shows worked numerical explanation.
   const context=await browser.newContext({viewport:{width:1440,height:900}});
+  await context.addInitScript(()=>{try{if(!localStorage.getItem("learn-viewer-list"))localStorage.setItem("learn-viewer-list","shown");}catch{}});
   const page=await context.newPage();const errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.goto(origin+"/#/day/1");
   await page.locator(".quiz-card-details").getByText("2 questions · 15 min · 2 marks",{exact:true}).waitFor();
@@ -284,7 +286,8 @@ async function seedAccount(context,who=42){
 
   // Signed-in guest-independent history: failed POST keeps pending record;
   // another device receives the canonical server score after reconnect.
-  const signed=await browser.newContext({viewport:{width:1000,height:760}});await seedAccount(signed);await apiFixture(signed,origin);
+  const signed=await browser.newContext({viewport:{width:1000,height:760}});
+  await signed.addInitScript(()=>{try{if(!localStorage.getItem("learn-viewer-list"))localStorage.setItem("learn-viewer-list","shown");}catch{}});await seedAccount(signed);await apiFixture(signed,origin);
   const p=await signed.newPage();await p.goto(origin+"/#/day/1");
   await p.locator(".quiz-card-details").getByText("2 questions · 15 min · 2 marks",{exact:true}).waitFor();
   await p.getByRole("button",{name:"Start quiz",exact:true}).click();await untilQuestion(p,1);
@@ -302,7 +305,8 @@ async function seedAccount(context,who=42){
    return rows.some(r=>r.kind==="attempt"&&r.scope[0]==="42"&&r.value.pending===false);
   });
   assert.equal(submissions.get("42").size,1);
-  const newDevice=await browser.newContext();await seedAccount(newDevice);await apiFixture(newDevice,origin);
+  const newDevice=await browser.newContext();
+  await newDevice.addInitScript(()=>{try{if(!localStorage.getItem("learn-viewer-list"))localStorage.setItem("learn-viewer-list","shown");}catch{}});await seedAccount(newDevice);await apiFixture(newDevice,origin);
   const remote=await newDevice.newPage();await remote.goto(origin+"/#/bank");
   await remote.locator(".quiz-stat").nth(0).getByText("100%",{exact:true}).waitFor();
   await remote.locator(".quiz-summary-row").first().getByRole("link",{name:"Review / retake"}).click();
@@ -332,6 +336,7 @@ async function seedAccount(context,who=42){
   }
   pack=await realPack(cpp);
   const actual=await browser.newPage({viewport:{width:1280,height:850}});
+  await actual.addInitScript(()=>{try{if(!localStorage.getItem("learn-viewer-list"))localStorage.setItem("learn-viewer-list","shown");}catch{}});
   await actual.goto(origin+"/#/day/1/quiz");
   await actual.getByRole("heading",{name:"Question 1 of "+pack.days[0].questions.length,exact:true}).waitFor();
   const first=pack.days[0].questions[0];
@@ -354,7 +359,7 @@ async function seedAccount(context,who=42){
   await tablet.locator(".study-downloads summary").click();
   await tablet.locator(".study-downloads").getByRole("button",{name:"Download",exact:true}).click();
   await tablet.getByText("Quiz pack saved on device.",{exact:true}).waitFor();
-  assert.match(await tablet.locator(".study-downloads").innerText(),/9 hosted articles · 0 PDFs/);
+  assert.match(await tablet.locator(".study-downloads").innerText(),/9 hosted articles · 1 PDF/);
   await native.setOffline(true);
   await tablet.evaluate(()=>location.hash="#/day/1");
   await tablet.getByRole("button",{name:"Start quiz",exact:true}).waitFor();
@@ -452,6 +457,7 @@ async function seedAccount(context,who=42){
   // Repeat via the canonical signed-in web course loader and cookie probe.
   // All network calls are mocked; no actual account/site is accessed.
   const web=await browser.newContext({viewport:{width:1280,height:900}});
+  await web.addInitScript(()=>{try{if(!localStorage.getItem("learn-viewer-list"))localStorage.setItem("learn-viewer-list","shown");}catch{}});
   const webOrigin="https://learn.societyofmind.co";
   const shell=fs.readFileSync(path.join(root,"index.html"),"utf8")
    .replace(/<script src="data\.js[^"]*"><\/script>\s*/i,"")

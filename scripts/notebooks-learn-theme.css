@@ -1,43 +1,28 @@
-/* Compact embedded geometry; shared editor owns exact common palette. */
-body.embedded-notebooks #library{position:absolute;inset:0 auto 0 0;max-width:min(340px,100%);z-index:4;display:none}
-body.embedded-notebooks #library.open,body.embedded-notebooks.library-empty #library{display:flex}
-body.embedded-notebooks :is(#libraryToggle,#closeLibrary){display:inline-flex!important}
-body.embedded-notebooks .shell{height:100dvh}
-body.embedded-notebooks #library{top:0}
-body.embedded-notebooks #editor{position:relative}
-/* Bar 1: library, page, section. Learn draws its own buttons over the right end. */
-body.embedded-notebooks .dochead{flex-wrap:nowrap;align-items:center;gap:2px;padding:3px calc(4px + var(--host-actions,0px)) 3px 4px;min-height:0}
-body.embedded-notebooks :is(.dochead>button,.tools:not(.extra-tools) button){min-width:36px;min-height:40px;height:40px;padding:0 6px;border-color:transparent;box-shadow:none;background:none;flex:none}
-body.embedded-notebooks .tools:not(.extra-tools) button[aria-pressed=true]{background:var(--soft);border-color:var(--accent)}
-body.embedded-notebooks .dochead #pageLabel{min-width:0;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:13px}
-body.embedded-notebooks .dochead #addPage{color:var(--accent)}
-body.embedded-notebooks .dochead #addPage>span{display:none}
-body.embedded-notebooks .dochead #sectionPicker{flex:1 1 0;min-width:0;max-width:420px;height:36px;padding:4px 6px;border:1px solid var(--border);border-radius:8px;background:var(--soft);font-size:13px;text-overflow:ellipsis}
-body.embedded-notebooks .doc-title{flex:1 1 0;min-width:0}
-body.embedded-notebooks .dochead .title{font-size:14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-body.embedded-notebooks :is(#docSub,.header-actions,#sectionBar,.bottom){display:none}
-body.embedded-notebooks .page-options #courseContext{padding:0;border:0;background:none;font-size:13px}
-/* One name in the bar: the section when there is one, otherwise the notebook. */
-body.embedded-notebooks #editor:has(#sectionBar[hidden]) #sectionPicker{display:none}
-body.embedded-notebooks #editor:has(#sectionBar:not([hidden])) .doc-title{display:none}
-/* Bar 2: drawing tools, icons only. */
-body.embedded-notebooks .tools:not(.extra-tools){flex-wrap:nowrap;gap:2px;padding:2px 4px;min-height:0;justify-content:safe center;overflow-x:auto;scrollbar-width:none}
-body.embedded-notebooks .tools:not(.extra-tools) .segmented{gap:2px;flex:none}
-body.embedded-notebooks .tools:not(.extra-tools) button>span{display:none}
-body.embedded-notebooks .tools .color{flex:none;min-width:36px;height:40px;padding:0;border:0;background:none;box-shadow:none;display:inline-flex;align-items:center;justify-content:center}
-body.embedded-notebooks .tools .color input{width:28px;height:28px;min-width:0;min-height:0;padding:2px}
-body.embedded-notebooks #insertText{font-size:13px}
-body.embedded-notebooks .page-options button{font-size:13px;padding:6px 10px;border:1px solid var(--border)}
-body.embedded-notebooks #pageOptionsToggle{font-weight:700}
-body.embedded-notebooks #pageArea{padding:4px}
-/* Everything else, over the page. */
-body.embedded-notebooks .page-options{position:absolute;top:90px;right:6px;left:6px;margin-left:auto;max-width:520px;max-height:calc(100% - 104px);overflow:auto;z-index:3;display:grid;gap:8px;padding:10px;background:var(--panel);border:1px solid var(--border);border-radius:12px;box-shadow:0 8px 28px #0003}
-body.embedded-notebooks .page-options[hidden]{display:none}
-body.embedded-notebooks :is(.page-options-row,.page-options .extra-tools){display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:0;border:0;min-height:0;overflow:visible;background:none}
-body.embedded-notebooks .page-options button:not([hidden]){display:inline-flex;align-items:center;min-height:40px}
-body.embedded-notebooks .page-options .extra-tools button{flex:none}
-body.embedded-notebooks #networkState{display:inline-flex;max-width:none;font-size:12px}
-@media(max-width:420px){
- body.embedded-notebooks .dochead :is(#prev,#next){display:none}
- body.embedded-notebooks :is(.dochead>button,.tools:not(.extra-tools) button){min-width:34px;padding:0 4px}
-}
+/* Learn: room for the panel's own buttons, and nothing else changed. */
+.embedded-notebooks .learn-hidden{display:none!important}
+.embedded-notebooks .bar:not(.tabbed){padding-right:calc(4px + var(--host-actions,0px))}
+.embedded-notebooks .bar.tabbed .history{margin-right:var(--host-actions,0px)}
+.embedded-notebooks .course-context{padding:0;border:0;font-size:13px}
+/* Tabs and undo keep the first row to themselves; the chosen tab's tools get the second. */
+.embedded-notebooks .bar.tabbed::after{content:"";order:-1;flex:0 0 100%;height:0;margin-top:-3px}
+@media(max-width:480px){.embedded-notebooks .bar.tabbed .swatch{min-width:27px;width:27px}.embedded-notebooks .bar.tabbed .group:first-of-type button{min-width:32px;padding:5px}}
+/* Insert and text styles stay one row: narrow panels scroll it sideways. */
+.embedded-notebooks .learn-insert{display:flex;align-items:center;gap:3px}
+.embedded-notebooks .bar.tabbed .learn-insert{flex:0 1 auto;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.embedded-notebooks .bar.tabbed .learn-insert>*{flex:none;max-width:none;flex-wrap:nowrap}
+.embedded-notebooks .asidehead{flex-direction:row-reverse;justify-content:flex-end;gap:8px}
+.embedded-notebooks #library>#studyOpen{align-self:flex-start;padding:0;min-height:28px;font-size:13px}
+/* Lesson headings: the paper's own colour, so the notebook reads as one page. */
+.lesson-info{margin:2px 0 0;color:#5d5e68;font-size:14px}
+.lesson-heading{box-sizing:border-box;overflow:hidden;padding:14px 6.2% 0}
+.lesson-heading :is(h2,h3){margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lesson-heading h2{height:44px;margin-bottom:14px;padding-bottom:6px;border-bottom:1px solid var(--border);font:750 24px/36px system-ui,sans-serif;letter-spacing:-.01em;color:var(--accent)}
+.lesson-heading h3{height:44px;font:650 19px/40px system-ui,sans-serif}
+/* Adding space: press between two things and pull. */
+.space-layer{position:absolute;inset:0;z-index:15;cursor:row-resize;touch-action:none}
+.space-line{position:absolute;height:0;border-top:2px solid #4d418d;pointer-events:none}
+.space-handle{position:absolute;left:50%;top:0;transform:translate(-50%,-50%);width:44px;height:30px;min-height:0;padding:0;border:0;border-radius:15px;background:#4d418d;color:#fff;font-size:17px;pointer-events:auto;cursor:row-resize;z-index:3;touch-action:none}
+.space-hint{position:absolute;left:calc(50% + 30px);top:-13px;padding:2px 9px;border-radius:9px;background:#fffdf8;color:#4d418d;font-size:13px;font-weight:600}
+.space-line.pulling .space-hint{display:none}
+.space-below{position:absolute;z-index:1;background:#fffdf8;pointer-events:none}
+.space-gap{position:absolute;z-index:2;display:grid;place-items:center;background:#f3effa;color:#4d418d;font-size:14px;font-weight:650;pointer-events:none;overflow:hidden}

@@ -15,6 +15,7 @@ const server = http.createServer((req,res)=>{
  const browser=await chromium.launch({...(process.env.CHROMIUM_PATH ? {executablePath:process.env.CHROMIUM_PATH} : {}),headless:true,args:['--no-sandbox']});
  try {
   const page=await browser.newPage({viewport:{width:1440,height:900}});
+  await page.addInitScript(()=>{try{if(!localStorage.getItem("learn-viewer-list"))localStorage.setItem("learn-viewer-list","shown");}catch{}});
   if(tablet) await page.addInitScript(()=>{
     window.tabletOffline={session:async()=> 'guest',info:async(owner,book)=>({owner,book,name:'book.pdf',generation:'test',base:0,state:'local'}),retry:async()=>{}};
     window.tabletReader=async info=>{window.openedChapter={id:info.id,page:info.page,owner:info.stored.owner};};

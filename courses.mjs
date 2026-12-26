@@ -22,7 +22,7 @@ export const COURSES = [
     source: "python-robotics/data.js",
     path: "/python-robotics/",
     progressKey: "python-robotics-progress-v1",
-    syncBooks: ["think-python"],
+    syncBooks: ["think-python", "think-python-2e"],
     theme: "py",
     mark: "Py",
     eyebrow: "5-day course · live",

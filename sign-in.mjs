@@ -5,13 +5,14 @@ const LOGIN="https://api.societyofmind.co/login?";
 let approved=false,dialog=null;
 function explain(href){
   if(dialog?.open)return;
-  dialog=document.createElement("dialog");dialog.className="sign-in-dialog";dialog.setAttribute("aria-labelledby","sign-in-title");
-  dialog.innerHTML=`<h2 id="sign-in-title">Sign in to Learn</h2>
-    <p>Next you choose your Google account. Google then asks to share two things:</p>
-    <dl><dt>Your name and picture</dt><dd>To recognize your account and sync your progress, notes and annotations between devices.</dd>
-    <dt>Limited Google Drive access</dt><dd>To save your notebooks and course copies in your own Drive. Learn can open only the files it creates or that you pick, never the rest of your Drive.</dd></dl>
-    <p class="muted">Keep the Drive box ticked if Google shows one, so notebooks open without asking again. You can remove access at any time in your Google account. <a href="https://learn.societyofmind.co/privacy/" target="_blank" rel="noopener">Privacy</a></p>
-    <div class="row"><button type="button" class="btn" value="cancel">Cancel</button><button type="button" class="btn primary" value="go">Continue to Google</button></div>`;
+  dialog=document.createElement("dialog");dialog.className="learn-dialog sign-in-dialog";dialog.setAttribute("aria-labelledby","sign-in-title");
+  const icon=d=>`<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+  dialog.innerHTML=`<h2 id="sign-in-title">Sign in</h2><div class="learn-dialog-body">
+    <ul><li>${icon("M20 11a8 8 0 0 0-14-4L4 9m0-5v5h5M4 13a8 8 0 0 0 14 4l2-2m0 5v-5h-5")}<span>Syncs your progress and notes</span></li>
+    <li>${icon("M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z")}<span>Keeps notebooks in your Google Drive</span></li>
+    <li>${icon("M7 11V8a5 5 0 0 1 10 0v3M6 11h12v9H6z")}<span>Sees only files it creates or you pick</span></li></ul>
+    <button type="button" class="btn primary" value="go">Continue with Google</button>
+    <p><button type="button" value="cancel">Cancel</button> <a href="https://learn.societyofmind.co/privacy/" target="_blank" rel="noopener">Privacy</a></p></div>`;
   const box=dialog,from=document.activeElement;
   box.addEventListener("close",()=>{box.remove();if(from?.isConnected)from.focus?.();});
   box.querySelector("[value=cancel]").onclick=()=>box.close();

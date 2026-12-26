@@ -219,12 +219,18 @@ const server=http.createServer((req,res)=>{
       assert.equal(response.status,200,await response.text());
     }
     const beforeCalls=calls.length;
+    await heavy.evaluate(()=>localStorage.removeItem("learn-pdf-layout"));
     await open(heavy,250);
+    // PDFs scroll continuously by default, and still ask for the open page first.
+    assert.equal(await heavy.locator("#continuous").getAttribute("aria-pressed"),"true");
+    assert.ok(await heavy.locator(".ink-paper canvas[data-ink=finished]").count()<=8);
+    // The rest of this case measures one page at a time.
+    await heavy.locator("#continuous").click();await ready(heavy,250);
     await heavy.waitForFunction(()=>{const c=document.querySelector('canvas[data-ink="finished"]');return c?.getContext("2d").getImageData(Math.floor(c.width*.085),Math.floor(c.height*.08),1,1).data[3]>0});
     assert.equal(await heavy.evaluate(async()=> (await layer.loadPage(250)).length),20);
     const fetched=calls.slice(beforeCalls).filter(c=>c.method==="GET"&&c.page).map(c=>c.page);
     assert.ok(fetched.includes(250));assert.equal(fetched[0],250,"visible page was not fetched first");
-    assert.ok(fetched.slice(0,3).every(n=>Math.abs(n-250)<=1),"foreground fetched unrelated annotation pages");
+    assert.ok(fetched.slice(0,3).every(n=>Math.abs(n-250)<=2),"foreground fetched unrelated annotation pages");
     const page250=await pixels(heavy,250);
     await heavy.locator("#next").click();await ready(heavy,251);
     await heavy.waitForFunction(()=>{const c=document.querySelector('canvas[data-ink="finished"]');return c?.getContext("2d").getImageData(Math.floor(c.width*.09),Math.floor(c.height*.08),1,1).data[3]>0});

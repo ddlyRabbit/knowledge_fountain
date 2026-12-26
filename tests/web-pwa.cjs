@@ -122,10 +122,11 @@ module.exports=async function checkPwa(browser,worker){
     assert.equal(await number.inputValue(),"1");
     await number.focus();await page.keyboard.press("ArrowRight");
     assert.equal(await number.inputValue(),"1");
-    await page.locator(".ink-reader #continuous").click();
+    // Continuous is the default view.
+    assert.equal(await page.locator("#continuous").getAttribute("aria-pressed"),"true");
     await ready(1);await ready(2);
     assert.equal(await page.locator(".ink-paper").count(),2);
-    await page.keyboard.press("ArrowDown");
+    await view.focus();await page.keyboard.press("ArrowDown");
     assert.ok(await view.evaluate(e=>e.scrollTop>0));
     await page.keyboard.press("ArrowUp");
     assert.equal(await view.evaluate(e=>e.scrollTop),0);
