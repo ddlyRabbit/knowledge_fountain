@@ -18,6 +18,8 @@ export const GOOGLE_SCHEMA=[
 ];
 export const authProvider=env=>env.LEARN_GOOGLE_AUTH==='1'?'google':'github';
 export const googleEnabled=env=>env.LEARN_GOOGLE_AUTH==='1' && typeof env.LEARN_GOOGLE_CLIENT_ID==='string' && !!env.LEARN_GOOGLE_CLIENT_ID && typeof env.LEARN_GOOGLE_CLIENT_SECRET==='string' && !!env.LEARN_GOOGLE_CLIENT_SECRET && webEnabled(env);
+// Kept in return_to, which native sign-in does not otherwise use.
+export const PLAY_RETURN='app=play';
 const encoder=new TextEncoder(), decoder=new TextDecoder();
 const b64=bytes=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 const unb64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
@@ -31,8 +33,10 @@ export const identitySelect='SELECT u.id,u.login,u.avatar,g.sub AS googleSub,a.s
 export const identityJoin=' JOIN users u ON u.id=s.uid AND NOT EXISTS(SELECT 1 FROM account_deletions d WHERE d.uid=u.id) LEFT JOIN google_identities g ON g.uid=u.id LEFT JOIN apple_identities a ON a.uid=u.id ';
 export function nativeGoogleProof(url,platform){
  const challenge=url.searchParams.get('challenge'),nonce=url.searchParams.get('state');
- if (!PROOF.test(challenge||'')||!PROOF.test(nonce||'')||url.searchParams.getAll('challenge').length!==1||url.searchParams.getAll('state').length!==1||[...url.searchParams.keys()].some(k=>!['challenge','state','drive','link'].includes(k)))return null;
- return {platform,challenge,nonce};
+ if (!PROOF.test(challenge||'')||!PROOF.test(nonce||'')||url.searchParams.getAll('challenge').length!==1||url.searchParams.getAll('state').length!==1||[...url.searchParams.keys()].some(k=>!['challenge','state','drive','link',...(platform==='android'?['app']:[])].includes(k)))return null;
+ // The Google Play app and the direct APK can both be installed; return to the one that asked.
+ const app=url.searchParams.getAll('app');if(app.length&&(app.length!==1||app[0]!=='play'))return null;
+ return {platform,challenge,nonce,...(app.length?{app:'play'}:{})};
 }
 export async function googleStart(env,req,url,ret,proof=null,linkUID=null){
  if(!googleEnabled(env)||url.origin!==API||proof?.platform==='notebooks-macos'&&env.SOM_MAC_ACCOUNT_AUTH!=='1')return failure(503);
@@ -41,7 +45,7 @@ export async function googleStart(env,req,url,ret,proof=null,linkUID=null){
  await env.DB.batch([
  env.DB.prepare('DELETE FROM google_attempts WHERE created <= ?').bind(now-OAUTH_ATTEMPT_MS),
  env.DB.prepare('DELETE FROM google_login_codes WHERE created <= ?').bind(now-TTL),
- env.DB.prepare('INSERT INTO google_attempts VALUES (?,?,?,?,?,?,?,?)').bind(key,ret||'',platform,proof?.challenge||'',proof?.nonce||'',pkce,oidcNonce,now),
+ env.DB.prepare('INSERT INTO google_attempts VALUES (?,?,?,?,?,?,?,?)').bind(key,ret||(proof?.app?PLAY_RETURN:''),platform,proof?.challenge||'',proof?.nonce||'',pkce,oidcNonce,now),
  ...(linkUID?[env.DB.prepare('INSERT INTO google_link_attempts VALUES (?,?,?)').bind(key,linkUID,now)]:[])]);
  const target=new URL('https://accounts.google.com/o/oauth2/v2/auth'),drive=!platform.startsWith('notebooks-')&&url.searchParams.get('drive')!=='0';
  const params={client_id:env.LEARN_GOOGLE_CLIENT_ID,redirect_uri:CALLBACK,response_type:'code',scope:(drive?SCOPES:SCOPES.slice(0,2)).join(' '),state,nonce:oidcNonce,code_challenge:await iosS256(pkce),code_challenge_method:'S256',access_type:drive?'offline':'online',include_granted_scopes:'false',prompt:drive?'select_account consent':'select_account'};
@@ -68,7 +72,7 @@ async function sealRefresh(env,token,uid,sub){const iv=crypto.getRandomValues(ne
 async function openRefresh(env,cipher,uid,sub){const [iv,data]=cipher.split('.');return decoder.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(iv),additionalData:encoder.encode(uid+'|'+sub)},await cipherKey(env,'refresh'),unb64(data)));}
 async function encryptGrant(env,grant,aad){if(!grant)return null;const iv=crypto.getRandomValues(new Uint8Array(12));const data=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encoder.encode(aad)},await cipherKey(env),encoder.encode(JSON.stringify(grant)));return b64(iv)+'.'+b64(new Uint8Array(data));}
 async function decryptGrant(env,cipher,aad){if(!cipher)return null;const [iv,data]=cipher.split('.');const grant=JSON.parse(decoder.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(iv),additionalData:encoder.encode(aad)},await cipherKey(env),unb64(data))));const expiresIn=Math.floor((grant.expiresAt-Date.now())/1000);if(expiresIn<=0)return null;delete grant.expiresAt;return {...grant,expiresIn};}
-function callbackLocation(a,fragment){if(a.platform.startsWith('notebooks-')){const code=/^login=([A-Za-z0-9_-]{32})$/.exec(fragment);return (a.platform==='notebooks-macos'?'co.societyofmind.notebooks.mac':'co.societyofmind.notebooks')+'://account/'+a.native_nonce+'/'+(code?code[1]:'cancelled');}if(a.platform==='ios')return iosCallbackLocation(a,fragment);if(a.platform==='android')return 'https://learn.societyofmind.co/c++/android-return.html?state='+a.native_nonce+'#'+fragment;return a.return_to+'#'+fragment;}
+function callbackLocation(a,fragment){if(a.platform.startsWith('notebooks-')){const code=/^login=([A-Za-z0-9_-]{32})$/.exec(fragment);return (a.platform==='notebooks-macos'?'co.societyofmind.notebooks.mac':'co.societyofmind.notebooks')+'://account/'+a.native_nonce+'/'+(code?code[1]:'cancelled');}if(a.platform==='ios')return iosCallbackLocation(a,fragment);if(a.platform==='android')return 'https://learn.societyofmind.co/c++/android-return.html?state='+a.native_nonce+(a.return_to===PLAY_RETURN?'&'+PLAY_RETURN:'')+'#'+fragment;return a.return_to+'#'+fragment;}
 function finish(a,fragment,state,redeem){const h=new Headers({...headers,Location:callbackLocation(a,fragment)});h.append('Set-Cookie',clearAttemptCookie(state));if(redeem)h.append('Set-Cookie',grantCookie(redeem,TTL/1000));return new Response(null,{status:302,headers:h});}
 export async function googleCallback(env,req,url,ctx,notice,fetcher=fetch){
  if(!googleEnabled(env)||url.origin!==API)return failure(503);

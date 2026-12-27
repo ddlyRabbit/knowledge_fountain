@@ -6,7 +6,7 @@ export const PRODUCTS=Object.freeze({
   google:Object.freeze({monthly:'som_plus_monthly',intro:'trial-3m',lifetime:'som_plus_lifetime',basePlan:'monthly'})
 });
 export const APPS=Object.freeze({
-  learn:Object.freeze({apple:'co.societyofmind.learn.ios',google:'co.societyofmind.learn.preview'}),
+  learn:Object.freeze({apple:'co.societyofmind.learn.ios',google:'co.societyofmind.learn'}),
   notebooks:Object.freeze({apple:'co.societyofmind.notebooks',google:'co.societyofmind.notebooks'}),
  'notebooks-macos':Object.freeze({apple:'co.societyofmind.notebooks.mac'})
 });

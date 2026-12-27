@@ -53,6 +53,11 @@ db.prepare('INSERT INTO books VALUES(?,?,?,?,?)').run(u.id,'fixture',500,'My PDF
 db.prepare('INSERT INTO books VALUES(?,?,?,?,?)').run(other.user.id,'fixture',500,'Other PDF',1);
 db.prepare('INSERT INTO book_objects VALUES(?,?,?,?)').run(u.id,'fixture','users/'+u.id+'/fixture.pdf',1);
 db.prepare('INSERT INTO book_objects VALUES(?,?,?,?)').run(other.user.id,'fixture','users/'+other.user.id+'/fixture.pdf',1);
+// Every table keyed by account, including ones added later, must end up empty for a deleted account.
+const owned=db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(t=>t.name).filter(t=>!['account_deletions','books','book_objects','book_uploads','users'].includes(t)&&db.prepare('PRAGMA table_info('+t+')').all().some(c=>c.name==='uid'));
+for(const t of owned){const cols=db.prepare('PRAGMA table_info('+t+')').all();
+ db.prepare('INSERT OR IGNORE INTO '+t+'('+cols.map(c=>c.name).join(',')+') VALUES('+cols.map(()=>'?').join(',')+')').run(...cols.map(c=>c.name==='uid'?u.id:/INT/i.test(c.type)?1:'seed-'+t));}
+for(const t of ['google_drive_grants','course_state','quiz_attempts','notebook_copies'])assert(owned.includes(t)&&db.prepare('SELECT COUNT(*) n FROM '+t+' WHERE uid=?').get(u.id).n>0,t+' seeded');
 const deletion=await call('/account/delete','POST',{confirm:'DELETE MY ACCOUNT'},token);assert.equal(deletion.status,202);const receipt=await deletion.json();assert.match(receipt.ticket,/^[A-Za-z0-9_-]{43}$/);assert.equal((await call('/account/me','GET',null,token)).status,401);assert.equal((await (await call('/account/deletion/status','POST',{ticket:receipt.ticket})).json()).status,'queued');
 assert.equal((await complete(await challenge())).status,409);
 await processAccountDeletions(env,{revokeApple:revokeAppleTokens,now:Date.now()+16*60000});
@@ -65,6 +70,7 @@ db.prepare('DELETE FROM book_cleanup WHERE object_key=?').run('users/'+u.id+'/fi
 await processAccountDeletions(env,{revokeApple:revokeAppleTokens,now:Date.now()+32*60000});
 assert.equal((await (await call('/account/deletion/status','POST',{ticket:receipt.ticket})).json()).status,'completed');assert.equal(revoked,2); // both verified native app grants
 assert(!db.prepare('SELECT * FROM users WHERE id=?').get(u.id));
+for(const t of [...owned,'books','book_objects','book_uploads'])assert.equal(db.prepare('SELECT COUNT(*) n FROM '+t+' WHERE uid=?').get(u.id).n,0,t+' keeps nothing after deletion');
 assert(db.prepare('SELECT * FROM users WHERE id=?').get(other.user.id));assert.equal(db.prepare('SELECT COUNT(*) n FROM membership_inflight').get().n,0);assert.equal(db.prepare('SELECT COUNT(*) n FROM membership_purchases').get().n,1);
 const again=await(await complete(await challenge())).json();assert.notEqual(again.user.id,u.id);assert.notEqual(again.user.canonicalId,u.canonicalId);
 console.log('PASS account Apple JWT, single-use challenge, encrypted refresh, explicit link conflict, cross-origin refusal, deletion receipt and isolated idempotent cleanup, billing record retention, new identity after deletion.');

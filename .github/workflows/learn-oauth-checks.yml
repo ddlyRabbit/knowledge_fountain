@@ -28,4 +28,5 @@ jobs:
       - run: node worker/tests/oauth-attempt.mjs
       - run: node worker/tests/ios-auth.mjs
       - run: node worker/tests/google-auth.mjs
+      - run: node worker/tests/account-store.mjs
       - run: node worker/tests/legacy-android-google-coexistence.mjs

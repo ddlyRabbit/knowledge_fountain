@@ -17,13 +17,15 @@ h1{margin:0;font-size:1.5rem}a{display:inline-block;padding:12px 20px;background
 <a hidden>Return to the app</a>
 </main>
 <script>
-const nonce = new URLSearchParams(location.search).get("state");
+const query = new URLSearchParams(location.search), nonce = query.get("state");
+// The Google Play app and the direct APK have different identities.
+const app = query.get("app") === "play" ? "co.societyofmind.learn" : "co.societyofmind.learn.preview";
 const login = /^#login=([A-Za-z0-9_-]{32})$/.exec(location.hash);
 history.replaceState(null, "", location.pathname);
 if (window === top && /^(?:[a-f0-9]{32}|[A-Za-z0-9_-]{43})$/.test(nonce) && login) {
   const link = document.querySelector("a");
   link.href = "intent://signin/" + nonce + "/" + login[1] +
-    "#Intent;scheme=co.societyofmind.learn.preview;package=co.societyofmind.learn.preview;end";
+    "#Intent;scheme=" + app + ";package=" + app + ";end";
   link.hidden = false;
   document.querySelector("p").textContent = "Return to Society of Mind within two minutes to finish signing in.";
 }

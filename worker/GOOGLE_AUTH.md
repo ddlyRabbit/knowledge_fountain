@@ -40,8 +40,9 @@ Do not assume a different project can retrieve the same files.
    URI `https://api.societyofmind.co/google/callback`. No wildcard or native URI is
    registered on the web client. The requested scopes are `openid profile` and
    optionally `https://www.googleapis.com/auth/drive.file`; email is not needed.
-3. Register Android OAuth client for `co.societyofmind.learn.preview`, with the
-   signing certificate SHA-1 for the actual distributed APK (separate debug/test
+3. Register one Android OAuth client for `co.societyofmind.learn` (Google Play; SHA-1
+   from Play Console, App integrity, *App signing key*) and one for
+   `co.societyofmind.learn.preview`, with the signing certificate SHA-1 of the direct APK (separate debug/test
    client if needed). The Android Google Identity SDK needs this for later Drive
    reauthorization; the initial identity login uses the registered web OAuth
    client in the user's system browser with native proof.
