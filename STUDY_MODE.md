@@ -115,18 +115,24 @@ Android matrix and release signing checks must complete before merging.
 The embedded editor is the Notebooks app's own `web/` (the same one the Ubuntu
 app ships), copied by `node scripts/vendor-notebooks.mjs --source <repo>/web
 --sync --revision <sha>`. Learn's changes are the exact text edits listed in
-`EDITS` in that script plus three Learn-only files; a sync stops if upstream
+`EDITS` in that script and `scripts/notebooks-learn-sync.mjs` (faster Drive sync,
+same files in Drive) plus four Learn-only files; a sync stops if upstream
 text they rely on has changed. Notebooks does not update here by itself.
 
 - **One notebook per course.** Starting a course (first lesson opened or item
   ticked) sets it up in the Learn folder: `course-notebook-setup.mjs`,
   `notebooks/src/learn-folder.js`. Guests and unstarted courses get nothing. A
   notebook moved by the learner, or a deleted Learn folder, is left alone.
-- **Headings.** Days and lessons head their pages and fill Contents. They are
-  drawn from each page's lesson, not stored, so exports do not include them.
-  Opening from a lesson lands on its heading.
+- **Headings.** A course notebook is one page per day. The day and each lesson
+  start with an ordinary text box, five lines apart (`notebooks/src/learn-headings.js`).
+  They are written when a day is first reached, together with the next day's, and
+  never again once edited, moved or deleted. Opening from a lesson lands on its
+  heading. Notebooks made earlier with a page per lesson keep that layout if
+  anything was added to them; untouched ones are started again by day.
 - **Which notebook.** A lesson reopens the notebook last chosen there on this
   device (`som-learn-open:*` in local storage).
-- **Space.** Insert, Space: press between two things and pull down. Ink and
-  boxes below move by whole lines and continue on added pages; one Undo closes
-  it. `planSpace` in `notebooks/src/learn-pages.js` holds the rules.
+- **Defaults.** Squared paper, grid size at 50%, text size 12.
+- **Space.** Insert, Space: press between two things and pull down. A day's page
+  gets longer, up to the format's limit; then, and in other notebooks, what no
+  longer fits starts a new page. One Undo closes it. A new course notebook shows
+  this with a short animation until it is dismissed or tried.

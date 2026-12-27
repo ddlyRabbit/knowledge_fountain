@@ -302,3 +302,11 @@ select option,select optgroup{background:var(--panel);color:var(--ink)}
 .space-line.pulling .space-hint{display:none}
 .space-below{position:absolute;z-index:1;background:#fffdf8;pointer-events:none}
 .space-gap{position:absolute;z-index:2;display:grid;place-items:center;background:#f3effa;color:#4d418d;font-size:14px;font-weight:650;pointer-events:none;overflow:hidden}
+/* A new notebook shows how to add space. */
+.space-demo{position:absolute;inset:0;z-index:14;pointer-events:none}
+.space-demo .space-handle{display:grid;place-items:center}
+.space-tip{position:absolute;left:50%;bottom:22px;z-index:16;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;width:max-content;max-width:min(92%,440px);transform:translateX(-50%);padding:10px 14px;border:1px solid var(--border);border-radius:14px;background:#fffdf8;color:#252342;box-shadow:0 8px 28px #1c1e2a2e;font-size:14px}
+.space-tip p{flex:1 1 130px;margin:0}
+@media(max-width:480px){.space-tip{flex-wrap:nowrap;width:92%;gap:4px;padding:9px 10px;font-size:13px}.space-tip button{flex:none;padding:0 9px}}
+.space-tip button{min-height:36px;padding:0 12px;border:0;border-radius:9px;background:transparent;color:#4d418d;font-weight:650}
+.space-tip button:last-child{background:#4d418d;color:#fff}
