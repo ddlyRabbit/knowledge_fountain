@@ -155,6 +155,18 @@ test("private courses and their PDFs stay available, with the marks on them in o
   for(let i=0;i<3;i++){await a.sync();assert.equal((await a.pdfs.visibleCatalog())[0]?.assets.length,1,"sync "+i);}
   assert.equal(d.notebook(pdf.id).length,1);assert.deepEqual(d.small(),[]);const b=await device();await b.sync();assert.equal(b.strokes(pdf.ink,"1"),5);assert.equal((await b.pdfs.visibleCatalog()).length,1);
 });
+test("a course notebook moved to Trash in Notebooks stays there in Learn, until it is restored",async()=>{
+  use(makeDrive());const {CourseNotebooks}=await import("../notebooks/src/course-notebooks.js");
+  const lesson={courseId:"course-1",courseTitle:"Course",dayId:"day-1",dayTitle:"Day 1",sourceUrl:"https://learn.societyofmind.co/c++/?course=course-1"},sections=[{dayId:"day-1",dayTitle:"Day 1"}];
+  const open=d=>new CourseNotebooks({library:d.library,ink:d.ink,cloudAdapter:learn.cloud,sync:d.engine}).open({...lesson,sections});
+  const a=await device(),first=await open(a),id=first.document.id;a.ink.draw(id,first.pageId);await a.sync();
+  const notes=await device(apps.notebooks?"notebooks":"learn");await notes.sync();await notes.library.trashDocument(id);await notes.sync();
+  a.ink.draw(id,first.pageId,.4);await a.sync();const fresh=await device();
+  for(const d of [a,fresh])await assert.rejects(open(d),/in Trash/);
+  assert.deepEqual((await fresh.library.list()).map(x=>x.id),[]);
+  await notes.sync();await notes.library.restoreTrash(id);await notes.sync();await a.sync();await fresh.sync();
+  for(const d of [a,fresh]){assert.equal((await open(d)).document.id,id);assert.equal(d.strokes(id,first.pageId),2);}
+});
 test("Drive shows the learner's own folders and titles; a device that has not heard of a folder moves nothing",async()=>{
   const d=use(makeDrive()),a=await device(),work=await a.library.changeFolder(scope,"create",{name:"Learn"}),note=await a.make("C++ refresher");await a.library.setDocumentsFolder([{id:note.id,binding:scope,lockTokens:[]}],work.id);await a.sync();await a.folders();await a.sync();
   const top="Society of Mind Notebooks/",want=[top+"Annotations/Folder names.som",top+"Notebooks/Learn/C++ refresher.som"];assert.deepEqual(d.tree(),want);
