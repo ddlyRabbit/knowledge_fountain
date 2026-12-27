@@ -15,8 +15,8 @@ function listingTopics(value) {
   } catch { return []; }
 }
 
-// Only project fields approved for anonymous discovery. A staged import
-// without an access grant must never appear in the public directory.
+// Only courses explicitly open to all signed-in users are discoverable
+// anonymously. Individual enrollments do not grant public visibility.
 export async function listings(db,concept) {
   if (!db) return [];
   const query = db.prepare(`
@@ -26,8 +26,7 @@ export async function listings(db,concept) {
     FROM private_courses c
     WHERE CASE WHEN json_valid(manifest) THEN
       json_extract(manifest,'$.status')='available' AND json_extract(manifest,'$.id')=c.id END
-    AND (EXISTS (SELECT 1 FROM private_course_signed_in_access WHERE course=c.id)
-      OR EXISTS (SELECT 1 FROM private_course_enrollment WHERE course=c.id))
+    AND EXISTS (SELECT 1 FROM private_course_signed_in_access WHERE course=c.id)
     ${concept ? `AND EXISTS (
       SELECT 1 FROM json_each(CASE WHEN json_valid(c.manifest) THEN c.manifest ELSE '{}' END,'$.plan.days') d,
         json_each(d.value,'$.topics') t
