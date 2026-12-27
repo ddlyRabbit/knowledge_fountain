@@ -83,6 +83,22 @@ assert.doesNotMatch(await (await req("/course-catalog/v1.json",null,"learn.socie
 sqlite.prepare("DELETE FROM private_course_signed_in_access WHERE course=?").run(row.id);
 assert.equal((await req("/courses/private-fixture/state",a)).status,404);
 console.log("PASS: sign-in grants this course immediately to any authenticated account and no guests");
+// Revoking the all-user grant while keeping an individual enrollment must
+// hide discovery metadata without revoking the enrolled user's access.
+sqlite.prepare("INSERT INTO private_course_enrollment VALUES (1,?)").run(row.id);
+assert.deepEqual((await (await req(PRIVATE_CATALOG_PATH,a)).json()).courses,[row]);
+assert.deepEqual((await (await req(PRIVATE_CATALOG_PATH,b)).json()).courses,[]);
+assert.equal((await req("/courses/private-fixture/state",a)).status,200);
+assert.equal((await req("/courses/private-fixture/state",b)).status,404);
+for (const path of ["/","/sitemap.xml","/llms.txt"]) {
+  const response=await req(path,null,"learn.societyofmind.co");
+  assert.equal(response.status,200);
+  assert.doesNotMatch(await response.text(),/Private fixture title|\/courses\/fixture\//);
+}
+assert.equal((await req("/courses/fixture/",null,"learn.societyofmind.co")).status,404);
+sqlite.prepare("DELETE FROM private_course_enrollment WHERE uid=1 AND course=?").run(row.id);
+console.log("PASS: enrolled-only courses are visible only in the authorized catalog");
+
 
 // Operator uploads may use one private folder while old immutable keys
 // and book IDs/revisions are unchanged for every existing course.
@@ -174,3 +190,15 @@ for(const id of ["mapf","graph","mapf-scalable"]){
   assert.equal(html.includes('href="'+details+'"'),id!=="mapf-scalable");
   assert.doesNotMatch(html,/private-title-sentinel|private-item-sentinel|hidden-course-material/);
 }
+
+// Concept directory links must also disappear when discovery is revoked,
+// even if an individual enrollment remains.
+sqlite.prepare("INSERT INTO private_course_enrollment VALUES (1,?)").run(sample.id);
+sqlite.prepare("DELETE FROM private_course_signed_in_access WHERE course=?").run(sample.id);
+for(const id of ["mapf","graph"]){
+  const html=await (await site("/concepts/"+id+"/")).text();
+  assert.ok(!html.includes('href="'+details+'"'));
+  assert.doesNotMatch(html,/private-title-sentinel|private-item-sentinel|hidden-course-material/);
+}
+assert.equal((await site(details)).status,404);
+console.log("PASS: individual enrollment does not expose concept discovery links");
