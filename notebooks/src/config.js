@@ -7,6 +7,6 @@ export const cloudConfig = Object.freeze({
   // Phones whose released app is registered with Google: 'android' once its signing
   // fingerprint is, 'ios' once Info.plist has a real client ID.
   googlePhones: Object.freeze([]),
-  googleFolderName: 'Workspace private files',
+  googleFolderName: 'Society of Mind Notebooks',
   maxCloudFileBytes: 200 * 1024 * 1024,
 });

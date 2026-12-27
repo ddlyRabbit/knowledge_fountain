@@ -268,6 +268,10 @@ export const studyDriveAdapter=Object.freeze({
   listPrivate:(p,prefix="",options={})=>{onlyGoogle(p);return guarded((m,id)=>m.listPrivate("google",prefix,{...options,accountId:options.accountId||id}));},
   readPrivate:(p,path,options={})=>{onlyGoogle(p);return guarded((m,id)=>m.readPrivate("google",path,{...options,accountId:options.accountId||id}));},
   uploadPrivate:(p,path,bytes,options={})=>{onlyGoogle(p);return guarded((m,id)=>m.uploadPrivate("google",path,bytes,{...options,accountId:options.accountId||id}));},
+  // Only after Drive confirms the new notebook file: the ones it replaces.
+  removePrivate:(p,change,options={})=>{onlyGoogle(p);return guarded((m,id)=>m.removePrivate("google",change,{...options,accountId:options.accountId||id}));},
+  // Names and folders as the learner sees them in Drive.
+  arrangePrivate:(p,entries,placeOf,options={})=>{onlyGoogle(p);return guarded((m,id)=>m.arrangePrivate("google",entries,placeOf,{...options,accountId:options.accountId||id}));},
   status:driveSessionStatus,
   loadGoogle
 });
