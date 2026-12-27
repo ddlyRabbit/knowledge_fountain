@@ -114,10 +114,16 @@ jobs:
             sleep 3
           done
           adb exec-out screencap -p > evidence/play.png
+          echo "live courses found: $found"
           test "$found" = 1
           # The browser hands sign-in back to this app, not to a direct APK.
-          adb shell cmd package resolve-activity --brief -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d "$package://signin/x/y" | grep -F "$package/co.societyofmind.learn.MainActivity"
-          test -n "$(adb shell pidof "$package")"
+          # Android may print the activity in its short form (package/.MainActivity).
+          resolved="$(adb shell cmd package resolve-activity --brief -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d "$package://signin/x/y" | tr -d '\r')"
+          printf '%s\n' "$resolved"
+          grep -qxE "$package/(co\.societyofmind\.learn)?\.MainActivity" <<< "$resolved"
+          pid="$(adb shell pidof "$package" | tr -d '\r')"
+          echo "pid: $pid"
+          test -n "$pid"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
