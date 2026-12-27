@@ -3,7 +3,7 @@
 // It answers the requests notebooks/src/cloud.js makes, in the shape Google
 // documents, and refuses any it does not know. Nothing is ever forgotten: what
 // was put in the Trash or deleted for good stays listed, so a test can say what went.
-const crypto=require('node:crypto'),FOLDER='application/vnd.google-apps.folder',sha=b=>crypto.createHash('sha256').update(b).digest('hex');
+const crypto=require('node:crypto'),zlib=require('node:zlib'),FOLDER='application/vnd.google-apps.folder',sha=b=>crypto.createHash('sha256').update(b).digest('hex');
 const ROOT={id:'root1',name:'Workspace private files',mimeType:FOLDER,parents:['my-drive'],appProperties:{soMWorkspacePrivateV1:'1'}};
 const physical=(path,bytes)=>'wk1-'+Buffer.from(path).toString('base64url')+'-'+sha(bytes);
 const logical=f=>{if(f.appProperties?.somPath)return f.appProperties.somPath;const m=/^wk1-([\w-]+)-[a-f0-9]{64}$/.exec(f.name);return m?Buffer.from(m[1],'base64url').toString():null;};
@@ -55,4 +55,9 @@ function makeDrive({root=true,delay=null,subject='111111222222333333444',person=
  d.tree=()=>{const up=f=>{const p=files.get(f.parents[0]);return (p?up(p)+'/':'')+f.name;};return d.live().map(up).sort();};
  return d;
 }
-module.exports={makeDrive,physical,logical,sha};
+/** The records a file in Drive holds: itself, or everything packed into a notebook file. */
+function records(f){
+  const own=logical(f);if(!own?.startsWith('n/'))return own?[own]:[];
+  const raw=zlib.gunzipSync(f.bytes.subarray(5)),out=[];let at=4;for(let i=raw.readUInt32LE(0);i--;){const p=raw.readUInt32LE(at),b=raw.readUInt32LE(at+4);out.push(raw.subarray(at+8,at+8+p).toString());at+=8+p+b;}return out;
+}
+module.exports={makeDrive,physical,logical,records,sha};

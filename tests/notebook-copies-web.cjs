@@ -11,6 +11,7 @@ const owner = { id: 42, login: "fixture-owner" };
 const origin = "https://learn.societyofmind.co";
 const api = "https://api.societyofmind.co";
 const ref = "0123456789abcdef0123456789abcdef01234567";
+const {makeDrive,records}=require("./drive-stand-in.cjs");
 const colab = p => "https://colab.research.google.com/github/RussTedrake/manipulation/blob/" + ref + "/book/" + p + ".ipynb";
 const link = (href, text) => '<a href="' + href + '" target="_blank" rel="noopener">' + text + "</a>";
 const pages = "https://ddlyrabbit.github.io";
@@ -50,7 +51,7 @@ course.plan.days[1].slots = {};
       '<script type="module" src="/c++/course-web.mjs?app=$1"></script>');
   const browser = await chromium.launch({ ...(process.env.CHROMIUM_PATH && { executablePath: process.env.CHROMIUM_PATH }),
     args: ["--no-sandbox"] });
-  let driveFiles = [], uploads = 0, consents = 0, granted = true, accountCopies = {}, accountPuts = 0, workspaceRoot=null, privateFiles=new Map(), fixtureGoogleId="fixture-google-account";
+  let driveFiles = [], uploads = 0, consents = 0, granted = true, accountCopies = {}, accountPuts = 0, workspace=makeDrive({root:false}), fixtureGoogleId="fixture-google-account";
   try {
     const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   await context.addInitScript(()=>{try{if(!localStorage.getItem("learn-viewer-list"))localStorage.setItem("learn-viewer-list","shown");}catch{}});
@@ -80,24 +81,22 @@ course.plan.days[1].slots = {};
           body: JSON.stringify({ cells: [], metadata: {}, nbformat: 4, nbformat_minor: 5 }) });
       }
       if (url.origin === "https://www.googleapis.com") {
-        const cors = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "Authorization, Content-Type", "Access-Control-Allow-Methods":"GET, POST, OPTIONS" };
+        const cors = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Headers": "Authorization, Content-Type", "Access-Control-Allow-Methods":"GET, POST, PUT, PATCH, DELETE, OPTIONS" };
         if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
         assert.equal(req.headers().authorization, "Bearer fixture-token");
+        // The study workspace is a Drive of its own; only the Colab copies are answered here.
+        const ask=async()=>{const r=await workspace.handle({method:req.method(),url:url.href,headers:req.headers(),body:req.postDataBuffer()});return route.fulfill({status:r.status,headers:{...cors,...r.headers},body:r.body||""});};
         if(req.method()==="GET" && url.pathname==="/drive/v3/about")return route.fulfill({headers:cors,json:{user:{permissionId:fixtureGoogleId,displayName:"Fixture user"}}});
         if (req.method() === "GET" && url.pathname === "/drive/v3/files") {
           const q=url.searchParams.get("q");
-          if(q.includes("soMWorkspacePrivateV1"))return route.fulfill({headers:cors,json:{files:workspaceRoot?[workspaceRoot]:[]}});
-          if(workspaceRoot&&q.includes(workspaceRoot.id))return route.fulfill({headers:cors,json:{files:[...privateFiles.values()].map(({bytes,...f})=>f)}});
+          if(!q.includes("learnCourse"))return ask();
           assert.match(url.searchParams.get("q"), /appProperties has \{ key='learnCourse' and value='private-manipulation' \}/);
           return route.fulfill({ headers: cors, json: { files: driveFiles.filter(f => !f.trashed) } });
         }
         if (req.method() === "POST" && url.pathname === "/drive/v3/files") {
           const meta = JSON.parse(req.postData());
           assert.equal(meta.mimeType, "application/vnd.google-apps.folder");
-          if(meta.appProperties?.soMWorkspacePrivateV1==="1"){
-            assert.equal(workspaceRoot,null);workspaceRoot={id:"private-workspace",name:meta.name,ownedByMe:true,shared:false};
-            return route.fulfill({headers:cors,json:workspaceRoot});
-          }
+          if(!meta.appProperties?.learnCourse)return ask();
           const file = { id: "folder-" + driveFiles.length, mimeType: meta.mimeType, appProperties: meta.appProperties };
           driveFiles.push(file);
           return route.fulfill({ headers: cors, json: { id: file.id } });
@@ -105,15 +104,7 @@ course.plan.days[1].slots = {};
         if (req.method() === "POST" && url.pathname === "/upload/drive/v3/files") {
           const data = req.postDataBuffer(); const body = data.toString("latin1");
           const meta = JSON.parse(/\r\n\r\n(\{.*?\})\r\n--/s.exec(body)[1]);
-          if(meta.mimeType==="application/octet-stream"){
-            assert.deepEqual(meta.parents,[workspaceRoot.id]);
-            const boundary=req.headers()["content-type"].split("boundary=")[1];
-            const start=body.indexOf("Content-Type: application/octet-stream\r\n\r\n")+"Content-Type: application/octet-stream\r\n\r\n".length;
-            const end=body.lastIndexOf("\r\n--"+boundary+"--"),bytes=data.subarray(start,end);
-            assert.ok(bytes.length);
-            const f={id:"private-file-"+privateFiles.size,name:meta.name,size:String(bytes.length),ownedByMe:true,shared:false,trashed:false,mimeType:meta.mimeType,parents:meta.parents,bytes};
-            privateFiles.set(f.id,f);return route.fulfill({headers:cors,json:{...f,bytes:undefined}});
-          }
+          if(meta.mimeType==="application/octet-stream")return ask();
           assert.equal(meta.mimeType, "application/vnd.google.colaboratory");
           assert.equal(meta.parents.length, 1);
           uploads++;
@@ -121,11 +112,7 @@ course.plan.days[1].slots = {};
           driveFiles.push(file);
           return route.fulfill({ headers: cors, json: { id: file.id } });
         }
-        const existing=privateFiles.get(url.pathname.split("/").at(-1));
-        if(existing&&req.method()==="GET")return url.searchParams.get("alt")==="media"
-          ?route.fulfill({headers:cors,body:existing.bytes,contentType:"application/octet-stream"})
-          :route.fulfill({headers:cors,json:{...existing,bytes:undefined}});
-        return route.fulfill({ status: 404, headers: cors });
+        return ask();
       }
       if (url.origin !== api) return route.abort();
       const headers = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Credentials": "true",
@@ -206,12 +193,12 @@ course.plan.days[1].slots = {};
     await page.getByRole("button",{name:"My notebook",exact:true}).click();
     await page.getByRole("button",{name:"Connect Google Drive",exact:true}).click();
     await page.getByRole("button",{name:"Create private workspace",exact:true}).waitFor();
-    assert.equal(workspaceRoot,null);
+    assert.equal(workspace.roots,0);
     await page.getByRole("button",{name:"Create private workspace",exact:true}).click();
     const study=page.frameLocator(".study-notes-panel iframe");
     await study.locator("#courseContext").getByText("4.6 Bunny ICP",{exact:false}).waitFor({state:"attached"});
     assert.equal(await page.evaluate(()=>window.__consents),2);
-    assert.ok(workspaceRoot);
+    assert.equal(workspace.roots,1);
     await page.waitForFunction(()=>!JSON.stringify(localStorage).includes("fixture-token"));
     assert.ok(await page.evaluate(()=>!Object.keys(window.__somStudyDriveHost).includes("getDriveAccess")));
     // Course metadata appears before the actual ink journal/raster finishes.
@@ -228,7 +215,7 @@ course.plan.days[1].slots = {};
     const inkArea=await study.locator("#inkCanvas").boundingBox();
     await page.mouse.move(inkArea.x+30,inkArea.y+35);
     await page.mouse.down();await page.mouse.move(inkArea.x+75,inkArea.y+80,{steps:8});await page.mouse.up();
-    const hasInk=()=>[...privateFiles.values()].some(f=>Buffer.from(f.name.slice(4,-65),"base64url").toString("utf8").startsWith("i/"));
+    const hasInk=()=>workspace.live().some(f=>records(f).some(p=>p.startsWith("i/")));
     for(let retry=0;retry<60&&!hasInk();retry++)await page.waitForTimeout(200);
     assert.ok(hasInk(),"Actual handwritten ink uploaded to the private Drive root");
     await study.locator("#libraryToggle").click();await study.locator("#cloudOpen").click();
@@ -240,17 +227,17 @@ course.plan.days[1].slots = {};
     await study.locator("#editor").waitFor({state:"hidden"});
     assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("som-learn-drive-v1:42")).disconnected),true);
     assert.ok(hasInk(),"Disconnect retains uploaded ink");
-    const beforeWrongAccount=privateFiles.size;
+    const beforeWrongAccount=workspace.files.size;
     fixtureGoogleId="different-fixture-google";
     await page.getByRole("button",{name:"Connect Google Drive",exact:true}).click();
     await page.getByText("different Google Drive account",{exact:false}).waitFor();
     assert.equal(await study.locator("#editor").isVisible(),false);
-    assert.equal(privateFiles.size,beforeWrongAccount);
+    assert.equal(workspace.files.size,beforeWrongAccount);
     fixtureGoogleId="fixture-google-account";
     await page.getByRole("button",{name:"Connect Google Drive",exact:true}).click();
     await study.locator("#courseContext").getByText("4.6 Bunny ICP",{exact:false}).waitFor({state:"attached"});
     assert.equal(await page.evaluate(()=>window.__consents),4);
-    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("som-learn-drive-v1:42")).folderId),"private-workspace");
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("som-learn-drive-v1:42")).folderId),[...workspace.files.values()].find(f=>f.appProperties?.soMWorkspacePrivateV1)?.id);
     assert.equal(await page.getByRole("button",{name:"Create private workspace",exact:true}).count(),0);
     // A truly separate browser profile has no localStorage or IndexedDB from
     // device A. Discover the same Drive account/root and pull the notebook ink.
@@ -269,7 +256,7 @@ course.plan.days[1].slots = {};
     await freshStudy.locator("#pageFrame[data-page-ready=true]").waitFor();
     assert.equal(await fresh.getByRole("button",{name:"Create private workspace",exact:true}).count(),0);
     assert.equal(await fresh.evaluate(()=>window.__consents),1);
-    assert.equal(await fresh.evaluate(()=>JSON.parse(localStorage.getItem("som-learn-drive-v1:42")).folderId),"private-workspace");
+    assert.equal(await fresh.evaluate(()=>JSON.parse(localStorage.getItem("som-learn-drive-v1:42")).folderId),[...workspace.files.values()].find(f=>f.appProperties?.soMWorkspacePrivateV1)?.id);
     let drawn=false;
     for(let attempt=0;attempt<60&&!drawn;attempt++){
       drawn=await freshStudy.locator("#baseInkCanvas").evaluate(c=>c.getContext('2d').getImageData(0,0,c.width,c.height).data.some((v,i)=>i%4===3&&v>0));

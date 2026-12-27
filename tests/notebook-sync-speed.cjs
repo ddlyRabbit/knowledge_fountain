@@ -1,8 +1,8 @@
 // Notebook sync against a Drive that answers as slowly as the real one, for an
 // account that already keeps many notebooks there. Intercepted origins only.
 //   node tests/notebook-sync-speed.cjs            (EVENTS=1500 to change the library size)
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),zlib=require('node:zlib');
-const {chromium}=require('playwright'),{makeDrive,logical}=require('./drive-stand-in.cjs');
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {chromium}=require('playwright'),{makeDrive,records}=require('./drive-stand-in.cjs');
 const ROOT=path.resolve(__dirname,'..'),O='https://learn.societyofmind.co';
 const EVENTS=Number(process.env.EVENTS??600),LIMITS=process.env.MEASURE!=='1',NOTEBOOKS=Math.ceil(EVENTS/20);
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -19,11 +19,6 @@ function library(){
   return d;
 }
 let drive=library();
-/** The records a file in Drive holds: itself, or everything packed into a notebook file. */
-function records(f){
-  const own=logical(f);if(!own?.startsWith('n/'))return own?[own]:[];
-  const raw=zlib.gunzipSync(f.bytes.subarray(5)),out=[];let at=4;for(let i=raw.readUInt32LE(0);i--;){const p=raw.readUInt32LE(at),b=raw.readUInt32LE(at+4);out.push(raw.subarray(at+8,at+8+p).toString());at+=8+p+b;}return out;
-}
 const reached=start=>drive.live().some(f=>records(f).some(p=>p.startsWith(start)));
 async function google(q,u){
   const H={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, content-type','Access-Control-Allow-Methods':'GET, POST, PUT, PATCH, DELETE','Access-Control-Expose-Headers':'*'};
