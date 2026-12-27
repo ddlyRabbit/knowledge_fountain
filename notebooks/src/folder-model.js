@@ -44,11 +44,14 @@ export async function syncFolderCatalog(library,binding,backend,{check=async()=>
  }
  const hash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).map(x=>x.toString(16).padStart(2,'0')).join('');
  const local=await library.folderEvents(binding),known=new Map(local.map(e=>[folderPath(e),e]));
- for(const e of inventory.values()){
+ const missing=[];for(const e of inventory.values()){
   if(known.has(e.path)){if(await hash(enc.encode(JSON.stringify(known.get(e.path))))!==e.hash)throw Error('Folder history integrity mismatch');continue;}
+  missing.push(e);
+ }
+ let at=0;await Promise.all(Array.from({length:Math.min(8,missing.length)},async()=>{while(at<missing.length){const e=missing[at++];
   if(e.size>4096)throw Error('Folder metadata too large');await check();const bytes=await backend.read(e.path,e);if(!bytes||bytes.length>4096||await hash(bytes)!==e.hash)throw Error('Folder metadata integrity mismatch');
   const row=cleanFolderEvent(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)));if(folderPath(row)!==e.path)throw Error('Folder identity mismatch');incoming.push(row);
- }
+ }}));
  await check();if(incoming.length)await library.mergeFolderEvents(binding,incoming);
  let uploaded=0;
  for(const e of await library.folderEvents(binding)){const path=folderPath(e);if(inventory.has(path))continue;await check();await backend.upload(path,enc.encode(JSON.stringify(e)));uploaded++;}

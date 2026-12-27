@@ -229,7 +229,20 @@ export async function connectDrive({interactive=true,allowCreate=false}={}) {
 }
 // Connect without asking anything when the Learn sign-in already covers Drive.
 // Creates the private folder only for an account that never had one here.
+// The notebook and the course's quiet setup can both ask at once. They share one
+// attempt: two at the same time cancelled each other and left neither connected.
+let connecting=null;
 export async function autoConnectDrive({allowCreate=false}={}){
+  const owner=currentOwner();
+  while(connecting?.owner===owner){
+    const {promise,creates}=connecting;if(creates||!allowCreate)return promise;
+    await promise.catch(()=>{});if(currentOwner()!==owner)return false;
+    if(driveSessionStatus().workspaceConnected&&!driveSessionStatus().needsAuthorization)return true;
+  }
+  const attempt={owner,creates:allowCreate,promise:autoConnect(allowCreate)};connecting=attempt;
+  try{return await attempt.promise;}finally{if(connecting===attempt)connecting=null;}
+}
+async function autoConnect(allowCreate){
   const owner=currentOwner();if(!owner||!currentSubject()||readBinding(owner)?.disconnected)return false;
   try{await getDriveAccess({interactive:false});}catch(e){if(/needs authorization/.test(e.message))return false;throw e;}
   try{await connectDrive({interactive:true,allowCreate:false});}

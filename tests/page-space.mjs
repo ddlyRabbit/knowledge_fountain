@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {planSpace,lessonStarts} from '../notebooks/src/learn-pages.js';
+import {planSpace,lessonStarts,growPage} from '../notebooks/src/learn-pages.js';
 const line=.04,at=(top,bottom)=>({top,bottom}),end=m=>[+(m.item.top+m.dy).toFixed(3),+(m.item.bottom+m.dy).toFixed(3)];
 test('content below moves down on the same page while it fits',()=>{
  const p=planSpace([at(.1,.2),at(.4,.5)],.3,.2,line);assert.equal(p.pages,0);assert.equal(p.moves.length,1);assert.deepEqual(end(p.moves[0]),[.6,.7]);});
@@ -15,3 +15,6 @@ test('every result stays on a page, for any place and size',()=>{
 test('nothing below adds whole pages',()=>{assert.deepEqual(planSpace([at(.1,.2)],.5,.3,line),{pages:1,moves:[]});});
 test('one heading per day and lesson',()=>{const c=(d,t)=>({dayId:d,dayTitle:'Day '+d,...(t?{topicId:t,topicTitle:'T'+t}:{})});
  assert.deepEqual(lessonStarts({course:{},pages:[{id:'a',context:c('1')},{id:'b',context:c('1','x')},{id:'c',context:c('1','x')},{id:'d',context:c('2','y')}]}),[{pageId:'a',day:'Day 1',topic:''},{pageId:'b',day:'',topic:'Tx'},{pageId:'d',day:'Day 2',topic:'Ty'}]);assert.deepEqual(lessonStarts({pages:[]}),[]);});
+test('a day page gets longer by whole lines, up to the longest page the format allows',()=>{
+ const paper={width:595.28,height:739.7,spacing:11.38,margin:37,color:'#fffdf8'},g=growPage({paper},10/65);assert.equal(g.paper.height,853.5);assert.ok(Math.abs(g.added-10/65)<1e-9);assert.ok(Math.abs(g.scale*853.5-739.7)<1e-6);
+ assert.equal(growPage({paper},1),null);assert.equal(growPage({},.2),null);});

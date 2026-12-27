@@ -2,6 +2,7 @@
 // adapter stores identical immutable events in each learner's own private Drive.
 import {cleanCourseContext,sha256} from './library.js';
 import {SyncEngine} from './sync.js';
+import {byDay,dayOnly,dayEntries,untouched} from './learn-headings.js';
 const bytes=s=>new TextEncoder().encode(s);
 const hash=(parts)=>sha256(bytes(parts.join('\0')));
 export const courseNotebookId=async(accountId,courseId,generation=0)=>'course-'+(await hash(generation?['som-course-v2-generation',accountId,courseId,String(generation)]:['som-course-v1',accountId,courseId])).slice(0,32);
@@ -29,7 +30,7 @@ export class CourseNotebooks{
   // Drive is slow or temporarily offline. The UI schedules a fresh sync after
   // opening. Discover first only for an uncached identity (including remote
   // deletion tombstones), before deterministic creation.
-  if(online&&!doc){try{await this.sync.sync('google');}catch{pending=true;}}
+  if(online&&!doc){try{await (this.sync.syncDocument?this.sync.syncDocument(id,'google'):this.sync.sync('google'));}catch{pending=true;}}
   else if(doc)pending=true;
   const active=await this.connection();if(active.accountId!==b.accountId)throw Error('Drive account changed; reopen course notes.');
   doc=await this.library.get(id);
@@ -37,23 +38,28 @@ export class CourseNotebooks{
   // irreversible tombstone can start a deterministic *new* generation only
   // after discovery, so every device selects the same new journal.
   if(doc?.trashed)throw Error('Course notebook is in Trash. Restore it from the library.');
+  // A notebook in the earlier page-per-lesson layout that nobody has written in
+  // is started again by day. One with any writing keeps its layout.
+  const blank=async()=>doc&&!doc.deleted&&!byDay(doc)&&this.sync.ink&&await untouched(doc,this.sync.ink);
+  if(online&&!readOnly&&this.sync.syncDocument&&await blank())try{await this.sync.syncDocument(id);doc=await this.library.get(id);if(await blank())doc=await this.library._write('remove',id,{confirmed:true});}catch{/* keep it until Drive can be checked */}
   let generation=0;
   if(doc?.deleted){
    if(!doc.purged)throw Error("Course notebook unavailable; no duplicate created.");
-   if(online){await this.sync.sync('google');if((await this.connection()).accountId!==b.accountId)throw Error('Drive account changed.');}
-   do {generation++;if(generation>1000)throw Error('Notebook generation limit reached.');id=await courseNotebookId(b.accountId,context.courseId,generation);doc=await this.library.get(id);if(doc?.deleted&&!doc.purged)throw Error("Course notebook unavailable; no duplicate created.");}while(doc?.deleted);
+   if(online&&!this.sync.syncDocument){await this.sync.sync('google');if((await this.connection()).accountId!==b.accountId)throw Error('Drive account changed.');}
+   do {generation++;if(generation>1000)throw Error('Notebook generation limit reached.');id=await courseNotebookId(b.accountId,context.courseId,generation);if(online&&this.sync.syncDocument&&!await this.library.get(id)){await this.sync.syncDocument(id,'google');if((await this.connection()).accountId!==b.accountId)throw Error('Drive account changed.');}doc=await this.library.get(id);if(doc?.deleted&&!doc.purged)throw Error("Course notebook unavailable; no duplicate created.");}while(doc?.deleted);
    if(doc?.trashed)throw Error('Course notebook is in Trash. Restore it from the library.');
    if(!doc&&!online)throw Error('Connect to storage before recreating a permanently removed notebook.');
   }
   if(!doc){if(readOnly)throw Error('No existing notebook for this course. Membership is required to create one.');doc=await this.library.createCourseNotebook(id,{...context,generation},b);}
   await this.assertAccess(doc,b);
-  const pageId=await courseSectionPageId(context);
+  const daily=byDay(doc);let pageId=await courseSectionPageId(daily?dayOnly(context):context);
   if(doc.locked&&(!this.canReadLocked||!await this.canReadLocked(doc.id)))return {document:doc,pageId,pending,locked:true};
   if(readOnly){if(!doc.pages.some(p=>p.id===pageId))throw Error('No existing notes for this section. Open another existing notebook page from the library.');return {document:doc,pageId,pending:!online};}
-  const entries=await Promise.all([...sections,context].map(async section=>({context:section,pageId:await courseSectionPageId(section)})));
+  const entries=await Promise.all((daily?dayEntries([...sections,context]):[...sections,context].map(section=>({context:section}))).map(async entry=>({...entry,pageId:await courseSectionPageId(entry.context)})));
   const previousCount=doc.pages.length;
   if(doc.locked&&(!this.canReadLocked||!await this.canReadLocked(doc.id)))return {document:doc,pageId,pending,locked:true};
   doc=await this.library.ensureCoursePages(id,entries,b,{lockTokens:doc.lockTokens||[]});
+  if(daily&&!doc.pages.some(p=>p.id===pageId))pageId=(doc.pages.find(p=>p.context?.dayId===context.dayId)||doc.pages[0])?.id;
   if(!doc.pages.some(p=>p.id===pageId))throw Error('The original section was deleted. It will not be recreated.');
   pending||=doc.pages.length!==previousCount;
   if(context.sourceUrl){const before=doc.study?.references?.length||0;doc=await this.addReference(doc.id,pageId,context);pending||=(doc.study?.references?.length||0)!==before;}
@@ -64,7 +70,7 @@ export class CourseNotebooks{
   if(doc.locked&&(!this.canReadLocked||!await this.canReadLocked(doc.id)))throw Error('Unlock this notebook first.');
   if(!context.sourceUrl){if(explicit)throw Error('Select a valid course source first.');return doc;}
   const target=doc.pages.find(p=>p.id===pageId);if(!target)throw Error('Page not found');
-  if(doc.course&&(doc.course.courseId!==context.courseId||target.context?.dayId!==context.dayId||target.context?.topicId!==context.topicId))throw Error('Course reference does not match this notebook section');
+  if(doc.course&&(doc.course.courseId!==context.courseId||target.context?.dayId!==context.dayId||target.context?.topicId&&target.context.topicId!==context.topicId))throw Error('Course reference does not match this notebook section');
   const url=new URL(context.sourceUrl);if(url.origin!=='https://learn.societyofmind.co')throw Error('Course references must use the canonical Learn link');
   // Stable dedupe identity includes the exact location, independent of display label changes.
   const referenceId='ref-'+(await hash(['som-course-reference-v1',pageId,context.sourceUrl,String(context.sourcePage??''),String(context.sourceTime??'')])).slice(0,32);

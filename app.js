@@ -895,7 +895,7 @@
       var session=acct;
       if(previewMode||updateRequired()||!signedIn()||!googleSubject(session)||step.sec==="quiz")return;
       var same=function(){return acct===session||ownerFor(acct)===ownerFor(session);};
-      setTimeout(function(){if(same())import("/c++/course-notebook-setup.mjs").then(function(m){return m.setUpCourseNotebook({owner:ownerFor(session),course:course,plan:PLAN,day:d,step:step,current:same});}).catch(function(e){console.warn("Course notebook will be set up later:",e.message);});},2500);
+      setTimeout(function(){if(same())import("/c++/course-notebook-setup.mjs").then(function(m){return m.setUpCourseNotebook({owner:ownerFor(session),course:course,plan:PLAN,day:d,step:step,current:same});}).catch(function(e){console.warn("Course notebook will be set up later:",e.message);});},1000);
     }
     function setCheck(step, on) {
       if(on)startNotebook(step);
@@ -1570,6 +1570,7 @@
         active.scrollIntoView({ block: "nearest" });
         active.querySelector(".open, .concept-routes button, button")?.focus({ preventScroll: true });
       }
+      if (redrawAfterViewer && restore !== false && !updateRequired()) { redrawAfterViewer=false; const y=window.scrollY; render(); window.scrollTo(0,y); }
     }
 
     startBtn.addEventListener("click", function () {
@@ -2357,6 +2358,7 @@
   function appendMembership(card){if(previewMode)return;membershipModule().then(m=>{if(card.isConnected)card.append(m.learnMembershipPanel(membershipSignIn));}).catch(()=>{});}
   // ---------- account: sign-in, synced progress, books kept in your account ----------
   var API = "https://api.societyofmind.co";
+  var redrawAfterViewer = false;
   var MAX_UPLOAD = 100 * 1024 * 1024;
   // One shared identity; new courses keep revision and pending-edit metadata
   // in their own owner namespace. Do not change legacy C++ storage contracts.
@@ -2588,7 +2590,11 @@
   }
   function push(){return progressSync();}
   function pull(){return progressSync();}
+  // A redraw would close the lesson someone has just opened. It waits until
+  // they close it; ticks and notes read the current state meanwhile.
+  function keepViewer(){if(!document.body.classList.contains("viewing"))return false;redrawAfterViewer=true;return true;}
   function redraw() {
+    if (keepViewer()) return;
     // An authorized PDF is still opening before the native reader exists.
     // Replacing its day pane during progress sync would cancel that open.
     if (document.querySelector(".ink-reader, .quiz-flow, .day.open [data-opening-course-pdf]") || (window.learnStudy && document.querySelector(".day.open"))) return;
@@ -2910,7 +2916,7 @@
       }
       if (!Object.hasOwn(fresh,"synced")) fresh.synced = known ? known.revision : 0;
       if (m || !Object.hasOwn(fresh,"first")) fresh.first = true;
-      acct = fresh; saveAcct(true); showAuthProvider(result.authProvider||fresh.user?.provider); await adoptDriveGrant(result); if(acct!==fresh)return; acctMsg = ""; paintAcct(); render();
+      acct = fresh; saveAcct(true); showAuthProvider(result.authProvider||fresh.user?.provider); await adoptDriveGrant(result); if(acct!==fresh)return; acctMsg = ""; paintAcct(); if(ownerFor(before)!==ownerFor(fresh)||!keepViewer())render();
       resumeInkPending(); return pull();
     }
     function startBrowser() {
@@ -2938,7 +2944,7 @@
         acctMsg = error.message;
         // Failed delivery isn't proof that a local account changed. Keep its namespace.
         if (m && error.status) history.replaceState(null, "", location.pathname + location.search + "#/settings");
-        if (!document.querySelector(".ink-reader")) render();
+        if (!document.querySelector(".ink-reader") && !keepViewer()) render();
       });
     }
     if (previewMode) return;
@@ -2984,6 +2990,7 @@
     const tabs=document.getElementById("tabs");tabs?.replaceChildren();overall();paintAcct();setTopH();
   }
   function render() {
+    redrawAfterViewer=false;
     releaseQuizView();
     if (privateOwner && ownerFor(acct) !== privateOwner) {
       document.getElementById("view").replaceChildren();
