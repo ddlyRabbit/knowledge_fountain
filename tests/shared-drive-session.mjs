@@ -5,7 +5,7 @@ import {bindStudyDriveHost,connectDrive,disconnectDrive,driveSessionStatus,getDr
 import {setUpNotebooks} from '../notebook-copies.mjs';
 import {physicalName,sha256} from '../notebooks/src/cloud.js';
 const SCOPE='https://www.googleapis.com/auth/drive.file';
-const memory=new Map(), secrets=new Map(), rows=new Map();
+const memory=new Map(), secrets=new Map(), rows=new Map(), folders=new Map();
 let subject=null,actualSubject=null,owner='42', googleId='g-account-1', root=null, rootsCreated=0, consent=0, next=0;
 let prompts=[], requestCount=0, duplicateRoot=false, uploadSessions=new Map(), failedUpload=false, sessionCounter=0, switchDuringList=false, duplicateAfterCreate=false, switchDuringColab=false, force401=false;
 globalThis.localStorage={getItem:key=>memory.get(key)??null,setItem:(key,value)=>memory.set(key,value),removeItem:key=>memory.delete(key)};
@@ -24,19 +24,22 @@ globalThis.fetch=async(url,init={})=>{
  if(u.pathname==='/drive/v3/files'&&method==='GET'){
    const q=u.searchParams.get('q');
    if(q.includes("soMWorkspacePrivateV1")){if(switchDuringList){owner='77';switchDuringList=false;}return json({files:root?[root,...(duplicateRoot?[{...root,id:'concurrent-root'}]:[])]:[]});}
+   if(q.includes("key='somFolder'"))return json({files:[...folders.values()]});
    if(q.includes("learnCourse")){if(switchDuringColab){switchDuringColab=false;owner="other";return json({files:[],nextPageToken:"private-next"});}return json({files:[]});}
-   return json({files:[...rows.values()].filter(x=>x.parents?.includes(root?.id)).map(({bytes,...x})=>x)});
+   return json({files:[...rows.values()].filter(x=>/^wk1-/.test(x.name)).map(({bytes,...x})=>x)});
  }
  if(u.pathname==='/drive/v3/files'&&method==='POST'){
    const meta=JSON.parse(init.body);
    if(meta.appProperties?.learnCourse)return json({id:'starter-folder'});
+   // Names and places a person sees: Annotations holds what is not a notebook or a PDF.
+   if(meta.appProperties?.somFolder){assert.deepEqual(meta.parents,[root.id]);const f={id:'folder-'+meta.appProperties.somKey,name:meta.name,parents:meta.parents,ownedByMe:true,shared:false,appProperties:meta.appProperties};folders.set(f.id,f);return json({id:f.id,name:f.name});}
    assert.equal(meta.appProperties.soMWorkspacePrivateV1,'1');rootsCreated++;if(duplicateAfterCreate)duplicateRoot=true;
    root={id:'workspace-root-'+rootsCreated,name:meta.name,ownedByMe:true,shared:false};
    return json(root);
  }
 
  if(u.pathname==='/upload/drive/v3/files'&&u.searchParams.get('uploadType')==='resumable'){
-   const meta=JSON.parse(init.body);assert.deepEqual(meta.parents,[root.id]);
+   const meta=JSON.parse(init.body);assert.deepEqual(meta.parents,['folder-annotations']);
    const sid=String(++sessionCounter);uploadSessions.set(sid,{meta,bytes:Buffer.alloc(0)});
    return new Response(null,{status:200,headers:{location:'https://www.googleapis.com/upload/drive/v3/files?upload_id='+sid}});
  }
@@ -58,7 +61,7 @@ globalThis.fetch=async(url,init={})=>{
    if(meta.mimeType==='application/vnd.google.colaboratory')return json({id:'starter-copy-'+(++next)});
    const head=s.indexOf('Content-Type: application/octet-stream\r\n\r\n')+'Content-Type: application/octet-stream\r\n\r\n'.length;
    const end=s.lastIndexOf('\r\n--'+boundary+'--'),body=bytes.subarray(head,end);
-   assert.deepEqual(meta.parents,[root.id]);
+   assert.deepEqual(meta.parents,['folder-annotations']);
    const row={id:'file-'+(++next),name:meta.name,ownedByMe:true,shared:false,trashed:false,mimeType:'application/octet-stream',parents:meta.parents,size:String(body.length),bytes:body};
    rows.set(row.id,row);return json({...row,bytes:undefined});
  }

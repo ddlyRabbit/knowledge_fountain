@@ -30,7 +30,7 @@ const ROOT=path.resolve(__dirname,".."),origin="https://learn.societyofmind.co",
     const headers={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"*","Access-Control-Allow-Methods":"*"};
     if(r.method()==="OPTIONS")return route.fulfill({status:204,headers:{...headers,"Access-Control-Allow-Headers":"authorization, content-type"}});
     if(u.pathname==="/drive/v3/about")return route.fulfill({headers,json:{user:{permissionId:"p1",displayName:"Fixture"}}});
-    if(u.pathname==="/drive/v3/files"&&r.method()==="POST"){assert.equal(root,null);root={id:"root1",name:"Workspace",ownedByMe:true,shared:false};return route.fulfill({headers,json:root});}
+    if(u.pathname==="/drive/v3/files"&&r.method()==="POST"){const meta=r.postDataJSON();if(meta.appProperties?.somFolder){assert(meta.parents[0]==="root1"||meta.parents[0].startsWith("folder-"));return route.fulfill({headers,json:{id:"folder-"+meta.appProperties.somKey,name:meta.name}});}assert.equal(root,null);root={id:"root1",name:"Workspace",ownedByMe:true,shared:false};return route.fulfill({headers,json:root});}
     if(u.pathname==="/drive/v3/files")return route.fulfill({headers,json:{files:u.searchParams.get("q").includes("soMWorkspacePrivateV1")&&root?[root]:[]}});
     return route.fulfill({status:503,headers,json:{}});
    }

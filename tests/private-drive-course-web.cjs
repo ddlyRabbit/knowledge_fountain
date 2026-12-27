@@ -148,6 +148,8 @@ const published=require("../worker/published/course-catalog-v1.json");
   await page.getByText("A function definition",{exact:true}).click();
   await page.getByRole("button",{name:"Submit quiz",exact:true}).click();
   await page.getByText("Explanation",{exact:true}).waitFor();
+  // The answer is shown at once; its copy reaches Drive just after.
+  for(let i=0;i<30&&!writes.some(x=>x.includes("/quiz/"));i++)await page.waitForTimeout(150);
   assert.ok(writes.some(x=>x.includes("/quiz/")),"quiz result persisted in private Drive");
   await page.getByRole("button",{name:"Close viewer",exact:true}).click();
   await page.getByRole("link",{name:"Concept Quiz",exact:true}).click();

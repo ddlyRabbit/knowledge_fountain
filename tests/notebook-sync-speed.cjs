@@ -1,43 +1,29 @@
 // Notebook sync against a Drive that answers as slowly as the real one, for an
 // account that already keeps many notebooks there. Intercepted origins only.
 //   node tests/notebook-sync-speed.cjs            (EVENTS=1500 to change the library size)
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
-const {chromium}=require('playwright');
-const ROOT=path.resolve(__dirname,'..'),O='https://learn.societyofmind.co',sha=b=>crypto.createHash('sha256').update(b).digest('hex');
-const EVENTS=Number(process.env.EVENTS??600),LIMITS=process.env.MEASURE!=='1';
-const wait=ms=>new Promise(r=>setTimeout(r,ms)),LIST=450,READ=220,WRITE=650;
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {chromium}=require('playwright'),{makeDrive,records}=require('./drive-stand-in.cjs');
+const ROOT=path.resolve(__dirname,'..'),O='https://learn.societyofmind.co';
+const EVENTS=Number(process.env.EVENTS??600),LIMITS=process.env.MEASURE!=='1',NOTEBOOKS=Math.ceil(EVENTS/20);
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const user={id:1000000000000001,login:'Learner',avatar:null,provider:'google',googleSub:'111111222222333333444'};
-const drive={files:new Map(),next:1,count:{list:0,meta:0,media:0,write:0},writes:[],throttle:0};
-const put=(name,bytes,extra={})=>{const id='f'+drive.next++;drive.files.set(id,{id,name,bytes,parents:['root1'],ownedByMe:true,shared:false,trashed:false,...extra});return id;};
-const physical=(p,b)=>'wk1-'+Buffer.from(p).toString('base64url')+'-'+sha(b),logical=n=>{const m=/^wk1-([\w-]+)-[a-f0-9]{64}$/.exec(n);return m&&Buffer.from(m[1],'base64url').toString();};
-if(EVENTS)put('Society of Mind',null,{id:'root1',parents:['root'],root:true});
-if(EVENTS){const keep=[...drive.files.values()][0];drive.files.clear();drive.files.set('root1',{...keep,id:'root1'});}
-for(let i=0;i<EVENTS;i++){
-  const n=Math.floor(i/20),docId='notebook-old-'+n,k=i%20,event=k===0
-    ?{id:'e'+i,docId,kind:'create',payload:{type:'notebook',title:'Older notebook '+n,provider:'google',pages:[{id:'page-1',template:'ruled'}]},clock:1700000000000+i}
-    :{id:'e'+i,docId,kind:'patch',payload:{title:'Older notebook '+n+' v'+k},clock:1700000000000+i};
-  const bytes=Buffer.from(JSON.stringify(event));put(physical('m/'+docId+'/'+event.id+'.json',bytes),bytes);
+// The library an earlier version left: one small file for every change.
+function library(){
+  const d=makeDrive({root:!!EVENTS,person:'p1',subject:user.googleSub,delay:{list:450,meta:220,media:220,write:650,patch:300,trash:300,delete:300}});
+  for(let i=0;i<EVENTS;i++){
+    const n=Math.floor(i/20),docId='notebook-old-'+n,k=i%20,event=k===0
+      ?{id:'e'+i,docId,kind:'create',payload:{type:'notebook',title:'Older notebook '+n,provider:'google',pages:[{id:'page-1',template:'ruled'}]},clock:1700000000000+i}
+      :{id:'e'+i,docId,kind:'patch',payload:{title:'Older notebook '+n+' v'+k},clock:1700000000000+i};
+    d.put('m/'+docId+'/'+event.id+'.json',Buffer.from(JSON.stringify(event)));
+  }
+  return d;
 }
-const view=f=>({id:f.id,name:f.name,size:String(f.bytes?.length||0),ownedByMe:f.ownedByMe,shared:f.shared,trashed:f.trashed,parents:f.parents,mimeType:f.root?'application/vnd.google-apps.folder':'application/octet-stream'});
+let drive=library();
+const reached=start=>drive.live().some(f=>records(f).some(p=>p.startsWith(start)));
 async function google(q,u){
-  const H={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, content-type','Access-Control-Allow-Methods':'*'},json=(j,status=200)=>({status,headers:H,json:j});
+  const H={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, content-type','Access-Control-Allow-Methods':'GET, POST, PUT, PATCH, DELETE','Access-Control-Expose-Headers':'*'};
   if(q.method()==='OPTIONS')return {status:204,headers:H};
-  if(u.hostname.startsWith('openid'))return json({sub:user.googleSub});
-  if(u.pathname.endsWith('/about')){await wait(READ);return json({user:{permissionId:'p1',displayName:'Learner'}});}
-  if(u.pathname==='/upload/drive/v3/files'){
-    drive.count.write++;if(drive.throttle-->0)return json({error:{code:403,errors:[{reason:'userRateLimitExceeded'}]}},403);
-    await wait(WRITE);const raw=q.postDataBuffer(),text=raw.toString('latin1'),b='--'+/boundary=(\S+)/.exec(q.headers()['content-type'])[1],[,a]=text.split(b),meta=JSON.parse(Buffer.from(a.slice(a.indexOf('\r\n\r\n')+4),'latin1').toString());
-    const start=text.indexOf('\r\n\r\n',text.indexOf(b,b.length))+4,id=put(meta.name,raw.subarray(start,text.lastIndexOf('\r\n'+b)));
-    drive.writes.push({path:logical(meta.name),at:Date.now()});return json(view(drive.files.get(id)));
-  }
-  if(u.pathname==='/drive/v3/files'){
-    if(q.method()==='POST'){drive.roots=(drive.roots||0)+1;await wait(WRITE);const body=q.postDataJSON();drive.files.set('root1',{id:'root1',name:body.name,parents:['root'],root:true,ownedByMe:true,shared:false,trashed:false});return json({id:'root1'});}
-    drive.count.list++;await wait(LIST);const s=u.searchParams.get('q'),prefix=/name contains '([^']+)'/.exec(s)?.[1],all=[...drive.files.values()].filter(f=>s.includes("appProperties")?f.root:!f.root&&(!prefix||f.name.startsWith(prefix))),from=Number(u.searchParams.get('pageToken')||0),size=Number(u.searchParams.get('pageSize')||100);
-    return json({files:all.slice(from,from+size).map(view),...(all.length>from+size?{nextPageToken:String(from+size)}:{})});
-  }
-  const f=drive.files.get(decodeURIComponent(u.pathname.split('/').pop()));await wait(READ);if(!f)return json({error:{code:404}},404);
-  if(u.searchParams.get('alt')==='media'){drive.count.media++;return {status:200,headers:{...H,'Content-Type':'application/octet-stream'},body:f.bytes};}
-  drive.count.meta++;return json(view(f));
+  const r=await drive.handle({method:q.method(),url:u.href,headers:q.headers(),body:q.postDataBuffer()});return {status:r.status,headers:{...H,...r.headers},body:r.body||''};
 }
 const mime={'.mjs':'application/javascript','.js':'application/javascript','.html':'text/html','.css':'text/css','.json':'application/json','.svg':'image/svg+xml'};
 // Signing in redraws the day once; click after that.
@@ -76,28 +62,37 @@ async function open(browser,notebook=true,at=null){
     const frame=page.frameLocator('.study-notes-panel iframe');
     drive.throttle=2; // Google's "slow down" answer, twice
     await frame.locator('#pageFrame[data-page-ready="true"]').waitFor().catch(async e=>{console.log(await page.locator('.study-notes-panel').innerText(),drive.count);throw e;});result.notebookOpens=took();
-    const course=()=>drive.writes.filter(w=>w.path?.startsWith('m/course-'));
     // A pen stroke made straight away, while the rest of the library still loads.
     await frame.getByRole('button',{name:'Pen',exact:true}).click();const box=await frame.locator('#pageFrame').boundingBox(),y=Math.max(box.y,200)+120;
     await page.mouse.move(box.x+80,y);await page.mouse.down();await page.mouse.move(box.x+220,y+30,{steps:6});await page.mouse.up();const drawn=Date.now();
     const until=async(test,ms=105000)=>{const end=Date.now()+ms;while(!test()){if(Date.now()>end)return false;await wait(100);}return true;};
-    assert(await until(()=>drive.writes.some(w=>w.path?.startsWith('i/course-'))),'handwriting reached Drive');result.strokeSaved=+((drive.writes.find(w=>w.path?.startsWith('i/course-')).at-drawn)/1000).toFixed(1);
-    assert(await until(()=>drive.writes.some(w=>w.path?.startsWith('f/v1/'))),'Learn folder reached Drive');result.learnFolder=took();
-    await frame.locator('#networkState').filter({hasText:/^Synced$/}).waitFor({state:'attached'});result.allSynced=took();result.requests={...drive.count};result.courseFiles=course().length;result.duplicates=drive.writes.length-new Set(drive.writes.map(w=>w.path)).size;
+    assert(await until(()=>reached('i/course-')),'handwriting reached Drive');result.strokeSaved=+((Date.now()-drawn)/1000).toFixed(1);
+    assert(await until(()=>reached('f/v1/')),'Learn folder reached Drive');result.learnFolder=took();
+    await frame.locator('#networkState').filter({hasText:/^Synced$/}).waitFor({state:'attached'});result.allSynced=took();result.requests={...drive.count};result.files={before:EVENTS,after:drive.live().length,trash:drive.trash().length};
     console.log(JSON.stringify(result));
     assert.deepEqual(errors,[]);
     assert(drive.throttle<=0,'the slow-down answers were used');
+    if(LIMITS){
+      // One file for each notebook and one for the folders; the small ones wait in the Trash.
+      assert.deepEqual(drive.paths().filter(p=>/^(?:m|i|f)\//.test(p)),[]);assert.equal(drive.live().length,NOTEBOOKS+2);assert.equal(drive.trash().length,EVENTS);
+      assert(drive.tree().some(x=>/^Society of Mind Notebooks\/Notebooks\/Learn\/.+\.som$/.test(x)),drive.tree().join('\n'));
+    }
     if(LIMITS&&EVENTS){
       // Everything is kept, once: a later visit downloads nothing again.
-      const before=drive.count.media;assert.equal(before,EVENTS);
+      const before=drive.count.media;assert(before<=EVENTS+4,'read once: '+before);
       await page.reload();await settled(page);await page.getByRole('button',{name:/^Read Compilation and linking/}).click();await page.getByRole('button',{name:'My notebook',exact:true}).click();
       await frame.locator('#networkState').filter({hasText:/^Synced$/}).waitFor({state:'attached'});assert.equal(drive.count.media,before,'nothing is downloaded twice');
+      // A new device now needs one download for each notebook.
+      const calls={...drive.count},began=Date.now(),next=await open(browser),theirs=next.page.frameLocator('.study-notes-panel iframe');
+      await theirs.locator('#pageFrame[data-page-ready="true"]').waitFor();const opens=+((Date.now()-began)/1000).toFixed(1);await theirs.locator('#networkState').filter({hasText:/^Synced$/}).waitFor({state:'attached'});
+      const used=Object.fromEntries(Object.entries(drive.count).map(([k,v])=>[k,v-calls[k]]));console.log(JSON.stringify({newDevice:{pageAndNotebook:opens,allSynced:+((Date.now()-began)/1000).toFixed(1),requests:used}}));
+      assert(used.media<=NOTEBOOKS+4,'one download for each notebook: '+used.media);assert.equal(used.trash,0);await next.context.close();
       // Leaving part-way keeps what had arrived.
-      const mark=drive.count.media,fresh=await open(browser);
-      for(let i=0;i<300&&drive.count.media-mark<200;i++)await wait(50);await fresh.page.goto('about:blank');await wait(400);const partial=drive.count.media-mark;assert(partial>60&&partial<EVENTS,'left part-way: '+partial);
+      drive=library();const fresh=await open(browser);
+      for(let i=0;i<600&&drive.count.media<200;i++)await wait(50);await fresh.page.goto('about:blank');await wait(400);const partial=drive.count.media;assert(partial>60&&partial<EVENTS,'left part-way: '+partial);
       await fresh.page.goto(O+'/c++/?x=1#/day/1');await settled(fresh.page);await fresh.page.getByRole('button',{name:/^Read Compilation and linking/}).click();await fresh.page.getByRole('button',{name:'My notebook',exact:true}).click();
       await fresh.page.frameLocator('.study-notes-panel iframe').locator('#networkState').filter({hasText:/^Synced$/}).waitFor({state:'attached'});
-      const again=drive.count.media-mark-EVENTS;console.log('left after',partial,'downloads; repeated',again);assert(again<80,'a later visit continues where it stopped, repeated '+again);
+      const again=drive.count.media-EVENTS;console.log('left after',partial,'downloads; repeated',again);assert(again<80,'a later visit continues where it stopped, repeated '+again);assert.equal(drive.live().length,NOTEBOOKS+2);
       await fresh.context.close();
     }
     if(LIMITS){assert(result.notebookOpens<12,'notebook opens before the whole library is read');assert(result.strokeSaved<8,'new writing does not wait for the library');}
@@ -105,7 +100,7 @@ async function open(browser,notebook=true,at=null){
     if(LIMITS){
       // The quiet course setup and the notebook ask for Drive at the same moment,
       // on an account that has no folder yet: one folder, and both are connected.
-      drive.files.delete('root1');drive.roots=0;const both=await open(browser,false,O+'/c++/#/');
+      drive=makeDrive({root:false,person:'p1',subject:user.googleSub,delay:{list:450,meta:220,media:220,write:650}});const both=await open(browser,false,O+'/c++/#/');
       const got=await both.page.evaluate(async()=>{const m=await import('/c++/drive-session.mjs');return Promise.all([m.autoConnectDrive({allowCreate:false}).catch(e=>e.message),m.autoConnectDrive({allowCreate:true}).catch(e=>e.message),m.autoConnectDrive({allowCreate:true}).catch(e=>e.message)]);});
       assert.deepEqual(got.slice(1),[true,true],JSON.stringify(got));assert.equal(drive.roots,1);await both.context.close();
     }

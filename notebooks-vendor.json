@@ -1,6 +1,17 @@
 {
   "schemaVersion": 1,
   "revision": "d38cdc4c3f816bf7610395013b4c2840b139a04b",
+  "storage": {
+    "revision": "a71e8445b73527d068483f027a07ef24ea04d9df",
+    "files": [
+      "src/notebook-files.js",
+      "src/cloud.js",
+      "src/sync.js",
+      "src/ink.js",
+      "src/library.js",
+      "src/folder-model.js"
+    ]
+  },
   "files": {
     "fonts/Carlito-Bold.ttf": {
       "upstream": "bb5d20f79b82599ec72983597437373a80f2d2085fa91fc144fd74e876a594db",
@@ -135,8 +146,8 @@
       "learn": "03be252eebd93a402d57d0c4f34b802bc96daf6044a78d24cdd92160280c3884"
     },
     "src/cloud.js": {
-      "upstream": "3a4ea5348dc4ab3bb35ae1745f5da83e6fbc528e06a8ebf9a0baf2f17074def6",
-      "learn": "0267cadfe75e81b76873953ed05dca84e999ea18e5cc304a33af7b3c4c7a9828"
+      "upstream": "6e98a47ddff5278e78d3588d54274dbe28248beb962a3821efc40e8a25300b79",
+      "learn": "5e882bc0100a97eb3d2eaa6b9253bdfe90191f9a6b05c5cc23eb9fb094ba0080"
     },
     "src/color-picker.js": {
       "upstream": "c22a229ba5593756f4711d852c5fbb3caabe3e1d515b8565e562ead878db535b",
@@ -144,7 +155,7 @@
     },
     "src/config.js": {
       "upstream": "11aac35074d4616d3fcfd7633500b6e2a0e7d93121c692ddbb64d92833599695",
-      "learn": "11aac35074d4616d3fcfd7633500b6e2a0e7d93121c692ddbb64d92833599695"
+      "learn": "4754e8e4efc29d5acc0385f299bfa2f21bbd0666e8a68dd894430f6b4a778ff8"
     },
     "src/continuous-pages.js": {
       "upstream": "6df89780ef48297138eae097dd58c813d1ee1d6b00fda8ec2be588afab133e1a",
@@ -179,8 +190,8 @@
       "learn": "84620d69491d1fca53f2f07132ea4d392a9c488bd90e3f8ca5320da53bec5a30"
     },
     "src/folder-model.js": {
-      "upstream": "6a79feb4cab476cbc2153f0ff9316b544d2e1cd3062cee61c2063af30266f92f",
-      "learn": "05a5928b6f0ad30a99da2e2a1b0a02aca95b203c19a2e8f6d4ab99592c118a89"
+      "upstream": "cd0be9a1b1f758640a493831155ae3afba747e65bbe76291898daea005ebe5c5",
+      "learn": "66324b1f4b3c01077e8df4db518f47d6cb5477e11b6bb0f0b21b1e0f5e8d49fa"
     },
     "src/folder-ui.js": {
       "upstream": "f0027c132305ec6d45a52aea0f94d110ed5e22bf0a8c3262dfdf00fc30767f45",
@@ -215,12 +226,12 @@
       "learn": "62c144af13d84b4fc27f29b3190c54e13142a3637d9419187fcf51e36280814e"
     },
     "src/ink.js": {
-      "upstream": "b96e0c9230d51c51dff7c4b2a4e6380a1d1bd6d314e663a8809112e50be27e73",
-      "learn": "b96e0c9230d51c51dff7c4b2a4e6380a1d1bd6d314e663a8809112e50be27e73"
+      "upstream": "387f9f338c53f94b17ce8724f6cbf8389b713e6599f9fea1898d86cabf5ebc1b",
+      "learn": "387f9f338c53f94b17ce8724f6cbf8389b713e6599f9fea1898d86cabf5ebc1b"
     },
     "src/library.js": {
-      "upstream": "a5e07b843d2b57352bdafaa75adb8648c997aff77f052588e86001446f1ac368",
-      "learn": "d464695d6324dfc75863c1d582a109f54806321d27ba661fffd05a04d053e251"
+      "upstream": "6ce39da4862a61ee76a25e5ea5eda54a4b3a7570d0f2245dd72737a6e3028675",
+      "learn": "6ad8531d2c240f156fc1d2d1224ad574b0fb3e072b6d5e4221480bf2b3da368a"
     },
     "src/link-import.js": {
       "upstream": "8a6ab2e8f8f91364e8afae5fe38eb5183fcbe41dabea29df1ecb6b3bd9d25a59",
@@ -398,6 +409,10 @@
       "upstream": "52cfb16445bfaebed0af9d611a22659101f4b25c87e647f2277adc64541e826b",
       "learn": "52cfb16445bfaebed0af9d611a22659101f4b25c87e647f2277adc64541e826b"
     },
+    "src/notebook-files.js": {
+      "upstream": "e06e811db8e2e75f5f38e278cc37218dcd8786ceeae3d0097e87d668cc201f14",
+      "learn": "e06e811db8e2e75f5f38e278cc37218dcd8786ceeae3d0097e87d668cc201f14"
+    },
     "src/notebook-lock.js": {
       "upstream": "fbfcd465c0dd5aeca57627a24d14823df0111b0e20e8169106df3bb2f26ccdfd",
       "learn": "fbfcd465c0dd5aeca57627a24d14823df0111b0e20e8169106df3bb2f26ccdfd"
@@ -527,8 +542,8 @@
       "learn": "a28d80b86a928c049ee23eb8302fd8c8bca5cf3777bd7109bf95738a5585c86a"
     },
     "src/sync.js": {
-      "upstream": "2d00d19cde7cb0c6380cfe96f4a5853cd5407f20577d6ad5058e8ac5aabcb6b9",
-      "learn": "388320f7cc9fa6b2e96d5fb1d51102a9576f22eec043fa0d7f5cd75da4e8d2ce"
+      "upstream": "aa8d4fa76cd3f99241f6e28062fb91feee9abe2bb06ffa5a7b752fc5e9c5567f",
+      "learn": "e7d25f936cc13204bbff1af47f3a6d69d4bbfbd98a5d469969636f6b0c6320a6"
     },
     "src/text-blocks.js": {
       "upstream": "db46728691e9b38487fa9eb708b285dad877c92d98bbcdfd78c1d5063340e5a4",
@@ -596,7 +611,11 @@
     },
     "src/host-cloud.js": {
       "upstream": null,
-      "learn": "363a84f92f163263ad3477a8116ecea701b413aaad74080b12b30447cd24de1b"
+      "learn": "7cdf1b149f1e1aa4be8bcc973b6630bd4ada0fddab3051d9867d469fe2ff7ffa"
+    },
+    "src/learn-notebook-files.js": {
+      "upstream": null,
+      "learn": "def6dfe04601740c5127d0221199990b37f29d62c0188e772dcc6b030915494b"
     },
     "src/learn-folder.js": {
       "upstream": null,
