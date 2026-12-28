@@ -20,6 +20,8 @@ B2_REGION = "us-east-005"
 LEARN_GOOGLE_CLIENT_ID = "1029426721779-4bbc11tes012flcho0f3n4k7o13n0j0q.apps.googleusercontent.com"
 # In-app and web account deletion, required by Google Play.
 SOM_ACCOUNT_DELETION = "1"
+# The Learn home page links here in place of the blog.
+SOM_NOTEBOOKS_WEB_URL = "https://notebooks.societyofmind.co/"
 
 [[d1_databases]]
 binding = "DB"

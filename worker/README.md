@@ -77,6 +77,6 @@ existing accounts intentionally do not generate an alert when they log in again.
 
 ### Standalone Notebooks cross-link
 
-The Learn homepage can show **Society of Mind | Notebooks** alongside the existing Blog link when the public Worker variable `SOM_NOTEBOOKS_WEB_URL` is set to an operator-verified HTTPS standalone Notebooks page on the Society of Mind domain (no credentials, custom port, query or fragment). Leave it unset until a live deployment has been verified; preview and internal course pages do not display it. The current standalone address is not assumed. No secret or OAuth credential belongs in this variable.
+The Learn homepage shows **Notebooks** in place of the Blog link while the public Worker variable `SOM_NOTEBOOKS_WEB_URL` (in `wrangler.toml`) is an HTTPS standalone Notebooks page on the Society of Mind domain (no credentials, custom port, query or fragment). Without it the Blog link is shown; preview and internal course pages do not display the Notebooks link. No secret or OAuth credential belongs in this variable.
 
 The browser **Install app** control on the public home page uses the feature-detected browser installer, retained install prompt or click-to-show browser instructions; the existing Learn PWA manifest and service worker are retained. Embedded Notebooks never inherits the standalone shell installer. Test in localhost Chromium with `node tests/web-pwa-install-controls.cjs` from the root (Playwright available). A synthetic prompt success is not physical OS install verification.

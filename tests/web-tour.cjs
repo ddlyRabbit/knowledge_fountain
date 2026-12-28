@@ -3,7 +3,7 @@ const ROOT=path.resolve(__dirname,".."),origin="https://learn.societyofmind.co",
 (async()=>{
  const {homePage}=await import("../worker/src/home.js"),published=require("../worker/published/course-catalog-v1.json"),home=homePage(published.courses,{website:true,authProvider:"google"});
  const browser=await chromium.launch({...(process.env.CHROMIUM_PATH&&{executablePath:process.env.CHROMIUM_PATH}),args:["--no-sandbox"]});
- for(const [width,height,dark] of [[1280,900,false],[390,844,true],[320,568,false],[568,320,true]]){
+ try{for(const [width,height,dark] of [[1280,900,false],[390,844,true],[320,568,false],[568,320,true]]){
   const ctx=await browser.newContext({viewport:{width,height},colorScheme:dark?"dark":"light"}),errors=[],writes=[];
   await ctx.route("**/*",async route=>{
    const r=route.request(),u=new URL(r.url());
@@ -31,12 +31,15 @@ const ROOT=path.resolve(__dirname,".."),origin="https://learn.societyofmind.co",
   await page.locator("footer [data-som-tour-replay]").click();await panel.getByRole("button",{name:"Next"}).click();
   await page.goto(origin+"/c++/#/day/1");await panel.getByText("Quick tour · 2 of 5").waitFor();
   await panel.getByRole("button",{name:"Later"}).click();await panel.waitFor({state:"hidden"});
-  await page.goto(origin+"/c++/#/settings");const replay=page.locator("#view [data-som-tour-replay]");await replay.waitFor();assert.equal(await replay.textContent(),"Resume tour");
+  await page.goto(origin+"/c++/#/settings");const replay=page.locator("#view [data-som-tour-replay]");await replay.waitFor();
+  // The tour names its button a frame after Settings draws it.
+  await replay.filter({hasText:/^Resume tour$/}).waitFor({timeout:5000});
   // Create a course loads beside Your account; it must not close the tour.
   await page.getByRole("button",{name:"Create a course",exact:true}).waitFor();
   await replay.click();await panel.getByText("Quick tour · 2 of 5").waitFor();await page.getByRole("button",{name:"Create a course",exact:true}).evaluate(n=>n.scrollIntoView({block:"center"}));await page.waitForTimeout(150);assert.equal(await panel.isVisible(),true,"Tour stays open next to Create a course");await panel.getByRole("button",{name:"Skip tour"}).click();
   await page.reload();await panel.waitFor({state:"hidden"});assert.deepEqual(errors,[]);
   await ctx.close();
  }
- await browser.close();console.log("PASS Learn actual homepage/course, five-step responsive tour, keyboard and skip/persist/replay across routes, no account or data mutation.");
+ }finally{await browser.close();}
+ console.log("PASS Learn actual homepage/course, five-step responsive tour, keyboard and skip/persist/replay across routes, no account or data mutation.");
 })().catch(e=>{console.error(e);process.exitCode=1});
