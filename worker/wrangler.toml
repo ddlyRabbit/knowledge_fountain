@@ -51,7 +51,7 @@ allowed_sender_addresses = ["learn@notify.societyofmind.co"]
 crons = ["*/15 * * * *", "*/3 * * * *"]
 
 [build]
-command = "node scripts/pin-preview.mjs"
+command = "node scripts/pin-preview.mjs && node scripts/sitemap-dates.mjs"
 
 [previews.vars]
 LEARN_PREVIEW = "1"

@@ -188,3 +188,12 @@ test("handwriting workers are served network-isolated with only WASM allowed", a
   }
   assert.equal(secure(new Response("", { headers: { "Content-Type": "text/javascript" } }), true, "/c++/trocr.mjs").headers.get("Content-Security-Policy"), null);
 });
+{
+  // Sitemap dates come from each file's own history, and are left out when unknown.
+  const {newestDates,publicDates}=await import("../scripts/sitemap-dates.mjs"),{sitemap}=await import("../src/discovery.js");
+  const files=newestDates("@2026-12-20\n\nread/lessons/a.html\npython-robotics/data.js\n@2026-12-01\n\nread/lessons/a.html\nread/lessons/b.html\nworker/published/course-catalog-v1.json\n../x\n");
+  const dates=publicDates(files);
+  assert.deepEqual(dates,{"/":"2026-12-01","/c++/":"2026-12-01","/c++/read/lessons/a.html":"2026-12-20","/c++/read/lessons/b.html":"2026-12-01","/python-robotics/":"2026-12-20"});
+  const xml=sitemap([],[],["/concepts/"],dates);
+  assert.ok(xml.includes("<loc>https://learn.societyofmind.co/</loc><lastmod>2026-12-01</lastmod>"));assert.ok(xml.includes("<loc>https://learn.societyofmind.co/concepts/</loc></url>"));
+}

@@ -1,3 +1,4 @@
+import {sitemapDates} from "./sitemap-dates.js";
 import {isPrivateCourseId} from "./private-courses.mjs";
 import {legalFooterCSS,legalFooterLinks} from "./privacy.js";
 
@@ -56,7 +57,11 @@ export function head(path,title,description,schema) {
 <meta property="og:title" content="${escape(title)}">
 <meta property="og:description" content="${escape(description)}">
 <meta property="og:url" content="${url}">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="${origin}/c++/learn-share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A lesson and a notebook side by side in Society of Mind Learn">
+<meta name="twitter:card" content="summary_large_image">
 <script type="application/ld+json">${json}</script>`;
 }
 
@@ -116,7 +121,7 @@ export function publicCourseHTML(html,course) {
     .replace(/<main [^>]*id="view"[^>]*>/, tag=>tag+intro);
 }
 
-export function sitemap(courses,summaries,extraPaths=[]) {
+export function sitemap(courses,summaries,extraPaths=[],dates=sitemapDates) {
   const paths=new Set(["/","/privacy/",...extraPaths]);
   for (const course of courses) if(course.status==="available") {
     paths.add(course.path);
@@ -124,7 +129,7 @@ export function sitemap(courses,summaries,extraPaths=[]) {
   }
   for (const c of summaries) paths.add(c.path);
   return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+
-    [...paths].map(path=>"<url><loc>"+escape(origin+path)+"</loc></url>").join("")+"</urlset>";
+    [...paths].map(path=>"<url><loc>"+escape(origin+path)+"</loc>"+(dates[path]?"<lastmod>"+dates[path]+"</lastmod>":"")+"</url>").join("")+"</urlset>";
 }
 
 // A plain-text directory mirrors the public catalog. Never serialize a plan.
