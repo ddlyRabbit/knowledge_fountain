@@ -92,7 +92,10 @@ ${catalog.length ? `<style>
   .library .home-nav:has(.home-notebooks) .home-install{width:36px;min-height:36px}
   .library .home-nav [role="status"]{max-width:112px}
 }
+/* Room for wide fallback fonts too. */
+@media(max-width:374px){.library header .home-nav:has(.home-notebooks),.library .home-nav:has(.home-notebooks) .home-actions{gap:4px}.library .home-nav:has(.home-notebooks) .brand{font-size:14px;gap:4px}.library .home-nav .home-notebooks{font-size:12.5px}}
 @media(max-width:359px){.library .home-nav:has(.home-notebooks) .home-install{display:none}}
+@media(max-width:339px){.library .home-nav:has(.home-notebooks) .brand{font-size:13px}.library .home-nav:has(.home-notebooks) .brand::before{width:18px;height:18px}.library .home-nav:has(.home-notebooks) .acct{padding:8px 7px;font-size:12.5px}}
 </style>` : ''}${website ? '\n'+legalFooterCSS : ''}
 </head>
 <body class="library" data-auth-provider="${provider}">

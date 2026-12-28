@@ -51,9 +51,11 @@ const server=http.createServer(async(req,res)=>{
  try{
   const c=await prepare(),page=await c.newPage();await page.goto(base+'/');
   const install=page.locator('header .home-install');await install.waitFor({state:'visible'});
-  for(const width of [320,360,390,800,1440]){
+  // The site's own font may be missing: the widest common fallback must fit too.
+  for(const font of ['','"DejaVu Sans",Verdana'])for(const width of [320,360,390,800,1440]){
    await page.setViewportSize({width,height:850});
-   assert.ok(await page.locator('.home-nav').evaluate(e=>e.scrollWidth<=e.clientWidth));
+   await page.evaluate(font=>document.body.style.setProperty('font-family',font),font);await page.evaluate(font=>document.documentElement.style.setProperty('--sans',font||null),font);
+   assert.ok(await page.locator('.home-nav').evaluate(e=>e.scrollWidth<=e.clientWidth),'header fits at '+width+' '+font);
    assert.equal(await page.getByRole('link',{name:'Notebooks',exact:true}).getAttribute('href'),fixture);
    assert.equal(await page.locator('.home-blog').count(),0);
    assert.ok(await page.locator('.home-nav').evaluate(e=>{const r=[...e.children].filter(x=>x.offsetParent).map(x=>x.getBoundingClientRect());return Math.max(...r.map(x=>x.top))<Math.min(...r.map(x=>x.bottom))&&e.offsetHeight<90;}),'header is one line at '+width);
