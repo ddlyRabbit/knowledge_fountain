@@ -43,7 +43,7 @@ export function homePage(catalog=[], { preview = false, summaries = [], website 
     try {const u=new URL(notebooksWebUrl);if(u.protocol==="https:"&&!u.port&&!u.username&&!u.password&&!u.search&&!u.hash&&
       (u.hostname==="societyofmind.co"||u.hostname.endsWith(".societyofmind.co")))notebooksHref=u.href;}catch{}
   }
-  const notebooksLink=notebooksHref?`<a class="home-notebooks" href="${esc(notebooksHref)}" target="_blank" rel="noopener noreferrer">Society of Mind | Notebooks</a>`:"";
+  const notebooksLink=notebooksHref?`<a class="home-notebooks" href="${esc(notebooksHref)}" target="_blank" rel="noopener noreferrer">Notebooks</a>`:"";
   // Shown only where the Notebooks address is not set.
   const blogLink='<a class="home-blog" href="https://societyofmind.co/" target="_blank" rel="noopener noreferrer">Society of Mind | Blogs</a>';
   const html = `<!doctype html>
@@ -78,8 +78,21 @@ ${catalog.length ? `<style>
   .library header .home-nav{grid-template-columns:minmax(0,1fr) auto;column-gap:8px;row-gap:0;padding-bottom:4px}
   .library .home-nav .home-blog,.library .home-nav .home-notebooks{grid-column:1/-1;justify-self:start}
   .library .home-nav .brand{white-space:nowrap}
+  /* With Notebooks the bar stays on one line, down to the narrowest phones. */
+  .library header .home-nav:has(.home-notebooks){display:flex;align-items:center;gap:6px;min-height:64px;padding-block:8px}
+  .library .home-nav:has(.home-notebooks) .brand{margin-right:auto;gap:6px;font-size:15px}
+  .library .home-nav:has(.home-notebooks) .brand::before{width:22px;height:22px}
+  .library .home-nav .home-notebooks{order:1;font-size:13px}
+  .library .home-nav:has(.home-notebooks) :is(.acct,.home-actions){order:2}
+  .library .home-nav:has(.home-notebooks) .acct:not(.in) svg{display:none}
+  .library .home-nav:has(.home-notebooks) .acct{padding:8px 9px;font-size:13px}
+  .library .home-nav:has(.home-notebooks) .acct.in{padding:4px}
+  .library .home-nav:has(.home-notebooks) .acct.in:has(img) span{display:none}
+  .library .home-nav:has(.home-notebooks) .home-actions{gap:6px}
+  .library .home-nav:has(.home-notebooks) .home-install{width:36px;min-height:36px}
   .library .home-nav [role="status"]{max-width:112px}
 }
+@media(max-width:359px){.library .home-nav:has(.home-notebooks) .home-install{display:none}}
 </style>` : ''}${website ? '\n'+legalFooterCSS : ''}
 </head>
 <body class="library" data-auth-provider="${provider}">

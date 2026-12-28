@@ -51,11 +51,12 @@ const server=http.createServer(async(req,res)=>{
  try{
   const c=await prepare(),page=await c.newPage();await page.goto(base+'/');
   const install=page.locator('header .home-install');await install.waitFor({state:'visible'});
-  for(const width of [320,390,800,1440]){
+  for(const width of [320,360,390,800,1440]){
    await page.setViewportSize({width,height:850});
    assert.ok(await page.locator('.home-nav').evaluate(e=>e.scrollWidth<=e.clientWidth));
-   assert.equal(await page.getByRole('link',{name:'Society of Mind | Notebooks',exact:true}).getAttribute('href'),fixture);
+   assert.equal(await page.getByRole('link',{name:'Notebooks',exact:true}).getAttribute('href'),fixture);
    assert.equal(await page.locator('.home-blog').count(),0);
+   assert.ok(await page.locator('.home-nav').evaluate(e=>{const r=[...e.children].filter(x=>x.offsetParent).map(x=>x.getBoundingClientRect());return Math.max(...r.map(x=>x.top))<Math.min(...r.map(x=>x.bottom))&&e.offsetHeight<90;}),'header is one line at '+width);
   }
   await install.click();assert.match(await page.locator('dialog.pwa-install-help').innerText(),/Chrome menu/);
   await page.getByRole('button',{name:'Done',exact:true}).click();
