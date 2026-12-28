@@ -55,7 +55,7 @@ const server=http.createServer(async(req,res)=>{
    await page.setViewportSize({width,height:850});
    assert.ok(await page.locator('.home-nav').evaluate(e=>e.scrollWidth<=e.clientWidth));
    assert.equal(await page.getByRole('link',{name:'Society of Mind | Notebooks',exact:true}).getAttribute('href'),fixture);
-   assert.equal(await page.getByRole('link',{name:'Society of Mind | Blogs',exact:true}).getAttribute('href'),'https://societyofmind.co/');
+   assert.equal(await page.locator('.home-blog').count(),0);
   }
   await install.click();assert.match(await page.locator('dialog.pwa-install-help').innerText(),/Chrome menu/);
   await page.getByRole('button',{name:'Done',exact:true}).click();
@@ -71,7 +71,7 @@ const server=http.createServer(async(req,res)=>{
    await install.click();await page.waitForFunction(n=>promptCalls===n,outcome==='dismissed'?1:2);
    await install.waitFor({state:outcome==='dismissed'?'visible':'hidden'});
   }
-  await page.goto(base+'/no-link');assert.equal(await page.locator('.home-notebooks').count(),0);
+  await page.goto(base+'/no-link');assert.equal(await page.locator('.home-notebooks').count(),0);assert.equal(await page.getByRole('link',{name:'Society of Mind | Blogs',exact:true}).getAttribute('href'),'https://societyofmind.co/');
   await page.goto(base+'/invalid-link');assert.equal(await page.locator('.home-notebooks').count(),0);
   await page.goto(base+'/c++/');assert.equal(await page.locator('.home-notebooks').count(),0);
   await c.close();

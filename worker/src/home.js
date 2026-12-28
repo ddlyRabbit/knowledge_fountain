@@ -44,6 +44,8 @@ export function homePage(catalog=[], { preview = false, summaries = [], website 
       (u.hostname==="societyofmind.co"||u.hostname.endsWith(".societyofmind.co")))notebooksHref=u.href;}catch{}
   }
   const notebooksLink=notebooksHref?`<a class="home-notebooks" href="${esc(notebooksHref)}" target="_blank" rel="noopener noreferrer">Society of Mind | Notebooks</a>`:"";
+  // Shown only where the Notebooks address is not set.
+  const blogLink='<a class="home-blog" href="https://societyofmind.co/" target="_blank" rel="noopener noreferrer">Society of Mind | Blogs</a>';
   const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -71,8 +73,6 @@ ${catalog.length ? `<style>
 .library .home-nav [role="status"]{justify-self:end;color:var(--mute);font-size:13px;text-align:right}
 .library .home-nav .home-notebooks,.library .home-nav .home-blog{display:inline-flex;align-items:center;min-height:44px;color:var(--accent);font-size:14px;font-weight:600;text-decoration:underline;text-underline-offset:.2em}
 .library .home-nav .home-blog,.library .home-nav .home-notebooks{justify-self:end;white-space:nowrap}
-.library .home-nav .home-notebooks{grid-column:2/-1;justify-self:end}
-@media(min-width:1050px){.library header .home-nav:has(.home-notebooks){grid-template-columns:minmax(0,1fr) auto auto auto}.library .home-nav .home-notebooks{grid-column:auto}}
 .library footer.home-footer{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:0 24px}
 @media(max-width:520px){
   .library header .home-nav{grid-template-columns:minmax(0,1fr) auto;column-gap:8px;row-gap:0;padding-bottom:4px}
@@ -83,7 +83,7 @@ ${catalog.length ? `<style>
 </style>` : ''}${website ? '\n'+legalFooterCSS : ''}
 </head>
 <body class="library" data-auth-provider="${provider}">
-<header><div class="wrap${catalog.length ? ' home-nav' : ''}"><a class="brand" href="/">Society of Mind <span>Learn</span></a><a class="acct" id="acct" aria-label="${signInCaption}" href="${appleAvailable?"/c++/#/settings":"https://api.societyofmind.co/login?return=https%3A%2F%2Flearn.societyofmind.co%2F"}">${appleAvailable?neutralMark:provider==="google"?googleMark:provider==="github"?legacyMark:neutralMark}<span>Sign in</span></a>${catalog.length ? '<a class="home-blog" href="https://societyofmind.co/" target="_blank" rel="noopener noreferrer">Society of Mind | Blogs</a>' : ''}${catalog.length?notebooksLink:""}</div></header>
+<header><div class="wrap${catalog.length ? ' home-nav' : ''}"><a class="brand" href="/">Society of Mind <span>Learn</span></a><a class="acct" id="acct" aria-label="${signInCaption}" href="${appleAvailable?"/c++/#/settings":"https://api.societyofmind.co/login?return=https%3A%2F%2Flearn.societyofmind.co%2F"}">${appleAvailable?neutralMark:provider==="google"?googleMark:provider==="github"?legacyMark:neutralMark}<span>Sign in</span></a>${catalog.length?notebooksLink||blogLink:""}</div></header>
 <main class="wrap">
   <section class="hero">
     <h1>Learn by doing, one day at a time.</h1>
