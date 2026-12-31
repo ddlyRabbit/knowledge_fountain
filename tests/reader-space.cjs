@@ -26,7 +26,24 @@ await Promise.all([[1200,800,"tablet-land"],[800,1200,"tablet-port"],[390,844,"p
  // Signed-in readers also have Save; with a three-digit page count it must
  // still fit, on the narrowest phone too.
  await p.evaluate(()=>{const s=document.querySelector(".ink-reader #save");s.dataset.was=s.disabled;s.disabled=false;const c=document.querySelector(".ink-reader .ink-nav span");c.dataset.was=c.textContent;c.textContent="/ 300";});
- for(const width of w<500?[w,360,320]:[w]){await p.setViewportSize({width,height:h});await p.waitForTimeout(60);assert.ok((await box(".ink-reader>header")).height<=(w>=1000?52:96),width+" px keeps its bars with Save shown");}
+ for(const width of w<500?[w,360,320]:[w]){
+   await p.setViewportSize({width,height:h});await p.waitForTimeout(100);
+   // A layout change refreshes the simulated guest controls. Hold the signed-in
+   // state for the measurement, including the three-digit page count.
+   const metrics=await p.locator(".ink-reader>header").evaluate(header=>{
+     header.querySelector("#save").disabled=false;
+     header.querySelector(".ink-nav span").textContent="/ 300";
+     const tools=header.querySelector(".ink-tools").getBoundingClientRect();
+     return {height:header.offsetHeight,overflow:header.scrollWidth-header.clientWidth,
+       visible:[".ink-finger","#continuous","#lock-x"].every(selector=>{
+         const b=header.querySelector(selector).getBoundingClientRect();
+         return b.width>0&&b.left>=tools.left&&b.right<=tools.right;
+       })};
+   });
+   assert.ok(metrics.height<=(w>=1000?52:96),width+" px keeps its bars with Save shown");
+   assert.equal(metrics.overflow,0,width+" px has no horizontal header overflow");
+   assert.ok(metrics.visible,width+" px exposes finger, continuous and lock without a toolbar swipe");
+ }
  await p.setViewportSize({width:w,height:h});await p.evaluate(()=>{const s=document.querySelector(".ink-reader #save");s.disabled=s.dataset.was==="true";const c=document.querySelector(".ink-reader .ink-nav span");c.textContent=c.dataset.was;});
  const status=p.locator(".ink-reader>[role=status]"),shown=()=>status.evaluate(e=>Number(getComputedStyle(e).opacity)>0.5);
  assert.match(await status.textContent(),/Saved on this device/);assert.equal(await shown(),false,"routine saving stays quiet");

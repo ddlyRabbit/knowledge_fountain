@@ -37,6 +37,9 @@ internal class Paper(context: Context, private val pdf: PdfRenderer, val key: St
     @Volatile private var closed = false
     var ink: ((Canvas, Int, RectF) -> Unit)? = null
     private var index = (if (start > 0) start - 1 else prefs.getInt("$key.page", 0)).coerceIn(0, count-1)
+    var continuous = prefs.getBoolean("pdf.continuous", true)
+        private set
+    var horizontalLocked = false
     private var zoom = prefs.getFloat("$key.zoom", 1f).coerceIn(1f, 6f)
     private var left = prefs.getFloat("$key.left", 0f)
     private var offset = if (start > 0) 0f else prefs.getFloat("$key.offset", 0f)
@@ -62,31 +65,54 @@ internal class Paper(context: Context, private val pdf: PdfRenderer, val key: St
         tiles.evictAll()
     }
 
+    private fun readingPage() = pageAt(width/2f, height/4f)?.first ?: index
+
+    fun setContinuousMode(enabled: Boolean) {
+        if (continuous == enabled) return
+        val current = readingPage()
+        continuous = enabled
+        prefs.edit().putBoolean("pdf.continuous", enabled).apply()
+        if (current != index) offset = 0f
+        index = current
+        pan(0f, 0f)
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        pan(0f, 0f)
+    }
+
+    fun turnPage(delta: Int) {
+        if (!continuous && index + delta in 0 until count) jump(index + delta + 1)
+    }
+
     fun jump(number: Int) {
         index = (number-1).coerceIn(0, count-1)
         offset = 0f
-        left = 0f
+        if (!horizontalLocked) left = 0f
         pan(0f, 0f)
     }
 
     fun scaleBy(factor: Float, x: Float, y: Float) {
         val old = span
         zoom = (zoom * factor).coerceIn(1f, 6f)
-        pan(x * (span / old - 1f), y * (span / old - 1f))
+        // Keep the same reading column centred while zooming with the lock on.
+        left += (if (horizontalLocked) width/2f else x) * (1f/old - 1f/span)
+        pan(0f, y * (span / old - 1f))
     }
 
     fun pan(dx: Float, dy: Float) {
-        left = (left + dx/span).coerceIn(0f, 1f - 1f/zoom)
+        left = (left + (if (horizontalLocked) 0f else dx/span)).coerceIn(0f, 1f - 1f/zoom)
         offset += dy/span
-        while (index > 0 && offset < 0f) {
+        while (continuous && index > 0 && offset < 0f) {
             index--
             offset += ratio(index) + gap/span
         }
-        while (index < count-1 && offset >= ratio(index) + gap/span) {
+        while (continuous && index < count-1 && offset >= ratio(index) + gap/span) {
             offset -= ratio(index) + gap/span
             index++
         }
-        offset = offset.coerceIn(0f, if (index == count-1) max(0f, ratio(index)-height/span) else ratio(index)+gap/span)
+        offset = offset.coerceIn(0f, if (!continuous || index == count-1) max(0f, ratio(index)-height/span) else ratio(index)+gap/span)
         invalidate()
         main.removeCallbacks(persistSoon)
         if (!closed) main.postDelayed(persistSoon, 500)
@@ -98,6 +124,7 @@ internal class Paper(context: Context, private val pdf: PdfRenderer, val key: St
         while (page < count && top < height) {
             val bottom = top + ratio(page)*span
             if (bottom > 0) block(page, RectF(-left*span, top, (1-left)*span, bottom))
+            if (!continuous) break
             top = bottom + gap
             page++
         }
@@ -170,7 +197,7 @@ internal class Paper(context: Context, private val pdf: PdfRenderer, val key: St
         if (closed || width == 0) return
         canvas.drawColor(0xffcdd2df.toInt())
         val requests = linkedSetOf<Tile>()
-        val pageNumber = (pageAt(width/2f, height/4f)?.first ?: index) + 1
+        val pageNumber = readingPage() + 1
         val percent = (zoom*100).roundToInt()
         val visiblePages = buildList { visible { page, _ -> add(page+1) } }
         if (lastReport != pageNumber*1000+percent || visiblePages != lastVisible) {

@@ -27,7 +27,7 @@ const server = http.createServer((req, res) => {
   const url = new URL(req.url, "http://x");
   if (url.pathname === "/") {
     return res.writeHead(200, { "Content-Type": "text/html" })
-      .end('<!doctype html><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/learn.css"><body></body>');
+      .end('<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/learn.css"><body></body>');
   }
   const file = path.resolve(ROOT, "." + url.pathname);
   if (!file.startsWith(ROOT + path.sep) || !fs.existsSync(file)) return res.writeHead(404).end();
@@ -41,7 +41,7 @@ const server = http.createServer((req, res) => {
   try {
     const page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
     await page.goto(origin + "/");
-    const open = () => page.evaluate(async bytes => {
+    const open = (reader = page) => reader.evaluate(async bytes => {
       const editor = await import("/annotate.mjs");
       const lib = await import("/vendor/pdfjs/pdf.min.mjs");
       lib.GlobalWorkerOptions.workerSrc = location.origin + "/vendor/pdfjs/pdf.worker.min.mjs";
@@ -89,6 +89,73 @@ const server = http.createServer((req, res) => {
     await open();
     await page.locator(".ink-paper[data-ready]").first().waitFor();
     assert.equal(await page.locator(".ink-reader #spread").getAttribute("aria-pressed"), "true");
+    const phone = await browser.newPage({viewport:{width:390,height:768},isMobile:true,hasTouch:true});
+    await phone.goto(origin + "/");
+    await open(phone);
+    const ready = () => phone.locator(".ink-paper[data-ready]").first().waitFor();
+    await ready();
+    const cdp = await phone.context().newCDPSession(phone);
+    const touch = (type,...touchPoints) => cdp.send("Input.dispatchTouchEvent",{type,touchPoints});
+    async function swipe(x,y,dx,dy) {
+      await touch("touchStart",{x,y});
+      for (let i=1;i<=8;i++) await touch("touchMove",{x:x+dx*i/8,y:y+dy*i/8});
+      await touch("touchEnd");
+    }
+    const tap = selector => phone.locator(".ink-reader "+selector).tap();
+    const position = () => phone.locator(".ink-scroll").evaluate(s => [s.scrollLeft,s.scrollTop]);
+    const current = () => phone.locator(".ink-reader input[type=number]").inputValue();
+    const undo = phone.locator(".ink-reader #undo");
+    for (const tool of ["pen","highlight","erase"]) {
+      await tap("[data-tool="+tool+"]");
+      await phone.locator(".ink-scroll").evaluate(s => s.scrollTop=0);
+      await swipe(200,400,8,-120);
+      assert.ok((await position())[1]>=110,tool+" lets a finger scroll");
+      assert.ok(await undo.isDisabled(),"navigation left no ink");
+      await phone.touchscreen.tap(160,310); // stop momentum
+    }
+    await tap("#more");
+    await ready();
+    await swipe(260,380,-74,0);
+    await phone.touchscreen.tap(180,310);
+    const x=(await position())[0];
+    assert.ok(x>0,"can pan into the reading column");
+    await tap("#lock-x");
+    await swipe(110,400,75,-130);
+    await phone.touchscreen.tap(180,310);
+    assert.equal((await position())[0],x);
+    await tap("#continuous");
+    await ready();
+    assert.equal(await phone.locator("#continuous").getAttribute("aria-pressed"),"false");
+    assert.equal(await phone.locator("#continuous").evaluate(e=>getComputedStyle(e).backgroundColor),"rgba(0, 0, 0, 0)");
+    const initial=Number(await current());
+    await swipe(310,320,-200,8);
+    await ready();
+    assert.equal(Number(await current()),initial+1);
+    assert.equal((await position())[0],x,"page turn preserves the locked column");
+    await swipe(60,350,210,0);
+    await ready();
+    assert.equal(Number(await current()),initial);
+    await phone.locator("[data-tool=highlight]").click();
+    assert.equal(await phone.locator("[data-tool=highlight]").getAttribute("aria-pressed"),"true");
+    await phone.locator(".ink-finger input").check();
+    await swipe(70,280,200,10);
+    assert.equal(Number(await current()),initial,"a finger stroke doesn't turn a page");
+    assert.ok(await undo.isEnabled());
+    await phone.locator("#undo").click();
+    await touch("touchStart",{x:150,y:250,id:1},{x:240,y:250,id:2});
+    await touch("touchMove",{x:120,y:250,id:1},{x:270,y:250,id:2});
+    await touch("touchEnd");
+    await ready();
+    assert.equal(Number(await current()),initial);
+    assert.ok(await undo.isDisabled(),"a pinch doesn't draw");
+    assert.ok((await phone.locator(".ink-paper").first().boundingBox()).width>650,"pinch magnifies the PDF");
+    await phone.locator(".ink-finger input").uncheck();
+    await tap("#lock-x");
+    const before=(await position())[0];
+    await swipe(100,350,38,-55);
+    assert.ok((await position())[0]<before,"unlock restores horizontal panning");
+    await phone.close();
+    console.log("PASS: touch scroll, lock, paged swipes, opt-in ink and pinch.");
     console.log("PASS: web PDF editor shows two pages side by side and zooms below 100%.");
   } finally {
     await browser.close();

@@ -72,6 +72,9 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
     private var erasing = false
     private var partial = false
     private var eraseGrouped = false
+    var fingerDrawing = false
+    private var fingerStroke = false
+    private var multiTouch = false
     private var lastPen = -1000L
     private var tool = "pen"
     private var color = Color.rgb(33,75,203)
@@ -84,6 +87,8 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
     private val scroller = OverScroller(context)
     private var lastX = 0
     private var lastY = 0
+    fun stopFling() = scroller.forceFinished(true)
+
     private val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent) = true
         override fun onScroll(e: MotionEvent?, current: MotionEvent, x: Float, y: Float): Boolean {
@@ -107,6 +112,7 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         }
         private var doubled = false
         override fun onFling(e: MotionEvent?, current: MotionEvent, vx: Float, vy: Float): Boolean {
+            if (multiTouch) return false
             lastX = 0
             lastY = 0
             scroller.fling(0,0,-vx.toInt(),-vy.toInt(),-100000,100000,-100000,100000)
@@ -694,6 +700,23 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         try{cancel.action=MotionEvent.ACTION_CANCEL;pinch.onTouchEvent(cancel);gestures.onTouchEvent(cancel)}
         finally{cancel.recycle()}
     }
+    private var downX = 0f
+    private var downY = 0f
+
+    // A deliberate one-finger swipe turns a page. Longer drags can still
+    // reposition a magnified page, and a pinch must never turn one.
+    private fun swipe(e: MotionEvent): Boolean {
+        if (paper.continuous || multiTouch || e.actionMasked != MotionEvent.ACTION_UP ||
+            e.getToolType(0) != MotionEvent.TOOL_TYPE_FINGER || e.eventTime - e.downTime > 600) return false
+        val dx = e.x - downX
+        val density = resources.displayMetrics.density
+        if (abs(dx) < (width * .13f).coerceIn(44f * density, 96f * density) ||
+            abs(dx) < abs(e.y - downY) * 1.6f) return false
+        cancelFingerNavigation(e)
+        paper.turnPage(if (dx < 0) 1 else -1)
+        return true
+    }
+
     override fun dispatchTouchEvent(e: MotionEvent): Boolean {
         if (frozen || cleaning) return true
         boostRefreshRate()
@@ -702,7 +725,26 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         if (action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN) {
             scroller.forceFinished(true)
             val type = e.getToolType(index)
-            if (!readOnly && ready && pen < 0 && (type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER)) {
+            if (action == MotionEvent.ACTION_DOWN) {
+                downX = e.x
+                downY = e.y
+                multiTouch = false
+            } else {
+                multiTouch = true
+                if (pen >= 0 && fingerStroke) {
+                    // Hand a second contact to the scale detector without leaving a stray stroke.
+                    activeStroke?.let { live.cancelStroke(it, e); pending.remove(it) }
+                    pen = -1
+                    activeStroke = null
+                    if (!busy) gestureState(false)
+                    fingerNavigation = true
+                    val down = MotionEvent.obtain(e.downTime, e.eventTime, MotionEvent.ACTION_DOWN, e.x, e.y, 0)
+                    try { pinch.onTouchEvent(down); gestures.onTouchEvent(down) } finally { down.recycle() }
+                }
+            }
+            val finger = type == MotionEvent.TOOL_TYPE_FINGER && fingerDrawing &&
+                action == MotionEvent.ACTION_DOWN && e.eventTime - lastPen > 180
+            if (!readOnly && ready && pen < 0 && (finger || type == MotionEvent.TOOL_TYPE_STYLUS || type == MotionEvent.TOOL_TYPE_ERASER)) {
                 val x = e.getX(index)
                 val y = e.getY(index)
                 val (page,bounds) = paper.pageAt(x,y) ?: return true
@@ -712,7 +754,8 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
                 cancelFingerNavigation(e)
                 pen = e.getPointerId(index)
                 gestureState(true)
-                lastPen = e.eventTime
+                fingerStroke = finger
+                if (!finger) lastPen = e.eventTime
                 partial = type == MotionEvent.TOOL_TYPE_STYLUS &&
                     e.buttonState and MotionEvent.BUTTON_STYLUS_PRIMARY != 0
                 erasing = partial || type == MotionEvent.TOOL_TYPE_ERASER || tool == "erase"
@@ -725,7 +768,7 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
                         if (marker) StockBrushes.highlighter() else StockBrushes.pressurePen(),
                         if (marker) 0x66ffca00 else color,
                         max(1f, bounds.width() * (if (marker) 14f else thickness)/612f), .1f)
-                    if (e.pointerCount == 1) predictor.record(e)
+                    if (!fingerStroke && e.pointerCount == 1) predictor.record(e)
                     val id = live.startStroke(e, pen, brush)
                     pending[id] = Origin(page,RectF(bounds))
                     activeStroke = id
@@ -734,7 +777,7 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
             }
         }
         if (pen >= 0) {
-            lastPen = e.eventTime
+            if (!fingerStroke) lastPen = e.eventTime
             val i = e.findPointerIndex(pen)
             if (action == MotionEvent.ACTION_CANCEL || i == -1 ||
                 (action == MotionEvent.ACTION_POINTER_UP && i == index && e.flags and MotionEvent.FLAG_CANCELED != 0)) {
@@ -756,7 +799,7 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
                     for(h in 0 until e.historySize)erase(e.getHistoricalX(i,h),e.getHistoricalY(i,h))
                     erase(e.getX(i),e.getY(i))
                 } else {
-                    val prediction = if (e.pointerCount == 1) {
+                    val prediction = if (!fingerStroke && e.pointerCount == 1) {
                         predictor.record(e)
                         predictor.predict()
                     } else null
@@ -765,7 +808,7 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
                 }
             } else if ((action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP) && i == index) {
                 if (!erasing) {
-                    if (e.pointerCount == 1) predictor.record(e)
+                    if (!fingerStroke && e.pointerCount == 1) predictor.record(e)
                     activeStroke?.let { live.finishStroke(e,pen,it) }
                 }
                 pen = -1
@@ -779,6 +822,7 @@ internal class Reader(context: Context, pdf: PdfRenderer, key: String, start: In
         if(fingerNavigation){
             if(e.eventTime-lastPen<=180||pending.isNotEmpty())cancelFingerNavigation(e)
             else{
+                if (swipe(e)) return true
                 pinch.onTouchEvent(e);gestures.onTouchEvent(e)
                 if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)fingerNavigation=false
             }

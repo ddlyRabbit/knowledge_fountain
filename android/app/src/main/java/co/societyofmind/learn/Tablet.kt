@@ -541,7 +541,7 @@ class Tablet : Plugin() {
                 reader = created
                 inkOutbox = outbox
                 parent.addView(created,created.layoutParams)
-                call.resolve(JSObject().put("count",pdf.pageCount))
+                call.resolve(JSObject().put("count",pdf.pageCount).put("continuous",created.paper.continuous))
             } catch (e: Exception) {
                 if (view != null) {
                     (view.parent as? ViewGroup)?.removeView(view)
@@ -577,7 +577,7 @@ class Tablet : Plugin() {
             if (view == null || outbox == null) { call.reject("Reader closed"); return@runOnUiThread }
             try {
                 val action = call.getString("action")
-                if(view.readOnly && action in setOf("beginCleanup","insertCleanup","editText","replaceText","pen","undo","redo"))error("This reader opened in read-only mode")
+                if(view.readOnly && action in setOf("beginCleanup","insertCleanup","editText","replaceText","pen","finger","undo","redo"))error("This reader opened in read-only mode")
                 if (view.busy && action !in setOf("resize","pendingInk","ackInk")) error("Finish the stroke first")
                 if (view.frozen && action !in setOf("resume", "resize","pendingInk","ackInk")) error("PDF save is in progress")
                 if(view.cleaning && action !in setOf("resize","pendingInk","ackInk","insertCleanup","endCleanup"))error("Finish handwriting cleanup first")
@@ -596,7 +596,19 @@ class Tablet : Plugin() {
                         editText(page,mark,view.paper.measuredAspect(page).toDouble(),call.getString("text"),call.getString("error"))
                     }
                     "resize" -> place(view,call)
-                    "jump" -> view.paper.jump(call.getInt("page")!!)
+                    "finger" -> view.fingerDrawing = call.getBoolean("enabled",false) == true
+                    "continuous" -> {
+                        view.stopFling()
+                        view.paper.setContinuousMode(call.getBoolean("enabled",false) == true)
+                    }
+                    "lockX" -> {
+                        view.stopFling()
+                        view.paper.horizontalLocked = call.getBoolean("enabled",false) == true
+                    }
+                    "jump" -> {
+                        view.stopFling()
+                        view.paper.jump(call.getInt("page")!!)
+                    }
                     "fit" -> view.paper.scaleBy(.1f,0f,0f)
                     "pen" -> view.configure(call.getString("tool")!!,call.getString("color")!!,call.getFloat("size")!!)
                     "undo" -> view.undo()

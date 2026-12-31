@@ -112,6 +112,19 @@ const published=require("../worker/published/course-catalog-v1.json");
   const left=Math.max(full.x,clip.x,0),top=Math.max(full.y,clip.y,0),right=Math.min(full.x+full.width,clip.x+clip.width,page.viewportSize().width),bottom=Math.min(full.y+full.height,clip.y+clip.height,page.viewportSize().height);
   const box={x:left,y:top,width:right-left,height:bottom-top};assert.ok(box.width>80&&box.height>60,"visible writable canvas intersection");
   const frame=page.frames().find(f=>f.url().includes('/notebooks/index.html'));assert.ok(frame);
+  assert.ok(await pdf.locator("header").evaluate(h=>h.scrollWidth<=h.clientWidth&&h.clientHeight<70),"private controls stay on one row");
+  const finger=pdf.getByRole("button",{name:"Finger drawing"});
+  const lock=pdf.getByRole("button",{name:"Lock horizontal scrolling"});
+  const mode=pdf.getByRole("button",{name:"Continuous scrolling"});
+  assert.equal(await finger.getAttribute("aria-pressed"),"false");
+  assert.equal(await mode.getAttribute("aria-pressed"),"true");
+  await lock.click();
+  await pdf.locator('[aria-label="Lock horizontal scrolling"][aria-pressed=true]').waitFor();
+  assert.equal(await editor.locator("#pageArea").evaluate(a=>getComputedStyle(a).overflowX),"hidden");
+  if(mobile){
+   await finger.click();
+   await pdf.locator('[aria-label="Finger drawing"][aria-pressed=true]').waitFor();
+  }
   const geometry=await editor.locator("#inkCanvas").boundingBox();
   await frame.evaluate(()=>{window.fixtureInkDown=null;window.fixtureReadyTransitions=[];const pageFrame=document.querySelector("#pageFrame");
    new MutationObserver(records=>{for(const r of records)if(r.oldValue!==pageFrame.dataset.pageReady)window.fixtureReadyTransitions.push(pageFrame.dataset.pageReady)}).observe(pageFrame,{attributes:true,attributeFilter:["data-page-ready"],attributeOldValue:true});
@@ -131,6 +144,25 @@ const published=require("../worker/published/course-catalog-v1.json");
   await page.getByRole("button",{name:/^Read PDF reading/}).click();
   await editor.locator('#pageFrame[data-page-ready="true"]').waitFor();
   assert(await editor.locator("#penKind").isDisabled());
+  assert.ok(await finger.isDisabled(),"read-only cannot opt into finger ink");
+  await mode.click();
+  await pdf.locator('[aria-label="Continuous scrolling"][aria-pressed=false]').waitFor();
+  await editor.locator('#pageFrame[data-page-ready="true"]').waitFor();
+  if(mobile){
+   const area=await editor.locator("#pageArea").boundingBox();
+   const bounds=await editor.locator("#inkCanvas").boundingBox();
+   const c=await ctx.newCDPSession(page);
+   const y=Math.max(area.y,bounds.y)+Math.min(area.height,bounds.height)*.4;
+   const touch=(type,...touchPoints)=>c.send("Input.dispatchTouchEvent",{type,touchPoints});
+   for(const direction of [1,-1]){
+    const x=area.x+area.width*(direction===1?.3:.7);
+    await touch("touchStart",{x,y});
+    for(let i=1;i<=8;i++)await touch("touchMove",{x:x+direction*area.width*.05*i,y});
+    await touch("touchEnd");
+    await editor.locator("#pageLabel").filter({hasText:direction===1?"1 / 2":"2 / 2"}).waitFor({state:"attached",timeout:6000});
+    await editor.locator('#pageFrame[data-page-ready="true"]').waitFor();
+   }
+  }
   await editor.locator("[data-show=page]").click();await editor.locator("#exportPDF").click();await editor.getByRole("button",{name:"Prepare PDF",exact:true}).click();await editor.getByRole("button",{name:"Save PDF",exact:true}).waitFor();const exported=page.waitForEvent("download");await editor.getByRole("button",{name:"Save PDF",exact:true}).click();assert.equal(fs.readFileSync(await (await exported).path()).subarray(0,5).toString(),"%PDF-");
   assert.equal(writes.filter(x=>x.startsWith("i/pdf-")).length,inkWrites);
   await pdf.getByRole("button",{name:"Close PDF"}).click();await pdf.waitFor({state:"hidden"});

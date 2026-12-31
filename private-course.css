@@ -19,4 +19,9 @@
 .private-drive-tools .btn:hover,.private-drive-courses .btn:hover,.private-course-dialog .btn:hover,.private-drive-pdf .btn:hover{border-color:var(--accent)}
 .private-course-dialog .btn.primary{background:var(--action,var(--btn));color:var(--on-color);border-color:var(--action,var(--btn))}
 .private-course-dialog .btn:disabled{opacity:.55;cursor:not-allowed}
-.private-drive-pdf>header{border-bottom:1px solid var(--line);padding:.25rem .4rem .5rem}
+.private-drive-pdf>header{border-bottom:1px solid var(--line);padding:.25rem .4rem .5rem;gap:3px;flex-wrap:nowrap}
+.private-drive-pdf>header strong{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.private-drive-pdf>header button{flex:none;white-space:nowrap}
+.private-drive-pdf .private-reader-tool{display:grid;place-items:center;width:38px;padding:0;background:none;color:inherit;border:1px solid transparent;border-radius:9px;cursor:pointer}
+.private-drive-pdf .private-reader-tool:disabled{opacity:.42}
+.private-drive-pdf .private-reader-tool[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
