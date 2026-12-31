@@ -173,16 +173,16 @@ const ZOOMS = [0.5, 0.67, 0.8, 1, 1.5, 2, 2.5, 3];
 // that keep their names, and a status that never takes page space. It floats
 // over the page only while something slow is running or needs attention.
 const ICONS={pen:"m4 20 1.2-4.6L16.6 4a1.7 1.7 0 0 1 2.4 0l1 1a1.7 1.7 0 0 1 0 2.4L8.6 18.8zM14.5 6.1l3.4 3.4",highlight:"m9 14 8.4-9.6 3.2 3.2L11 16zM9 14l-2.4 3.4H10L11 16M4 21h16",erase:"m8.4 19-4.6-4.6a1.6 1.6 0 0 1 0-2.3l8.3-8.3a1.6 1.6 0 0 1 2.3 0l5 5a1.6 1.6 0 0 1 0 2.3L11.6 19zM8.5 7.8l7.2 7.2M8 19h12",move:"M12 3v18M3 12h18M12 3 9.6 5.4M12 3l2.4 2.4M12 21l-2.4-2.4M12 21l2.4-2.4M3 12l2.4-2.4M3 12l2.4 2.4M21 12l-2.4-2.4M21 12l-2.4 2.4",undo:"M9 6 4.5 10.5 9 15M5 10.5h9a5 5 0 0 1 0 10h-3",redo:"m15 6 4.5 4.5L15 15M19 10.5h-9a5 5 0 0 0 0 10h3",finger:"M9 11.5V5a1.6 1.6 0 0 1 3.2 0v5.5M12.2 10.6a1.6 1.6 0 0 1 3.2.3M15.4 11.5a1.6 1.6 0 0 1 3.1.6v3.2c0 3.2-2.2 5.7-5.4 5.7-2.5 0-3.8-1-5-3l-2.4-3.9a1.5 1.5 0 0 1 2.4-1.8L9 14",lock:"M8 10V7a4 4 0 0 1 8 0v3M6 10h12v10H6zM12 14v2M3 13l-2 2 2 2m18-4 2 2-2 2",continuous:"M6 3v5h12V3M6 21v-5h12v5M3 12h18",spread:"M12 5v15M3.5 5H12v15H3.5zM12 5h8.5v15H12",fit:"M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",less:"M5 12h14",more:"M12 5v14M5 12h14",prev:"m14.5 5-7 7 7 7",next:"m9.5 5 7 7-7 7",download:"M12 15V4M8 7.5 12 3.6l4 3.9M5 13v6.5h14V13",save:"M7 18.5a4 4 0 0 1-.6-7.9 5.8 5.8 0 0 1 11.2-.6 4.3 4.3 0 0 1-.4 8.5M12 21v-8M9 15.6l3-3 3 3",close:"m6 6 12 12M18 6 6 18",list:"M9 6h11M9 12h11M9 18h11M4.5 6h.1M4.5 12h.1M4.5 18h.1"};
+export const readerIcon=name=>'<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+ICONS[name]+'"/></svg>';
 export function compactReader(dialog){
   const names={"#download":"download","#save":"save","#close":"close","#undo":"undo","#redo":"redo","#continuous":"continuous","#lock-x":"lock","#spread":"spread","#less":"less","#more":"more","#fit":"fit","#prev":"prev","#next":"next","#list":"list"};
   for(const tool of ["pen","highlight","erase","move"])for(const kind of ["tool","mode"])names[`[data-${kind}=${tool}]`]=tool;
-  const svg=name=>'<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+ICONS[name]+'"/></svg>';
   for(const [selector,name] of Object.entries(names)){
     const b=dialog.querySelector(selector);if(!b)continue;
     const label=b.getAttribute("aria-label")||b.textContent.trim();
-    b.setAttribute("aria-label",label);b.title||=label;b.innerHTML=svg(name);
+    b.setAttribute("aria-label",label);b.title||=label;b.innerHTML=readerIcon(name);
   }
-  const finger=dialog.querySelector(".ink-finger");if(finger){finger.title="Finger drawing";finger.insertAdjacentHTML("beforeend",svg("finger"));}
+  const finger=dialog.querySelector(".ink-finger");if(finger){finger.title="Finger drawing";finger.insertAdjacentHTML("beforeend",readerIcon("finger"));}
   // Handwriting cleanup is switched off; its controls stay out of the way.
   if(globalThis.learnHandwritingCleanup!==true){
     for(const b of dialog.querySelectorAll("#clean-ink,#cancel-cleanup"))b.classList.add("ink-off");
@@ -422,6 +422,7 @@ export async function openReader(lib, blob, start, name, resume) {
   let slots=[],continuous=true,spread=false,frame,epoch=0;
   let lockX=false;
   $("#lock-x").onclick=()=>{
+    stopFling();
     lockX=!lockX;
     scroll.classList.toggle("lock-x",lockX);
     $("#lock-x").setAttribute("aria-pressed",String(lockX));
@@ -710,11 +711,14 @@ export async function openReader(lib, blob, start, name, resume) {
       if(next>=1&&next<=pdf.numPages)navigate(next);
     }else if(last!==start&&e.timeStamp-last.timeStamp<75)coast(vx,vy);
   }
-  scroll.addEventListener("pointerup",endTouch,true);
-  scroll.addEventListener("pointercancel",endTouch,true);
+  // A virtual page may detach between down and up. Release its contact
+  // even if the browser redirects the final event to the document.
+  window.addEventListener("pointerup",endTouch,true);
+  window.addEventListener("pointercancel",endTouch,true);
   finger.onchange=()=>{if(finger.checked&&tool==="move")chooseTool(previousInkTool);};
   if(readOnly){dialog.querySelectorAll("[data-tool]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.tool==="move")));}
   function chooseTool(next){
+    stopFling();
     if(cannotStart()&&next!=="move"||active||busy||closing||!["pen","highlight","erase","move"].includes(next))return false;
     if(next==="move")finger.checked=false;
     if(next!==tool){previousTool=tool;if(tool!=="erase"&&tool!=="move")previousInkTool=tool;tool=next;}
@@ -1037,6 +1041,8 @@ export async function openReader(lib, blob, start, name, resume) {
     }
     position();
     clearTimeout(saveTimer);
+    window.removeEventListener("pointerup",endTouch,true);
+    window.removeEventListener("pointercancel",endTouch,true);
     closed=true;stopFling();unwatch?.();cancelAnimationFrame(eraseFrame);
     for(const n of pages.keys())layer?.releasePage(n);
     pages.clear();

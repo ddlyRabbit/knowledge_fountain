@@ -1,4 +1,5 @@
 import {bindCourseDrive,requireCourseBinding,connectCourseDrive,owner} from "./private-course-store.mjs";
+import {readerIcon} from "./annotate.mjs?v=45";
 let opened=null;
 export function openPrivatePdf({manifest,binding,assetId,page=1,current=()=>true}){
  if(opened)throw Error("Close the current PDF first.");
@@ -8,7 +9,16 @@ export function openPrivatePdf({manifest,binding,assetId,page=1,current=()=>true
  return new Promise((resolve,reject)=>{
   const dialog=document.createElement("dialog");dialog.className="private-drive-pdf";dialog.setAttribute("aria-label","Read and annotate "+asset.title);
   const header=document.createElement("header"),heading=document.createElement("strong");heading.textContent=asset.title;
-  const close=document.createElement("button");close.type="button";close.className="btn";close.textContent="Close PDF";close.onclick=()=>dialog.close();header.append(heading,close);
+  const close=document.createElement("button");close.type="button";close.className="btn";close.textContent="Close PDF";close.onclick=()=>dialog.close();const buttons=new Map();
+  header.append(heading);
+  for(const [action,title] of [["finger","Finger drawing"],["continuous","Continuous scrolling"],["lock","Lock horizontal scrolling"]]){
+    const b=document.createElement("button");
+    b.type="button";b.className="private-reader-tool";b.title=title;b.setAttribute("aria-label",title);
+    b.setAttribute("aria-pressed","false");b.disabled=true;b.innerHTML=readerIcon(action);
+    b.onclick=()=>{if(active()&&settled)frame.contentWindow.postMessage({type:"som-learn:pdf-toggle",action},location.origin);};
+    buttons.set(action,b);header.append(b);
+  }
+  header.append(close);
   const status=document.createElement("p");status.setAttribute("role","status");status.textContent="Opening your private PDF…";const statusPanel=document.createElement("div");statusPanel.className="private-drive-pdf-status";statusPanel.append(status);dialog.append(header,statusPanel);
   const connect=document.createElement("button");connect.type="button";connect.className="btn";connect.textContent="Connect Google Drive";connect.hidden=true;statusPanel.append(connect);
   const frame=document.createElement("iframe");frame.title="Private PDF annotation reader";frame.setAttribute("referrerpolicy","no-referrer");frame.setAttribute("allow","microphone 'none'; camera 'none'");frame.hidden=true;
@@ -24,6 +34,12 @@ export function openPrivatePdf({manifest,binding,assetId,page=1,current=()=>true
   function message(e){
     if(e.origin!==location.origin||e.source!==frame.contentWindow||!active()||!e.data||typeof e.data!=="object")return;
     if(e.data.type==="som-notebooks:ready"){ready=true;send();}
+    else if(e.data.type==="som-learn:pdf-tools"){
+      for(const [action,b] of buttons){
+        b.disabled=action==="finger"&&(readOnly||!e.data.writable);
+        b.setAttribute("aria-pressed",String(e.data[action]===true));
+      }
+    }
     else if(e.data.type==="som-notebooks:membership"){void import("./membership-learn.mjs").then(m=>m.showLearnMembership()).catch(()=>{});}
     else if(e.data.type==="som-notebooks:connect"){failure("Connect your original Google Drive account to open this PDF.");}
     else if(e.data.requestId===requestId&&e.data.type==="som-notebooks:error"){failure(String(e.data.message||"Could not open PDF.").slice(0,300));}

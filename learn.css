@@ -563,6 +563,14 @@ body:has(.ink-reader[open]){overflow:hidden}
   .ink-reader .ink-tools #spread{order:1}
   .ink-reader .ink-tools input[type=range]{order:1}
 }
+/* The title gives way first when a signed-in reader needs every action. */
+@container ink-bar (max-width:340px){
+  .ink-reader>header:has(#save:enabled) strong{display:none}
+  .ink-reader>header>.study-notebook-button{min-width:34px!important}
+  .ink-reader>header>button{margin-inline:-2px}
+  .ink-reader .ink-nav{font-size:12px}
+  .ink-reader .ink-nav input[type=number]{width:2.8em}
+}
 /* Read by assistive technology at all times; drawn over the page only when a
    slow step is running or something needs attention. */
 .ink-reader>[role=status]{position:absolute;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:3;max-width:min(560px,calc(100% - 24px));padding:9px 16px;border-radius:12px;background:var(--ink);color:var(--card);font-weight:600;box-shadow:var(--raised);opacity:0;pointer-events:none;transition:opacity .15s}
