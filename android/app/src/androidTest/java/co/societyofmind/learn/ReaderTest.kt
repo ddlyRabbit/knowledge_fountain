@@ -264,19 +264,19 @@ class ReaderTest {
                 }
                 fail("Native reader never became ready")
             }
-            fun draw(offset:Float,eraser:Boolean=false,button:Boolean=false,across:Float?=null,step:Float=10f) = waitReady().let { scenario.onActivity { activity ->
+            fun draw(offset:Float,eraser:Boolean=false,button:Boolean=false,across:Float?=null,step:Float=10f,finger:Boolean=false) = waitReady().let { scenario.onActivity { activity ->
                 val parent = activity.findViewById<ViewGroup>(android.R.id.content)
                 val reader = parent.getChildAt(parent.childCount-1) as Reader
                 assertTrue(reader.width>200 && reader.height>200)
                 val start = SystemClock.uptimeMillis()-60
                 for (i in 0..6) {
-                    val properties = MotionEvent.PointerProperties().apply { id = 0; toolType = if(eraser) MotionEvent.TOOL_TYPE_ERASER else MotionEvent.TOOL_TYPE_STYLUS }
+                    val properties = MotionEvent.PointerProperties().apply { id = 0; toolType = if(finger) MotionEvent.TOOL_TYPE_FINGER else if(eraser) MotionEvent.TOOL_TYPE_ERASER else MotionEvent.TOOL_TYPE_STYLUS }
                     // `across` draws a short vertical pass through x, crossing a stroke drawn at `offset`.
                     val coords = MotionEvent.PointerCoords().apply {
                         x = across ?: (80f+i*step); y = if (across != null) 105f+offset+i*8 else 120f+i*3+offset; pressure = .4f+i*.06f }
                     val action = when (i) {0->MotionEvent.ACTION_DOWN;6->MotionEvent.ACTION_UP;else->MotionEvent.ACTION_MOVE}
                     val event = MotionEvent.obtain(start,start+i*10L,action,1,arrayOf(properties),arrayOf(coords),
-                        0,if(button) MotionEvent.BUTTON_STYLUS_PRIMARY else 0,1f,1f,0,0, InputDevice.SOURCE_STYLUS,0)
+                        0,if(button) MotionEvent.BUTTON_STYLUS_PRIMARY else 0,1f,1f,0,0, if(finger) InputDevice.SOURCE_TOUCHSCREEN else InputDevice.SOURCE_STYLUS,0)
                     reader.dispatchTouchEvent(event)
                     event.recycle()
                 }
@@ -571,6 +571,52 @@ class ReaderTest {
             // The eraser tip still removes the reopened stroke whole.
             draw(0f,true)
             waitFor("window.verified===1")
+            // Use the actual toolbar and dispatch touch to the native reader.
+            waitFor("document.querySelector('#continuous[aria-pressed=true]:enabled')")
+            js("document.querySelector('#continuous').click()")
+            waitFor("document.querySelector('#continuous[aria-pressed=false]')")
+            js("document.querySelector('#lock-x').click()")
+            waitFor("document.querySelector('#lock-x[aria-pressed=true]')")
+            SystemClock.sleep(300) // allow post-stylus palm rejection to expire
+            fun swipe(forward:Boolean) = scenario.onActivity { activity ->
+                val parent=activity.findViewById<ViewGroup>(android.R.id.content)
+                val reader=parent.getChildAt(parent.childCount-1) as Reader
+                val paper=reader.paper
+                assertFalse(paper.continuous)
+                assertTrue(paper.horizontalLocked)
+                assertFalse(reader.fingerDrawing)
+                if (forward) {
+                    paper.scaleBy(2f,reader.width/2f,120f)
+                    val original=paper.pageAt(reader.width/2f,120f)!!.second
+                    paper.pan(120f,80f)
+                    val moved=paper.pageAt(reader.width/2f,120f)!!.second
+                    assertEquals(original.left,moved.left,.01f)
+                    assertTrue(moved.top<original.top)
+                }
+                val start=SystemClock.uptimeMillis()-120
+                for (i in 0..6) {
+                    val p=MotionEvent.PointerProperties().apply { id=0; toolType=MotionEvent.TOOL_TYPE_FINGER }
+                    val c=MotionEvent.PointerCoords().apply {
+                        x=reader.width*(if(forward) .8f-i*.1f else .2f+i*.1f)
+                        y=160f; pressure=1f
+                    }
+                    val action=when(i){0->MotionEvent.ACTION_DOWN;6->MotionEvent.ACTION_UP;else->MotionEvent.ACTION_MOVE}
+                    val event=MotionEvent.obtain(start,start+i*20L,action,1,arrayOf(p),arrayOf(c),0,0,1f,1f,0,0,InputDevice.SOURCE_TOUCHSCREEN,0)
+                    reader.dispatchTouchEvent(event)
+                    event.recycle()
+                }
+                assertEquals(-reader.width/2f,paper.pageAt(reader.width/2f,120f)!!.second.left,.1f)
+            }
+            swipe(true)
+            waitReady(3)
+            swipe(false)
+            waitReady()
+            js("document.querySelector('#continuous').click()")
+            waitFor("document.querySelector('#continuous[aria-pressed=true]')")
+            js("document.querySelector('[data-mode=highlight]').click();document.querySelector('.ink-finger input').click()")
+            waitFor("document.querySelector('.ink-finger input:checked:enabled')")
+            draw(90f,finger=true)
+            waitFor("window.verified===2 && window.savedMarks.some(m=>m.brush==='highlight')")
             js("document.querySelector('#close').click()")
             waitFor("!document.querySelector('.ink-reader')")
         }

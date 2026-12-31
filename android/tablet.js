@@ -244,6 +244,9 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
         <input aria-label="Line thickness" type="range" min="0.6" max="4.2" step="0.2" value="1.8">
         <button data-mode="highlight" aria-pressed="false">Highlight</button>
         <button data-mode="erase" aria-pressed="false">Eraser</button>
+        <label class="ink-finger"><input type="checkbox"><span class="ink-name">Finger drawing</span></label>
+        <button id="continuous" aria-pressed="true" title="Toggle continuous scrolling">Continuous</button>
+        <button id="lock-x" aria-pressed="false">Lock horizontal scrolling</button>
         <button id="undo">Undo</button><button id="redo">Redo</button><button id="clean-ink">Clean handwriting</button><button id="cancel-cleanup" hidden>Cancel cleanup</button>
         <button id="fit" aria-label="Fit to width">Fit</button>
       </div>
@@ -388,7 +391,7 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
     $("#prev").disabled = busy || current <= 1;
     $("#next").disabled = busy || current >= Number(input.max);
     $("#clean-ink").disabled=readOnly||busy||drawing||closing||exporting||cleaning||!baseReady||!loadedPages.has(current);
-    if(readOnly)dialog.querySelectorAll("[data-mode],#undo,#redo,input[type=color],input[type=range]").forEach(b=>b.disabled=true);
+    if(readOnly)dialog.querySelectorAll("[data-mode],#undo,#redo,input[type=color],input[type=range],.ink-finger input").forEach(b=>b.disabled=true);
     $("#cancel-cleanup").hidden=!cleanupController;$("#cancel-cleanup").disabled=!cleanupController;
   }
   function cleanup() {
@@ -476,6 +479,21 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
   });
   $("input[type=color]").onchange = $("input[type=range]").onchange = configure;
   for (const action of ["undo","redo","fit"]) $("#"+action).onclick = () => control(action).catch(showError);
+  for (const [selector,action] of [["#continuous","continuous"],["#lock-x","lockX"],[".ink-finger input","finger"]]) {
+    const button = $(selector);
+    button.onclick = async () => {
+      const finger = action === "finger";
+      const enabled = finger ? button.checked : button.getAttribute("aria-pressed") !== "true";
+      button.disabled = true;
+      try {
+        await control(action,{enabled});
+        if (!finger) button.setAttribute("aria-pressed",String(enabled));
+      } catch (error) {
+        if (finger) button.checked = !enabled;
+        showError(error);
+      } finally { button.disabled = busy; }
+    };
+  }
   const jump = number => control("jump",{page:Math.max(1, Math.min(+input.max,number || current))}).catch(showError);
   $("#prev").onclick = () => jump(current-1);
   $("#next").onclick = () => jump(current+1);
@@ -619,9 +637,10 @@ window.tabletReader = async ({id,blob,page,name,openInk,pdfjs,editor,stored,load
     listeners.push(await plugin.addListener("inkPause",()=>flush().catch(showError)));
     const digest=stored ? (await plugin.inkDigest({owner:stored.owner,book:id,course:stored.course||activeCourse(),generation:stored.generation})).digest :
       await (await import(new URL("/c++/ink-layer.mjs?v=2",location.href).href)).digest(blob);
-    const {count} = stored ? await plugin.openStored({...bounds(),owner:stored.owner,book:stored.book,course:stored.course||activeCourse(),generation:stored.generation,doc:digest,readOnly,key:(activeCourse()==="cpp"?"":activeCourse()+"-")+stored.owner+"-"+id+"-"+name,page}) :
+    const {count,continuous=true} = stored ? await plugin.openStored({...bounds(),owner:stored.owner,book:stored.book,course:stored.course||activeCourse(),generation:stored.generation,doc:digest,readOnly,key:(activeCourse()==="cpp"?"":activeCourse()+"-")+stored.owner+"-"+id+"-"+name,page}) :
       await transferThen(blob, () => plugin.open({...bounds(),book:id,course:activeCourse(),doc:digest,readOnly,key:(activeCourse()==="cpp"?"":activeCourse()+"-")+id+"-"+name,page}));
     opened=true;
+    $("#continuous").setAttribute("aria-pressed",String(continuous));
     pageCount=count;
     input.max=count;
     $("#count").textContent="/ "+count;
