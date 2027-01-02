@@ -2,6 +2,7 @@ package co.societyofmind.learn
 
 import android.app.Instrumentation
 import android.content.Intent
+import android.net.Uri
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -26,6 +27,54 @@ class LinkHandoffTest {
             if (intent.action != Intent.ACTION_VIEW) return null
             opened.offer(intent.dataString ?: "")
             return Instrumentation.ActivityResult(0, null)
+        }
+    }
+
+    @Test fun capacitorOpensGoogleSignInWithoutRequestingDriveWhenDisabled() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val monitor = ViewMonitor()
+        // Intercept ACTION_VIEW before any external browser or account is used.
+        instrumentation.addMonitor(monitor)
+        CatalogTestData.install()
+        try {
+            ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+                val ready = ArrayBlockingQueue<Boolean>(1)
+                try {
+                    repeat(100) {
+                        scenario.onActivity { activity ->
+                            activity.bridge.webView.evaluateJavascript(
+                                "document.readyState === 'complete' && location.origin === 'https://learn.societyofmind.co' && typeof window.Capacitor?.Plugins?.Tablet?.login === 'function'"
+                            ) { ready.offer(it == "true") }
+                        }
+                        if (ready.poll(2, TimeUnit.SECONDS) == true) {
+                            scenario.onActivity { activity ->
+                                activity.bridge.webView.evaluateJavascript(
+                                    "window.Capacitor.Plugins.Tablet.login({course:'cpp',google:true,requestDrive:false})", null
+                                )
+                            }
+                            val target = monitor.opened.poll(5, TimeUnit.SECONDS) ?: error("No browser intent")
+                            val uri = Uri.parse(target)
+                            assertEquals("https", uri.scheme)
+                            assertEquals("api.societyofmind.co", uri.authority)
+                            assertEquals("/android-login", uri.path)
+                            assertEquals("0", uri.getQueryParameter("drive"))
+                            assertEquals(43, uri.getQueryParameter("state")?.length)
+                            assertEquals(43, uri.getQueryParameter("challenge")?.length)
+                            assertNull(uri.getQueryParameter("verifier"))
+                            return
+                        }
+                        SystemClock.sleep(100)
+                    }
+                    fail("Capacitor login plugin did not become ready")
+                } finally {
+                    scenario.onActivity { activity ->
+                        activity.getPreferences(0).edit().remove("pending").remove("pending-course").remove("started").apply()
+                    }
+                }
+            }
+        } finally {
+            instrumentation.removeMonitor(monitor)
+            CatalogTestData.install(null)
         }
     }
 

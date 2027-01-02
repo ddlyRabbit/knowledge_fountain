@@ -2,5 +2,5 @@
   "name":"society-of-mind-android",
   "private":true,
   "type":"module",
-  "dependencies":{"@capacitor/android":"8.3.0","@capacitor/core":"8.3.0"}
+  "dependencies":{"@capacitor/android":"8.7.2","@capacitor/core":"8.7.2"}
 }
